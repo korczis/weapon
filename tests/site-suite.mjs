@@ -763,6 +763,7 @@ async function models(page) {
       reactions: (x) => labs.reactions(x).map((e) => e.verdict),
       audit: labs.audit,
       doors: labs.doors,
+      lookup: labs.lookup,
       plugin: labs.plugin,
     };
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -1768,6 +1769,20 @@ const LABS = {
     for (const door of ['exec', 'sh']) await red(page, `[data-door=${door}]`);
     await page.locator('#lab [type=checkbox]').last().check();
     for (const door of ['exec', 'sh']) await green(page, `[data-door=${door}]`);
+  },
+  async lookup(page) {
+    const target = page.locator('#lab-target');
+    await green(page, '[data-answer]');
+    await says(page, '[data-answer]', 'whois example.com');
+    await page.locator('#lab-tool').selectOption('dig');
+    await says(page, '[data-answer]', 'dig +short example.com');
+    await target.fill('192.0.2.7');
+    await red(page, '[data-answer]');
+    await page.locator('#lab-tool').selectOption('whois');
+    await says(page, '[data-answer]', 'whois 192.0.2.7');
+    await target.fill('https://me:secret@example.com');
+    await red(page, '[data-answer]');
+    assert.ok(!(await page.locator('[data-answer]').innerText()).includes('secret'));
   },
   async plugin(page) {
     await green(page, '[data-answer]');

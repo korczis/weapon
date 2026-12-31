@@ -146,6 +146,10 @@ fn facts() -> Value {
     all["arsenal"] = json!({ "version": version.expect("the version nmap needs"),
         "targets": constant(&read("crates/weapon-arsenal/src/target.rs"), "MOST"),
         "mib": constant(&keep, "LARGEST") });
+    let lookup = read("crates/weapon-flow/src/lookup.rs");
+    all["lookup"] = json!({ "seconds": constant(&lookup, "LONGEST"),
+        "mib": constant(&lookup, "LARGEST"),
+        "programs": weapon_core::config::Config::default().lookups });
     all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"),
         "patience": constant(&flow, "PATIENCE") });
     let desk = read("crates/weapon-core/src/operations.rs");

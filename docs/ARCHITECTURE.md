@@ -37,9 +37,9 @@ page by page with `events`, and the socket `/live` [tells them as they come](fed
 ([`follow.rs`](../crates/weapon/src/follow.rs)).
 
 **The arsenal** is a third, smaller list: the programs of this machine that weapon starts itself, in
-[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). Its passive programs are reached from
-the command line only, with `weapon arsenal`, which tells the events while the program runs
-([`arsenal.md`](arsenal.md)). An active one is also a scanner, `local:nmap`, on every surface, and
+[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). `weapon arsenal` runs them and
+tells the events while the program runs ([`arsenal.md`](arsenal.md)); the operation `lookup` asks a
+passive one on every surface. An active one is also a scanner, `local:nmap`, on every surface, and
 `local:flow` joins scanners in a line ([`flows.md`](flows.md)).
 
 | Surface | From the operations | Written by hand |

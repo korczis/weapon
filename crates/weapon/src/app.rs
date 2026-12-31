@@ -30,7 +30,7 @@ struct Awaited {
 }
 
 /// Held by the one who waits for a script or an operation. When the caller goes, the wait is dropped;
-/// the script stops, and an operation starts no scan any more.
+/// the script stops, a program that `lookup` asks is stopped, and an operation starts no scan any more.
 struct Wait(Arc<AtomicBool>);
 
 impl Drop for Wait {

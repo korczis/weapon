@@ -56,6 +56,20 @@ pub struct Keeping {
     pub label: Option<String>,
     /// [`fingerprint`] of the configuration of the one that asks. The keeper reads its own.
     pub config: String,
+    /// The one that asked waits for the events itself, so no job is made ([`crate::lookup`]).
+    #[serde(default)]
+    pub waits: bool,
+}
+
+impl Again {
+    /// weapon once more, for the caller that `keeping` names. What it runs is added by the one that asks.
+    pub(crate) fn command(&self, keeping: &Keeping) -> Command {
+        let mut command = Command::new(&self.program);
+        command.env_clear().envs(self.vars.iter().cloned());
+        command.args(&self.args);
+        command.args(["--kept", &json!(keeping).to_string()]);
+        command
+    }
 }
 
 /// The hash of a configuration. Its tokens are never written, so they are not in it: others see the hash in the list of
@@ -429,11 +443,9 @@ impl Server {
             caller: self.caller.clone(),
             label: scan.idempotency_key.clone(),
             config: fingerprint(&self.cfg),
+            waits: false,
         };
-        let mut keeper = Command::new(&self.again.program);
-        keeper.env_clear().envs(self.again.vars.iter().cloned());
-        keeper.args(&self.again.args);
-        keeper.args(["--kept", &json!(keeping).to_string()]);
+        let mut keeper = self.again.command(&keeping);
         keeper.args(self.again(scan));
         self.told(&self.job(&ask(keeper)?)?)
     }

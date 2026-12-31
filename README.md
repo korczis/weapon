@@ -76,7 +76,8 @@ For your **own** systems, or ones you are contracted to test.
   `weapon scan nmap` it runs as a job, with the same operations as masscan on every surface, and goes on
   when the weapon that asked for it ends, until its time is over or it is stopped. Programs
   start without your environment, configuration and API keys. Passive ones, such as whois and dig, need no
-  engagement and are on the command line only. Limits included: [`docs/arsenal.md`](docs/arsenal.md).
+  engagement and are asked over HTTP, MCP and Rhai too, with `weapon lookup`.
+  Limits included: [`docs/arsenal.md`](docs/arsenal.md).
 - **Scanners in a line.** A flow hands the hosts masscan finds to nmap while masscan still runs. A finding
   opens nothing: it picks a host among those that were asked for (`lean/Weapon/Flow.lean`), and every job
   spends a permit of its own: [`docs/flows.md`](docs/flows.md).
@@ -151,11 +152,11 @@ The answer is 200 when the program ran; its own result stands in `exit`.
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `correlate`, `react`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_correlate`, `weapon_react` |
-| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/correlate`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/react`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react` |
+| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/correlate`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/react`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Browser | `weapon serve` | `/console` (Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live); `/editor` (The Rhai editor, a page that talks to /live) |
-| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_correlate`, `weapon_react` |
+| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react` |
 <!-- /derived -->
 
 ## Console
@@ -209,7 +210,7 @@ A script gets these functions and no others:
 | `count() -> int` | The number of capabilities; introspect mode only |
 | `invoke(id, args = []) -> string` | Run a capability; answers its result as JSON text |
 | `sh(command) -> string` | Run a shell command; exec mode only |
-| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, correlate, react |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react |
 | `log(value)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->

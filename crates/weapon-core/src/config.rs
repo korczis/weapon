@@ -12,6 +12,7 @@ use serde_json::{json, Map, Value};
 
 use crate::capability::Danger;
 use crate::library::LibraryEntry;
+use crate::lookup::Programs;
 use crate::remote::Effect;
 use crate::secret::Secret;
 use crate::transport::Locals;
@@ -431,6 +432,12 @@ pub struct Config {
     /// The servers inside weapon that a `[[federation]]` entry may name. It is not a setting.
     #[serde(skip)]
     pub locals: Locals,
+    /// Who runs the passive programs of the arsenal for a caller. It is not a setting.
+    #[serde(skip)]
+    pub programs: Programs,
+    /// How many passive programs of the arsenal may run at once for the callers of `lookup`, in each
+    /// process of weapon. 0: none.
+    pub lookups: usize,
     /// The file with the authorization of the test (`engagement.example.toml`). Empty: no scan and
     /// no active program of the arsenal starts. Recipes, scripts and passive programs do not ask it.
     pub engagement: PathBuf,
@@ -478,6 +485,8 @@ impl Default for Config {
             root: home_dir().join("dev"),
             base: PathBuf::new(),
             locals: Locals::default(),
+            programs: Programs::default(),
+            lookups: 4,
             engagement: PathBuf::new(),
             libraries: Vec::new(),
             groups: None,

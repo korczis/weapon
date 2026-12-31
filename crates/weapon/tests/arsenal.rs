@@ -640,6 +640,7 @@ impl Desk {
             caller: "test".into(),
             label: None,
             config: fingerprint(&cfg),
+            waits: false,
         };
         let mut command = self.command(seconds);
         command.args(["--kept", &json!(keeping).to_string()]);
@@ -1303,6 +1304,7 @@ fn a_keeper_with_another_configuration_refuses() {
         caller: "test".into(),
         label: None,
         config: "another".into(),
+        waits: false,
     };
     command.args(["--kept", &json!(keeping).to_string()]);
     let why = weapon_flow::ask(command).unwrap_err();

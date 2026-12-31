@@ -393,6 +393,7 @@ four pass the same checks.
 | One page of what a scan found, after a cursor | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` | introspect, orchestrate |
 | What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` | introspect, orchestrate |
 | Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` | orchestrate |
+| Ask a passive program on this machine, such as whois or dig, about a name; registries, archives or name servers learn the name, and the answer is untrusted text | `weapon lookup` | `POST /lookup` | `weapon_lookup` | `operate("lookup", #{…})` | orchestrate |
 | Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent | `weapon correlate` | `POST /correlate` | `weapon_correlate` | `operate("correlate", #{…})` | orchestrate |
 | Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed | `weapon react` | `POST /react` | `weapon_react` | `operate("react", #{…})` | introspect, orchestrate |
 <!-- /derived -->

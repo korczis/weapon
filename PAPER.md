@@ -631,7 +631,8 @@ weapon is already a federated MCP client — `weapon tools` and `weapon call` li
 invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events` run a scan inside the
 engagement and read it, `weapon engagement` tells what is granted, `weapon jobs` and `weapon records` list the
 jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
-the hosts, `weapon library` asks a WebAssembly module, `weapon correlate` judges whether a radio sighting and a
+the hosts, `weapon library` asks a WebAssembly module,
+`weapon lookup` asks a passive program such as whois, `weapon correlate` judges whether a radio sighting and a
 network one may be of one device, and `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
 bounds are proven in `lean/Weapon/Guard.lean`). All of these are served over HTTP and MCP too;

@@ -34,6 +34,10 @@ rhai_dir = ".weapon/scripts"
 # do not ask it.
 engagement = ""
 
+# How many passive programs (whois, dig, subfinder, gau, dnstwist) each process of weapon runs at
+# once for the callers of `lookup`. 0: none.
+# lookups = 4
+
 # Exec also needs a non-empty token, supplied out of band.
 # Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
 # exec_token = ""

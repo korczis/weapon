@@ -6,7 +6,9 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::{ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
@@ -74,16 +76,40 @@ pub fn follow(
     caller: &str,
     turn: Option<Turn>,
 ) -> Result<i32, String> {
-    let went = watch(guard, audit, caller, turn, Terminal, || false)?;
+    watch(guard, audit, caller, turn, Terminal, || false).map(code)
+}
+
+/// As [`follow`], for somebody who holds the other end of stdin. The run ends when that end closes,
+/// whatever closed it, and after `longest`, so that a program which says nothing outlives nobody.
+pub fn follow_while_asked(
+    guard: Command,
+    audit: &Audit,
+    caller: &str,
+    turn: Option<Turn>,
+    longest: Duration,
+) -> Result<i32, String> {
+    let until = Instant::now() + longest;
+    let gone = Arc::new(AtomicBool::new(false));
+    let left = Arc::clone(&gone);
+    apart(move || {
+        let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
+        left.store(true, Ordering::SeqCst);
+    })
+    .map_err(|e| format!("the guard: {e}"))?;
+    let stop = move || gone.load(Ordering::SeqCst) || Instant::now() >= until;
+    watch(guard, audit, caller, turn, Terminal, stop).map(code)
+}
+
+fn code(went: Went) -> i32 {
     // The end that was printed can say otherwise, and a script reads the code.
-    Ok(match went.cut {
+    match went.cut {
         Some(why) => {
             // Whoever is left to read it learns why the code is not that of the program.
             let _ = writeln!(io::stderr(), "{why}");
             went.code.max(1)
         }
         None => went.code,
-    })
+    }
 }
 
 /// Run the guard and hand its output on until it ends, or until `stop` says so.

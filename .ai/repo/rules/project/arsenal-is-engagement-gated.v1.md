@@ -34,6 +34,8 @@ programs whose ports and rate nobody bounded.
 - A job outlives whoever asked for it and never its limit. Its keeper takes the place of the first process
   and refuses a configuration that differs from the one of the process that asked.
 - Active programs inside one engagement take turns. A job whose events are not all there has failed.
+- A passive program is asked over HTTP, MCP and Rhai only through `lookup`, which takes a tool and a target and
+  no option, starts `weapon arsenal run` and refuses an active program before anything starts.
 - An active program is asked over HTTP, MCP and Rhai only as a server in `Config.locals`, so the checks of
   a federated scanner hold for it too.
 - That a new active program holds its limits, and that no file or variable adds to them, is tried on the
@@ -61,7 +63,8 @@ cargo test -p weapon-arsenal -p weapon-flow -p weapon
     "crates/weapon-arsenal/src/catalog.rs::an_active_program_is_handed_every_limit",
     "crates/weapon-arsenal/src/gate.rs::every_refusal_says_why_and_is_logged",
     "crates/weapon-arsenal/src/surroundings.rs::little_passes",
-    "crates/weapon/tests/arsenal.rs::whatever_ends_weapon_ends_the_program"
+    "crates/weapon/tests/arsenal.rs::whatever_ends_weapon_ends_the_program",
+    "crates/weapon/tests/lookup.rs::a_program_ends_with_a_server_that_is_killed"
   ]
 }
 ```

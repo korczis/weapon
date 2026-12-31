@@ -201,6 +201,26 @@ nmap gets.
   in front of it. The guard is started with the same arguments and judges them itself, so starting it by
   hand is no way around the engagement.
 
+## Asked over HTTP, MCP and Rhai
+
+`lookup` asks one passive program about one target and waits for its answer: `weapon lookup whois example.com`,
+`POST /lookup`, the MCP tool `weapon_lookup` and `operate("lookup", …)` in a script. An active program is
+refused there; nmap is asked as a scanner, inside the engagement.
+
+- It needs `orchestrate` and, over HTTP, the local token. The run is judged and logged like one of
+  `weapon arsenal run`, with the caller's name.
+- The target is a host name or an address. A URL is refused, since it can hold a password.
+- No other option of the program can be given.
+- After 60 seconds or 1 MiB the program is stopped, and `cut` in the answer says why it is not whole.
+  It is also stopped when the caller goes or weapon is killed.
+- `lookups` in `weapon.toml` says how many each process of weapon runs at once, 4 programs unless set; zero
+  closes the operation.
+- Whoever the program asks, a registry, a name server or an archive, learns the target and your address. weapon
+  cannot take that back, and no engagement is asked for it.
+- The answer is what a third party wrote. Treat it as data, also when an agent reads it.
+
+[ADR 0017](adr/0017-a-caller-may-ask-passive-programs.md) says why only these programs are open.
+
 ## Not built
 
 - **naabu.** It was here and was taken out. It merges the configuration file in the home of the user
@@ -211,5 +231,4 @@ nmap gets.
 - **Host names in an engagement**, which web tools need.
 - **masscan** as a local program: `weapon scan` runs it through its server.
 - **amass** 5 works through a separate engine process that weapon could not stop.
-- **Passive programs over HTTP, MCP and Rhai.** They are on the command line only.
 - Everything [ADR 0002](adr/0002-composable-streaming-box-engine.md) lists as planned.
