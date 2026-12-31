@@ -346,6 +346,33 @@ mod tests {
         assert!(why.contains("the guard was killed"), "{why}");
     }
 
+    /// Takes no event for as long as the other side is held.
+    struct Stuck(std::sync::mpsc::Receiver<()>);
+
+    impl Sink for Stuck {
+        fn event(&mut self, _: &[u8]) -> io::Result<()> {
+            let _ = self.0.recv();
+            Ok(())
+        }
+
+        fn last(&mut self, _: &[u8], _: &str) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_reader_that_stands_still_is_left_once_the_end_is_asked_for() {
+        let mut guard = Command::new("/bin/sh");
+        let told = r#"echo 1; echo 'end {"event":"exited","code":0}' >&0; echo whole >&0"#;
+        guard.args(["-c", told]);
+        let (held, wait) = channel();
+        let audit = Audit::new("/nowhere/audit");
+        let went = watch(guard, &audit, "test", None, Stuck(wait), || true).unwrap();
+        assert_eq!(went.cut.as_deref(), Some("not all of the output was read"));
+        assert_eq!(went.code, 0);
+        drop(held);
+    }
+
     #[tokio::test]
     async fn a_guard_that_does_not_start_is_told() {
         let guard = Command::new("/nowhere/weapon");

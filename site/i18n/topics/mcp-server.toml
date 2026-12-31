@@ -1,4 +1,5 @@
 lab = "rpc"
+requires = ["capability-contract", "http-openapi"]
 sources = ["crates/weapon/src/mcp.rs", "crates/weapon/assets/webmcp.js", "crates/weapon-core/src/operations.rs", "crates/weapon/src/app.rs"]
 title = { en = "The MCP server: capabilities for an agent", cs = "Server MCP: schopnosti pro agenta" }
 about = { en = "How weapon speaks the Model Context Protocol over standard input and output: framing, the two kinds of failure, its tools and their gaps.", cs = "Jak weapon mluví protokolem Model Context Protocol přes standardní vstup a výstup: rámce, dva druhy selhání, jeho nástroje a jejich mezery." }
@@ -32,12 +33,12 @@ id = "failures"
 title = { en = "Two ways to fail", cs = "Dva způsoby selhání" }
 [sections.text]
 en = '''
-The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON [has the code -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [an unknown method -32601](test:weapon/mcp::tests::unknown_method_errors). A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command, an argument that is missing or misspelt and [an unknown tool end this way](test:weapon/mcp::tests::unknown_tool_errors).
+The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON [has the code -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [an unknown method -32601](test:weapon/mcp::tests::unknown_method_errors). A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command, a missing argument and [an unknown tool end this way](test:weapon/mcp::tests::unknown_tool_errors). So does a misspelt argument, except in the tools that read the registry, which ignore it: `weapon_list` with a misspelt filter returns the whole list.
 
 The difference decides who learns of it. A protocol error is handled by the client program. A tool error is text that the model reads and can act on, for example by listing the capabilities and choosing an existing one.
 '''
 cs = '''
-Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON [má kód -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [neznámá metoda -32601](test:weapon/mcp::tests::unknown_method_errors). **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz, chybějící nebo překlepnutý argument i [neznámý nástroj](test:weapon/mcp::tests::unknown_tool_errors).
+Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON [má kód -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [neznámá metoda -32601](test:weapon/mcp::tests::unknown_method_errors). **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz, chybějící argument i [neznámý nástroj](test:weapon/mcp::tests::unknown_tool_errors). Překlep v názvu argumentu také, jen nástroje, které čtou registr, ho přehlédnou: `weapon_list` s překlepem ve filtru vrátí celý seznam.
 
 Na rozdílu záleží, kdo se o selhání dozví. Chybu protokolu zpracuje klientský program. Chyba nástroje je text, který čte model a může podle něj jednat, například vypsat schopnosti a vybrat existující.
 '''
@@ -49,7 +50,7 @@ en = '''
 - `weapon_summary`, `weapon_list` and `weapon_describe` read the [registry](topic:capability-contract); `weapon_discover` builds it again. All but the summary need introspection to be on. The list can be filtered by kind, tag and text, and an unknown kind is an error.
 - `weapon_invoke` runs a capability and `weapon_rhai` a [Rhai pipeline](topic:rhai-pipelines). Both need orchestration to be on, and a capability marked `high` also needs [elevated mode](topic:capability-contract). A recipe takes [plain words](topic:capability-contract) only; `token` with the exec token opens any other, as it opens the shell for a script.
 - `weapon_rhai_check` says where a script does not parse and `weapon_rhai_functions` lists what it may call. They serve an agent as the [live editor](topic:rhai-editor) serves a person.
-- `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` and `weapon_library` reach the [joined servers](topic:mcp-federation) and libraries. They come from one list that also gives the HTTP routes and the Rhai function; the commands are written by hand and call the same code. `weapon_scan` starts a scan only inside the [engagement](topic:scoped-recon), which no request can carry.
+- `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` and `weapon_library` reach the [joined servers](topic:mcp-federation) and libraries, and `weapon_correlate` judges [a radio and a network sighting](topic:weak-evidence). `weapon_react` rehearses [handlers](topic:event-reactions) on one job. They come from one list that also gives the HTTP routes and the Rhai function; the commands are written by hand and call the same code. `weapon_scan` starts a scan only inside the [engagement](topic:scoped-recon), which no request can carry.
 - `weapon_audit` checks the [audit log](topic:audit-log) and hands out none of its details.
 - `weapon_exec` runs any command and stands behind the [exec gate](topic:exec-gate).
 
@@ -61,7 +62,7 @@ cs = '''
 - `weapon_summary`, `weapon_list` a `weapon_describe` čtou [registr](topic:capability-contract), `weapon_discover` ho sestaví znovu. Kromě souhrnu vyžadují zapnutou introspekci. Seznam lze filtrovat podle druhu, štítku a textu a neznámý druh je chyba.
 - `weapon_invoke` spustí schopnost a `weapon_rhai` [pipeline](topic:rhai-pipelines). Obojí vyžaduje zapnuté řízení schopností a schopnost se stupněm `high` navíc [režim `elevated`](topic:capability-contract). Recept bere jen [prostá slova](topic:capability-contract). Jiné mu otevře `token` s tokenem exec, stejně jako skriptu otevírá shell.
 - `weapon_rhai_check` řekne, kde se skript nedá přečíst, a `weapon_rhai_functions` vypíše, co smí volat. Agentovi slouží tak jako člověku [editor](topic:rhai-editor).
-- `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` a `weapon_library` sahají na [připojené servery](topic:mcp-federation) a knihovny. Vycházejí z jednoho seznamu, ze kterého jsou i cesty HTTP a funkce v Rhai; příkazy jsou psané ručně a volají týž kód. `weapon_scan` spustí sken jen v [rozsahu zakázky](topic:scoped-recon) a ten žádný požadavek přinést nemůže.
+- `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` a `weapon_library` sahají na [připojené servery](topic:mcp-federation) a knihovny a `weapon_correlate` posoudí [pozorování z rádia a ze sítě](topic:weak-evidence). `weapon_react` zkouší [obsluhy](topic:event-reactions) nad jednou úlohou. Vycházejí z jednoho seznamu, ze kterého jsou i cesty HTTP a funkce v Rhai; příkazy jsou psané ručně a volají týž kód. `weapon_scan` spustí sken jen v [rozsahu zakázky](topic:scoped-recon) a ten žádný požadavek přinést nemůže.
 - `weapon_audit` zkontroluje [auditní log](topic:audit-log) a z jeho podrobností nic nevydá.
 - `weapon_exec` spustí libovolný příkaz a stojí za [bránou exec](topic:exec-gate).
 
@@ -108,10 +109,10 @@ id = "gaps"
 title = { en = "Where it is narrower than the protocol", cs = "Kde je užší než protokol" }
 [sections.text]
 en = '''
-- Requests are served one after another. A long build holds back the next reply, a `ping` included.
+- A bounded number of tool calls runs at a time, and a further one waits for a free place. A `ping` never waits.
 - The server does not check that `initialize` came first.
 '''
 cs = '''
-- Požadavky se obsluhují jeden po druhém. Dlouhý překlad zdrží další odpověď, i odpověď na `ping`.
+- Najednou běží jen omezený počet volání nástrojů a další čeká na volné místo. `ping` nečeká nikdy.
 - Server nekontroluje, zda jako první přišlo `initialize`.
 '''

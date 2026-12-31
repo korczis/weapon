@@ -1,4 +1,3 @@
-status = "partial"
 applications = ["authorized-external-pentest", "osint-due-diligence"]
 
 title = { en = "External attack surface review", cs = "Prověrka vnější útočné plochy" }
@@ -6,10 +5,10 @@ about = { en = "What of yours answers from the internet, including the parts nob
 
 [abstract]
 en = '''
-We find the domains, addresses and services that lead to you, first from public records without touching them, then with a scan inside a scope you sign. You get an inventory with an owner for each item, or a note that it has none.
+We find the domains, addresses and services that lead to you, first from public records, without scanning them, then with a scan inside a scope you sign. You get an inventory with an owner for each item, or a note that it has none.
 '''
 cs = '''
-Najdeme domény, adresy a služby, které vedou k vám, nejdřív z veřejných záznamů bez jediného dotyku, potom skenem v rozsahu, který podepíšete. Dostanete soupis, kde má každá položka vlastníka, nebo poznámku, že žádného nemá.
+Najdeme domény, adresy a služby, které vedou k vám, nejdřív z veřejných záznamů, bez skenování, potom skenem v rozsahu, který podepíšete. Dostanete soupis, kde má každá položka vlastníka, nebo poznámku, že žádného nemá.
 '''
 
 [context]
@@ -24,12 +23,12 @@ Server, přes který dojde k průniku, málokdy bývá na schématu. Byl to test
 en = '''
 - the domains and address ranges you know about
 - written authority over them, including from the host or cloud provider where the contract requires it
-- the hours, the rate and the addresses to leave alone
+- the hours, the ports, the rate and the addresses to leave alone
 '''
 cs = '''
 - domény a rozsahy adres, o kterých víte
 - písemné oprávnění k nim, i od poskytovatele hostingu nebo cloudu, pokud ho smlouva vyžaduje
-- hodiny, rychlost a adresy, kterých se nemáme dotýkat
+- hodiny, porty, rychlost a adresy, kterých se nemáme dotýkat
 '''
 
 [deliverable]
@@ -42,10 +41,10 @@ Soupis toho, co odpovídá, jak jsme to našli a nakolik je jisté, že je to va
 
 [basis]
 en = '''
-Your written authorization, for named addresses, a rate and a time. weapon holds the [scan to that scope](topic:scoped-recon) and refuses a target outside it. A newly found address is scanned only after you add it to the signed scope. Reading public records needs no authorization from you, though data protection law still applies.
+Your written authorization, for named addresses, ports, a rate and a time. Before a [scan](topic:scoped-recon) starts, weapon [refuses one outside the addresses and ports, above the rate agreed for one run, or one that could outlast the end date](test:weapon-core/engagement::tests::every_limit_is_asked). It does not know a start date or hours of the day: we keep those ourselves. A newly found address is scanned only after you add it to the signed scope. Reading public records needs no authorization from you, though data protection law still applies.
 '''
 cs = '''
-Vaše písemné pověření pro vyjmenované adresy, rychlost a čas. weapon drží [sken v tomto rozsahu](topic:scoped-recon) a cíl mimo něj odmítne. Nově nalezenou adresu skenujeme, až když ji doplníte do podepsaného rozsahu. Ke čtení veřejných záznamů vaše pověření není potřeba, ochrana osobních údajů ale platí i tam.
+Vaše písemné pověření pro vyjmenované adresy, porty, rychlost a čas. Než [sken](topic:scoped-recon) začne, weapon [odmítne takový, který míří mimo tyto adresy a porty, překračuje rychlost dohodnutou pro jeden běh nebo by mohl přesáhnout konec pověření](test:weapon-core/engagement::tests::every_limit_is_asked). Datum začátku ani denní hodiny nezná: ty hlídáme sami. Nově nalezenou adresu skenujeme, až když ji doplníte do podepsaného rozsahu. Ke čtení veřejných záznamů vaše pověření není potřeba, ochrana osobních údajů ale platí i tam.
 '''
 
 [does_not_fit]
@@ -61,10 +60,10 @@ id = "order"
 title = { en = "Records first, packets second", cs = "Nejdřív záznamy, potom pakety" }
 [sections.text]
 en = '''
-Certificate logs, DNS and registries show most names without a single packet to your network. Only then does the scan start, with masscan driven by weapon, and each call lands in the [audit log](topic:audit-log) you receive with the report.
+Certificate logs, DNS and registries show many names before any scan. A DNS or whois query can still reach a server you run. Only then does the scan start, with masscan driven by weapon, and [each scan weapon starts is written](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once) to the [audit log](topic:audit-log) you receive with the report.
 '''
 cs = '''
-Logy certifikátů, DNS a registry ukážou většinu jmen bez jediného paketu do vaší sítě. Teprve potom začne sken, který provádí masscan řízený weaponem, a každé volání skončí v [auditním logu](topic:audit-log), který dostanete se zprávou.
+Logy certifikátů, DNS a registry ukážou řadu jmen ještě před skenem. Dotaz do DNS nebo whois přesto může dojít až na server, který provozujete. Teprve potom začne sken, který provádí masscan řízený weaponem, a [každý sken, který weapon spustí, se zapíše](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once) do [auditního logu](topic:audit-log), který dostanete se zprávou.
 '''
 [[sections]]
 id = "timing"

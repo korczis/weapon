@@ -22,7 +22,7 @@ use crate::transport::Locals;
 pub struct Modes {
     /// Read-only introspection: discover and describe capabilities.
     pub introspect: bool,
-    /// Orchestration: invoke discovered capabilities and run Rhai pipelines.
+    /// Orchestration: run capabilities, Rhai and the arsenal, work with a neighbour, ask a library.
     pub orchestrate: bool,
     /// Arbitrary command execution. Off by default; requires a token.
     pub exec: bool,
@@ -880,10 +880,8 @@ mod tests {
             "user:pw9@127.0.0.1",
         ] {
             let why = read(url).unwrap_err();
-            assert!(
-                why.contains("server m") && why.contains("token_env"),
-                "{why}"
-            );
+            assert!(why.contains("server m"), "{why}");
+            assert!(why.contains("token_env"), "{why}");
             assert!(!why.contains("pw9"), "{why}");
         }
         for url in [

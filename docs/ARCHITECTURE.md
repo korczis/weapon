@@ -24,20 +24,23 @@ flowchart TB
 ## Two registries and a list of programs
 
 **Capabilities** are found, not declared. Discovery reads the tree and lists recipes, Cargo binaries,
-scripts and Rhai modules; a native plugin loads only from a folder the operator names outside the tree
+scripts and Rhai pipelines; a native plugin loads only from a folder the operator names outside the tree
 ([`discovery.rs`](../crates/weapon-core/src/discovery.rs),
 [`plugin.rs`](../crates/weapon-core/src/plugin.rs)).
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
-reach the joined servers and the libraries: `tools`, `call`, `scan`, `jobs`, `records`, `engagement`,
-`stop`, `events`, `compare`, `library` and `audit`. Each has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
+reach the joined servers and the libraries, or judge what they are given: `tools`, `call`, `scan`,
+`jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `correlate`, `react` and `audit`. Each
+has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read
 page by page with `events`, and the socket `/live` [tells them as they come](federation.md#following-a-scan)
 ([`follow.rs`](../crates/weapon/src/follow.rs)).
 
 **The arsenal** is a third, smaller list: the programs of this machine that weapon starts itself, in
-[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). It is reached from the command line only, with
-`weapon arsenal`, and tells its events while the program runs ([`arsenal.md`](arsenal.md)).
+[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). Its passive programs are reached from
+the command line only, with `weapon arsenal`, which tells the events while the program runs
+([`arsenal.md`](arsenal.md)). An active one is also a scanner, `local:nmap`, on every surface, and
+`local:flow` joins scanners in a line ([`flows.md`](flows.md)).
 
 | Surface | From the operations | Written by hand |
 | --- | --- | --- |
@@ -75,7 +78,7 @@ This holds an agent that uses the tools. It does not hold one that also moves th
 can press **Allow** as it can press **Start**. What bounds that one is what bounds you: the engagement and
 `allow`.
 
-The specification names `window.toolManager`. Chrome 153 to 161 have `document.modelContext` instead, behind a
+The specification names `window.toolManager`. The Chrome that CI runs (153) has `document.modelContext` instead, behind a
 flag or an origin trial. The page knows both, and says so when the browser has neither. The tests
 call the second in a real browser, and the call shown on the page is the one for Chrome 155 and newer; the first has only a stand-in that takes what the specification says.
 
@@ -115,12 +118,14 @@ what it reaches is your responsibility.
 
 Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
 (`Basic`), the scope of a scan (`Egress`), the networks a program of the arsenal gets once the excluded
-addresses are cut out (`Exclusion`), the bounds on reactions (`Guard`), the origins of web pages
-(`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`), a follow
-that goes on after a lost connection (`Follow`) and the chain of the audit log (`Log`). The proofs are about the models. The
-cases of [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of
-them, and put to their Rust code, so a constant or a comparison that changes on one side fails. A model
-that shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)
+addresses are cut out (`Exclusion`), the hosts one scanner hands to the next (`Flow`), the bounds on
+reactions (`Guard`), the origins of web pages (`Live`), the effect of a joined server's tool and the modes
+an operation needs (`Tools`), the cap on a correlation's score
+(`Correlation`), the difference of two scans (`Findings`), a follow that goes on after a lost
+connection (`Follow`) and the chain of the audit log (`Log`). The proofs are about the models. The cases of
+[`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of them, and
+put to their Rust code, so a constant or a comparison that changes on one side fails. A model that
+shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)
 also runs the Rust code against plain sets of addresses. What no case touches is compared by a reader.
 
 ## The audit log
@@ -225,10 +230,10 @@ What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 
 ## Not built
 
-- A surface for joining a radio observation with a network one. The function exists in
-  [`correlation.rs`](../crates/weapon-core/src/correlation.rs), with low confidence by design; nothing
-  calls it.
-- Typed boxes joined by wires in a visual editor, and the arsenal on HTTP, MCP and Rhai.
+- A way for a neighbour to pass a radio observation in. `weapon correlate` judges a pair that a person or a
+  script wrote ([`correlation.rs`](../crates/weapon-core/src/correlation.rs)).
+- Typed boxes joined by wires in a visual editor, and the passive programs of the arsenal on HTTP, MCP
+  and Rhai.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.
 - Lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).

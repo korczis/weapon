@@ -87,6 +87,8 @@ kinds! {
     Scan = "remote.emit",
     /// A question to a library.
     Library = "library.call",
+    /// A rehearsal of handlers that a caller sent.
+    React = "react",
     /// A flow, with [`After::Flow`].
     Flow = "flow.start",
     /// A program of the arsenal, with [`After::Arsenal`].

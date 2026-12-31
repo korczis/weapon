@@ -463,8 +463,10 @@ pub(crate) mod tests {
         client.send(Frame::text(frame.to_string())).await.unwrap();
     }
 
+    /// The next frame. A server that says nothing more fails the test, which would wait for ever.
     pub async fn next(client: &mut Client) -> Value {
-        let frame = client.next().await.unwrap().unwrap();
+        let frame = timeout(Duration::from_secs(60), client.next()).await;
+        let frame = frame.expect("the server says nothing").unwrap().unwrap();
         serde_json::from_str(frame.to_text().unwrap()).unwrap()
     }
 
@@ -528,11 +530,8 @@ pub(crate) mod tests {
         )
         .await;
         assert_eq!(said["items"], json!([]));
-        assert!(
-            begun.elapsed() < Duration::from_secs(5),
-            "{:?}",
-            begun.elapsed()
-        );
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(5), "{took:?}");
         std::fs::remove_dir_all(root).unwrap();
     }
 

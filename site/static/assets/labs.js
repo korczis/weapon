@@ -143,7 +143,8 @@
   }
 
   // steps.rs, Line: what becomes of each host the first scanner names, and the jobs of the second.
-  // flow.rs, asked_for: a host that nobody permitted ends the flow, and nothing after it counts.
+  // flow.rs, asked_for: a host that nobody permitted ends the flow, and so does what is no IPv4
+  // address as Ipv4Addr reads one: four plain numbers, no leading zero. Nothing after it counts.
   const dotted = (at) => [24, 16, 8, 0].map((bits) => (at / 2 ** bits) & 255).join('.');
   function flow({ targets, excluded, most, found }) {
     const [asked, hole] = [range(targets), range(excluded)];
@@ -166,7 +167,8 @@
         return job.length ? { text, verdict: 'job' } : { text: line, verdict: 'nothing' };
       }
       const at = address(line);
-      if (at === null) return { text: line, verdict: 'invalid' };
+      over = at === null || dotted(at) !== line;
+      if (over) return { text: line, verdict: 'invalid' };
       over = !inside(asked, at) || inside(hole, at);
       if (over) return { text: line, verdict: 'outside' };
       if (known.has(at)) return { text: line, verdict: 'known' };
@@ -174,6 +176,19 @@
       waiting.push(at);
       return { text: line, verdict: 'waits' };
     });
+  }
+
+  // correlation.rs, correlate and score: a number, or why the pair has none.
+  const MOST = 25;
+  function correlate({ radio_vendor, network_vendor, radio_model, network_model, gap, window, error, replay, mixed }) {
+    if (![gap, window, error].every(whole)) return 'invalid';
+    if (mixed) return 'mixed';
+    if (replay) return 'replay';
+    if (error > window) return 'clock';
+    const match = (one, other) => one.trim() !== '' && one === other;
+    if (gap > window || !match(radio_vendor, network_vendor)) return 'none';
+    const base = match(radio_model, network_model) ? MOST : Math.floor(MOST / 2);
+    return base - Math.floor((gap * base) / Math.max(window, 1));
   }
 
   // guard.rs, Guard::admit without keys: which of `count` events run.
@@ -237,7 +252,7 @@
     }
   }
 
-  window.weaponLabs = { recipes, permission, rpc, scope, flow, guard, reactions, audit, detect, odds, doors, plugin };
+  window.weaponLabs = { recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin };
 
   /** What an address says of a number: null when it is none, as an emptied field gives. */
   const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
@@ -299,6 +314,14 @@
         return target ? target[1] - target[0] + 1 : 0;
       },
       get seconds() { return this.rate ? this.addresses * this.ports / this.rate : Infinity; },
+    }),
+    correlateLab: lab({
+      radio_vendor: 'acme', network_vendor: 'acme', radio_model: 'gate-9', network_model: 'gate-9',
+      gap: 6, window: 30, error: 2, replay: false, mixed: false,
+    }, {
+      most: MOST,
+      get answer() { return correlate(this); },
+      get joined() { return typeof this.answer === 'number'; },
     }),
     flowLab: lab({ targets: '192.0.2.0/27', excluded: '192.0.2.20', most: 256, found: '' }, {
       preset: (found) => ({ found }),

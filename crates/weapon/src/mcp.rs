@@ -415,6 +415,8 @@ mod tests {
                 "weapon_events",
                 "weapon_compare",
                 "weapon_library",
+                "weapon_correlate",
+                "weapon_react",
                 "weapon_audit"
             ]
         );
@@ -476,6 +478,16 @@ mod tests {
             let (text, failed) = call_tool(&s, tool, &json!({ "id": "local-say-sh" })).await;
             assert!(failed && text.contains("introspect"), "{tool}: {text}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_rehearsal_needs_a_scanner_whose_events_can_be_read() {
+        let asked = json!({ "remote": "m", "job": "j", "script": "on(\"m.*\", |event| ());" });
+        let (text, failed) = call_tool(&state(), "weapon_react", &asked).await;
+        assert!(failed && text.contains('m'), "{text}");
+        let more = json!({ "remote": "m", "job": "j", "script": "", "live": true });
+        let (text, failed) = call_tool(&state(), "weapon_react", &more).await;
+        assert!(failed && text.contains("unknown field `live`"), "{text}");
     }
 
     /// `just` runs a word too many as a second recipe, so weapon refuses the word.

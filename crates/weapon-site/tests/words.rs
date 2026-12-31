@@ -242,7 +242,8 @@ fn a_family_of_pages_has_one_name() {
         }
     }
     assert!(word("applications", "covers", "cs").contains("užití"));
-    assert_eq!(word("usecases", "in_applications", "cs"), "použito v");
+    let named = &words["relations"]["composes"]["in"]["applications"]["cs"];
+    assert_eq!(named.as_str(), Some("Použito v"));
     // A list of pages is named by its own title, so the menu does not name it a second time.
     let nav = words["nav"].as_array().unwrap().iter();
     let lists = nav.filter(|n| n["href"].as_str().unwrap().ends_with('/'));

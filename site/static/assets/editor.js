@@ -188,11 +188,14 @@
       };
     }
 
-    /** CodeMirror came after all: the text and the cursor go on in it. */
+    /**
+     * CodeMirror came after all: the text and the cursor go on in it. The keyboard goes along only from
+     * what is taken away: who writes a token meanwhile must not find the rest of it in the script.
+     */
     function colour() {
-      gap.leave();
+      const here = gap.leave() || code.contains(document.activeElement);
       pad = mirror(pad.text(), pad.at());
-      pad.focus();
+      if (here) pad.focus();
     }
 
     function start() {

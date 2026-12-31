@@ -30,6 +30,11 @@ tool is called only when its server marks it read-only and `effects` does not sa
 Every other call is only recorded, also when `effects` says `read`. With `--live` it is made, if the tool may run. A tool that may reach the network is
 refused in a handler either way: a scan starts only through `weapon scan`, inside the engagement.
 
+HTTP, MCP, WebMCP and `operate` in a script can only rehearse: `POST /react` and `weapon_react` take
+`remote`, `job` and the text of the `script`, run the handlers on what the job has told so far, and
+answer the `firings`. They follow nothing and have no `--live`. One request takes no further event after
+30 seconds, tells at most 500 firings and gives each 10 seconds; `cut` says that it stopped early.
+
 | Function | Does |
 |---|---|
 | `on(name, handler)` | runs the handler for events of that name; a final `*` matches any ending |

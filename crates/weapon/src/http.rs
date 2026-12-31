@@ -354,6 +354,13 @@ mod tests {
         let asked = json!({ "name": "l", "questions": [1] });
         let told = post(crate::app::tests::with_library(), "/library", asked, None).await;
         assert_eq!(told, (StatusCode::OK, json!([7])));
+        // Handlers run, so their rehearsal is closed with the mode that runs things.
+        let mut cfg = (*test_state().cfg).clone();
+        cfg.modes.orchestrate = false;
+        let asked = json!({ "remote": "m", "job": "j", "script": "" });
+        let (status, told) = post(AppState::new(cfg), "/react", asked, None).await;
+        let closed = json!({ "error": "orchestrate mode is disabled" });
+        assert_eq!((status, told), (StatusCode::BAD_REQUEST, closed));
         let (_, root) = get(test_state(), "/").await;
         for o in &OPERATIONS {
             let path = format!("/{}", o.name);
@@ -362,8 +369,8 @@ mod tests {
                 .unwrap()
                 .contains(&json!(path)));
             let input = (o.input)()["examples"][0].clone();
-            // What asks for nothing is answered; the others miss what the example names.
-            let answers = input == json!({});
+            // What asks for nothing or brings all it needs is answered; the others miss what the example names.
+            let answers = input == json!({}) || o.name == "correlate";
             let state = test_state();
             // A log that is not there yet cannot be checked.
             state.audit.record("log", "test", json!({}));
@@ -609,10 +616,8 @@ mod tests {
         let body = json!({ "script": import });
         let (st, b) = post(state.clone(), "/rhai", body.clone(), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{b}");
-        assert!(
-            b["error"].as_str().unwrap().contains("runs no other file"),
-            "{b}"
-        );
+        let why = b["error"].as_str().unwrap();
+        assert!(why.contains("runs no other file"), "{why}");
         let (_, b) = post(state, "/rhai/check", body, None).await;
         let why = b["diagnostics"][0]["message"].as_str().unwrap_or_default();
         assert!(why.contains("runs no other file"), "{b}");

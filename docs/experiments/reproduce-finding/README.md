@@ -33,4 +33,4 @@ The script takes a debug or release build (`cargo build -p weapon`) and needs No
 [just](https://just.systems). It works in a temporary directory, deletes it at the end, and exits
 with 1 when a result differs from the paper. The recipes of the lab only print text.
 
-Measured on macOS, arm64, with Node 22.20.0 and just 1.59.0. Other platforms are untested.
+Measured on macOS, arm64, with Node 22.20.0 and just 1.59.0. CI repeats it on an x86_64 Mac; other platforms are untested.

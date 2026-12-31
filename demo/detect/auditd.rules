@@ -1,4 +1,12 @@
 # auditd.rules — Linux audit rules for the weapon pattern (PAPER.md §7).
+#
+# detection: auditd
+# reads: process-starts, file-reads
+# techniques: T1059
+# blind: who started the program, since it reports every start of the listed ones, ordinary work too
+# blind: a program at another path than the listed ones
+# blind: the reads of the third rule are of the whole of /home, and no technique is claimed for them
+#
 # Load with: auditctl -R demo/detect/auditd.rules   (adapt paths to your host)
 #
 # 1) Watch execution of the developer tool-chain used for living-off-the-land.

@@ -10,6 +10,7 @@ use weapon_core::audit::Audit;
 use weapon_core::capability::Danger;
 use weapon_core::egress::{authorize, Denied, Ipv4Range, Request, ScopeToken};
 use weapon_core::guard::{Guard, Verdict};
+use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::{Caller, Effect};
 use weapon_core::{plugin, Config, Registry};
@@ -104,6 +105,56 @@ fn a_scope_is_judged_as_the_egress_gate_judges_it() {
     }
 }
 
+/// The score of a pair, or why it has none, as the operation answers.
+fn correlated(asked: &Value) -> Value {
+    let dir = temp("correlate");
+    let cfg = Config {
+        audit_log: dir.join("audit.jsonl"),
+        ..Config::default()
+    };
+    let number = |key: &str| asked[key].as_u64().unwrap();
+    let side = |who: &str, at: Value, simulated: Value, clock_error: u64| {
+        json!({ "source": who, "at": at, "simulated": simulated, "clock_error": clock_error,
+            "vendor": asked[format!("{who}_vendor")], "model": asked[format!("{who}_model")] })
+    };
+    let at = match asked["replay"] == true {
+        true => Value::Null,
+        false => json!(1000),
+    };
+    let input = json!({
+        "radio": side("radio", at, json!(true), number("error")),
+        "network": side("network", json!(1000 + number("gap")), json!(asked["mixed"] == false), 0),
+        "window": number("window"),
+    });
+    let (audit, caller) = (Audit::new(&cfg.audit_log), "test");
+    let told = Desk {
+        cfg: &cfg,
+        audit,
+        caller,
+        gone: Default::default(),
+        until: None,
+    }
+    .run("correlate", input);
+    std::fs::remove_dir_all(dir).unwrap();
+    match told {
+        Ok(told) if told["joined"] == true => told["confidence"].clone(),
+        Ok(_) => json!("none"),
+        Err(why) if why.contains("simulated") => json!("mixed"),
+        Err(why) if why.contains("no observed time") => json!("replay"),
+        Err(why) => {
+            assert!(why.contains("clock error"), "{why}");
+            json!("clock")
+        }
+    }
+}
+
+#[test]
+fn a_pair_of_sightings_is_scored_as_the_operation_scores_it() {
+    for (asked, wanted) in cases("correlate") {
+        assert_eq!(correlated(&asked), wanted, "{asked}");
+    }
+}
+
 /// What becomes of each line of a history: a host that waits, is known or was not asked for, or the
 /// hosts of a job.
 fn flow(asked: &Value) -> Vec<String> {
@@ -114,10 +165,6 @@ fn flow(asked: &Value) -> Vec<String> {
     };
     let (Ok(targets), Ok(excluded)) = (part("targets"), part("excluded")) else {
         return Vec::new();
-    };
-    let host = |line: &str| {
-        let range = Ipv4Range::parse(line).ok()?;
-        (!line.contains(['/', '-'])).then_some(range.start.into())
     };
     let fresh = || Line::new(targets.clone(), excluded.clone());
     let mut line = fresh();
@@ -135,7 +182,8 @@ fn flow(asked: &Value) -> Vec<String> {
                 job.join(", ")
             };
         }
-        match host(one) {
+        // As `asked_for` in flow.rs reads the address of a record.
+        match one.parse::<Ipv4Addr>().ok() {
             None => "invalid",
             Some(host) if line.found(host) => "waits",
             Some(host) if fresh().found(host) => "known",
@@ -148,8 +196,10 @@ fn flow(asked: &Value) -> Vec<String> {
         .filter(|l| !l.is_empty())
         .map(|l| told(&mut line, l))
         .collect();
-    // A host that nobody permitted ends the flow, so nothing after it counts.
-    if let Some(end) = all.iter().position(|one| one == "outside") {
+    // A host that nobody permitted ends the flow, and so does what is no IPv4 address. Nothing after
+    // it counts.
+    let ends = |one: &String| one == "outside" || one == "invalid";
+    if let Some(end) = all.iter().position(ends) {
         all[end + 1..].fill("ended".into());
     }
     all

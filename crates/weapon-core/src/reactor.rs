@@ -181,7 +181,8 @@ fn options(options: &Map, limits: &Limits) -> Fallible<(Vec<String>, usize)> {
 }
 
 impl Reactor {
-    /// Compile a script and let it register its handlers.
+    /// Compile a script and let it register its handlers. Load it and use it inside
+    /// [`on_its_stack`](rhai_engine::on_its_stack), because its functions nest as deep as any script's.
     pub fn load(
         script: &str,
         caller: Rc<RefCell<dyn Caller>>,
@@ -618,11 +619,9 @@ mod tests {
                 let firings = reactor.dispatch(open(port), 0);
                 let took = begun.elapsed();
                 assert!((500..2500).contains(&took.as_millis()), "{body}: {took:?}");
-                let error = firings[0].error.clone().unwrap_or_default();
-                assert!(
-                    error.contains("(script.reaction_seconds)"),
-                    "{body}: {error}"
-                );
+                let why = firings[0].error.clone().unwrap_or_default();
+                let its = why.contains("(script.reaction_seconds)");
+                assert!(its, "{body}: {why}");
             }
         }
     }

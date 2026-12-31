@@ -7,9 +7,10 @@
 //! [`run_script`] answers its value with what it printed, and [`run_saved`] does so for a script that is a capability.
 
 use std::cell::{Cell, RefCell};
+use std::panic::resume_unwind;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rhai::module_resolvers::DummyModuleResolver;
@@ -158,9 +159,12 @@ type Answer = Result<String, Box<EvalAltResult>>;
 type Value = Result<rhai::Dynamic, Box<EvalAltResult>>;
 
 /// How deep a script nests and how deep its functions call each other. They are no settings: more
-/// would not fit the stack of a thread, and that ends the whole program.
+/// would not fit the stack of a script, and that ends the whole program.
 const DEPTH: usize = 64;
 const CALLS: usize = 16;
+/// What a script gets to parse and run on. The bounds above fit it in every kind of build: one without
+/// optimization that counts its lines took more than the 2 MiB of a server's thread.
+const STACK: usize = 16 << 20;
 /// The most arguments of one call. Each is a value of its own, and no variable.
 const ARGUMENTS: usize = 32;
 const NO_IMPORT: &str =
@@ -248,19 +252,7 @@ pub(crate) fn engine(end: &End, say: impl Fn(&str) + 'static) -> Engine {
         looks.then(|| at.reached()).flatten().map(Into::into)
     });
     let (at, open) = (end.clone(), RefCell::new(Vec::new()));
-    let read = move |token, _, _: &_| {
-        if at.reached().is_some() {
-            return cut_off();
-        }
-        if token == Token::Import {
-            return Token::LexError(LexError::Runtime(NO_IMPORT.into()).into());
-        }
-        if crowded(&mut open.borrow_mut(), &token) {
-            let why = format!("a call takes at most {ARGUMENTS} arguments");
-            return Token::LexError(LexError::Runtime(why).into());
-        }
-        token
-    };
+    let read = move |token, _, _: &_| taken(&at, &mut open.borrow_mut(), token);
     // Rhai calls a hook deprecated that may change with a version, and says so itself.
     #[expect(deprecated)]
     engine.on_parse_token(read);
@@ -276,6 +268,22 @@ pub(crate) fn engine(end: &End, say: impl Fn(&str) + 'static) -> Engine {
 /// takes only a fault of that text, and panics at any other.
 fn cut_off() -> Token {
     Token::LexError(LexError::UnterminatedString.into())
+}
+
+/// A word of a script as the parser gets it: refused when the script is over, opens a file or gives a
+/// call too many arguments.
+fn taken(end: &End, open: &mut Vec<Option<usize>>, token: Token) -> Token {
+    if end.reached().is_some() {
+        return cut_off();
+    }
+    if token == Token::Import {
+        return Token::LexError(LexError::Runtime(NO_IMPORT.into()).into());
+    }
+    if crowded(open, &token) {
+        let why = format!("a call takes at most {ARGUMENTS} arguments");
+        return Token::LexError(LexError::Runtime(why).into());
+    }
+    token
 }
 
 /// Whether this word begins an argument too many. `open` has the brackets that are open, and for a round
@@ -316,10 +324,28 @@ fn literal_too_large(error: &ParseErrorType) -> bool {
     matches!(error, ParseErrorType::LiteralTooLarge(..))
 }
 
+/// Do this on a thread with the stack of a script, whatever thread asks, and wait for it.
+pub fn on_its_stack<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T, String> {
+    on_a_stack(STACK, work)
+}
+
+fn on_a_stack<T: Send>(size: usize, work: impl FnOnce() -> T + Send) -> Result<T, String> {
+    std::thread::scope(|all| {
+        let thread = std::thread::Builder::new().stack_size(size);
+        let begun = thread.spawn_scoped(all, work);
+        let begun = begun.map_err(|why| format!("no thread for a script: {why}"))?;
+        Ok(begun.join().unwrap_or_else(|why| resume_unwind(why)))
+    })
+}
+
 /// Parse a script without running it, until `stop` is set. Blocking.
 pub fn check(limits: &ScriptLimits, script: &str, stop: Arc<AtomicBool>) -> Option<Fault> {
-    let end = End::new(limits.of_a_run(), stop);
-    compile(&engine(&end, |_| ()), &end, script).err()
+    let look = || {
+        let end = End::new(limits.of_a_run(), stop);
+        compile(&engine(&end, |_| ()), &end, script).map(|_| ())
+    };
+    let read = on_its_stack(look).map_err(Fault::from);
+    read.and_then(|read| read).err()
 }
 
 /// How many printed bytes an answer holds. A script that prints for ever fills no memory.
@@ -377,16 +403,16 @@ pub fn run_script(
     script: &str,
     by: By,
 ) -> anyhow::Result<Said> {
-    let said = Rc::new(RefCell::new(Said::default()));
+    let said = Arc::new(Mutex::new(Said::default()));
     let sink = said.clone();
     let hear = move |event| {
         if let Event::Print { text } = event {
-            sink.borrow_mut().print(&text, MOST_PRINTED);
+            sink.lock().unwrap().print(&text, MOST_PRINTED);
         }
     };
     let value = run(cfg, reg, audit, script, by, hear);
     let result = value.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?;
-    let said = said.take();
+    let said = std::mem::take(&mut *said.lock().unwrap());
     Ok(Said { result, ..said })
 }
 
@@ -595,6 +621,17 @@ fn write_real_json(engine: &mut Engine) {
 /// Run a script and `tell` what it does. Setting `by.stop` ends it at its next step, and so do the
 /// bounds of the configuration; a capability that already runs is waited for, never killed. Blocking.
 pub fn run(
+    cfg: &Config,
+    reg: Arc<Registry>,
+    audit: Audit,
+    script: &str,
+    by: By,
+    tell: impl Fn(Event) + Send + 'static,
+) -> Result<String, Fault> {
+    on_its_stack(|| run_here(cfg, reg, audit, script, by, tell))?
+}
+
+fn run_here(
     cfg: &Config,
     reg: Arc<Registry>,
     audit: Audit,
@@ -1147,11 +1184,8 @@ mod tests {
         let begun = Instant::now();
         let nested = format!("{}1{}", "switch 1 { _ => ".repeat(24), "}".repeat(24));
         assert_eq!(bounded("seconds = 60", &nested).unwrap(), "1");
-        assert!(
-            begun.elapsed() < Duration::from_secs(5),
-            "{:?}",
-            begun.elapsed()
-        );
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(5), "{took:?}");
     }
 
     /// Folding constants made a gigabyte of 459 bytes, before the first step of the script.
@@ -1171,10 +1205,8 @@ mod tests {
             "let b = blob(2000000); 1",
         ] {
             let why = bounded("", script).unwrap_err();
-            assert!(
-                why.contains("script.text_bytes") && why.contains("script.items"),
-                "{why}"
-            );
+            assert!(why.contains("script.text_bytes"), "{why}");
+            assert!(why.contains("script.items"), "{why}");
         }
         for script in [
             "[1, 2, 3, 4, [5, 6]]",
@@ -1184,6 +1216,16 @@ mod tests {
             let why = bounded("items = 5", script).unwrap_err();
             assert!(why.contains("5 entries (script.items)"), "{script}: {why}");
         }
+        // What a map holds counts, and its names as well.
+        let maps = |bounds: &str, map: &str| {
+            bounded(bounds, &format!("let l = []; l.pad(10, #{map}); l.len()"))
+        };
+        assert_eq!(maps("items = 50", "{ a: 1 }").unwrap(), "10");
+        let why = maps("items = 50", "{ a: [1, 2, 3, 4, 5, 6] }").unwrap_err();
+        assert!(why.contains("script.items"), "{why}");
+        let name = "n".repeat(30);
+        let why = maps("text_bytes = 200", &format!("{{ {name}: 1 }}")).unwrap_err();
+        assert!(why.contains("script.text_bytes"), "{why}");
         let wide = r#"let s = "x"; s.pad(2000000, "x"); s.len()"#;
         assert_eq!(bounded("text_bytes = 4000000", wide).unwrap(), "2000000");
     }
@@ -1264,11 +1306,8 @@ mod tests {
             let why = bounded("", script).unwrap_err();
             assert!(why.contains("script.text_bytes"), "{why}");
         }
-        assert!(
-            begun.elapsed() < Duration::from_secs(1),
-            "{:?}",
-            begun.elapsed()
-        );
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(1), "{took:?}");
         for (old, new) in [(r#""x""#, "'č'"), ("'x'", r#""yy""#), ("'x'", "'č'")] {
             let script = format!(r#"let s = "xxxxxx"; s.replace({old}, {new}); s"#);
             let why = bounded("text_bytes = 11", &script).unwrap_err();
@@ -1520,9 +1559,25 @@ mod tests {
         }
     }
 
-    /// Too deep a script is refused by the parser. A deeper stack would end the program itself.
+    /// Too deep a script is refused by the parser. A deeper stack would end the program itself. The
+    /// thread that asks has less than any server gives, so a script cannot be on it.
     #[test]
-    fn the_deepest_script_fits_the_stack_of_a_thread() {
+    fn the_deepest_script_fits_its_stack() {
+        let small = std::thread::Builder::new().stack_size(256 << 10);
+        small.spawn(deepest_scripts).unwrap().join().unwrap();
+    }
+
+    /// A machine without room for the stack is an answer, and a fault of weapon is not hidden.
+    #[test]
+    fn a_thread_that_is_refused_or_panics_is_told() {
+        let why = on_a_stack(1 << 60, || ()).unwrap_err();
+        assert!(why.starts_with("no thread for a script: "), "{why}");
+        let broken = std::thread::spawn(|| on_its_stack(|| panic!("a fault of weapon")));
+        let why = broken.join().unwrap_err();
+        assert_eq!(why.downcast_ref(), Some(&"a fault of weapon"));
+    }
+
+    fn deepest_scripts() {
         for (open, close) in [
             ("(", ")"),
             ("[", "]"),
@@ -1580,20 +1635,17 @@ mod tests {
             root,
             ..Config::default()
         };
-        let mut ran = Vec::new();
         for place in [folder.display().to_string(), inside, relative] {
             let import = format!("import \"{place}/other\" as o; o::told()");
             let text = format!("`${{{import}}}`");
             for script in [format!("eval({import:?})"), import, text] {
                 let end = run_script(&cfg, echo_registry(), audit(), &script, "test");
                 let told = end.map_or_else(|e| e.to_string(), |s| s.result);
-                if !told.contains("a script runs no other file") {
-                    ran.push((script, told));
-                }
+                let refused = told.contains("a script runs no other file");
+                assert!(refused, "{script}: {told}");
             }
         }
         std::fs::remove_dir_all(folder).unwrap();
-        assert!(ran.is_empty(), "{ran:#?}");
     }
 
     #[test]

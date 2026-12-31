@@ -176,6 +176,20 @@ enum Command {
         /// The id of the later job.
         after: String,
     },
+    /// Whether a radio sighting and a network one may be of one device. The score never passes 25 of 100,
+    /// and nothing is sent.
+    Correlate {
+        /// What a radio receiver saw, as JSON with `source`, `simulated`, `clock_error`, `at`, `vendor`
+        /// and `model`.
+        #[arg(value_parser = object)]
+        radio: serde_json::Value,
+        /// What a scan saw, with the same fields.
+        #[arg(value_parser = object)]
+        network: serde_json::Value,
+        /// The most seconds that may lie between the two.
+        #[arg(long, default_value_t = 30)]
+        window: u64,
+    },
     /// Follow the scans of a scanner, or one of them, and run Rhai handlers on their events.
     React {
         script: PathBuf,
@@ -691,6 +705,14 @@ async fn main() -> anyhow::Result<()> {
             let input = json!({ "remote": remote, "before": before, "after": after });
             operate(&cfg, "compare", input)?;
         }
+        Command::Correlate {
+            radio,
+            network,
+            window,
+        } => {
+            let input = json!({ "radio": radio, "network": network, "window": window });
+            operate(&cfg, "correlate", input)?;
+        }
         Command::Library { name, questions } => {
             let input = json!({ "name": name, "questions": questions });
             operate(&cfg, "library", input)?;
@@ -706,7 +728,9 @@ async fn main() -> anyhow::Result<()> {
                 Some(named) => named,
                 None => cfg.only_scanner().map_err(anyhow::Error::msg)?,
             };
-            tokio::task::block_in_place(|| react(&cfg, &script, remote, job.as_deref(), live))?;
+            let react = || react(&cfg, &script, remote, job.as_deref(), live);
+            let done = tokio::task::block_in_place(|| rhai_engine::on_its_stack(react));
+            done.map_err(anyhow::Error::msg)??;
         }
         Command::Arsenal { what } => match what {
             Arsenal::Tools => print!("{}", catalog::table()),

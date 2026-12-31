@@ -321,7 +321,8 @@ mod tests {
                 let told = json!(Caveat::from(reason));
                 let code = told["code"].as_str().unwrap();
                 let words = data["words"]["caveat"][code].as_str();
-                let words = words.unwrap_or_else(|| panic!("{lang}: no words for {code}"));
+                assert!(words.is_some(), "{lang}: no words for {code}");
+                let words = words.unwrap();
                 let named: Vec<_> = words.split('{').skip(1).collect();
                 let named = named.iter().map(|rest| rest.split('}').next().unwrap());
                 let named: Vec<_> = named.collect();
