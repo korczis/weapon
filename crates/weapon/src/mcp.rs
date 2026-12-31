@@ -513,7 +513,11 @@ mod tests {
         cfg.modes.introspect = false;
         let s = AppState::new(cfg);
         for tool in ["weapon_discover", "weapon_list", "weapon_describe"] {
-            for asked in [json!({ "id": "local-say-sh" }), json!({ "knd": "script" })] {
+            for asked in [
+                json!({}),
+                json!({ "id": "local-say-sh" }),
+                json!({ "knd": "script" }),
+            ] {
                 let (text, failed) = call_tool(&s, tool, &asked).await;
                 assert!(failed && text.contains("introspect"), "{tool}: {text}");
             }
