@@ -119,7 +119,8 @@ fn bench_audit(c: &mut Criterion) {
             })
         })
     });
-    fs::remove_file(&path).unwrap();
+    // Not there when only another benchmark was asked for.
+    let _ = fs::remove_file(&path);
 }
 
 /// What the gate costs one scan: judge the action, then compare the scanner's plan with it. Both

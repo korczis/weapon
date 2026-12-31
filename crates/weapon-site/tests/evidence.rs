@@ -545,6 +545,7 @@ fn a_log_that_does_not_hold_is_refused() {
             "the run has no total",
         ),
         ("neighbours", NEIGHBOURS, "", "it holds no test"),
+        ("bench", BENCH, "", "it timed no benchmark"),
         (
             "neighbours",
             "passed: tests/record.mjs in 4s\n",

@@ -102,7 +102,8 @@ fn data(
     }
     let files = project::files(
         &caps, &words, &about, &topics, &cases, &openapi, &evidence, commit, built_at,
-    )?;
+    );
+    let files = files?;
     for made in ["content", "data", "static/data"] {
         let dir = site.join(made);
         if dir.exists() {

@@ -360,10 +360,8 @@ impl Cases {
                 entity["rests"] = evidence.rests(&loose.join("\n"), url);
                 let mut connections = evidence.connections(&text, lang, commit, url);
                 let some = CONNECTIONS.iter().any(|k| connections[*k] != json!([]));
-                connections["without"] = match entity["without"].is_object() {
-                    true => entity["without"].clone(),
-                    false => json!({}),
-                };
+                let without = entity["without"].as_object().cloned();
+                connections["without"] = json!(without.unwrap_or_default());
                 if some && paper::FAMILIES.contains(&family) {
                     entity["connections"] = connections;
                 }

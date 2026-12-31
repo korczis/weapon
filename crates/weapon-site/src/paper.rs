@@ -348,10 +348,8 @@ mod tests {
         record["keywords"] = Value::Null;
         let said = findings("topics/a", &words(&record));
         assert_eq!(said[0]["check"], "paper");
-        assert!(
-            said[0]["why"].to_string().contains("needs `keywords`"),
-            "{said:?}"
-        );
+        let why = said[0]["why"].to_string();
+        assert!(why.contains("needs `keywords`"), "{why}");
     }
 
     #[test]
