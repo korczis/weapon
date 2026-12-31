@@ -107,7 +107,7 @@ gates:
     on-demand: true
     network: true
     runs: node scripts/gates/production.mjs
-    summary: production serves the commit, and its site passes the browser suite in both languages and the site audit
+    summary: production serves the commit, its domain holds (DNS, certificate, HTTPS, HSTS), and its site passes the browser suite in both languages and the site audit
   # Run by the hooks, in this order. CI judges the documents inside the coverage gate.
   - id: whitespace
     stage: [pre-commit]
