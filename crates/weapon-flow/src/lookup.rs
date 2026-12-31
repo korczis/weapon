@@ -112,13 +112,13 @@ fn listen(child: &mut Child) -> std::io::Result<Receiver<Heard>> {
     let err = child.stderr.take().expect("it is piped");
     let (to, heard) = channel();
     let (say, said) = channel();
-    apart(move || {
+    let first = apart(move || {
         let (mut err, mut why) = (err, Vec::new());
         let _ = err.by_ref().take(REASON).read_to_end(&mut why);
         let _ = say.send(String::from_utf8_lossy(&why).trim().to_string());
         let _ = std::io::copy(&mut err, &mut std::io::sink());
-    })?;
-    apart(move || {
+    });
+    let second = apart(move || {
         let mut out = BufReader::new(out.take(LARGEST));
         let whole = out.by_ref().lines().map_while(Result::ok);
         for line in whole {
@@ -131,8 +131,8 @@ fn listen(child: &mut Child) -> std::io::Result<Receiver<Heard>> {
             _ => Heard::Over(said.recv().unwrap_or_default()),
         };
         let _ = to.send(last);
-    })?;
-    Ok(heard)
+    });
+    first.and(second).map(|_| heard)
 }
 
 /// Read events until the last one, the end of the time or of the room.
@@ -230,6 +230,10 @@ mod tests {
         }
         to.send(Heard::Over("exec_token = 'secret'".into()))
             .unwrap();
+        listened(&heard, gone, LONGEST)
+    }
+
+    fn listened(heard: &Receiver<Heard>, gone: bool, longest: Duration) -> Result<Value, String> {
         let asked = Lookup {
             tool: "whois".into(),
             target: "example.com".into(),
@@ -241,7 +245,7 @@ mod tests {
             asked: &asked,
             gone: &AtomicBool::new(gone),
         };
-        gather(&heard, &question, LONGEST)
+        gather(heard, &question, longest)
     }
 
     #[test]
@@ -264,6 +268,29 @@ mod tests {
         let why = gathered(&[], false).unwrap_err();
         let kept = why.contains("was not asked") && !why.contains("secret");
         assert!(kept, "{why}");
+    }
+
+    #[test]
+    fn a_run_that_goes_on_is_cut_and_what_it_said_is_kept() {
+        let (to, heard) = channel();
+        for event in [
+            json!({ "event": "finding", "finding": { "name": "a.example" } }),
+            json!({ "event": "line", "channel": "stdout", "text": "one" }),
+            json!({ "event": "started" }),
+        ] {
+            to.send(Heard::Event(event.to_string())).unwrap();
+        }
+        // Nothing more comes, so the time ends it.
+        let told = listened(&heard, false, LOOK * 2).unwrap();
+        assert_eq!(told["findings"][0]["name"], "a.example");
+        assert_eq!(told["lines"][0]["text"], "one");
+        assert!(told["cut"].as_str().unwrap().contains("longer than"));
+        to.send(Heard::Full).unwrap();
+        let told = listened(&heard, false, LONGEST).unwrap();
+        assert_eq!(told["cut"], "it said more than one answer holds");
+        let failed = json!({ "event": "failed", "why": "it is not installed" });
+        let why = gathered(&[failed], false).unwrap_err();
+        assert_eq!(why, "`whois`: it is not installed");
     }
 
     #[test]

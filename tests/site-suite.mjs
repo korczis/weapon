@@ -1341,7 +1341,7 @@ async function rehearsal(browser, l, env) {
 
 const says = (page, selector, wanted) => page.waitForFunction(
   ([at, text]) => document.querySelector(at)?.innerText.replace(/[\s\u00a0]/g, '').includes(text),
-  [selector, wanted], { timeout: WAIT });
+  [selector, wanted.replace(/\s/g, '')], { timeout: WAIT });
 const green = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('success'), at, { timeout: WAIT });
 const red = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('danger'), at, { timeout: WAIT });
 
