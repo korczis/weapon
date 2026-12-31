@@ -1548,6 +1548,11 @@ fn a_flow_whose_process_is_killed_ends_its_scans_itself() {
             .filter(|l| l.contains("flow.left") || l.contains("\"flow.end\""));
         ends.filter(|l| l.contains(&next)).count() == 2
     });
+    // The stop and the guard are at it at once, and one of them tells the end.
+    std::thread::sleep(Duration::from_secs(2));
+    let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
+    let ends = log.lines().filter(|l| l.contains("\"flow.end\""));
+    assert_eq!(ends.filter(|l| l.contains(&next)).count(), 1, "{log}");
     assert_eq!(desk.over(&next)["state"], "cancelled");
     assert_eq!(desk.jobs("wide", 2)[1].state, "cancelled");
 }

@@ -1,4 +1,4 @@
-<!-- of: e33d87b1 -->
+<!-- of: 9bdc3d29 -->
 # Redakční pravidla
 
 *[English](register.md)*
@@ -81,7 +81,8 @@ ne služba.
   nástroje souseda naživo (`weapon call`, `weapon react`); zatím je neposkytuje přes
   vlastní `invoke`.
 - Oprávnění pro čtení, třídění receptů podle `danger` (všechny jsou `medium`), potvrzení každého
-  rizikového volání, audit odolný proti úpravám, kill switch: nic z toho neexistuje. Nálezy vlastního auditu
+  rizikového volání, auditní log, který sám prozradí každou pozdější změnu, kill switch: nic z toho neexistuje.
+  Log je řetěz otisků a přepsaný soubor prozradí, jen když je otisk uložený jinde. Nálezy vlastního auditu
   F1–F5 uzavírají testy; jen pravidlo o původu z F1 je navíc dokázané, na modelu. Každé tvrdit jen
   s jeho mezí z `PAPER.md` §6.
 - Vymyšlení klienti, incidenty, citace, čísla, certifikáty nebo jakákoli doba odezvy či úspora, kterou

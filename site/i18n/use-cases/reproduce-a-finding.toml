@@ -116,7 +116,7 @@ en = '''
 |---|---|---|---|
 | Lab files | names and content | folder of the lab | file times |
 | Catalog | identifiers, kinds, tags, commands | folder of the lab | none |
-| Audit log | action, caller, arguments, order | none in this lab | time stamp |
+| Audit log | action, caller, arguments, exit code, order | none in this lab | time stamp, duration, salt and hashes |
 | Result of a call | exit code, both output streams | none in this lab | duration |
 | Proofs | theorems accepted by the checker | none | build messages |
 '''
@@ -125,7 +125,7 @@ cs = '''
 |---|---|---|---|
 | Soubory laboratoře | jména a obsah | složka laboratoře | časy souborů |
 | Katalog | identifikátory, druhy, značky, příkazy | složka laboratoře | nic |
-| Auditní log | akce, volající, argumenty, pořadí | v této laboratoři nic | časové razítko |
+| Auditní log | akce, volající, argumenty, návratový kód, pořadí | v této laboratoři nic | časové razítko, doba běhu, sůl a otisky |
 | Výsledek volání | návratový kód, oba výstupy | v této laboratoři nic | doba běhu |
 | Důkazy | věty, které kontrola přijala | nic | hlášení při sestavení |
 '''
@@ -190,7 +190,7 @@ title = { en = "Twenty generated labs", cs = "Dvacet vygenerovaných laboratoř�
 en = '''
 We generated the lab twenty times in twenty folders and ran steps 3 to 5 in each, with one further call of the production recipe to obtain a result. [tab:runs] counts how many different files remained among the twenty, before and after normalization.
 
-Every raw catalog differs from every other, because it contains absolute paths. In a pair of catalogs that we compared line by line, 19 of 121 lines differed. With the corrected weapon, which names a script relative to its own folder, 18 of 126 do. After the folder was renamed, [all twenty were equal](test:experiments/reproduce-finding). Every raw log differs as well, by its time stamps only. The raw results fell into three groups of 14, 4 and 2 files, which shows the danger of deciding by eye. A reader who happens to compare two of the fourteen concludes that the duration is stable. It has merely been rounded to milliseconds. The number of groups is itself a matter of timing: later series gave between two and fourteen.
+Every raw catalog differs from every other, because it contains absolute paths. In a pair of catalogs that we compared line by line, 19 of 121 lines differed. With the corrected weapon, which names a script relative to its own folder, 18 of 126 do. After the folder was renamed, [all twenty were equal](test:experiments/reproduce-finding). Every raw log differs as well, only in its time stamps, durations, salts and hashes. The raw results fell into three groups of 14, 4 and 2 files, which shows the danger of deciding by eye. A reader who happens to compare two of the fourteen concludes that the duration is stable. It has merely been rounded to milliseconds. The number of groups is itself a matter of timing: later series gave between two and fourteen.
 
 The demo has its own [test script](test:scripts/demo) that CI runs on every change. Most of its assertions search for expected identifiers and messages; the last two run the tests of the detection rules and compare their evaluation with the published result. For the catalog that is weaker than equality of normalized files, since an additional, unexpected capability would not fail them.
 
@@ -199,7 +199,7 @@ The Lean files were rebuilt from a clean copy with version 4.36.0 and were accep
 cs = '''
 Laboratoř jsme vygenerovali dvacetkrát do dvaceti složek a v každé provedli kroky 3 až 5. Navíc jsme jednou zavolali produkční recept, abychom získali i výsledek. [tab:runs] udává, kolik různých souborů mezi dvaceti zůstalo před normalizací a po ní.
 
-Každý surový katalog se liší od všech ostatních, protože obsahuje absolutní cesty. Ve dvojici katalogů, kterou jsme porovnali po řádcích, se lišilo 19 řádků ze 121. U opraveného weaponu, který skript uvádí jménem v jeho vlastní složce, je to 18 řádků ze 126. Po přejmenování složky [se všech dvacet rovnalo](test:experiments/reproduce-finding). Liší se i všechny surové logy, a to jen časovými razítky. Surové výsledky se rozpadly do tří skupin po 14, 4 a 2 souborech a na nich je vidět, proč nerozhodovat od oka. Kdo náhodou porovná dva ze čtrnácti, usoudí, že doba běhu je stálá. Je ale pouze zaokrouhlená na milisekundy. Také počet skupin závisí na časování: v pozdějších sériích jich bylo od dvou do čtrnácti.
+Každý surový katalog se liší od všech ostatních, protože obsahuje absolutní cesty. Ve dvojici katalogů, kterou jsme porovnali po řádcích, se lišilo 19 řádků ze 121. U opraveného weaponu, který skript uvádí jménem v jeho vlastní složce, je to 18 řádků ze 126. Po přejmenování složky [se všech dvacet rovnalo](test:experiments/reproduce-finding). Liší se i všechny surové logy, a to jen časovými razítky, dobami běhu, solí a otisky. Surové výsledky se rozpadly do tří skupin po 14, 4 a 2 souborech a na nich je vidět, proč nerozhodovat od oka. Kdo náhodou porovná dva ze čtrnácti, usoudí, že doba běhu je stálá. Je ale pouze zaokrouhlená na milisekundy. Také počet skupin závisí na časování: v pozdějších sériích jich bylo od dvou do čtrnácti.
 
 Ukázka má vlastní [testovací skript](test:scripts/demo) který CI spouští při každé změně. Většina jeho kontrol hledá očekávané identifikátory a hlášení, poslední dvě spustí testy detekčních pravidel a srovnají jejich vyhodnocení se zveřejněným výsledkem. U katalogu je to slabší než rovnost normalizovaných souborů, protože schopnost, která navíc přibyla, by je neporušila.
 

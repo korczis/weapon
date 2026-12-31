@@ -294,10 +294,12 @@ impl Job {
         self.told(written.and_then(|()| std::fs::rename(&unnamed, self.folder.join("end"))))
     }
 
-    /// Remember that nothing the job started runs any more.
-    pub(crate) fn settle(&self) {
+    /// Remember that nothing the job started runs any more. False when somebody else did before: a stop and
+    /// the guard can be at it at once, and only the first of them writes the end to the log.
+    pub(crate) fn settle(&self) -> bool {
         // Without the mark it is only asked for again.
-        let _ = private(&self.folder.join("settled"));
+        let mark = private(&self.folder.join("settled"));
+        !mark.is_err_and(|e| e.kind() == ErrorKind::AlreadyExists)
     }
 
     pub(crate) fn is_settled(&self) -> bool {
