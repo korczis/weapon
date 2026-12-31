@@ -41,6 +41,16 @@ def theorems : CoreM (List (Name × List Name)) := do
 def field (α : Type) [FromJson α] (case : Json) (name : String) : Except String α :=
   case.getObjValAs? α name
 
+def stateName : Cases.State → String
+  | .draft => "draft" | .confirmed => "confirmed" | .undecided => "undecided" | .rejected => "rejected"
+  | .reviewed => "reviewed" | .authorized => "authorized" | .performed => "performed"
+  | .verified => "verified" | .unverified => "unverified" | .failed => "failed" | .cancelled => "cancelled"
+
+def stateNamed (name : String) : Except String Cases.State :=
+  match Cases.State.all.find? (stateName · == name) with
+  | some state => return state
+  | none => throw s!"no state {name}"
+
 /-- Which of `count` events, `every` apart, run. -/
 def fired (g : Guard) (every count : Nat) : List Bool := Id.run do
   let mut recent := []
@@ -208,6 +218,44 @@ def questions : List Question := [
       let modes := { defaultModes with
         introspect := ← field Bool case "introspect", orchestrate := ← field Bool case "orchestrate" }
       return toJson (Tools.met needs modes) },
+  { name := "review"
+    cases := [true, false].flatMap fun action => Cases.State.all.flatMap fun s => Cases.State.all.map fun t =>
+      json% { "action": $(action), "from": $(stateName s), "to": $(stateName t) }
+    answer := fun case => do
+      let s ← stateNamed (← field String case "from")
+      let t ← stateNamed (← field String case "to")
+      return toJson (if ← field Bool case "action" then Cases.moves s t else Cases.judges s t) },
+  { name := "went"
+    cases := [[], ["draft"], ["reviewed"], ["reviewed", "draft"],
+        ["verified", "performed", "authorized", "reviewed", "draft"], ["verified", "performed", "reviewed", "draft"],
+        ["verified", "authorized", "reviewed", "draft"], ["performed", "authorized", "draft"],
+        ["verified", "unverified", "performed", "authorized", "reviewed", "draft"],
+        ["verified", "performed", "authorized", "reviewed"], ["cancelled", "reviewed", "draft"]].map
+      fun (way : List String) => json% { "way": $(way) }
+    answer := fun case => do
+      let way ← (← field (List String) case "way").mapM stateNamed
+      return toJson (Cases.went way) },
+  { name := "together"
+    cases := [[], ["found"], ["nothing_found"], ["partial"], ["found", "nothing_found"],
+        ["nothing_found", "nothing_found"], ["found", "unavailable"], ["nothing_found", "denied"],
+        ["cancelled", "cancelled"], ["found", "found", "limit_exceeded"]].map fun (all : List String) =>
+      json% { "all": $(all) }
+    answer := fun case => do
+      let all ← field (List String) case "all"
+      let told := Cases.together (all.map fun word =>
+        { whole := word == "found" || word == "nothing_found", found := word == "found" })
+      -- What was found beside a part is told by the runs, so only a whole answer says it here.
+      return json% { "whole": $(told.whole), "found": $(told.whole && told.found) } },
+  { name := "ending"
+    cases := [0, 1].flatMap fun left => [true, false].flatMap fun decided => [true, false].flatMap fun cannot =>
+      [true, false].map fun asks =>
+        json% { "left": $(left), "decided": $(decided), "cannot_decide": $(cannot), "asks": $(asks) }
+    answer := fun case => do
+      let stands : Cases.Stands := {
+        left := ← field Nat case "left", decided := ← field Bool case "decided",
+        cannotDecide := ← field Bool case "cannot_decide", asks := ← field Bool case "asks" }
+      return toJson (match Cases.ending stands with
+        | .open => "open" | .answered => "answered" | .cannotDecide => "cannot_decide") },
   { name := "guard"
     cases := [0, 1, 2].flatMap fun limit => [0, 5, 10].flatMap fun window =>
       [0, 4, 5, 6].map fun every =>

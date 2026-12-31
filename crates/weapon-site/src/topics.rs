@@ -3,18 +3,18 @@
 //! A text cites a work with `[@key]`, names another page with `](topic:id)`, `](use-case:id)`,
 //! `](application:id)` or `](service:id)`, a file of the repository with `](src:path)`, an operation with `](op:name)` and the test a sentence rests on with `](test:suite/name)`. Numbers, references, links back and the order are derived.
 
+use crate::cases::prose;
 use crate::model::{self, Words};
+use crate::paper;
 use crate::parts;
-use crate::project::{s, REPO};
-use crate::relations::{self, Family};
+use crate::project::s;
+use crate::relations::Family;
 use crate::suites::Evidence;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
 /// Where the landing keeps tiles. Each entry must name the topic that explains it.
 const TILES: [&str; 3] = ["/registry/ways", "/surfaces/tabs", "/gate/more"];
-/// Words a reader takes in per minute.
-const PACE: usize = 200;
 
 /// Every topic by its id, and the works they may cite.
 #[derive(Debug)]
@@ -58,7 +58,12 @@ impl Topics {
                 }
             }
             out.extend(parts::faults(Family::Topic, id, &words.by_lang[0]));
-            let [en, cs] = [0, 1].map(|i| marks(&texts(&words.by_lang[i])));
+            for ((lang, _), topic) in crate::LANGS.iter().zip(&words.by_lang) {
+                if paper::is_one(topic) {
+                    out.extend(paper::faults(id, lang, topic));
+                }
+            }
+            let [en, cs] = [0, 1].map(|i| marks(&prose(&words.by_lang[i])));
             for (mark, value) in &en {
                 // Whether a page exists is asked where the pages are related.
                 if *mark == Mark::Cite && !self.works.contains_key(value) {
@@ -74,7 +79,7 @@ impl Topics {
 
     /// The works that neither a topic nor one of `others` cites.
     pub fn unused(&self, others: &[String]) -> Vec<String> {
-        let told = self.all.values().map(|w| cites(&texts(&w.by_lang[0])));
+        let told = self.all.values().map(|w| cites(&prose(&w.by_lang[0])));
         let used: Vec<String> = told.flatten().chain(others.iter().cloned()).collect();
         let lost = self.works.keys().filter(|k| !used.contains(k));
         lost.map(|k| format!("references.toml: nothing cites {k}"))
@@ -122,42 +127,17 @@ impl Topics {
         url: impl Fn(&str) -> String,
     ) -> Vec<Value> {
         let tell = |id: &String| {
-            let mut topic = self.all[id].by_lang[lang].clone();
-            let text = texts(&topic);
-            let mut cited: Vec<String> = Vec::new();
-            for key in cites(&text) {
-                if !cited.contains(&key) {
-                    cited.push(key);
-                }
-            }
-            let finish = |text: &str| {
-                let mut text = evidence.sources(text, lang, commit);
-                text = relations::linked(&evidence.linked(&text, &url), &url);
-                for (i, key) in cited.iter().enumerate() {
-                    let n = i + 1;
-                    text = text.replace(&format!("[@{key}]"), &format!("[\\[{n}\\]](#ref-{n})"));
-                }
-                json!(text)
-            };
-            topic["rests"] = evidence.rests(s(&topic, "abstract"), &url);
-            topic["abstract"] = finish(s(&topic, "abstract"));
-            for section in topic["sections"].as_array_mut().into_iter().flatten() {
-                section["rests"] = evidence.rests(s(section, "text"), &url);
-                section["text"] = finish(s(section, "text"));
-            }
-            let words = text.split_whitespace().count();
+            let topic = &self.all[id].by_lang[lang];
+            let mut topic = paper::told(topic, lang, evidence, commit, &url, &self.works);
             let sources = topic["sources"].as_array().into_iter().flatten();
             let sources: Vec<Value> = sources
                 .filter_map(Value::as_str)
-                .map(|p| json!({ "path": p, "url": format!("{REPO}/blob/{commit}/{p}") }))
+                .map(|p| json!({ "path": p, "url": evidence.file(p, lang, commit) }))
                 .collect();
             topic["id"] = json!(id);
             topic["url"] = json!(url(&format!("topics/{id}/")));
             topic["lab"] = json!(s(&topic, "lab"));
-            topic["words"] = json!(words);
-            topic["minutes"] = json!(words.div_ceil(PACE));
             topic["sources"] = json!(sources);
-            topic["refs"] = cited.iter().map(|k| self.works[k].clone()).collect();
             topic
         };
         order.iter().map(tell).collect()
@@ -181,7 +161,7 @@ impl Topics {
     fn named(&self, of: fn(&str) -> Vec<String>) -> Vec<(String, String)> {
         let named = |(id, words): (&String, &Words)| {
             let at = format!("topics/{id}");
-            let all = of(&texts(&words.by_lang[0])).into_iter();
+            let all = of(&prose(&words.by_lang[0])).into_iter();
             all.map(move |t| (at.clone(), t))
         };
         self.all.iter().flat_map(named).collect()
@@ -194,7 +174,7 @@ impl Topics {
             let words = &words.by_lang[0];
             let listed = words["sources"].as_array().into_iter().flatten();
             out.extend(listed.filter_map(Value::as_str).map(String::from));
-            let named = marks(&texts(words));
+            let named = marks(&prose(words));
             out.extend(
                 named
                     .into_iter()
@@ -214,17 +194,6 @@ pub(crate) enum Mark {
     Source,
     Test,
     Operation,
-}
-
-/// The abstract and the sections, as one text.
-fn texts(topic: &Value) -> String {
-    let sections = topic["sections"].as_array().into_iter().flatten();
-    let mut out = String::from(s(topic, "abstract"));
-    for section in sections {
-        out.push('\n');
-        out.push_str(s(section, "text"));
-    }
-    out
 }
 
 fn after(text: &str, start: &str, end: char) -> Vec<String> {

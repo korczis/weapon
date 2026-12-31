@@ -452,7 +452,10 @@ mod tests {
                 "weapon_library",
                 "weapon_correlate",
                 "weapon_react",
-                "weapon_audit"
+                "weapon_audit",
+                "weapon_cases",
+                "weapon_case",
+                "weapon_evidence"
             ]
         );
         assert_eq!(names, READS);

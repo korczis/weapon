@@ -77,6 +77,7 @@ surfaces: the reviewer reads the line in the list and the new file. After a chan
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Arsenal](arsenal.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Audit log](audit-log.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| [Cases](cases.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Correlation](correlation.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Discovery](discovery.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Exec gate](exec-gate.md) | n/a | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |

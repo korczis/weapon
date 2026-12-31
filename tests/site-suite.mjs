@@ -766,6 +766,7 @@ async function models(page) {
       lookup: labs.lookup,
       plugin: labs.plugin,
       library: labs.library,
+      cases: labs.together,
     };
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const out = [];
@@ -1795,6 +1796,17 @@ const LABS = {
     await target.fill('https://me:secret@example.com');
     await red(page, '[data-answer]');
     assert.ok(!(await page.locator('[data-answer]').innerText()).includes('secret'));
+  },
+  async cases(page) {
+    await red(page, '[data-answer]');
+    await page.locator('#lab-second').selectOption('nothing_found');
+    await green(page, '[data-answer]');
+    const found = await page.locator('[data-answer]').innerText();
+    for (const id of ['first', 'third']) await page.locator(`#lab-${id}`).selectOption('nothing_found');
+    await green(page, '[data-answer]');
+    assert.notEqual(await page.locator('[data-answer]').innerText(), found);
+    await page.locator('#lab-third').selectOption('denied');
+    await red(page, '[data-answer]');
   },
   async plugin(page) {
     await green(page, '[data-answer]');

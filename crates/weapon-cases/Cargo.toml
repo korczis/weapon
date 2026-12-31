@@ -1,0 +1,29 @@
+[package]
+name = "weapon-cases"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Cases of weapon: originals, what was made of them, statements that cite them, reviews and reports."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+regex.workspace = true
+sha2.workspace = true
+toml.workspace = true
+mail-parser.workspace = true
+csv.workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+
+[lib]
+bench = false
+
+[[bench]]
+name = "cases"
+harness = false

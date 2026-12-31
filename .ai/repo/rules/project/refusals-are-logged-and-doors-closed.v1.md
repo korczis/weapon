@@ -41,7 +41,7 @@ route or one early return that goes around the check.
 - A text that claims one of these controls states its limit beside it (`docs/register.md`, rule 4).
 
 The features this rule binds: [Audit log](../../features/audit-log.md),
-[Exec gate](../../features/exec-gate.md), [Federation](../../features/federation.md),
+[Cases](../../features/cases.md), [Exec gate](../../features/exec-gate.md), [Federation](../../features/federation.md),
 [HTTP API](../../features/http-api.md), [Invocation](../../features/invocation.md),
 [Libraries](../../features/libraries.md), [MCP server](../../features/mcp-server.md),
 [Reactions](../../features/reactions.md), [Rhai editor](../../features/rhai-editor.md),

@@ -30,7 +30,7 @@ gates:
     summary: weapon works with the real masscan, nmap, waveglass, majordomus and algoglyph; no packet of a scan leaves the machine
   - id: bench
     job: bench
-    runs: cargo bench -p weapon-core -p weapon-arsenal --bench discovery --bench arsenal -- --warm-up-time 1 --measurement-time 2 --sample-size 10
+    runs: cargo bench -p weapon-core -p weapon-arsenal -p weapon-cases --bench discovery --bench arsenal --bench cases -- --warm-up-time 1 --measurement-time 2 --sample-size 10
     summary: the benchmarks compile and run
   - id: lean
     job: lean

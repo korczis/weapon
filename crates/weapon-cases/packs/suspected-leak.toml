@@ -1,0 +1,36 @@
+id = "suspected-leak"
+version = 1
+title = { en = "Suspected leak", cs = "Podezření na únik" }
+question = { en = "Did data leave, or could they only have been read?", cs = "Odešla data, nebo je jen bylo možné přečíst?" }
+output = { en = "A conclusion that keeps reachable, opened and transferred apart, with other explanations", cs = "Závěr, který odlišuje dostupnost, otevření a přenos, i s jinými vysvětleními" }
+limits = { en = "An opened file is no proof of a transfer. A missing record is no proof that nothing happened.", cs = "Otevřený soubor nedokazuje přenos. Chybějící záznam nedokazuje, že se nic nestalo." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "state", "review", "report"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The material that was handed over, as it was", cs = "Předané podklady v původní podobě" }
+
+[[step]]
+id = "event"
+holds = "event"
+about = { en = "The events with their times, for the timeline", cs = "Události s časy pro časovou osu" }
+
+[[step]]
+id = "hypothesis"
+holds = "hypothesis"
+least = 2
+judged = true
+about = { en = "At least two explanations that compete", cs = "Nejméně dvě vysvětlení, která si konkurují" }
+
+[[step]]
+id = "finding"
+holds = "finding"
+judged = true
+about = { en = "What the client has to know, each with its place in the material", cs = "Co klient potřebuje vědět, vždy s místem v podkladech" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }
