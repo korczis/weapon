@@ -328,6 +328,13 @@ impl<'a> Chase<'a> {
                 let folders = run.folder.iter().map(|folder| matching(root, folder, file));
                 if let Some(all) = folders.collect::<Option<Vec<_>>>() {
                     let all: BTreeSet<String> = all.into_iter().flatten().collect();
+                    // Without a file that fits, the program gets the pattern as its name.
+                    if all.is_empty() {
+                        let mut found = Found::unread(run.line, GONE);
+                        found.through.clone_from(&through);
+                        out.found.push(found);
+                        out.unread.insert(GONE.into());
+                    }
                     for one in all.into_iter().rev() {
                         let mut run = run.clone();
                         run.words

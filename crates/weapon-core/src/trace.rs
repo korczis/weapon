@@ -1363,10 +1363,8 @@ impl Trace<'_> {
             match redirect {
                 Redirect::To(word, adds) => {
                     for way in self.fields(word, env, line) {
-                        self.run(">", way, env, line);
-                        if let Some(run) = self.out.runs.last_mut() {
-                            (run.empties, run.loaded, run.adds) = (empties && !adds, loaded, *adds);
-                        }
+                        let run = self.run(">", way, env, line);
+                        (run.empties, run.loaded, run.adds) = (empties && !adds, loaded, *adds);
                     }
                 }
                 Redirect::From(word) => {
@@ -1389,7 +1387,8 @@ impl Trace<'_> {
         input
     }
 
-    fn run(&mut self, name: &str, words: Vec<String>, env: &Env, line: usize) {
+    fn run(&mut self, name: &str, words: Vec<String>, env: &Env, line: usize) -> &mut Run {
+        let at = self.out.runs.len();
         self.out.runs.push(Run {
             line,
             name: name.into(),
@@ -1406,6 +1405,7 @@ impl Trace<'_> {
             just: self.ground.just,
             open: env.lost || READS.iter().any(|n| env.vars.contains_key(*n)),
         });
+        &mut self.out.runs[at]
     }
 
     fn simple(&mut self, simple: &Simple, mut env: Env, line: usize) -> Flow {
@@ -1908,18 +1908,12 @@ impl Trace<'_> {
             starts(n) || listed(n) || LEAVES.contains(&n)
         });
         self.loads += usize::from(LOADERS.contains(&name.as_str()));
-        self.run(&name, rest.to_vec(), &env, line);
-        if let Some(run) = self.out.runs.last_mut() {
-            run.loaded = call.loaded || matches!(call.input, Input::Pipe(true));
-        }
-        if let Some(run) = self.out.runs.last_mut().filter(|_| first.contains('/')) {
-            run.itself = Some(first.into());
-        }
-        self.deep += 1;
         let functions = functions && self.functions.contains_key(first);
-        if let Some(run) = self.out.runs.last_mut() {
-            run.own = functions;
-        }
+        let run = self.run(&name, rest.to_vec(), &env, line);
+        run.loaded = call.loaded || matches!(call.input, Input::Pipe(true));
+        run.itself = first.contains('/').then(|| first.into());
+        run.own = functions;
+        self.deep += 1;
         let flow = match functions {
             true => {
                 // Before its function is made the name is that of a program.
@@ -2846,8 +2840,9 @@ impl Trace<'_> {
             // With `-i` it writes to the files behind it.
             if has(&["-i"]) && (name == "perl" || name == "ruby") {
                 let runs = self.out.runs.len();
-                rest.iter()
-                    .for_each(|file| self.run(">", vec![file.clone()], env, line));
+                for file in rest {
+                    self.run(">", vec![file.clone()], env, line);
+                }
                 self.out.runs[runs - 1..].rotate_left(1);
             }
             return self.inline(&code.join("\n"), line, loaded);

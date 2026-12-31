@@ -1165,6 +1165,10 @@ mod tests {
             (r#"invoke("recipe", ["x; id"])"#, "puts it into a shell"),
             (r#"invoke("saved")"#, "no script runs another"),
             (r#"invoke("nobody")"#, "unknown capability"),
+            (
+                r#"invoke("recipe", ["x"], "0a")"#,
+                "has no definition to compare",
+            ),
         ] {
             let (end, action) = ask(&shut, script);
             assert!(end.unwrap_err().contains(wanted), "{script}");

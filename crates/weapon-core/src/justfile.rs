@@ -1832,11 +1832,8 @@ mod tests {
             "[arg('p', long)]\nb p:",
             "b +$p=(\"a\" + 'b'): a (a)",
         ] {
-            assert_eq!(
-                one(&format!("{line}\na:\n  ls\n"), "a").signs,
-                [""; 0],
-                "{line}"
-            );
+            let signs = one(&format!("{line}\na:\n  ls\n"), "a").signs;
+            assert_eq!(signs, [""; 0], "{line}");
         }
         for line in [
             "import",
@@ -1859,12 +1856,12 @@ mod tests {
             "[private] x\nb:",
             "unexport",
         ] {
-            assert!(
-                !one(&format!("a:\n  ls\n\n{line}\n"), "a").signs.is_empty(),
-                "{line}"
-            );
+            let signs = one(&format!("a:\n  ls\n\n{line}\n"), "a").signs;
+            assert!(!signs.is_empty(), "{line}");
         }
         assert!(!one("a:\n[what]\n", "a").signs.is_empty());
+        // A line that goes on without a recipe above it.
+        assert!(!one("x := 'b:c'\n  y\na:\n", "a").signs.is_empty());
         assert!(!one("x := '1'\n  y:\na:\n", "a").signs.is_empty());
         let head = one("a p=x::y:\n  ls\n", "a").signs;
         assert_eq!(head, ["line 1: the head of a recipe is not read"]);
@@ -2087,6 +2084,14 @@ mod tests {
             ),
             (vec![("justfile", "set dotenv-path := 'none'\na:\n")], 0, 0),
             (
+                vec![
+                    ("app/justfile", "set dotenv-path := 'x'\na:\n"),
+                    ("app/x", "PATH=./x\n"),
+                ],
+                1,
+                0,
+            ),
+            (
                 vec![("justfile", "set dotenv-path := '../weapon-none'\na:\n")],
                 0,
                 0,
@@ -2111,12 +2116,8 @@ mod tests {
             ),
         ] {
             let (dir, read) = tree("env", &files);
-            assert_eq!(
-                read.signs.is_empty(),
-                sign == 0,
-                "{files:?}: {:?}",
-                read.signs
-            );
+            let (signs, none) = (&read.signs, sign == 0);
+            assert_eq!(signs.is_empty(), none, "{files:?}: {signs:?}");
             assert_eq!(read.definition.unwrap().unread.len(), unread, "{files:?}");
             std::fs::remove_dir_all(dir).unwrap();
         }

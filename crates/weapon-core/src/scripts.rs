@@ -122,6 +122,7 @@ mod tests {
         std::fs::write(dir(&cfg).join("notes.txt"), "").unwrap();
         assert_eq!(names(&cfg), ["a-1_x.rhai", "b.rhai"]);
         assert_eq!(open(&cfg, "b.rhai").unwrap(), "2");
+        assert_eq!(text(&root).unwrap_err().to_string(), "it is no file");
         let long = "x".repeat(65) + ".rhai";
         for name in [
             "../b.rhai",

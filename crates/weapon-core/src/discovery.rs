@@ -970,10 +970,8 @@ mod tests {
             (Danger::High, 9, "and 1 more")
         );
         let (danger, why) = told("folder.sh");
-        assert!(
-            danger == Danger::High && why[0].starts_with("it was not read: "),
-            "{why:?}"
-        );
+        assert_eq!(danger, Danger::High);
+        assert!(why[0].starts_with("it was not read: "), "{why:?}");
     }
 
     #[test]
@@ -1293,7 +1291,10 @@ mod tests {
         assert_eq!(program("one").as_deref(), Some("cargo"));
         assert_eq!(program("notes.txt"), None);
         assert_eq!(program("run.js"), None);
-        assert!(caps.iter().any(|c| c.module.as_deref() == Some("tool")));
+        let own = caps.iter().find(|c| c.module.as_deref() == Some("tool"));
+        let own = own.unwrap();
+        // One of a module is read again in the folder of that module.
+        assert_eq!(again(&cfg, own).unwrap().0.definition, own.definition);
     }
 
     #[test]

@@ -34,7 +34,7 @@ impl Desk {
             std::fs::write(&file, format!("#!/bin/sh\nD='{at}'\n{script}\n")).unwrap();
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        let text = format!("audit_log = '{at}/audit.jsonl'\n{more}\n");
+        let text = format!("root = '{at}'\naudit_log = '{at}/audit.jsonl'\n{more}\n");
         std::fs::write(dir.join("weapon.toml"), text).unwrap();
         Self(dir)
     }
