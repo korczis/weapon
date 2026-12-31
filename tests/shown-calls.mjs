@@ -62,6 +62,7 @@ export async function shownCalls(browser, l, env, open) {
     // is a server or a mode that this folder does not have.
     const foreign = /unknown field|missing field|invalid type|not an object|unknown operation/;
     const ran = [];
+    const refused = new Map();
     for (const { path, http, mcp } of examples.filter((one) => one.http)) {
       const command = http.replace(usual, server.url).replace(/^curl /, "curl -s -w '\\n%{http_code}' ");
       const [, body, code] = /^([^]*)\n(\d+)$/.exec((await run('bash', ['-c', command], options)).trim());
@@ -71,8 +72,11 @@ export async function shownCalls(browser, l, env, open) {
         assert.ok(!error && !foreign.test(result.content[0].text), `${path}: ${JSON.stringify(error ?? result)}`);
       }
       if (code === '200') ran.push(path);
+      else refused.set(path, `${code} ${body.slice(0, 300)}`);
     }
-    assert.ok(examples.length > 20 && ran.includes('/invoke') && ran.includes('/rhai') && ran.includes('/capabilities/{id}'), `only ${ran} answered`);
+    assert.ok(examples.length > 20 && ran.length > 3, `only ${ran} of ${examples.length} answered`);
+    // These need nothing but the folder, and just for its recipe.
+    for (const path of ['/invoke', '/rhai', '/capabilities/{id}']) assert.ok(ran.includes(path), `${path}: ${refused.get(path) ?? 'has no example'}`);
   } finally {
     server?.child.kill();
     rmSync(dir, { recursive: true, force: true });
