@@ -656,8 +656,8 @@ fn functions_in_czech() -> String {
             "Počet schopností; jen v režimu introspect",
         ),
         (
-            "Run a capability; answers its result as JSON text",
-            "Spustí schopnost; výsledek vrátí jako text JSON",
+            "Run a capability; answers its result as JSON text. With `expect`, the sha256 that manifest told of it, another definition is not run",
+            "Spustí schopnost; výsledek vrátí jako text JSON. S `expect`, tedy s otiskem sha256, který o ní řekl manifest, se jiná definice nespustí",
         ),
         (
             "Run a shell command; exec mode only",
@@ -674,6 +674,10 @@ fn functions_in_czech() -> String {
     for function in &FUNCTIONS {
         let about = function.about;
         assert!(!list.contains(about), "not in Czech: {about}");
+        // A text that is translated up to its first sentence is not translated.
+        let whole =
+            |(en, _): &(&str, &str)| *en == about || en.ends_with(": ") && about.starts_with(en);
+        assert!(words.iter().any(whole), "not whole in Czech: {about}");
     }
     list
 }

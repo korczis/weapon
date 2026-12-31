@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{mpsc, Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -67,13 +67,45 @@ pub struct AppState {
     began: Instant,
 }
 
+/// How long a start waits until every text is judged. In a folder with many repositories that takes
+/// longer than a client waits for a server.
+const PATIENCE: Duration = Duration::from_secs(3);
+
+/// Put the judged list in place of the first one. Who asked for a new list meanwhile has a later one.
+fn late_one(now: &mut Arc<Registry>, first: &Arc<Registry>, judged: Registry) {
+    if Arc::ptr_eq(now, first) {
+        *now = Arc::new(judged);
+    }
+}
+
 impl AppState {
     pub fn new(cfg: Config) -> Self {
-        let reg = Arc::new(Registry::discover(&cfg));
+        Self::within(cfg, PATIENCE)
+    }
+
+    /// Start with what is judged in time, or else with the names, which are high until they are judged.
+    fn within(cfg: Config, patience: Duration) -> Self {
+        let cfg = Arc::new(cfg);
+        let (done, judged) = mpsc::channel();
+        let all = cfg.clone();
+        std::thread::spawn(move || done.send(Registry::discover(&all)));
+        let soon = judged.recv_timeout(patience).map(Arc::new).ok();
+        let late = soon.is_none();
+        let first = soon.unwrap_or_else(|| Arc::new(Registry::names(&cfg)));
+        let reg = Arc::new(RwLock::new(first.clone()));
+        if late {
+            tracing::info!("the danger of what was found is still being judged");
+            let reg = reg.clone();
+            std::thread::spawn(move || {
+                if let Ok(all) = judged.recv() {
+                    late_one(&mut reg.blocking_write(), &first, all);
+                }
+            });
+        }
         let audit = Audit::new(&cfg.audit_log).serving();
         Self {
-            cfg: Arc::new(cfg),
-            reg: Arc::new(RwLock::new(reg)),
+            cfg,
+            reg,
             audit,
             follows: Arc::new(Semaphore::new(crate::follow::MOST)),
             sockets: Arc::new(Semaphore::new(crate::live::MOST)),
@@ -318,7 +350,7 @@ impl AppState {
             .map_or_else(|_| json!({}), |asked| json!(asked));
         self.may_orchestrate("invoke", caller, detail.clone())
             .await?;
-        let Invoke { id, args } = match read {
+        let asked = match read {
             Ok(asked) => asked,
             Err(why) => {
                 self.refuse("invoke", caller, json!({}), UNREAD).await;
@@ -335,11 +367,11 @@ impl AppState {
         let stop = wait.0.clone();
         tokio::task::spawn_blocking(move || {
             let caller = caller.as_str();
-            let call = match reg.judge(&cfg.modes, &id, &args, shell.as_ref()) {
+            let call = match reg.judge(&cfg.modes, &asked, shell.as_ref()) {
                 Ok(call) => call,
                 Err(why) => return Err(audit.refuse("invoke", caller, detail, why)),
             };
-            let begun = audit.begin(Start::Invoke, caller, detail);
+            let begun = audit.begin(Start::Invoke, caller, call.logged(detail));
             let begun = begun.map_err(message)?;
             match call {
                 Call::Program(program) => {
@@ -352,7 +384,7 @@ impl AppState {
                         shell: None,
                         stop,
                     };
-                    rhai_engine::run_saved(&cfg, reg.clone(), audit, saved, &args, by, begun)
+                    rhai_engine::run_saved(&cfg, reg.clone(), audit, &saved, by, begun)
                 }
             }
             .map_err(message)
@@ -530,7 +562,7 @@ pub(crate) fn message(e: impl std::fmt::Display) -> String {
 pub(crate) mod tests {
     use super::*;
     use weapon_core::config::RemoteMcp;
-    use weapon_core::Modes;
+    use weapon_core::{Danger, Modes};
 
     /// A server that cannot be told goes on to its end, and only says so.
     #[test]
@@ -670,6 +702,37 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn a_start_does_not_wait_for_the_judgement_and_shows_nothing_as_harmless() {
+        let dir = empty_root();
+        std::fs::write(dir.join("justfile"), "hello:\n\techo hi\n").unwrap();
+        let cfg = Config {
+            root: dir,
+            ..Config::default()
+        };
+        let danger = |reg: Arc<Registry>| reg.get("local-root-just-hello").unwrap().danger;
+        // Without any patience the first list is mostly that of the names, and the judged one follows.
+        let s = AppState::within(cfg, Duration::ZERO);
+        let until = Instant::now() + Duration::from_secs(20);
+        let mut tick = tokio::time::interval(Duration::from_millis(5));
+        while danger(s.registry().await) == Danger::High && Instant::now() < until {
+            tick.tick().await;
+        }
+        assert_eq!(danger(s.registry().await), Danger::Medium);
+    }
+
+    #[test]
+    fn a_list_that_is_judged_late_replaces_no_later_one() {
+        let empty = || Arc::new(Registry::new(Vec::new()));
+        let (first, later) = (empty(), empty());
+        let mut now = first.clone();
+        late_one(&mut now, &first, Registry::new(Vec::new()));
+        assert!(!Arc::ptr_eq(&now, &first));
+        now = later.clone();
+        late_one(&mut now, &first, Registry::new(Vec::new()));
+        assert!(Arc::ptr_eq(&now, &later));
+    }
+
+    #[tokio::test]
     async fn invoke_and_rhai_and_describe_happy_paths() {
         let dir = empty_root();
         std::fs::write(dir.join("justfile"), "hello:\n\techo hi\n").unwrap();
@@ -792,7 +855,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn a_capability_marked_high_waits_for_elevated_mode() {
-        let cap = json!([{ "id": "h", "kind": "plugin", "name": "h", "description": "", "source": "",
+        let cap = json!([{ "id": "h", "kind": "exec", "name": "h", "description": "", "source": "",
             "tags": [], "danger": "high",
             "invocation": { "program": "/bin/echo", "args": ["ran"], "cwd": "/" } }]);
         for elevated in [false, true] {
@@ -828,7 +891,7 @@ pub(crate) mod tests {
     async fn the_audit_and_doors_labs_agree() {
         let all: Value =
             serde_json::from_str(include_str!("../../../tests/lab-vectors.json")).unwrap();
-        // The id of a recipe carries the name of its folder, and the lab shows it as `root`.
+        // A recipe in the root itself carries `root` in its id, as the lab shows it.
         let root = empty_root().join("root");
         std::fs::create_dir_all(&root).unwrap();
         let log = root.join("lab-audit.jsonl");

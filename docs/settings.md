@@ -25,6 +25,7 @@ change, so to fill a very long list entry by entry takes long.
 | --- | --- |
 | `audit_log` | `".weapon/audit.jsonl"` |
 | `bind` | `"127.0.0.1:8787"` |
+| `danger` | none |
 | `engagement` | none |
 | `exec_token` | none |
 | `federation` | none |

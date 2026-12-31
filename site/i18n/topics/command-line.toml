@@ -27,6 +27,7 @@ en = '''
 - `arsenal` runs a [program of this machine](topic:local-arsenal), such as nmap or whois, and tells what it finds while it runs.
 - `lookup` asks one of those programs that only read public sources, such as whois, [as an agent or a script does](topic:local-arsenal).
 - `library` asks a library of another project, loaded as a WebAssembly module that can reach nothing.
+- `manifest` lists every capability with the hash of what defines it, and `drift` says what changed since such a list.
 - `case` keeps [the case of a client](topic:cases): what was handed over, what is said about it, who reviewed that, and the report.
 - `correlate` judges whether [a radio sighting and a network one](topic:weak-evidence) may be of one device.
 - `react` follows every masscan job until it is interrupted or the scanner stays out of reach, or with `--job` one job to its end, and runs [reactions](topic:event-reactions) on the events.
@@ -49,6 +50,7 @@ cs = '''
 - `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.
 - `lookup` se zeptá některého z těch programů, které jen čtou veřejné zdroje, třeba whois, [stejně jako agent nebo skript](topic:local-arsenal).
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
+- `manifest` vypíše každou schopnost s hashem toho, co ji určuje, a `drift` řekne, co se od takového výpisu změnilo.
 - `case` vede [případ klienta](topic:cases): co kdo předal, co se o tom tvrdí, kdo to posoudil, a zprávu.
 - `correlate` posoudí, zda může být [pozorování z rádia a pozorování ze sítě](topic:weak-evidence) od jednoho zařízení.
 - `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte nebo dokud skener nezůstane delší dobu nedostupný, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).

@@ -5,9 +5,10 @@
 #   1. crates/weapon/src/main.rs — argument parsing and the stdin/stdout + socket
 #      bootstrap wiring. Everything it calls (serve_on, mcp::run, handlers, the
 #      core) is covered by tests.
-#   2. crates/weapon-core/src/plugin_ffi.rs — the unsafe dlopen boundary. It
-#      cannot be exercised without shipping a compiled plugin per target; all
-#      manifest parsing/validation lives in plugin.rs, which is fully tested.
+#   2. crates/weapon-core/src/plugin_ffi.rs — the unsafe dlopen boundary. What
+#      a library can do wrong there needs one compiled for each fault; the test
+#      native_plugin.rs builds a good one, and all parsing lives in plugin.rs,
+#      which is fully tested.
 # Benchmarks are not production code and are excluded too.
 set -euo pipefail
 

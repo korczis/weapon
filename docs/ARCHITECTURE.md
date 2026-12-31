@@ -26,14 +26,19 @@ flowchart TB
 ## Two registries and a list of programs
 
 **Capabilities** are found, not declared. Discovery reads the tree and lists recipes, Cargo binaries,
-scripts and Rhai pipelines; a native plugin loads only from a folder the operator names outside the tree
+scripts and Rhai pipelines, and it runs nothing. A native plugin is known from the file beside its library,
+in a folder the operator names outside the tree; only a call opens the library
 ([`discovery.rs`](../crates/weapon-core/src/discovery.rs),
-[`plugin.rs`](../crates/weapon-core/src/plugin.rs)).
+[`plugin.rs`](../crates/weapon-core/src/plugin.rs)). Each capability has the hash of what defines it
+([`justfile.rs`](../crates/weapon-core/src/justfile.rs) takes recipes apart) and a danger with its reasons: signs in
+the text, where what is not read or not understood is one as well ([`signs.rs`](../crates/weapon-core/src/signs.rs)), then the operator's word
+([`risk.rs`](../crates/weapon-core/src/risk.rs)). Before a call its files are read again.
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
 reach the joined servers and the libraries, or judge what they are given: `tools`, `call`, `scan`,
-`jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `correlate`, `react` and `audit`; or they keep a case: `cases`, `open_case`, `case`,
-`add_evidence`, `evidence`, `read_evidence`, `source`, `state`, `review`, `report` and `forget_case`. Each
+`jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` and `audit`; or they keep a case: `cases`, `open_case`, `case`,
+`add_evidence`, `evidence`, `read_evidence`, `source`, `state`, `review`, `report` and `forget_case`.
+Two read the workspace: `manifest` and `drift` ([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Each
 has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read
 page by page with `events`, and the socket `/live` [tells them as they come](federation.md#following-a-scan)
@@ -111,7 +116,8 @@ one](federation.md) is configuration: the address of its server, or the command 
    run. An operation that runs and shows a neighbour or the engagement needs the first two. A script that
    may run ends at the bounds of `[script]`, and when its caller goes away; a scan whose caller is gone is
    not started. A recipe, whose arguments `just` puts into a shell, gets plain words only, unless exec mode
-   is on and its token shown.
+   is on and its token shown. A capability marked `high` waits for `elevated`, and one whose caller expects
+   another hash is refused.
 3. **The effect.** `call` runs a tool that changes something only when the configuration allows it, and
    never one that may reach the network.
 4. **The engagement.** `scan` and the active programs of the arsenal run only inside the operator's
@@ -130,7 +136,8 @@ addresses are cut out (`Exclusion`), the hosts one scanner hands to the next (`F
 reactions (`Guard`), the origins of web pages (`Live`), the effect of a joined server's tool and the modes
 an operation needs (`Tools`), the cap on a correlation's score
 (`Correlation`), the difference of two scans (`Findings`), a follow that goes on after a lost
-connection (`Follow`), the chain of the audit log (`Log`), and the review of a case with what several runs say together (`Cases`). The proofs are about the models. The cases of
+connection (`Follow`), how the danger of a capability is settled once its signs are given (`Danger`), the
+chain of the audit log (`Log`), and the review of a case with what several runs say together (`Cases`). The proofs are about the models. The cases of
 [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of them, and
 put to their Rust code, so a constant or a comparison that changes on one side fails. A model that
 shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)

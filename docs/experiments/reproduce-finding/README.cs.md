@@ -1,4 +1,4 @@
-<!-- of: b3e8d488 -->
+<!-- of: 632403c5 -->
 # Zopakovat nález: dvacet laboratoří a čtyři vložené změny
 
 *[English](README.md)*
@@ -21,7 +21,7 @@ node docs/experiments/reproduce-finding/run.mjs target/debug/weapon
 | Výsledek produkčního receptu | 3 | 1 |
 
 Počet před normalizací na posledním řádku závisí na časování, proto se vypisuje, ale neporovnává:
-zveřejněná série měla 3 skupiny a pozdější běhy 2 až 14. Ve dvojici katalogů se liší 18 ze 126 řádků.
+zveřejněná série měla 3 skupiny a pozdější běhy 2 až 14. Ve dvojici katalogů se liší 18 ze 144 řádků.
 V první sérii to bylo 19 ze 121, protože weapon tehdy ještě nevolal skript jménem v jeho vlastní složce
 ani `just` s přepínačem `--one`.
 

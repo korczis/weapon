@@ -139,7 +139,7 @@ The assessment follows [fig:procedure].
 4. **Match.** Entries are matched by source file and name. Differences are examined one by one, and each is assigned to a rule of [tab:model] or to a mistake.
 5. **Estimate and judge.** The overlap gives an estimate of the total, described in the next section. An analyst then marks the entries that reach other systems or use credentials.
 
-The last step is human work. weapon gives every recipe, script and Cargo binary the same middle danger level, so the level does not help with the order.
+The last step is human work. weapon marks a recipe or script high when its text shows a listed sign, such as `git push`, or holds something that weapon does not understand. That helps with the order and decides nothing: a text without a sign is no proof that it does no harm, and a Cargo binary is medium and named as code that weapon does not read.
 '''
 cs = '''
 Posouzení postupuje podle [fig:procedure].
@@ -150,7 +150,7 @@ Posouzení postupuje podle [fig:procedure].
 4. **Spárování.** Položky se párují podle zdrojového souboru a názvu. Rozdíly se projdou jeden po druhém a každý se přiřadí k pravidlu z [tab:model], nebo k omylu.
 5. **Odhad a úsudek.** Z překryvu vyjde odhad celkového počtu, který popisuje další kapitola. Analytik potom označí položky, které sahají na jiné systémy nebo používají přihlašovací údaje.
 
-Poslední krok je lidská práce. weapon dává všem receptům, skriptům a binárkám Cargo tentýž střední stupeň nebezpečnosti, takže s pořadím nepomůže.
+Poslední krok je lidská práce. weapon označí recept nebo skript za vysoce nebezpečný, když je v jeho textu znak ze seznamu, třeba `git push`, nebo něco, čemu nerozumí. S pořadím to pomůže, ale nic to nerozhodne: text bez znaku není důkaz, že nic nepokazí, a binárka Cargo má střední stupeň a je uvedená jako kód, který weapon nečte.
 '''
 [sections.figure]
 caption = { en = "Two independent lists, their match and the estimate", cs = "Dva nezávislé seznamy, jejich spárování a odhad" }
@@ -278,12 +278,12 @@ cs = '''
 en = '''
 weapon walks one directory tree and parses the formats of [tab:model]. It does not look at scheduled jobs, SSH configuration, cloud profiles, browser sessions, running services or programs on the search path, all of which belong to a full assessment. It does not determine whether an entry was used or whether it is malicious, and it does not acquire evidence or contain the host.
 
-Files of the tree are only parsed. [Native plugins](topic:native-plugins) would run code, so none is loaded unless the configuration names a folder outside the tree. The assessment presumes the consent of the owner of the host.
+Files of the tree are only parsed. [Native plugins](topic:native-plugins) would run code, so an inventory opens none: it reads the description beside a library, and only in a folder outside the tree that the configuration names. The assessment presumes the consent of the owner of the host.
 '''
 cs = '''
 weapon projde jeden adresářový strom a rozebere formáty z [tab:model]. Nedívá se na plánované úlohy, nastavení SSH, cloudové profily, relace prohlížeče, běžící služby ani programy na vyhledávací cestě, a to vše k úplnému posouzení patří. Neurčí, zda se položka použila nebo zda je škodlivá, nezajišťuje důkazy a stroj neizoluje.
 
-Soubory stromu se jen rozebírají. [Nativní pluginy](topic:native-plugins) by spustily kód, proto se žádný nenačte, dokud konfigurace neuvede složku mimo strom. Posouzení předpokládá souhlas vlastníka stroje.
+Soubory stromu se jen rozebírají. [Nativní pluginy](topic:native-plugins) by spustily kód, proto soupis žádný neotevře: čte jen popis vedle knihovny, a to ve složce mimo strom, kterou uvede konfigurace. Posouzení předpokládá souhlas vlastníka stroje.
 '''
 
 [outcome]

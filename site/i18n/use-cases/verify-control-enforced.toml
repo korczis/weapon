@@ -244,7 +244,7 @@ Three rows carried no enforcement when the review was made, at revision a7d9c1f.
 
 All three are enforced now. With the flag off, the [list, the description and a new discovery](src:crates/weapon/src/app.rs) are refused over [MCP](test:weapon/mcp::tests::introspect_off_closes_the_tools_that_show_what_there_is), over [HTTP](test:weapon/http::tests::introspect_off_forbids_what_shows_the_capabilities) and on the command line, a script [can neither list nor count](test:weapon-core/rhai_engine::tests::a_script_sees_no_capabilities_when_introspect_is_off), and the editor [receives no names](test:weapon/live::tests::the_editor_gets_no_names_when_introspect_is_off). An invocation by a known name still works, because it belongs to another mode. A request that weapon turns down [leaves a line](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) with the action `refused`, the caller, the request and the reason. At the door of the HTTP server refusals get a line [only up to 60 a minute](test:weapon/door::tests::a_flood_at_the_door_is_counted_and_not_written_out) for each reason; a later line counts the rest. If a line cannot be written, the request stays refused and weapon gives a warning. A capability marked `high` is [refused when it is invoked](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode), [by a script as well](test:weapon-core/rhai_engine::tests::a_refused_call_of_a_script_is_logged_and_told_why), unless the operator turns elevated mode on.
 
-The third control is narrower than its name. Only the capabilities of native plugins, and nmap in the arsenal, are marked `high` today. Every recipe and script is marked `medium`, whatever it does, so the check does not tell a destructive recipe from a harmless one.
+The third control is narrower than its name. Native plugins and nmap in the arsenal are always marked `high`, a recipe or script when its text shows a listed sign or is not understood. The mark is read from the text, so a recipe without a sign may still do harm, and code that weapon does not read is named and stays `medium`.
 '''
 cs = '''
 [tab:controls] používá kroky 1 až 4 na osm opatření, která uvádí dokumentace nebo konfigurace weaponu. Pátý krok proběhl jen u brány exec, kde porušení dodala historie verzí. Ostatní řádky jsou tedy čtením dokladů, ne jejich zkouškou.
@@ -255,7 +255,7 @@ U tří řádků vynucení v době posouzení, v revizi a7d9c1f, chybělo. Odmí
 
 Dnes se vynucují všechna tři. Při vypnutém přepínači se [výpis, popis i nové zjišťování](src:crates/weapon/src/app.rs) odmítnou přes [MCP](test:weapon/mcp::tests::introspect_off_closes_the_tools_that_show_what_there_is), přes [HTTP](test:weapon/http::tests::introspect_off_forbids_what_shows_the_capabilities) i na příkazové řádce, skript [nemůže schopnosti vypsat ani spočítat](test:weapon-core/rhai_engine::tests::a_script_sees_no_capabilities_when_introspect_is_off) a editor [nedostane jejich jména](test:weapon/live::tests::the_editor_gets_no_names_when_introspect_is_off). Volání podle známého jména funguje dál, protože patří k jinému režimu. Žádost, kterou weapon odmítne, [zanechá řádek](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) s akcí `refused`, volajícím, žádostí a důvodem. U dveří serveru HTTP dostanou odmítnutí řádek [jen do počtu 60 za minutu](test:weapon/door::tests::a_flood_at_the_door_is_counted_and_not_written_out) na každý důvod, ostatní započítá až některý další řádek. Když řádek nejde zapsat, žádost zůstane odmítnutá a weapon vypíše varování. Schopnost označená `high` se [při volání odmítne](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode), [i když ji volá skript](test:weapon-core/rhai_engine::tests::a_refused_call_of_a_script_is_logged_and_told_why), dokud provozovatel nezapne režim elevated.
 
-Třetí opatření je užší než jeho název. Označení `high` mají dnes jen schopnosti nativních pluginů a nmap v arzenálu. Všechny recepty a skripty nesou `medium`, ať dělají cokoli, takže kontrola neodliší ničivý recept od neškodného.
+Třetí opatření je užší než jeho název. Nativní pluginy a nmap v arzenálu mají `high` vždy, recept nebo skript tehdy, když je v jeho textu znak ze seznamu nebo něco, čemu weapon nerozumí. Označení vychází z textu, takže i recept bez znaku může uškodit, a kód, který weapon nečte, se jen uvede a zůstane `medium`.
 '''
 [sections.table]
 caption = { en = "Controls of weapon with their evidence and remaining gap", cs = "Opatření weaponu, jejich doklady a zbývající mezera" }
@@ -269,7 +269,7 @@ en = '''
 | Requests that name a foreign page are refused | theorems, test over all documented routes | other local programs were outside it (F1); they now need a token except to read, which is tested and not proven; a plain GET that names no page passes and only reads |
 | No call without a log line | tests with an unwritable log | the search for a lost scan and the cancellation of a job go on even without the log |
 | Refusals are logged | tests and a vector, added after the review | most malformed requests leave no line, a mistyped `invoke` does; a flood at the door of the HTTP server is only counted; a line that cannot be written gives only a warning |
-| Danger limits invocation | tests, added after the review | recipes and scripts are all marked medium; not proven |
+| Danger limits invocation | theorems on how danger is settled, tests, added after the review | that a sign is found in a text is tested, not proven; a harmful text can be missed |
 | Introspection can be switched off | tests on every surface, added after the review | known names can still be invoked; not proven |
 '''
 cs = '''
@@ -281,7 +281,7 @@ cs = '''
 | Požadavky, které uvádějí cizí stránku, se odmítají | věty, test přes všechny dokumentované cesty | jiné místní programy pravidlo nezahrnovalo (F1); dnes potřebují token na všechno kromě čtení, což je otestováno, ne dokázáno; prostý GET, který stránku neuvádí, projde a jen čte |
 | Bez řádku v logu není volání | testy s logem, do něhož nejde psát | hledání ztraceného skenu a zrušení úlohy proběhnou i bez logu |
 | Odmítnutí se zapisují | testy a vektor, přidané po posouzení | většina chybně zadaných žádostí řádek nezanechá, chybně zadaný `invoke` ano; záplava žádostí u dveří serveru HTTP se jen počítá; řádek, který nejde zapsat, vyvolá jen varování |
-| Nebezpečnost omezuje volání | testy, přidané po posouzení | recepty a skripty mají všechny označení medium, není dokázáno |
+| Nebezpečnost omezuje volání | věty o tom, jak se nebezpečnost určí, a testy, přidané po posouzení | že se znak v textu najde, je otestováno, ne dokázáno; škodlivý text může uniknout |
 | Introspekci lze vypnout | testy na každém rozhraní, přidané po posouzení | známá jména lze dál volat, není dokázáno |
 '''
 
@@ -325,10 +325,10 @@ Výsledek se týká zdrojového kódu v jedné revizi. Neosvědčuje binárku, k
 en = '''
 A control is enforced when no path and no input remain outside the evidence. Treating proofs, tests and structure as sets over the same pairs makes the remainder visible, and seeding a violation shows whether the evidence would have noticed. In the examined case six theorems and five test cases left two states of twelve open, and one of the five recorded the defect as correct behaviour.
 
-The review led to concrete work on weapon. Refusals are now logged, and the danger marking and the introspect flag are enforced. Two tasks remain: to extend the model of the gate by the sent token, and to mark recipes by what they do. A switch that does nothing is worse than a missing one, because an operator will rely on it.
+The review led to concrete work on weapon. Refusals are now logged, and the danger marking and the introspect flag are enforced. Recipes are now marked by the signs in their text. One task remains: to extend the model of the gate by the sent token. A switch that does nothing is worse than a missing one, because an operator will rely on it.
 '''
 cs = '''
 Opatření je vynucené, když mimo doklady nezbude žádná cesta ani vstup. Bereme-li důkazy, testy a stavbu kódu jako množiny nad stejnými dvojicemi, zbytek je vidět a vložené porušení ukáže, zda by si ho doklady všimly. Ve zkoumaném případě nechalo šest vět a pět testovacích případů otevřené dva stavy z dvanácti a jeden z pěti případů popisoval chybu jako správné chování.
 
-Pro weapon z posouzení vyplynula konkrétní práce. Odmítnutí se dnes zapisují a označení nebezpečnosti i přepínač introspect se vynucují. Dva úkoly zbývají: rozšířit model brány o poslaný token a označovat recepty podle toho, co dělají. Přepínač, který nic nedělá, je horší než žádný, protože se na něj provozovatel spolehne.
+Pro weapon z posouzení vyplynula konkrétní práce. Odmítnutí se dnes zapisují a označení nebezpečnosti i přepínač introspect se vynucují. Recepty se dnes označují podle znaků v textu. Jeden úkol zbývá: rozšířit model brány o poslaný token. Přepínač, který nic nedělá, je horší než žádný, protože se na něj provozovatel spolehne.
 '''

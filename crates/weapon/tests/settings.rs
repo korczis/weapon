@@ -176,7 +176,8 @@ fn whole(example: &str) -> String {
         let word = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
         (line.contains(" = ") && name.chars().all(word))
             || (line.starts_with("[[") && line.ends_with("]]"))
-            || line == "[groups]"
+            || ["[groups]", "[danger]"].contains(&line)
+            || line.starts_with("[danger.")
     };
     let line = |line: &str| match line.strip_prefix("# ") {
         Some(rest) if key(rest) => format!("{rest}\n"),

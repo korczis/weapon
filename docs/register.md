@@ -77,10 +77,14 @@ not a service.
 - Re-exposing a neighbour's tools as weapon's own first-class invocable capabilities. weapon calls
   a neighbour's tools live (`weapon call`, `weapon react`); it does not yet proxy them through its
   own `invoke` surface.
-- Authorization of reads, `danger` triage of recipes (they are all `medium`), a confirmation of each
-  risky call, an audit log that shows every later change by itself, a kill switch — none of these exists.
+- That a capability marked `medium` is safe, or that weapon finds every dangerous script. The mark is
+  help for the operator, read from the text. `medium` means: no listed sign in a text that weapon could
+  follow. That is no proof that it does no harm. Code that weapon does not read is named and not judged,
+  so whoever can write a program into the workspace is not stopped by it. The boundaries are the exec
+  token, elevated mode and the engagement.
+- Authorization of reads, a confirmation of each risky call, an audit log that shows every later change by itself, a kill switch — none of these exists.
   The log is a chain of hashes and shows a rewritten file only against a hash that was kept elsewhere. The self-audit findings
-  F1–F5 are closed by tests; only the origin rule of F1 is also proven, on a model. Claim each only
+  F1–F5 are closed by tests; the origin rule of F1, the settling of danger in F4 and the rule of the log's chain are also proven, on models. Claim each only
   with its limit from `PAPER.md` §6.
 - Invented clients, incidents, quotes, figures, certificates, or any response time or saving that
   nothing in the repository measures.

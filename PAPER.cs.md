@@ -1,4 +1,4 @@
-<!-- of: 90a369bb -->
+<!-- of: ee400043 -->
 # Vývojářské prostředí jako zbraň: fáze po průniku řízená agentem jako vzor living off the land
 
 *[English](PAPER.md)*
@@ -159,19 +159,26 @@ a sestavení. Podle souboru rozpozná tři zdroje schopností:
   `script`.
 
 K tomu dva další zdroje: pipeline v **Rhai** ve složce skriptů (`rhai_pipeline`, ve výchozím stavu
-`.weapon/scripts`) a **nativní pluginy** (`.so`/`.dll`/`.dylib`) načítané přes stabilní rozhraní C ABI
+`.weapon/scripts`) a **nativní pluginy** (`.so`/`.dll`/`.dylib`) se stabilním rozhraním C ABI
 (`plugin`), ty jen tehdy, když provozovatel určí složku. Připojené servery MCP se uvádějí jako informativní
 schopnosti `mcp_server`.
 
-Tvrzení z návrhu „zjišťování soubory rozebírá, nikdy nic nespouští“ platí pro souborové zdroje, ale **ne**
-pro nativní pluginy, které se během průchodu načítají pomocí `dlopen`. Žádný se nenačte, pokud provozovatel
-neurčí složku mimo procházený strom. Vracíme se k tomu v §6.
+Tvrzení z návrhu „zjišťování soubory rozebírá, nikdy nic nespouští“ při auditu neplatilo
+pro nativní pluginy, které se během průchodu načítaly pomocí `dlopen`. Teď platí: plugin se pozná ze souboru JSON
+vedle jeho knihovny a tu otevře jen volání v režimu elevated, a to ze složky, kterou provozovatel určí mimo
+procházený strom. Vracíme se k tomu v §6.
+
+Co se našlo, dá se uložit a porovnat. `weapon manifest` dá každé schopnosti otisk SHA-256 toho, co ji určuje:
+u skriptu je to jeho soubor a soubory pracovního prostoru, které spouští, u receptu jeho text, parametry, závislosti a nastavení jeho souboru. Stejný strom dá
+stejné bajty, ať leží kdekoli. `weapon drift` řekne, co od manifestu přibylo, zmizelo nebo se změnilo. Kdo volá
+`invoke`, může pomocí `expect` uvést očekávaný otisk a jiná definice se odmítne. Manifest říká, co nepokrývá, mimo
+jiné každý program, který schopnost volá.
 
 ### 3.3 Model schopnosti
 
 Každá schopnost má stálý identifikátor `id`, druh `kind`, lidsky čitelné `name` a `description`, cestu ke
 zdroji `source`, nepovinný vlastnící `module`, volné štítky `tags`, úroveň `danger`
-(`Low`/`Medium`/`High`) a nepovinné `Invocation` (`program`, `args`, `cwd` a `max_extra`, tedy nejvyšší počet
+(`Low`/`Medium`/`High`) s důvody (`why`) a nepovinné `Invocation` (`program`, `args`, `cwd` a `max_extra`, tedy nejvyšší počet
 argumentů, které smí volání přidat). Schopnost bez volání je jen popisná a spustit se nedá. Volání nemá ani
 pipeline v Rhai; příkazová řádka a oba servery ji spouštějí přes engine. Každou nalezenou schopnost, která je
 procesem, spouští jediná funkce, `capability::execute`. Prostý shell jde přes `execute_raw` a program
@@ -187,11 +194,11 @@ načítá jednu verzi Swagger UI z veřejné CDN a ověřuje ji podle otisku, ta
 
 ### 3.5 Skládání (Rhai) a rozšíření (pluginy)
 
-Engine Rhai nabízí `list()`, `count()`, `invoke(id[, args])`, `sh(cmd)` (za bránou pro exec),
+Engine Rhai nabízí `list()`, `count()`, `invoke(id[, args[, expect]])`, `sh(cmd)` (za bránou pro exec),
 `operate(name, input)`, `log(msg)` a `print(value)`. Soubor `.rhai` ve složce skriptů se najde jako
 schopnost. Příkazová řádka, HTTP a MCP ho volají podle id a `weapon rhai <file>` spustí libovolný soubor.
 Nativní pluginy rozšiřují registr bez nového překladu nástroje `weapon`: sdílená knihovna exportuje
-`weapon_plugin_abi_version()` a `weapon_plugin_manifest()` (manifest schopností v JSON). Právě tato
+`weapon_plugin_abi_version()` a `weapon_plugin_manifest()` (manifest schopností v JSON, uložený také v souboru vedle ní). Právě tato
 rozšiřitelnost publikum zajímá: nové schopnosti i nové zdroje zjišťování přibudou bez zásahu do enginu.
 
 ---
@@ -207,7 +214,8 @@ Model důvěry stojí na třech logických hodnotách a jednom odvozeném predik
 | `exec` | **vypnuto** | spustit libovolný příkaz shellu |
 
 Čtvrtý přepínač, `elevated` (vypnuto), přibyl po auditu v §6: povoluje volat schopnosti označené `High`.
-Stojí mimo model v Leanu a drží ho testy.
+Jak se nebezpečí určí a co pak přepínač otevře, je modelované v `lean/Weapon/Danger.lean`; že se znak v textu
+najde, drží testy.
 
 Brána pro exec je:
 
@@ -355,8 +363,8 @@ kódu“.
 | --- | --- | --- | --- |
 | F1 | „Naslouchat na loopbacku je bezpečné“; rozhraní jsou místní | Při auditu HTTP používalo `CorsLayer::permissive()` a `/invoke` a `/rhai` nechtěly žádné ověření; **opraveno**: cizí původ se odmítne a každý požadavek kromě GET a HEAD potřebuje místní token | Běžící `weapon serve` mohl řídit kterýkoli původ v prohlížeči vývojáře i kterýkoli místní proces; loopback není hranice důvěry |
 | F2 | „exec je za tokenem“ | Při auditu `sh()` v Rhai kontrolovalo jen to, že token *je nastavený* (`exec_allowed()`), ne jeho hodnotu; **opraveno na main**: `Config::shell` porovnává hodnotu tokenu na cestě `/rhai` i živého editoru | `POST /rhai` se `sh("…")` by spustilo libovolné příkazy bez hodnoty tokenu; **ve vydaném stromu uzavřeno**, ověřeno testy (`doors` v `tests/lab-vectors.json`, `crates/weapon/src/live.rs`), ne důkazem v Leanu |
-| F3 | „Zjišťování jen čte; nikdy nic nespouští“ | Při auditu zjišťování načetlo pomocí `dlopen` každou knihovnu ve složce pluginů uvnitř procházeného stromu; **opraveno na main**: ve výchozím stavu žádný plugin a jinak jen složka, kterou provozovatel určí mimo strom | Plugin podstrčený útočníkem by při průchodu, který měl „jen číst“, spustil nativní kód |
-| F4 | „`danger` volající varuje“ | Při auditu pole existovalo a nic se na něj neptalo; **opraveno**: `Registry::permitted` odmítne schopnost `High` na každém rozhraní, pokud není zapnuté `modes.elevated`. Recepty a skripty jsou stále všechny `Medium` | Schopnost označená za nebezpečnou běžela jako každá jiná. Co zbývá: ničivý recept nejde odlišit od bezpečného |
+| F3 | „Zjišťování jen čte; nikdy nic nespouští“ | Při auditu zjišťování načetlo pomocí `dlopen` každou knihovnu ve složce pluginů uvnitř procházeného stromu; **opraveno na main**: ve výchozím stavu žádný plugin, jinak jen složka, kterou provozovatel určí mimo strom, a knihovnu otevře volání, nikdy výpis | Plugin podstrčený útočníkem by při průchodu, který měl „jen číst“, spustil nativní kód |
+| F4 | „`danger` volající varuje“ | Při auditu pole existovalo a nic se na něj neptalo; **opraveno**: `Registry::judge` odmítne schopnost `High` na každém rozhraní, pokud není zapnuté `modes.elevated`, a recept nebo skript, v jehož textu či v souboru, který spouští, je znak následku nebo něco, čemu weapon nerozumí, je `High` | Schopnost označená za nebezpečnou běžela jako každá jiná a ničivý recept vypadal jako bezpečný. Co zbývá: program, který není v žádném seznamu, se uvede a neposuzuje, a text bez znaku nedokazuje, že neuškodí |
 | F5 | „Všechno se zapisuje do auditu“ | Při auditu se odmítnuté pokusy o exec nezapisovaly a neúspěšný zápis nic nezastavil; **opraveno**: odmítnutý požadavek zanechá řádek `refused` a `invoke` a `exec` skončí, když jejich řádek nejde zapsat | Neúspěšné zkoušení nezanechalo stopu. Co zbývá: úspěšné `list` nebo `discover` ji nezanechá ani teď |
 
 **Hlavní příčina.** Model v §4 je správný, a dokonce dokázaný, jenže důkaz váže *predikát*, kdežto nálezy
@@ -365,7 +373,7 @@ vynucení a chyběla telemetrie. Obecné poučení pro publikum: bezpečnostní 
 v kódu na skutečné cestě, (b) otestovaná proti vstupu, který by ji porušil, a (c) pozorovatelná, když se
 uplatní. Jinak se rozpadne, jakmile další přispěvatel přidá rozhraní.
 
-**Potřebné opravy. K 29. prosinci 2026 je všech pět ve stromu, se kterým tento článek vychází. Mají testy. Na modelu je navíc dokázané jen pravidlo o původu z F1; zbytek ne a u každé opravy platí mez, která je u ní uvedená.**
+**Potřebné opravy. K 29. prosinci 2026 je všech pět ve stromu, se kterým tento článek vychází. Mají testy. Na modelu je navíc dokázané pravidlo o původu z F1, určení nebezpečí z F4 a pravidlo o řetězu; zbytek ne a u každé opravy platí mez, která je u ní uvedená.**
 
 - F1: odstranit benevolentní CORS a povolit jen stejný původ (hotovo: `crates/weapon/src/door.rs` odmítne cizí
   původ, a na loopbacku i cizí jméno stroje, ještě před každou cestou); na cestách, které něco mění, vyžadovat
@@ -377,14 +385,20 @@ uplatní. Jinak se rozpadne, jakmile další přispěvatel přidá rozhraní.
 - F2: dovést token pro exec až do cesty `sh()` v Rhai a porovnávat hodnoty; přidat test, že špatný nebo
   chybějící token neprojde *přes rozhraní Rhai* (hotovo: `Config::shell` v `crates/weapon-core/src/secret.rs`;
   `tests/lab-vectors.json`, `doors`).
-- F3: ve výchozím stavu při zjišťování soubory jen rozebírat a nativní pluginy načítat jen ze složky, kterou
-  provozovatel určí mimo procházený strom (hotovo: `trusted` v `crates/weapon-core/src/plugin.rs`, které
-  sleduje odkazy složky, každé knihovny i každého modulu; měří to `docs/experiments/quiet-reading`). *Mez:*
-  žádný podpis se neověřuje.
-- F4: vynucovat `danger`: schopnosti `High` vyžadují režim elevated (hotovo: `Modes::permit`
-  v `crates/weapon-core/src/config.rs`, dotazuje se pro každou schopnost i každý běh arzenálu). *Meze:* dnes
-  jsou `High` jen schopnosti nativních pluginů a aktivní program arzenálu, nmap; recepty a skripty jsou
-  `Medium`, ať dělají cokoli; režim elevated je jeden přepínač provozovatele, ne potvrzení každého volání.
+- F3: při zjišťování soubory jen rozebírat; nativní pluginy otevírat jen při volání, v režimu elevated a ze složky,
+  kterou provozovatel určí mimo procházený strom (hotovo: `described`, `opened` a `trusted`
+  v `crates/weapon-core/src/plugin.rs`; `trusted`
+  sleduje odkazy složky, každé knihovny i každého modulu; měří to `docs/experiments/quiet-reading`). *Meze:*
+  žádný podpis se neověřuje; otevřená knihovna běží uvnitř weaponu s právy provozovatele.
+- F4: vynucovat `danger`: schopnosti `High` vyžadují režim elevated (hotovo: `Registry::judge`
+  v `crates/weapon-core/src/registry.rs` pro každou schopnost, `Modes::permit` v `crates/weapon-core/src/config.rs`
+  pro každý běh arzenálu) a řídit ho tím, co text dělá (hotovo: tabulka v `crates/weapon-core/src/signs.rs`; nebezpečí
+  jedné schopnosti nastaví provozovatel s důvodem, `crates/weapon-core/src/risk.rs`). Soubor pracovního prostoru,
+  který text spouští, se sleduje. *Meze:* označení pomáhá provozovateli, vychází z textu a není to hranice; hranicemi
+  jsou token pro exec, režim elevated a zakázka. Text shellu, kterému weapon nerozumí, je sám znakem. Program, který
+  není v žádném seznamu, binárka Cargo, skript v jiném jazyce a to, co spustí `cargo test`, jsou `Medium` a uvedou se
+  jako kód, který weapon nečte: toho, kdo může do pracovního prostoru zapsat program, to nezastaví, pokud provozovatel
+  nenastaví `unread_code` na high; režim elevated je jeden přepínač provozovatele, ne potvrzení každého volání.
   Připojený nástroj se místo toho řídí svým deklarovaným účinkem a seznamem povolených nástrojů.
 - F5: zapisovat odmítnutí (hotovo: `Audit::refuse` v `crates/weapon-core/src/audit.rs` zaznamená, oč kdo
   žádal, přes které rozhraní a proč to bylo odmítnuto, nikdy předložený token); co se spouští nebo volá,
@@ -450,9 +464,9 @@ mechanismus v tomto artefaktu, šestá postavená není a každá je přímou od
 | Kontrola | Mechanismus | Čemu brání (§5.2) |
 | --- | --- | --- |
 | **Vynucené oprávnění** | místní token u každého požadavku HTTP, který je víc než čtení, a token pro exec porovnávaný podle hodnoty na každé cestě HTTP, MCP a `/live`, i v `sh()` v Rhai, zatímco vlastní příkazové řádce provozovatele stačí, že je nějaký nastavený (F1, F2); žádné mlčky přijaté „je to loopback, takže je to v pořádku“ | Fáze I |
-| **Izolace** | výslovný rozsah a kořen; server naslouchá na loopbacku, pokud provozovatel neurčí jinou adresu, a čtení nepotřebuje token ani tam; pluginy se načítají jen ze složky, kterou provozovatel určí mimo procházený strom (F3) | Fáze I–III |
+| **Izolace** | výslovný rozsah a kořen; server naslouchá na loopbacku, pokud provozovatel neurčí jinou adresu, a čtení nepotřebuje token ani tam; pluginy otevírá jen volání v režimu elevated, ze složky, kterou provozovatel určí mimo procházený strom (F3) | Fáze I–III |
 | **Auditní stopa** | JSONL, do kterého se jen připisuje: každé invoke, exec, volání připojeného serveru nebo knihovny, běh arzenálu, flow a správně utvořený požadavek, který byl odmítnut (záplava u dveří HTTP se počítá); když zápis selže, co mělo běžet, se nespustí (F5); konec toho, co běželo, a řetěz otisků, který kontroluje `weapon audit` a který uříznutý konec, smazaný nebo přepsaný soubor a změněný poslední řádek ukáže jen proti otisku uloženému jinde; odesílání a sledování je na provozovateli | Fáze IV |
-| **Schválení rizikových operací člověkem** | `danger` vynucené na cestě volání; schopnosti `High` vyžadují režim elevated, výchozí je odmítnutí (F4); potvrzení každého volání postavené není | Fáze III–IV |
+| **Schválení rizikových operací člověkem** | `danger` se řídí znaky v textu a vynucuje se na cestě volání; schopnosti `High` vyžadují režim elevated, výchozí je odmítnutí (F4); potvrzení každého volání postavené není | Fáze III–IV |
 | **Odchozí provoz vázaný na rozsah** | sken přes připojený server a běh nmapu potřebují `Permit`, který umí sestavit jen kontrola zakázky; její rozhodnutí je dokázané na modelu v Leanu a plán připojeného skeneru se s povolením porovná. Obecná cesta pro volání odmítá nástroje, které mohou sáhnout na síť. Místní recept nebo skript a pasivní program arzenálu, jako je `whois`, stojí mimo tuto kontrolu (ADR 0001 §4) | Fáze I, III |
 | **Okamžité zastavení** | **není postavené**: jeden příznak nebo signál, který by naráz vypnul orchestrate i exec, a token, který jde odvolat | Fáze V / to „opravdu temné“ |
 
@@ -463,15 +477,14 @@ se uplatní, drží. To je rozdíl mezi slibem a architekturou.
 *Stav implementace (poctivě, podle §8.6).* Na modelu v Leanu jsou dokázané brána pro exec, rozsah skenu
 i s porovnáním plánu skeneru, adresy, které zbudou po vyříznutí vyloučených, stroje, které flow předává
 z jednoho skeneru dalšímu, meze reakcí, účinek nástroje připojeného serveru s režimy, které operace potřebuje
-(`lean/Weapon/Tools.lean`), to, co ukazuje řetěz logu (`lean/Weapon/Log.lean`), a pravidlo, které odmítá
+(`lean/Weapon/Tools.lean`), to, jak se z nalezených znaků určí nebezpečí (`lean/Weapon/Danger.lean`), to, co ukazuje řetěz logu (`lean/Weapon/Log.lean`), a pravidlo, které odmítá
 požadavek uvádějící cizí webovou stránku (`lean/Weapon/Live.lean`). Rozsah skenu (ADR 0001 §4) je také
 kontrola na úrovni typů a testy ověřují, že žádný nástroj připojeného serveru nevysílá mimo ni. Kromě
-pravidla o původu a pravidla o řetězu je náprava F1–F5 implementovaná a otestovaná, ne dokázaná: místní token
+pravidla o původu, určení nebezpečí a pravidla o řetězu je náprava F1–F5 implementovaná a otestovaná, ne dokázaná: místní token
 u každého požadavku HTTP, který je víc než čtení (F1), porovnání tokenu pro exec na vzdálené cestě `sh()`
 v Rhai (F2), zjišťování, které z procházeného stromu nenačte žádný plugin (F3), odmítnutí schopností `High`
 mimo režim elevated (F4) a záznam odmítnutí, která se u dveří HTTP nad 60 za minutu místo výpisu jen počítají
-(F5). Tři části tabulky zatím neexistují: potvrzení každého rizikového volání, úroveň `danger`, která odpovídá
-tomu, co recept dělá, a jediný vypínač za běhu. Uvádíme je jako požadavky, které systém musí splnit, ne jako
+(F5). Dvě části tabulky zatím neexistují: potvrzení každého rizikového volání a jediný vypínač za běhu. Uvádíme je jako požadavky, které systém musí splnit, ne jako
 vlastnosti, které má.
 
 ---
@@ -533,7 +546,7 @@ clippy nic nehlásí, `cargo fmt` se vynucuje a testy ukázky procházejí, i v 
 vynucuje na 100 %, se dvěma zdokumentovanými výjimkami: `main.rs` (zpracování argumentů a zavedení
 stdin/stdout a socketu) a hranice FFI u `dlopen`. Brána pro exec je dokázaná v Leanu. Cesta tokenu k `sh()`
 z F2 je ve vydaném stromu uzavřená: vzdálené rozhraní Rhai dnes porovnává hodnotu tokenu, což ověřuje
-laboratoř dveří, ne Lean. Také místní token (F1), odmítnutí schopností `High` (F4) a záznam odmítnutí (F5)
+laboratoř dveří, ne Lean. Také místní token (F1), hledání znaků v textu (F4) a záznam odmítnutí (F5)
 drží testy, ne důkaz. Teze článku (§6) říká právě to, že laťka kvality tvrzená v próze se rozpadá, pokud se
 neměří a nevynucuje; co ještě chybí (§7.4), uvádíme jako požadavek, ne jako vlastnost, kterou systém už má.
 
@@ -578,7 +591,8 @@ našla, `weapon stop` požádá skener o zrušení úlohy, `weapon compare` řek
 a nechá algoglyph seskupit stroje, `weapon library` se zeptá modulu WebAssembly, `weapon lookup` se zeptá
 pasivního programu, jako je whois, `weapon correlate` posoudí,
 zda může rádiové a síťové pozorování patřit jednomu zařízení, `weapon audit` zkontroluje řetěz logu a vypíše,
-co nemá konec, a `weapon react` sleduje úlohy masscanu a spouští na ně omezené obsluhy v Rhai se záznamem
+co nemá konec, `weapon manifest` vypíše každou schopnost s jejím nebezpečím a s otiskem toho, co ji určuje,
+`weapon drift` řekne, co se od takového výpisu změnilo, a `weapon react` sleduje úlohy masscanu a spouští na ně omezené obsluhy v Rhai se záznamem
 v auditu, které nástroje volají (meze hloubky rekurze a četnosti jsou dokázané v `lean/Weapon/Guard.lean`).
 `weapon case` vede případ klienta: `open_case`, `cases` a `case` ho založí, vypíšou a ukážou, `add_evidence`, `evidence` a
 `read_evidence` podklad přijmou, ukážou a přečtou, `source` uloží, jak odpověděl zdroj, kterého se někdo ptal, `state` a `review` přidají výrok a posoudí ho, `report` napíše zprávu a
@@ -588,9 +602,9 @@ ohlásila. `weapon arsenal` spustí nainstalovaný program: nmap uvnitř zakázk
 `whois` a `dig`. nmap je zároveň skener, `local:nmap`, takže ho spouští `weapon scan` a příkazy pro úlohy na
 něj dosáhnou na každém rozhraní. Flow, `local:flow`, řadí skenery za sebe a stroje, které jeden najde, předává
 dalšímu, zatímco první ještě běží. Co v0.1 neumí: vypsat nástroje souseda jako vlastní schopnosti, takže na ně
-`invoke` nedosáhne. Načítání pluginů je jediná nevyhnutelná cesta k nativnímu kódu a otevře jen složku, kterou
-provozovatel určí mimo procházený strom (F3). Další práce: vrstva, která by připojené servery zastupovala,
-klasifikátor původu schopností a jejich `danger` a formální zpracování, které by vázalo *dosažitelnost
+`invoke` nedosáhne. Načítání pluginů je jediná nevyhnutelná cesta k nativnímu kódu; knihovnu otevře volání v režimu elevated,
+a to jen ze složky, kterou provozovatel určí mimo procházený strom (F3). Další práce: vrstva, která by připojené servery zastupovala,
+čtení dalších jazyků, které skript spouští, a formální zpracování, které by vázalo *dosažitelnost
 `execute_raw`*, a ne jen predikát `execAllowed`.
 
 ---
@@ -625,7 +639,7 @@ just demo-test       # kontroly chování ukázky
 | --- | --- |
 | Jádro: zjišťování, registr, schopnost, audit, Rhai, pluginy, konfigurace, zakázka, odchozí brána, operace, připojené servery, knihovny, nálezy, reakce | `crates/weapon-core/src/` |
 | Binárka: příkazová řádka + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formální model a důkazy | `lean/Weapon/Basic.lean` (brána pro exec), `lean/Weapon/Egress.lean` (rozsah odchozího provozu), `lean/Weapon/Exclusion.lean` (vyloučené adresy), `lean/Weapon/Cases.lean` (revize případu, výsledek několika běhů), `lean/Weapon/Correlation.lean` (skóre napříč vrstvami), `lean/Weapon/Findings.lean` (rozdíl dvou skenů, čtení jejich záznamů), `lean/Weapon/Flow.lean` (stroje předávané z jednoho skeneru dalšímu), `lean/Weapon/Follow.lean` (sledování úlohy po přerušeném spojení), `lean/Weapon/Guard.lean` (meze reakcí), `lean/Weapon/Live.lean` (původ stránek), `lean/Weapon/Log.lean` (řetěz auditního logu), `lean/Weapon/Tools.lean` (účinek nástroje připojeného serveru, režimy operace) |
+| Formální model a důkazy | `lean/Weapon/Basic.lean` (brána pro exec), `lean/Weapon/Egress.lean` (rozsah odchozího provozu), `lean/Weapon/Exclusion.lean` (vyloučené adresy), `lean/Weapon/Cases.lean` (revize případu, výsledek několika běhů), `lean/Weapon/Correlation.lean` (skóre napříč vrstvami), `lean/Weapon/Danger.lean` (jak se určí nebezpečí), `lean/Weapon/Findings.lean` (rozdíl dvou skenů, čtení jejich záznamů), `lean/Weapon/Flow.lean` (stroje předávané z jednoho skeneru dalšímu), `lean/Weapon/Follow.lean` (sledování úlohy po přerušeném spojení), `lean/Weapon/Guard.lean` (meze reakcí), `lean/Weapon/Live.lean` (původ stránek), `lean/Weapon/Log.lean` (řetěz auditního logu), `lean/Weapon/Tools.lean` (účinek nástroje připojeného serveru, režimy operace) |
 | Nainstalované programy: jejich katalog a brána, proces, který je spouští a zastavuje, jejich úlohy a flow | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Případy klientů: podklady, výroky, revize, služby jako data, zprávy | `crates/weapon-cases/` |
 | Web: data, kontroly | `crates/weapon-site/`, `site/` |

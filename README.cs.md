@@ -1,4 +1,4 @@
-<!-- of: 27fa7033 -->
+<!-- of: 5fcd0790 -->
 # weapon
 
 *[English](README.md)*
@@ -28,8 +28,13 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
 - **Přednáška:** [`TALK.md`](TALK.cs.md)
 - **Ukázka:** [`demo/`](demo/): běh proti syntetické laboratoři bez přihlašovacích údajů, `just demo`
 
-- **Zjišťování jen čte** `justfile`, `Cargo.toml` a skripty. Nativní plugin spouští kód už při načtení, proto se
-  žádný nenačte, dokud `plugins_dir` neurčí složku mimo pracovní prostor.
+- **Zjišťování jen čte** `justfile`, `Cargo.toml` a skripty. Nativní plugin se pozná ze souboru JSON
+  vedle jeho knihovny. Knihovnu otevře jen volání v režimu elevated, a to jen ze složky mimo pracovní prostor,
+  kterou určí `plugins_dir`.
+- **To, co pracovní prostor nabízí, se dá porovnat.** `weapon manifest` vypíše každou schopnost s jejím nebezpečím
+  a s otiskem SHA-256 toho, co ji určuje, a řekne, co nepokrývá. `weapon drift before.json` řekne, co od té doby
+  přibylo, zmizelo nebo se změnilo a která část se změnila. `weapon invoke --expect <sha256> <id>` nespustí nic,
+  když je definice jiná ([ADR 0013](docs/adr/0013-danger-follows-the-text.md)).
 - **Recept nedostane víc argumentů, než kolik jich bere.** Slovo navíc by `just` spustil jako druhý recept; weapon
   ho odmítne.
 - **Argumenty receptu jsou prostá slova.** `just` je vpisuje do textu pro shell. weapon propustí jen písmena ASCII,
@@ -51,9 +56,22 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   kromě GET a HEAD potřebuje místní token, který `weapon serve` vytvoří při každém spuštění. Požadavek bez `Origin`
   projde: program tuto hlavičku neposílá a prohlížeč, který jen načítá obrázek, také ne. Čtení token nepotřebuje
   a soubor, ve kterém token je, přečte každý program, který běží pod vaším uživatelem.
-- **Vysoké nebezpečí se ve výchozím nastavení odmítá.** Schopnost se stupněm `high`, dnes schopnosti nativních pluginů
-  a aktivní programy arzenálu, běží jen s `modes.elevated`. Recepty a skripty mají všechny stupeň `medium`, ať dělají
-  cokoli.
+- **Vysoké nebezpečí se ve výchozím nastavení odmítá.** Schopnost se stupněm `high` běží jen
+  s `modes.elevated`: nativní pluginy, aktivní programy arzenálu a každý recept nebo skript, v jehož textu či souborech
+  je podezřelý příkaz: `git push`, `sudo`, `rm` mimo složku sestavení, stažený soubor, který se spustí, nebo volání,
+  kterému weapon nerozumí. Odmítnutí uvede řádek i soubor, který text spouští. Vlastní recept `deploy` v dnešní
+  podobě otevřete v konfiguraci oddílem `[danger."<id>"]` s položkami `level`, `why` a jeho `sha256`, na jedno
+  spuštění pak přes `WEAPON_ELEVATED=1`. Recept, který weapon nepřečetl celý, třeba proto, že spouští `make` nebo
+  `npm`, otevře jen režim elevated.
+- **Označení vám pomáhá a není to hranice.** weapon ho čte z textu a škodlivý skript může přehlédnout. `medium`
+  znamená: v textu, který weapon dokázal sledovat, není žádný příkaz ze seznamu. Nedokazuje to, že neuškodí.
+  Hranicemi jsou token pro exec, režim elevated a zakázka. Uložený skript v Rhai má vždy `medium`: shell nedostane
+  a každé jeho volání se posuzuje zvlášť.
+- **Kód, který weapon nečte, se uvede a neposuzuje.** Program, který weapon nezná, soubor `.mjs`, binárka Cargo a to,
+  co spustí `cargo test`, `make` nebo `npm test`, mají stupeň `medium` a stojí v `unread_code` v seznamu,
+  v manifestu i v logu. Toho, kdo může do pracovního prostoru zapsat program, to nezastaví. Příkazy v uvozovkách weapon
+  hledá i tam, takže `.mjs` s `exec('git push')` má `high`. Nastavení
+  `unread_code = "high"` v `[danger]` to všechno zavře.
 - **Sken, o který požádáte weapon, jen v rozsahu zakázky (ADR 0003).** weapon ovládá skutečný server masscan:
   `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
   Potřebuje k tomu běžící server masscan a konfiguraci, viz [docs/federation.md](docs/federation.cs.md). Soubor
@@ -158,11 +176,11 @@ Odpověď je 200, když program běžel; jeho vlastní výsledek je v `exit`.
 <!-- derived:surfaces-cs -->
 | Rozhraní | Jak | Vstupní body |
 | --- | --- | --- |
-| Příkazová řádka | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
-| HTTP a Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/forget_case`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/open_case`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`; stránka je `/swagger` a dokument vypíše `weapon openapi` |
+| Příkazová řádka | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
+| HTTP a Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/forget_case`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`; stránka je `/swagger` a dokument vypíše `weapon openapi` |
 | Prohlížeč | `weapon serve` | `/console` (Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live); `/editor` (Editor Rhai, stránka, která mluví s /live) |
-| WebMCP | `/console` v prohlížeči, který ho má | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
+| WebMCP | `/console` v prohlížeči, který ho má | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
 <!-- /derived -->
 
 ## Konzole
@@ -213,9 +231,9 @@ Skript dostane tyto funkce a žádné jiné:
 | --- | --- |
 | `list() -> array` | Id všech schopností; jen v režimu introspect |
 | `count() -> int` | Počet schopností; jen v režimu introspect |
-| `invoke(id, args = []) -> string` | Spustí schopnost; výsledek vrátí jako text JSON |
+| `invoke(id, args = [], expect = none) -> string` | Spustí schopnost; výsledek vrátí jako text JSON. S `expect`, tedy s otiskem sha256, který o ní řekl manifest, se jiná definice nespustí |
 | `sh(command) -> string` | Spustí příkaz v shellu; jen v režimu exec |
-| `operate(name, input) -> value` | Provede operaci weaponu: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, forget_case |
+| `operate(name, input) -> value` | Provede operaci weaponu: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, manifest, drift, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, forget_case |
 | `log(value)` | Zapíše řádek do auditního logu |
 | `print(value)` | Ukáže hodnotu ve výstupu |
 <!-- /derived -->
@@ -342,7 +360,7 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   a provedl, a že jediný neúplný běh dělá z celé odpovědi jen část. `Guard.lean` omezuje, jak hluboko a jak často se reakce spouštějí. `Follow.lean` dokazuje, že sledování, které
   pokračuje od svého kurzoru, uslyší každou událost jednou, dokud si log skeneru zachová svá čísla. `Tools.lean` dokazuje,
   že žádný příznak neotevře nástroj, který o sobě říká, že sahá mimo svůj server, `Log.lean`, co řetěz auditního logu
-  ukáže a co nemůže, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
+  ukáže a co nemůže, `Danger.lean`, jak se z nalezených podezřelých příkazů určí nebezpečí schopnosti, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
 - **Veřejný a čistý** — do repozitáře se neukládají žádná vaše data; `scripts/lockfile-public.sh`
   odmítne každý zdroj mimo crates.io a veřejný registr npm.
 - **Ukázka od začátku do konce, otestovaná** — `just demo` projde celý postup proti vygenerované syntetické laboratoři;

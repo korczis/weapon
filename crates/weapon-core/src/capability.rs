@@ -8,6 +8,7 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 
 use crate::audit::Programs;
+use crate::definition::Definition;
 use crate::secret::Shell;
 
 /// Kind of a discovered capability.
@@ -93,7 +94,7 @@ impl CapabilityKind {
 }
 
 /// How dangerous invoking a capability is, surfaced to callers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Danger {
     Low,
@@ -202,6 +203,19 @@ pub struct Capability {
     pub module: Option<String>,
     pub tags: Vec<String>,
     pub danger: Danger,
+    /// Why it has this danger: the signs that were found and what the configuration says of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub why: Vec<String>,
+    /// What it starts and weapon does not read: programs in no list and code of the workspace. It may do
+    /// anything.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unread_code: Vec<String>,
+    /// What it was made of when it was read. A list does not show it, `manifest` does.
+    #[serde(skip)]
+    pub definition: Option<Definition>,
+    /// The operator's reason, when the configuration set the danger. The log keeps it with each call.
+    #[serde(skip)]
+    pub ruled: Option<String>,
     /// How to run it; `None` means descriptive only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub invocation: Option<Invocation>,
