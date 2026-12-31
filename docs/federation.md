@@ -8,8 +8,9 @@ The commands below need your configuration: `export WEAPON_CONFIG="$PWD/weapon.t
 
 ## A server with tools
 
-A `[[federation]]` entry in `weapon.toml` names an MCP server over HTTP. Only `http://` is
-supported; reach another host through a tunnel. `token_env` names the variable that holds the server's
+A `[[federation]]` entry in `weapon.toml` names an MCP server: by its `url`, or by the `command` that
+[starts it](#a-server-that-is-a-program). An entry with both or with neither is refused. Of addresses only
+`http://` is supported; reach another host through a tunnel. `token_env` names the variable that holds the server's
 token, never the token itself. A `url` with a user or a password in it is refused when the
 configuration is read, because callers see the address. `timeout_seconds` (60) ends a call that does not answer.
 
@@ -49,8 +50,117 @@ says it reaches outside.
 with the name that some scanner has as its `start` is always `emit`, on every configured server,
 whatever that server or `effects` says.
 
+A server may answer a call against MCP, with neither `content` nor `structuredContent`. weapon then hands on
+its result as it came.
+
 The tools that weapon reads a scanner with, named in `[federation.scan.events]`, its `jobs` and
 `[federation.scan.records]`, must have the effect `read`. `allow` does not help one that has not.
+
+## A server that is a program
+
+Many MCP servers have no address. A command starts them, and they speak over their standard input and
+output. Such an entry has a `command` in place of the `url`:
+
+```toml
+[[federation]]
+name = "notes"
+command = ["notes-server", "--read-only"]
+folder = "notes"
+pass_env = ["PATH", "HOME"]
+secret_env = ["NOTES_TOKEN"]
+```
+
+- `command`: the program, then its arguments, each as it stands. No shell reads them, so `~`, `$HOME` and
+  `*` mean nothing there. A program named with a `/` is looked for from the folder of the configuration
+  file, any other in the absolute folders of `PATH`. A name that `PATH` finds in the folder weapon examines
+  is refused, also by way of a link: write the whole path if you mean it. A program that runs as another user
+  (setuid) is refused.
+- `folder`: where it starts. A relative path counts from the folder of the configuration file, which is also
+  the folder when you name none. When that one lies in the tree weapon examines, name it: otherwise nothing
+  starts, because a launcher such as `npx` takes programs from the folder it starts in.
+- `pass_env`: the names of the variables it gets, such as `PATH` and `HOME`. It gets no others. Of `PATH` it
+  gets the absolute folders, without those that lie in the folder weapon examines. A name that is not set is an
+  error.
+- `secret_env`: the names of the variables that hold a secret of this program. weapon keeps them from
+  everything else it starts: recipes, scripts, shell commands and other servers.
+
+Two entries cannot share a secret. `pass_env` refuses a name with TOKEN, SECRET, PASSWORD, KEY or CREDENTIAL in
+it. Neither list may hold `WEAPON_LOCAL_TOKEN`, `WEAPON_EXEC_TOKEN` or a `token_env` of the configuration.
+Do not write a secret among the arguments: every user of the machine can read those of a running program. What
+weapon tells without a token, such as `/summary`, says that the server is a program, and not which one, where,
+or with what variables. The log holds the program, the number of its arguments, its folder and the names of the
+variables. When the program ends, its last words go to weapon's error output, and the values of `secret_env` are
+taken out of them, as they stand and as a JSON text has them; another form, such as Base64, is not recognised.
+When weapon itself had no more need of it and its whole group is gone, that is no warning, and only
+`RUST_LOG=weapon_core=debug` shows it.
+
+**What is as for a server with an address.** Effects, `allow`, `contract` and the engagement are judged by the
+same code, before the question reaches the program. A server that is silent about a tool has it closed. The entry
+can be a scanner too.
+
+**What is not.** Everybody shares one process and what it remembers, so a question can wait behind that of
+another. The entry is no step of a [flow](flows.md): nobody but the flow itself could stop its jobs. The program,
+and each argument that is a file, stays in the list of capabilities like any other, and `invoke` refuses it, so
+nobody runs it past these checks. A file named inside an argument, as in `--script=x.sh`, is not seen.
+
+**Who starts it.** You choose the program, in your configuration file and nowhere else: no request, script or
+page can add, change or pick one. The entry is the switch, and it opens this one program. A question to it
+needs `orchestrate`, and `introspect` for the operations; over HTTP it also needs the local token. `exec` is
+not needed, because the caller chooses no command. Whoever may ask the server may therefore cause its start,
+an agent joined over MCP too. Listing the capabilities, `weapon summary` and reading the configuration start
+nothing; the first question does.
+
+**In the log.** `remote.start` stands there before the program runs. If that line cannot be written, nothing
+starts. `remote.end` has the reason of the end, also when the program could not be run at all. A start that
+weapon turns down leaves `refused`. Whoever asked then hears only that the program cannot be started: a path, the
+folder and the name of a variable go to the log and to weapon's error output.
+
+**Time.** A start and an answer each have `timeout_seconds`. A caller that leaves earlier, such as a page that
+follows a job, ends only its own wait: the start goes on, and the next caller finds it. A question that runs out
+of time is taken back when the program has not read it yet. Otherwise the program is told that nobody waits any
+more. Either way it is asked with a `ping` whether it lives, and while it says anything at all, it stays for the
+others and their jobs. A program that closes its input while a question lies there unread is found by that
+`ping` too, so this one question waits for its whole time.
+
+**What ends it.** weapon ends the process group of a program that
+
+- says nothing for `timeout_seconds` after such a `ping`. A question asked before that time was over still has
+  its own; a later one does not prolong it;
+- takes nothing of what it is told for `timeout_seconds`;
+- does not answer the greeting in that time;
+- sends a line longer than 16 MiB, or, within a minute, more than 10,000 lines or 16 MiB that answer nobody;
+- has lost the small process that watches over it.
+
+The program also ends when weapon does: after one command, five seconds after the input of `weapon mcp` closes, and when a
+signal (`SIGTERM`, `SIGINT`) ends weapon, which waits for it, a few seconds at most. When weapon is killed
+(`SIGKILL`) or its terminal is closed (`SIGHUP`), that second process ends the group. A program that has left the
+group is then missed, and the log lacks its `remote.end`. A program
+that hangs, and one that is no longer needed, is first asked to end and has two seconds; the others are killed
+at once. At most 8 MiB of questions wait for a program.
+
+The next question starts it again, five times in 10 minutes at most. Then an error says to look at what it said
+last, which stands on weapon's own error output. A question that was under way is not repeated, because it may
+have been carried out. Text that is no JSON, answers nobody asked for and notices are dropped. `remote.end` in the
+log says why it ended and, as `group_gone`, whether its whole group did; what left the group before is not seen.
+When something of the group is left, weapon starts no second one beside it, and the line has the number of the
+`group` for you to end.
+A command such as `weapon call` starts its own program and ends it with itself, together with any job that runs
+in it.
+
+**What the server asks of weapon** (`sampling/createMessage`, `roots/list`, `elicitation/create` and anything
+else) is refused with the error -32601. The log names each of the three once for each start, and all others
+together once. Only `ping` is answered.
+
+**What this does not do.** The program runs as you, with your files, weapon's token file among them, and your
+network. It can also read the variables weapon itself was started with, its tokens among them, because the
+system shows those to every program of the same user. weapon confines what it asks the program, not what the
+program does. Join only one that you would
+start by hand. What it starts as another user, for example with `sudo`, is out of reach and goes on. So is
+what leaves the process group on purpose, with `setsid`. ADR
+[0015](adr/0015-a-joined-server-may-be-a-program.md) has the reasons. It needs a Unix system.
+
+[`federation/prismatic.toml`](../federation/prismatic.toml) has such an entry for prismatic. No test has
+asked its real server yet.
 
 ## A scanner
 
@@ -419,6 +529,7 @@ other descriptions or other annotations is refused until you look at it again an
 
 ## The proof that it works
 
+A second weapon and Majordomus are also joined as programs, asked to read only.
 `just neighbours` starts the real masscan, waveglass and majordomus servers, loads the libraries of
 waveglass and algoglyph, and runs the paths above against them. CI does it on each change:
 masscan, waveglass and algoglyph come from the pinned submodules, majordomus is a pinned release and nmap

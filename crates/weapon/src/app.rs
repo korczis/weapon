@@ -138,11 +138,15 @@ impl AppState {
             done = &mut work => return Some(done),
             () = told => self.stop_scripts(),
         }
-        let audit = self.audit.clone();
+        let (audit, programs) = (self.audit.clone(), self.cfg.programs.clone());
         let (say, over) = tokio::sync::oneshot::channel();
         // Not one of the threads for calls: all of them may be busy with what has to be ended.
         std::thread::spawn(move || {
-            audit.leave();
+            // Each joined program writes its own end meanwhile, with what weapon knows of its group.
+            std::thread::scope(|both| {
+                both.spawn(|| programs.end());
+                audit.leave();
+            });
             let _ = say.send(());
         });
         let mut over = std::pin::pin!(over);
@@ -155,8 +159,10 @@ impl AppState {
         }
     }
 
-    /// Wait until everything that began has its end in the log.
+    /// End the joined programs, and wait until everything that began has its end in the log.
     pub async fn idle(&self) {
+        let programs = self.cfg.programs.clone();
+        let _ = tokio::task::spawn_blocking(move || programs.end()).await;
         while !self.audit.idle() {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
@@ -265,6 +271,17 @@ impl AppState {
         told["capabilities"] = json!(reg.len());
         told["kinds"] = json!(kinds);
         told["federation"] = json!(self.cfg.federation);
+        // The sources of a program would say which one it is.
+        for (entry, shown) in self
+            .cfg
+            .federation
+            .iter()
+            .zip(told["federation"].as_array_mut().into_iter().flatten())
+        {
+            if !entry.command.is_empty() {
+                shown["sources"] = json!([]);
+            }
+        }
         told
     }
 

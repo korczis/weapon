@@ -1,4 +1,5 @@
-//! The capability model and the single execution path.
+//! The capability model, and the one way a capability or a shell command is run. The program of a joined
+//! server is started in [`crate::program`].
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -241,8 +242,9 @@ pub fn slug(parts: &[&str]) -> String {
 
 /// Run an [`Invocation`] with the arguments a call adds. Blocking.
 ///
-/// This is the only place in the crate that spawns a process. It gets the environment of weapon
-/// without the variables named in `hidden`.
+/// Only this function and [`execute_raw`] start something for one call and wait for its end. The program
+/// gets the environment of weapon without the variables named in `hidden`. That of a joined server stays,
+/// and is started in `crate::program`.
 pub fn execute(
     inv: &Invocation,
     extra: &Extra,

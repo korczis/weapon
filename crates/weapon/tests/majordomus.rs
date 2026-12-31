@@ -7,6 +7,8 @@
 //! map: a read tool runs, and a tool that changes the repository is refused unless the operator
 //! lists it in `allow`.
 //!
+//! One test starts it as a program instead, over its standard input and output (`majordomus mcp`).
+//!
 //! `scripts/neighbours.sh` names the binary in `WEAPON_MAJORDOMUS` and runs this; a missing binary
 //! is an error, never a skip. The test is marked ignored so a plain `cargo test` leaves it out.
 
@@ -16,7 +18,8 @@ use common::{start, Neighbour};
 use std::path::Path;
 
 use serde_json::json;
-use weapon_core::config::RemoteMcp;
+use weapon_core::audit::Audit;
+use weapon_core::config::{Config, RemoteMcp};
 use weapon_core::remote::{Caller, Effect, Hub};
 
 /// Copy a directory tree. The layer is small; a recursive copy keeps the test free of a shell.
@@ -124,6 +127,48 @@ fn majordomus_reads_run_and_every_change_is_closed_without_allow() {
         !audit.lines().any(sent),
         "no write reached the server: {audit}"
     );
+}
+
+/// The same server as a program that weapon starts. `--standalone` keeps it from joining or starting a
+/// server that others share, and it is only read.
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn majordomus_answers_as_a_program_too() {
+    let binary = std::env::var("WEAPON_MAJORDOMUS").expect("scripts/neighbours.sh names it");
+    let dir = std::env::temp_dir().join(format!("weapon-mj-program-{}", std::process::id()));
+    fixture(&dir);
+    let words = ["mcp", "--standalone", "--discovery", "filesystem", "--repo"];
+    let mut command = vec![binary];
+    command.extend(words.map(String::from));
+    command.push(dir.display().to_string());
+    let cfg = Config {
+        federation: vec![RemoteMcp {
+            name: "majordomus".into(),
+            command,
+            folder: dir.clone(),
+            pass_env: vec!["PATH".into()],
+            ..RemoteMcp::default()
+        }],
+        ..Config::default()
+    };
+    let mut hub = Hub::new(&cfg, Audit::new(dir.join("audit.jsonl")), "test");
+    let tools = hub.tools("majordomus").unwrap();
+    assert!(tools.iter().any(|t| t.effect == Effect::Change));
+    let answer = hub.call("majordomus", "majordomus_health", &json!({}));
+    assert!(answer.unwrap()["checks"].is_array());
+    for tool in tools.iter().filter(|t| t.effect != Effect::Read) {
+        let asked = hub.call("majordomus", &tool.name, &json!({}));
+        assert!(asked.is_err(), "{}", tool.name);
+    }
+    let log = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+    let count = |action: &str| log.matches(&format!("\"action\":\"{action}\"")).count();
+    assert_eq!(
+        (count("remote.start"), count("remote.call")),
+        (1, 1),
+        "{log}"
+    );
+    drop((hub, cfg));
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

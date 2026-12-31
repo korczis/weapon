@@ -219,6 +219,7 @@ mod tests {
     // The tests build requests; the handlers read them.
     use axum::{body::Body, http::Request};
     use tower::ServiceExt;
+    use weapon_core::RemoteMcp;
 
     fn test_state() -> AppState {
         let dir = std::env::temp_dir().join(format!(
@@ -328,6 +329,126 @@ mod tests {
         ];
         assert_eq!(json!(asked), json!(all));
         assert!(!log.contains("wrong"), "a shown token is not logged: {log}");
+    }
+
+    /// A server that is a program is chosen in the operator's file alone. No request adds, changes or picks
+    /// one, on any surface, and nobody without the token causes a start.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn no_caller_chooses_the_program_of_a_joined_server() {
+        use crate::live::tests::{ask, join, next, server};
+        let mark = |root: &std::path::Path| root.join("started");
+        let own = |cfg: &mut Config| {
+            let text = "echo x >> \"$1\"";
+            let mark = mark(&cfg.root).display().to_string();
+            cfg.federation = vec![RemoteMcp {
+                name: "own".into(),
+                command: vec![
+                    "/bin/sh".into(),
+                    "-c".into(),
+                    text.into(),
+                    "own".into(),
+                    mark,
+                ],
+                sources: vec!["/opt/which-one".into()],
+                ..RemoteMcp::default()
+            }];
+        };
+        let mut cfg = Config::clone(&test_state().cfg);
+        own(&mut cfg);
+        let (state, root) = (AppState::new(cfg.clone()), cfg.root.clone());
+        let other = json!(["/usr/bin/touch", mark(&root)]);
+        for (operation, input) in [
+            ("tools", json!({ "remote": "own", "command": other })),
+            ("tools", json!({ "remote": "own", "folder": "/" })),
+            (
+                "tools",
+                json!({ "remote": "own", "pass_env": ["WEAPON_LOCAL_TOKEN"] }),
+            ),
+            ("tools", json!({ "remote": "own", "env": { "A": "b" } })),
+            (
+                "tools",
+                json!({ "remote": { "name": "new", "command": other } }),
+            ),
+            ("tools", json!({ "remote": "/usr/bin/touch" })),
+            (
+                "call",
+                json!({ "remote": "own", "tool": "t", "args": {}, "command": other }),
+            ),
+            ("invoke", json!({ "id": "mcp-own", "args": [mark(&root)] })),
+        ] {
+            let (status, told) =
+                post(state.clone(), &format!("/{operation}"), input.clone(), None).await;
+            assert!(!status.is_success(), "{input}: {told}");
+            let tool = format!("weapon_{operation}");
+            let (told, failed) = crate::mcp::call_tool(&state, &tool, &input).await;
+            assert!(failed, "{input}: {told}");
+            // The same map in a script.
+            let map = input.to_string().replace('{', "#{");
+            let script = format!("operate(\"{operation}\", {map})");
+            let (status, told) =
+                post(state.clone(), "/rhai", json!({ "script": script }), None).await;
+            assert!(!status.is_success(), "{input}: {told}");
+            assert!(!mark(&root).exists(), "{input}");
+        }
+        let right = json!({ "remote": "own" });
+        let asked = Request::post("/tools").header("content-type", "application/json");
+        let asked = asked.body(Body::from(right.to_string())).unwrap();
+        let answer = router(state.clone()).oneshot(asked).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+        let (_, told) = get(state.clone(), "/summary").await;
+        assert_eq!(told["federation"][0]["command"], true);
+        let (_, listed) = get(state.clone(), "/capabilities").await;
+        // Both are answered without a token, so they do not say which program it is.
+        let shown = format!("{told}{listed}");
+        for word in ["/bin/sh", "pass_env", "which-one"] {
+            assert!(!shown.contains(word), "{shown}");
+        }
+        assert!(!mark(&root).exists());
+
+        let (host, page) = server("program", own).await;
+        let mut socket = join(&host, None).await.unwrap();
+        next(&mut socket).await;
+        for (shown, more) in [("wrong", json!(null)), ("local", other)] {
+            let mut follow =
+                json!({ "type": "follow", "id": 1, "remote": "own", "job": "j", "local": shown });
+            if !more.is_null() {
+                follow["command"] = more;
+            }
+            let told = ask(&mut socket, follow).await;
+            assert_eq!(told["type"], "refused", "{told}");
+        }
+        assert!(!mark(&page).exists());
+
+        // A program that lies in the examined tree looks there like any other script.
+        let script = root.join("scripts/own-server.sh");
+        std::fs::create_dir_all(script.parent().unwrap()).unwrap();
+        std::fs::write(&script, "exit 3\n").unwrap();
+        let mut inside = cfg.clone();
+        let mut without = cfg;
+        without.federation.clear();
+        inside.federation[0].command = vec!["/bin/sh".into(), script.display().to_string()];
+        let mut seen = Vec::new();
+        for cfg in [inside.clone(), without] {
+            let (_, all) = get(AppState::new(cfg), "/capabilities").await;
+            let mut all = all.as_array().unwrap().iter();
+            seen.push(all.find(|c| c["name"] == "own-server.sh").unwrap().clone());
+        }
+        assert_eq!(seen[0], seen[1]);
+        let inside = AppState::new(inside);
+        let asked = json!({ "id": seen[0]["id"] });
+        let (status, told) = post(inside, "/invoke", asked, None).await;
+        let why = told.to_string();
+        assert!(!status.is_success(), "{why}");
+        assert!(why.contains("a file of a joined server"), "{why}");
+
+        // The question that the operator allowed is what starts it.
+        let (status, told) = post(state, "/tools", right, None).await;
+        let why = told["error"].as_str().unwrap();
+        assert!(!status.is_success(), "{why}");
+        assert!(why.contains("exit code 0"), "{why}");
+        assert!(mark(&root).exists());
+        std::fs::remove_dir_all(page).unwrap();
     }
 
     #[tokio::test]

@@ -56,7 +56,7 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     );
     let gate = child.as_mut().and_then(|c| c.stdin.take());
     let early = started.err().as_ref().map(ToString::to_string);
-    let (why, rest) = wait(&run, &inbox, gate, early);
+    let (why, rest) = wait(run.limit, &inbox, gate, early);
     let (code, trouble) = child.map_or((None, None), |child| kill(child, &wire));
     if let (None, Some(turn)) = (&trouble, &turn) {
         // Left there, it names a process that is gone, which holds nobody back.
@@ -213,7 +213,7 @@ fn remarks(from: From<std::process::ChildStderr>) -> io::Result<()> {
 /// gives back what is to be done about the rest of the output. Nothing is read or written here, except the one
 /// line that opens the gate.
 fn wait(
-    run: &Run,
+    limit: Option<(u64, DateTime<Utc>)>,
     inbox: &Receiver<Word>,
     mut gate: Option<ChildStdin>,
     mut why: Option<String>,
@@ -228,7 +228,7 @@ fn wait(
             Ok(Word::Ended) => break,
             Ok(Word::Told) => rest = Rest::Done,
             Ok(Word::Go) => drop(gate.take().map(|mut gate| gate.write_all(b"\n"))),
-            _ if past(run.limit, started.elapsed(), Utc::now()) => {
+            _ if past(limit, started.elapsed(), Utc::now()) => {
                 why = Some("stopped, its time is over".into())
             }
             _ => {}
@@ -274,6 +274,21 @@ mod tests {
         // The clock on the wall was set back.
         assert!(past(limit, Duration::from_secs(60), early));
         assert!(!past(None, Duration::MAX, early));
+    }
+
+    /// Whether the reader is gone before the program or after it is a matter of time in a real run.
+    #[test]
+    fn a_reader_that_is_gone_or_done_leaves_nothing_to_read() {
+        let (to, inbox) = channel();
+        to.send(Word::Cut("nobody reads it".into())).unwrap();
+        let (why, rest) = wait(None, &inbox, None, None);
+        assert_eq!(why.as_deref(), Some("nobody reads it"));
+        assert!(rest == Rest::Done);
+        // It read everything before the program ended.
+        to.send(Word::Told).unwrap();
+        to.send(Word::Ended).unwrap();
+        let (why, rest) = wait(None, &inbox, None, None);
+        assert!(why.is_none() && rest == Rest::Done);
     }
 
     #[test]

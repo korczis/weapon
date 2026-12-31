@@ -7,6 +7,7 @@
 //! reach the network runs only through [`Hub::scan`].
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,6 +21,7 @@ use crate::capability::Danger;
 use crate::config::{Config, JobList, RemoteMcp, ScanAnswer, ScanTools};
 use crate::engagement::{Permit, Planned};
 use crate::library::hash;
+use crate::program::Programs;
 use crate::transport::{open, Locals, Transport, PROTOCOL_VERSION};
 
 /// The most pages of a tool list that are read, so a repeated cursor ends.
@@ -120,12 +122,12 @@ struct Remote {
 impl Remote {
     fn connect(
         cfg: &RemoteMcp,
-        locals: &Locals,
-        caller: &str,
-        audit: &Audit,
+        (locals, programs, trees): (&Locals, &Programs, &[PathBuf]),
+        log: (&Audit, &str),
     ) -> Result<Self, String> {
+        let way = open(cfg, locals, programs, trees, log);
         let mut remote = Self {
-            way: open(cfg, locals, caller, audit).map_err(|e| format!("{}: {e}", cfg.name))?,
+            way: way.map_err(|e| format!("{}: {e}", cfg.name))?,
             cfg: cfg.clone(),
             tools: BTreeMap::new(),
             contract: String::new(),
@@ -325,13 +327,17 @@ pub(crate) fn known<'a>(names: impl Iterator<Item = &'a String>) -> String {
     }
 }
 
-/// The structured content of a tool result, else its text, parsed when it is JSON.
+/// The structured content of a tool result, else its text, parsed when it is JSON. A server that
+/// answers with neither, against MCP, is given back as it came: an empty text would say that there
+/// was no answer.
 fn content(result: &Value) -> Value {
     if let Some(value) = result.get("structuredContent") {
         return value.clone();
     }
-    let blocks = result["content"].as_array().into_iter().flatten();
-    let text: Vec<&str> = blocks.filter_map(|b| b["text"].as_str()).collect();
+    let Some(blocks) = result["content"].as_array() else {
+        return result.clone();
+    };
+    let text: Vec<&str> = blocks.iter().filter_map(|b| b["text"].as_str()).collect();
     let text = text.join("\n");
     serde_json::from_str(&text).unwrap_or(Value::String(text))
 }
@@ -348,6 +354,9 @@ pub struct NotStarted {
 pub struct Hub {
     endpoints: Vec<RemoteMcp>,
     locals: Locals,
+    programs: Programs,
+    /// The examined trees.
+    trees: Vec<PathBuf>,
     open: BTreeMap<String, Remote>,
     orchestrate: bool,
     /// Why a caller may not be shown a neighbour.
@@ -415,6 +424,8 @@ impl Hub {
         Self {
             endpoints: cfg.federation.clone(),
             locals: cfg.locals.clone(),
+            programs: cfg.programs.clone(),
+            trees: cfg.examined(),
             open: BTreeMap::new(),
             orchestrate: cfg.modes.orchestrate,
             looks: cfg.may_look(),
@@ -464,14 +475,18 @@ impl Hub {
     fn remote(&mut self, name: &str) -> Result<&mut Remote, String> {
         self.open.retain(|_, remote| !remote.way.lost());
         if !self.open.contains_key(name) {
-            let mut endpoint = self.known(name)?.clone();
+            let known = self.known(name).cloned();
+            let mut endpoint = self.judged(name, "", known)?;
+            // A configuration that was read is judged already; one that a program made is not.
+            endpoint.one_way(&self.endpoints)?;
             // The operator named the tools that start scans. Neither what a server says of one nor
             // a second entry for the same server opens another way to it.
             let scanners = self.endpoints.iter().filter_map(|e| e.scan.as_ref());
             let starts = scanners.map(|s| (s.start.clone(), Effect::Emit));
             endpoint.effects.extend(starts);
             let begun = self.log(Start::Tools, json!({ "remote": name }))?;
-            let remote = Remote::connect(&endpoint, &self.locals, &self.caller, &self.audit);
+            let ways = (&self.locals, &self.programs, &*self.trees);
+            let remote = Remote::connect(&endpoint, ways, (&self.audit, &self.caller));
             begun.end(match &remote {
                 Ok(_) => Ending::done(),
                 Err(_) => Ending::failed(NOT_ASKED),
@@ -1413,6 +1428,10 @@ pub(crate) mod tests {
     fn a_text_that_is_json_is_read_as_json() {
         let content = content(&json!({ "content": [{ "text": "{\"a\":1}" }] }));
         assert_eq!(content, json!({ "a": 1 }));
+        // Some servers answer with the value itself.
+        let bare = json!({ "status": "ok" });
+        assert_eq!(super::content(&bare), bare);
+        assert_eq!(super::content(&json!({ "content": [] })), "");
     }
 
     fn masscan_listing() -> Value {

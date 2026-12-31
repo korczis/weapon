@@ -24,7 +24,7 @@ const PROTOCOL_VERSION: &str = "2024-11-05";
 /// How many calls run at once. The others wait for their turn, in their order.
 const MOST_CALLS: usize = 16;
 
-/// How long a script may go on after its client closed the input. A client that sent its calls and
+/// How long a script or a joined program may go on after its client closed the input. A client that sent its calls and
 /// then closed still gets the answers of the short ones.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -49,7 +49,8 @@ fn answered(
 /// The transport-agnostic MCP loop: read newline-delimited JSON-RPC from
 /// `input`, write responses to `output`. Stdio wiring lives in `main.rs`.
 ///
-/// It ends when the input does and every call has its answer. A script gets [`GRACE`] for that.
+/// It ends when the input does and every call has its answer. A script and a joined program
+/// get [`GRACE`] for that.
 pub(crate) async fn run<R, W>(state: AppState, input: R, mut output: W) -> anyhow::Result<()>
 where
     R: AsyncRead + Unpin,
@@ -94,6 +95,9 @@ where
     let ending = tokio::spawn(async move {
         tokio::time::sleep(GRACE).await;
         state.stop_scripts();
+        // A question to a program that has ended, or that would start one, fails at once.
+        let programs = state.cfg.programs.clone();
+        let _ = tokio::task::spawn_blocking(move || programs.end()).await;
     });
     while let Some(done) = calls.join_next().await {
         tell(&mut output, answered(done, &mut running)).await?;

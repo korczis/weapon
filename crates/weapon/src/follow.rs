@@ -148,7 +148,7 @@ impl Follows {
             let _permit = permit;
             let mut cfg = (*state.cfg).clone();
             for entry in &mut cfg.federation {
-                entry.timeout_seconds = patience(entry);
+                entry.hurry = Some(patience(entry));
             }
             let mut hub = Hub::new(&cfg, state.audit.clone(), "live");
             let on = || !stop.load(Ordering::Relaxed);

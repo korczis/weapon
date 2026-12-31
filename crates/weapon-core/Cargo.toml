@@ -40,3 +40,11 @@ bench = false
 [[bench]]
 name = "discovery"
 harness = false
+
+# A server for tests/by_command.rs, and for nothing else. Cargo tells a test only the place of a binary
+# of its own package. `cargo install` of weapon does not build it.
+[[bin]]
+name = "weapon-test-server"
+path = "tests/server/server.rs"
+test = false
+doc = false

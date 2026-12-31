@@ -53,6 +53,9 @@ kinds! {
     Arsenal = "arsenal.end",
     /// A part of the output of such a program is missing.
     ArsenalCut = "arsenal.cut",
+    /// A joined server that is a program ended or could not be started, and whether something of its
+    /// process group was left.
+    Server = "remote.end",
     /// A follow of a job over `/live` ended.
     Follow = "follow.end",
     /// A handler of `weapon react` ran, with its error.
@@ -87,6 +90,8 @@ kinds! {
     Scan = "remote.emit",
     /// A question to a library.
     Library = "library.call",
+    /// A joined server that is a program, with [`After::Server`]. It runs until weapon needs it no more.
+    Server = "remote.start",
     /// A rehearsal of handlers that a caller sent.
     React = "react",
     /// A flow, with [`After::Flow`].
@@ -108,6 +113,7 @@ impl Start {
             Self::Flow => After::Flow,
             Self::Arsenal => After::Arsenal,
             Self::Follow => After::Follow,
+            Self::Server => After::Server,
             _ => After::End,
         }
     }
@@ -215,6 +221,12 @@ impl Ending {
         self
     }
 
+    /// With a fact in weapon's own words.
+    pub(crate) fn with(mut self, what: &'static str, fact: impl Into<Value>) -> Self {
+        self.more.insert(what.into(), fact.into());
+        self
+    }
+
     pub fn count(mut self, what: &'static str, n: i64) -> Self {
         self.more.insert(what.into(), n.into());
         self
@@ -270,6 +282,11 @@ impl Begun {
     }
 
     pub fn end(self, how: Ending) {
+        self.over(how);
+    }
+
+    /// The same where several hold it. The first end stays.
+    pub(crate) fn over(&self, how: Ending) {
         self.tell(how, PATIENCE);
     }
 

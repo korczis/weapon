@@ -169,6 +169,9 @@ projects, two Claude sessions holding the masscan and the Majordomus/algoglyph c
 
 Transmitting by radio, starting a scan from a correlation without a person, MCP over stdio.
 
+Since 2026-12-30 a joined server may be a program that speaks over its standard input and output
+([ADR 0015](0015-a-joined-server-may-be-a-program.md)). It takes the one path of this decision.
+
 ## What the public pages may claim (owner, 2026-12-29)
 
 The scope binds the operation `scan` only; a script run through `weapon invoke` is not compared with
