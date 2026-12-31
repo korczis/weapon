@@ -1,13 +1,20 @@
 //! What was tested: the tests as the sources name them, and how they ended as the logs tell it.
 
 use std::path::{Path, PathBuf};
+use weapon_site::project::operations;
 use weapon_site::results::{join, JOBS, OWN};
-use weapon_site::suites::{found, Evidence, State, Test};
+use weapon_site::suites::{found, twins, Evidence, State, Test};
 
 const COMMIT: &str = "0123456789012345678901234567890123456789";
 
 /// A repository in small: one thing of each kind that has to be read.
-const FILES: [(&str, &str); 17] = [
+const FILES: [(&str, &str); 18] = [
+    (
+        "crates/weapon-core/benches/hot.rs",
+        "/// What one line costs.\nfn bench_line(c: &mut Criterion) {\n    c.bench_function(\"line\", |b| b.iter(work));\n    \
+         c.bench_function(\"a_line_with_a_long_name_1024\", |b| b.iter(work));\n}\n\n\
+         fn bench_survey(c: &mut Criterion) {\n    c.bench_function(\"survey\", |b| b.iter(work));\n}\n",
+    ),
     (
         "crates/weapon-core/src/lib.rs",
         r#"//! The library.
@@ -128,7 +135,7 @@ mod tests {
     ),
     (
         "docs/experiments/gate/run.mjs",
-        "#!/usr/bin/env node\n// Every case\n// of the gate. See README.md.\nimport 'node:fs';\n",
+        "#!/usr/bin/env node\n// Every case\n// of the gate. See README.md.\n// Usage: node docs/experiments/gate/run.mjs\nimport 'node:fs';\n",
     ),
     (
         "docs/experiments/log/lines.mjs",
@@ -201,12 +208,19 @@ test crates/weapon-core/src/lib.rs - Right (line 11) - compile fail ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 ";
+const BENCH: &str = "Benchmarking line: Analyzing
+line                    time:   [21.673 µs 21.695 µs 21.726 µs]
+a_line_with_a_long_name_1024
+                        time:   [1.0 ms 1.5 ms 2.0 ms]
+survey: SKIPPED, no survey
+";
 const NEIGHBOURS: &str = "     Running tests/scope.rs (target/debug/deps/scope-0b)
 
 running 1 test
 test the_real_one_refuses ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 2.50s
+survey                  time:   [3.0 ms 3.5 ms 4.0 ms]
 passed: tests/record.mjs in 4s
 ";
 const LEAN: &str = "Build completed\n2 theorems, all from Lean's own axioms\nrefused: a sorry\n";
@@ -233,7 +247,10 @@ fn repository(name: &str) -> PathBuf {
     for (file, text) in FILES {
         write(&root.join(file), text);
     }
-    for (job, said) in JOBS.iter().zip([RUST, NEIGHBOURS, LEAN, EXPERIMENTS, DEMO]) {
+    for (job, said) in JOBS
+        .iter()
+        .zip([RUST, BENCH, NEIGHBOURS, LEAN, EXPERIMENTS, DEMO])
+    {
         write(&root.join(format!("evidence/{job}.log")), &log(job, said));
     }
     root
@@ -363,7 +380,7 @@ fn every_kind_of_test_is_found_with_what_it_proves() {
     ] {
         assert_eq!(about(id), (wanted.to_string(), line, kind), "{id}");
     }
-    assert_eq!(tests.len(), 20);
+    assert_eq!(tests.len(), 23);
     // A part says when something stands in for the scanner.
     assert!(named(&tests, "browser/console-scans").note.is_some());
     assert_eq!(named(&tests, "browser/menus").note, None);
@@ -386,6 +403,7 @@ fn every_kind_of_test_is_found_with_what_it_proves() {
             "neighbours",
             "proofs",
             "experiments",
+            "benchmarks",
             "browser",
             "scripts"
         ]
@@ -428,6 +446,18 @@ fn a_result_comes_from_the_log_and_from_nowhere_else() {
         "2.50s"
     );
     assert_eq!(took("experiments/gate").unwrap(), "3s");
+    // A benchmark has its middle time; the one that needs a neighbour was timed beside it.
+    assert_eq!(took("benchmarks/line").unwrap(), "21.695 µs");
+    assert_eq!(
+        took("benchmarks/a_line_with_a_long_name_1024").unwrap(),
+        "1.5 ms"
+    );
+    assert_eq!(took("benchmarks/survey").unwrap(), "3.5 ms");
+    let line = named(&tests, "benchmarks/line");
+    assert_eq!(
+        (line.line, line.note.as_deref()),
+        (3, Some("What one line costs."))
+    );
     assert_eq!(
         took("weapon-core/doc::Right::1"),
         None,
@@ -608,11 +638,91 @@ fn a_log_that_does_not_hold_is_refused() {
 }
 
 #[test]
+fn a_paper_shows_everything_it_can_be_checked_by() {
+    let root = repository("connected");
+    write(&root.join("docs/log.md"), "# The log\n");
+    write(&root.join("docs/log.cs.md"), "# Log\n");
+    write(&root.join("docs/alone.md"), "# Alone\n");
+    let spec = serde_json::json!({ "x-mcp-tools": ["weapon_lookup", "weapon_list"], "paths": {
+        "/lookup": { "post": {} }, "/live": { "get": {} } } });
+    let mut tests = found(&root).unwrap();
+    join(&mut tests, &root.join("evidence"), COMMIT, true).unwrap();
+    let mut evidence = Evidence {
+        tests,
+        operations: operations(&spec).unwrap(),
+        twins: twins(&root).unwrap(),
+        ..Evidence::default()
+    };
+    let url = |path: &str| format!("/w/{path}");
+    let text = "[Log](src:docs/log.md), [again](src:docs/log.md), [part](src:docs/log.md#a), \
+                [alone](src:docs/alone.md), [code](src:a.rs), [line](test:benchmarks/line), \
+                [asked](test:weapon/scope::it_is_asked), [closed](test:proofs/Gate.closed), \
+                [gate](test:experiments/gate) and [whois](op:lookup).";
+    let shown = evidence.connections(text, 1, COMMIT, &url);
+    let names = |kind: &str| -> Vec<&str> {
+        let rows = shown[kind].as_array().unwrap().iter();
+        rows.map(|r| r["name"].as_str().unwrap()).collect()
+    };
+    assert_eq!(
+        names("documents"),
+        ["docs/log.md", "docs/log.md#a", "docs/alone.md"]
+    );
+    assert_eq!(names("tests"), ["scope::it_is_asked"]);
+    assert_eq!(names("theorems"), ["Gate.closed"]);
+    assert_eq!(names("experiments"), ["gate"]);
+    // Two examples of one comment say the same, so the second is numbered.
+    for t in evidence
+        .tests
+        .iter_mut()
+        .filter(|t| t.name.starts_with("doc::Right::"))
+    {
+        t.about = "One right".into();
+    }
+    let twice = "[a](test:weapon-core/doc::Right::1) [b](test:weapon-core/doc::Right::2)";
+    let twice = evidence.connections(twice, 0, COMMIT, &url);
+    let about = |i: usize| twice["tests"][i]["about"].as_str().unwrap();
+    assert_eq!((about(0), about(1)), ("One right", "One right (2)"));
+    // A benchmark shows the time of this build and what kind of claim that is.
+    let line = &shown["benchmarks"][0];
+    assert_eq!(
+        (&line["state"], &line["took"]),
+        (&"timed".into(), &"21.695 µs".into())
+    );
+    // An operation leads to its row on the API page and names its tool over MCP.
+    let lookup = &shown["operations"][0];
+    assert_eq!(lookup["tool"], "weapon_lookup");
+    assert_eq!(lookup["url"], "/w/api/#post--lookup");
+    assert!(evidence
+        .linked(text, &url)
+        .contains("[whois](/w/api/#post--lookup)"));
+    // A Czech reader gets the Czech twin, where the document has one and no part of it is named.
+    let sources = evidence.sources(text, 1, COMMIT);
+    for file in [
+        "docs/log.cs.md)",
+        "docs/log.md#a)",
+        "docs/alone.md)",
+        "a.rs)",
+    ] {
+        assert!(
+            sources.contains(&format!("/blob/{COMMIT}/{file}")),
+            "{file}: {sources}"
+        );
+    }
+    assert!(!evidence.sources(text, 0, COMMIT).contains(".cs.md"));
+    let named = ["lookup", "live"].map(|name| ("vet".to_string(), name.to_string()));
+    assert_eq!(
+        evidence.strange(named.into_iter()),
+        ["vet: weapon has no operation `live`"]
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn a_text_leads_to_the_tests_it_names() {
     let root = repository("linked");
     let evidence = Evidence {
         tests: found(&root).unwrap(),
-        known: None,
+        ..Evidence::default()
     };
     let url = |path: &str| format!("/w/{path}");
     let text = "It is [closed](test:proofs/Gate.closed), [asked](test:weapon/scope::it_is_asked), \
@@ -843,7 +953,10 @@ fn the_tests_of_this_repository_are_all_found() {
     ] {
         named(&tests, id);
     }
-    let evidence = Evidence { tests, known: None };
+    let evidence = Evidence {
+        tests,
+        ..Evidence::default()
+    };
     let files = [
         "tests/console-suite.mjs",
         "tests/scanner.mjs",

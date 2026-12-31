@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 export function example(meta, paper) {
   const here = path.dirname(fileURLToPath(meta));
-  const file = `site/i18n/use-cases/${paper}.toml`;
+  // A paper is a use case unless its family is named: `services/due-diligence`.
+  const file = `site/i18n/${paper.includes('/') ? paper : `use-cases/${paper}`}.toml`;
   const text = fs.readFileSync(path.join(here, '../../..', file), 'utf8').replaceAll('\u00a0', ' ');
   const numbers = new Set();
   let failed = 0;

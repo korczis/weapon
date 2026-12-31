@@ -50,7 +50,7 @@ a log that is missing, cut short or of another commit, on a count that differs f
 on a failed test, on a test that no log mentions and on one that no source holds.
 `weapon-site passed`, the gate `site-results`, exits 1 when a test the built site shows as passed is in no log
 of that build, ran in one language of two, or when a log holds one the site does not show.
-`crates/weapon/tests/rules.rs` refuses a workflow in which one of the four jobs keeps no log or the
+`crates/weapon/tests/rules.rs` refuses a workflow in which one of the five jobs keeps no log or the
 site is built without them. `scripts/verify-production.mjs` refuses a live site without results.
 
 The gate proves that the named test exists and passed. It cannot judge

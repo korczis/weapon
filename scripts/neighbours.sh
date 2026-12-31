@@ -89,6 +89,8 @@ if [ "$(uname)" = Linux ]; then
     sudo env "PATH=$PATH" "WEAPON_MASSCAND=$WEAPON_MASSCAND" bash scripts/lab.sh "$flow" --ignored --exact the_real_masscan_and_the_real_nmap_are_one_flow
 fi
 cargo test --locked -p weapon --test examples -- --ignored "$@"
+# The one benchmark that needs a neighbour; the job of the others leaves it out.
+cargo bench --locked -p weapon-core --bench discovery -- library_survey_frame_1024 --warm-up-time 1 --measurement-time 2 --sample-size 10
 
 bash scripts/site-deps.sh --browser
 cargo build --locked -p weapon

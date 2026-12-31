@@ -10,7 +10,7 @@ use crate::model::Words;
 use crate::paper;
 use crate::parts;
 use crate::relations::{self, Family};
-use crate::suites::{Evidence, State, Test, SUITES};
+use crate::suites::{Evidence, Operation, State, Test, SUITES};
 use crate::topics::Topics;
 use crate::{LANGS, ORIGIN, ROOT};
 use serde_json::{json, Map, Value};
@@ -121,7 +121,10 @@ pub fn files(
                     let shown = every.map(|e| site.code("rhai", s(e, "path"), s(e, "code")));
                     page["examples"] = shown.collect();
                 }
-                page["parts"] = json!(parts::contents(family, page, site.words)?);
+                let parts = parts::contents(family, page, site.words)?;
+                let number = |p: &Value| (s(p, "id").to_string(), p["number"].clone());
+                page["numbers"] = Value::Object(parts.iter().map(number).collect());
+                page["parts"] = json!(parts);
             }
         }
         out.push((
@@ -134,7 +137,7 @@ pub fn files(
             "use-cases",
             "usecases",
             "use-cases.html",
-            "use-case.html",
+            "paper.html",
             &cases.use_cases,
         ));
         out.extend(site.case_pages(
@@ -148,7 +151,7 @@ pub fn files(
             "services",
             "services",
             "services.html",
-            "service.html",
+            "paper.html",
             &cases.services,
         ));
         out.push(site.api_page());
@@ -900,22 +903,23 @@ impl Lang<'_> {
             let desc = summary(s(e, "about"));
             let at = format!("{ORIGIN}{}", self.url(&path));
             let author = json!({ "@type": "Person", "name": "Tomas Korcak" });
-            let what = if kind == "services" {
-                json!({ "@type": "Service", "name": e["title"], "description": e["about"],
-                        "url": at, "provider": { "@type": "Person", "name": "Tomas Korcak",
-                            "email": self.words["services"]["contact"]["email"] } })
+            let article = if kind == "applications" {
+                "TechArticle"
             } else {
-                let article = if kind == "use-cases" {
-                    "ScholarlyArticle"
-                } else {
-                    "TechArticle"
-                };
-                json!({ "@type": article, "headline": e["title"], "keywords": e["keywords"],
-                        "abstract": e["about"], "inLanguage": self.lang,
-                        "mainEntityOfPage": at,
-                        "image": format!("{ORIGIN}{ROOT}{}", self.word("meta", "og_image")),
-                        "author": author, "wordCount": e["words"], "citation": cited })
+                "ScholarlyArticle"
             };
+            let mut what = vec![
+                json!({ "@type": article, "headline": e["title"], "keywords": e["keywords"],
+                        "abstract": e["about"], "inLanguage": self.lang, "mainEntityOfPage": at,
+                        "image": format!("{ORIGIN}{ROOT}{}", self.word("meta", "og_image")),
+                        "author": author, "wordCount": e["words"], "citation": cited }),
+            ];
+            if kind == "services" {
+                what.push(json!({ "@type": "Service", "name": e["title"], "url": at,
+                    "description": e["about"], "provider": { "@type": "Person",
+                        "name": "Tomas Korcak",
+                        "email": self.words["services"]["contact"]["email"] } }));
+            }
             out.push(self.page(
                 &format!("{kind}/{}", s(e, "id")),
                 one,
@@ -924,7 +928,7 @@ impl Lang<'_> {
                 &desc,
                 std::slice::from_ref(&list),
                 model,
-                json!([what]),
+                json!(what),
             ));
         }
         out
@@ -1230,6 +1234,20 @@ fn slug(kind: &str) -> String {
 
 fn kind_path(kind: &str) -> String {
     format!("kind/{}/", slug(kind))
+}
+
+/// The operations a text can name with `](op:name)`: those that HTTP and MCP both have.
+pub fn operations(openapi: &Value) -> Result<Vec<Operation>, String> {
+    let all = api_operations(openapi)?;
+    let both = all.iter().filter_map(|op| {
+        let tool = op["tool"].as_str()?;
+        Some(Operation {
+            name: tool.trim_start_matches("weapon_").into(),
+            anchor: s(op, "anchor").into(),
+            tool: tool.into(),
+        })
+    });
+    Ok(both.collect())
 }
 
 /// Every operation of the OpenAPI document, sorted by path then method, each with a stable anchor

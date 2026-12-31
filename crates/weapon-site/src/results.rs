@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// The logs the site is built from. The demo runs in the job `rust`, each of the others in its own.
-pub const JOBS: [&str; 5] = ["rust", "neighbours", "lean", "experiments", "demo"];
+pub const JOBS: [&str; 6] = ["rust", "bench", "neighbours", "lean", "experiments", "demo"];
 /// The logs of what runs on the built site: while it is built, on its gates and in the browser.
 pub const OWN: [&str; 3] = ["build", "gates", "browser"];
 
@@ -90,7 +90,10 @@ fn ends(
             let ran = match job {
                 "lean" => lean(&lines, tests),
                 "experiments" => experiments(&lines),
-                "neighbours" => cargo(&lines).map(|ran| [ran, asked(&lines)].concat()),
+                "bench" => some(timed(&lines)),
+                "neighbours" => {
+                    cargo(&lines).map(|ran| [ran, asked(&lines), timed(&lines)].concat())
+                }
                 "demo" => demo(&lines),
                 "build" | "gates" => node(&lines),
                 "browser" => browser(&lines),
@@ -277,6 +280,40 @@ fn asked(lines: &[String]) -> Vec<Ran> {
         .filter_map(|l| l.strip_prefix("passed: ")?.split_once(" in "));
     ends.map(|(script, took)| passed("node", script, Some(took)))
         .collect()
+}
+
+/// What criterion says of each benchmark: its name, on a line of its own when it is long, and the
+/// lowest, the middle and the highest time. One that lacks what it needs says so and is left out.
+fn timed(lines: &[String]) -> Vec<Ran> {
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        if let Some((name, why)) = line.split_once(": SKIPPED, ") {
+            out.push(Ran {
+                left_out: Some(why.into()),
+                ..passed("bench", name, None)
+            });
+        }
+        let Some((name, times)) = line.split_once(" time:   [") else {
+            continue;
+        };
+        let above = i.checked_sub(1).map_or("", |i| lines[i].as_str());
+        let name = [name.trim(), above].into_iter().find(|n| !n.is_empty());
+        let parts: Vec<&str> = times.trim_end_matches(']').split(' ').collect();
+        if let [_, _, middle, unit, _, _] = parts[..] {
+            let took = format!("{middle} {unit}");
+            out.push(passed("bench", name.unwrap_or_default(), Some(&took)));
+        }
+    }
+    out
+}
+
+/// A job of benchmarks that timed none did not do its work.
+fn some(ran: Vec<Ran>) -> Result<Vec<Ran>, String> {
+    if ran.iter().any(|r| r.left_out.is_none()) {
+        Ok(ran)
+    } else {
+        Err("it timed no benchmark".into())
+    }
 }
 
 /// The demo counts its assertions.

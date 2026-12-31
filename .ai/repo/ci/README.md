@@ -22,14 +22,14 @@ in either direction. A line it does not know is refused, wherever it stands.
 
 ## From a change to the live site
 
-One workflow, `ci`. The jobs `rust`, `neighbours`, `lean` and `experiments` have to pass before `site`
-builds and audits the site; `bench` holds nothing up. On main `deploy` publishes that build and
+One workflow, `ci`. The jobs `rust`, `bench`, `neighbours`, `lean` and `experiments` have to pass before `site`
+builds and audits the site. On main `deploy` publishes that build and
 *Verify production* reads the live site as a reader does. A pull request stops after `site`. A new push
 replaces the older run of a pull request, never a run on main. The rule
 [`only-a-tested-commit-is-published`](../rules/project/only-a-tested-commit-is-published.v1.md) says
 what holds this and what no check sees.
 
-The four jobs before `site` keep what they said as the artifacts `evidence-<job>`, and `site` builds the
+The five jobs before `site` keep what they said as the artifacts `evidence-<job>`, and `site` builds the
 pages of the test results from them ([the rule](../rules/project/a-claim-shows-its-test.v1.md)). A
 missing or incomplete log stops the build. `scripts/evidence.sh` is the shell of those steps, so the
 command itself stays the one `gates.yaml` names.

@@ -1,4 +1,4 @@
-<!-- of: 07eb994b -->
+<!-- of: ea41ee9a -->
 # weapon
 
 *[English](README.md)*
@@ -252,7 +252,11 @@ témata.
 Případ užití je **článek**: otázka, přínosy, související práce, model, metoda, vyhodnocení, meze a ověřená literatura,
 s obrázky, tabulkami a rovnicemi, které čísluje sestavení, a s tlačítkem, které ho vytiskne jako PDF.
 `crates/weapon-site/src/paper.rs` odmítne článek, kterému některá část chybí (pravidlo
-`project.use-case-is-a-paper`). Měření, o kterých články píšou, jsou skripty v `docs/experiments/`; `just experiments` je
+`project.use-case-is-a-paper`). Totéž platí pro každou službu a postupně pro každé použití i téma (pravidlo
+`project.every-article-is-a-paper`): všechny kreslí jedna šablona, `site/templates/paper.html`, a článek vede
+k dokumentům, testům, větám, benchmarkům, experimentům a operacím API, o které se opírá, nebo řekne, proč některé z nich
+být nemůže. Ostatní odmítne `node scripts/gates/papers.mjs`; starší články, které na to zatím nedosáhnou, drží seznam,
+který se jen zkracuje. Měření, o kterých články píšou, jsou skripty v `docs/experiments/`; `just experiments` je
 spustí znovu a porovná se zveřejněnými čísly. Použití říká, kam weapon patří a kam *ne*. Každý odkaz mezi případem
 a použitím se kontroluje oběma směry, hlas se řídí `docs/register.md` (pojmenovat selhání, doložit kontrolu, uvést mez)
 a úvodní stránka k nim vede bílé, šedé i černé čtení.
@@ -360,7 +364,7 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   a hooky, je deklarované v [`.ai/repo/ci/`](.ai/repo/ci/README.md) a porovnává se s workflow.
 
 `just verify` tedy vynechává `just bench`, `just neighbours`, `just done` a porovnání výsledků na webu s logy všech úloh
-CI (`weapon-site passed`) a s CI ho porovnává brána. CI spouští i sousedy a z benchmarků jen krátký běh těch pro jádro.
+CI (`weapon-site passed`) a s CI ho porovnává brána. CI spouští i sousedy a z benchmarků krátký běh, jehož časy web ukazuje u článků, které je jmenují.
 
 ## Uspořádání
 
