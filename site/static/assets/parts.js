@@ -151,6 +151,10 @@
     full: false,
     drawing: null,
     drawn: false,
+    // Every field stands here from the start. Alpine writes one that a component does not have into
+    // the component around it, so two graphs of one article would share it and only one be drawn.
+    ...Object.fromEntries(['figure', 'box', 'data', 'words', 'files', 'moves', 'turn', 'fill',
+      'hint', 'frame', 'gap', 'quiet', 'wait', 'width'].map((name) => [name, null])),
     /** Whether something lies over the figure and has the keys. */
     covered: () => false,
     /** `files` are ELK, Cytoscape and graph.js; `words` are those of the site's `ui`. */

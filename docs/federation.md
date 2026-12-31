@@ -134,9 +134,11 @@ request leave out. Without it the scan runs, in this order:
    the scan goes on.
 
 The engagement's `rate` holds for one run. Two runs at the same time may send twice as much, and weapon
-does not add them up. Whether a scanner runs jobs side by side is its own setting.
+does not add them up. Whether a joined scanner runs jobs side by side is its own setting.
+Of nmap one run goes on at a time in an engagement, and so does one flow.
 
-`"offline": true` in the action does everything except transmit.
+`"offline": true` in the action does everything except transmit. A scanner that cannot do that, such as
+nmap or a flow, refuses it.
 
 ## The first scan, step by step
 
@@ -356,6 +358,22 @@ cargo rustc --release --manifest-path external/waveglass/native/survey/Cargo.tom
     --lib --crate-type cdylib --target wasm32-unknown-unknown
 ```
 
+## A radio sighting and a network one
+
+`weapon correlate` judges whether something heard on the radio and something seen by a scan may be one
+device. It takes both as JSON, asks nobody and sends nothing:
+
+```bash
+weapon correlate --window 30 \
+  '{"source":"waveglass","simulated":true,"at":1000,"clock_error":1,"vendor":"acme"}' \
+  '{"source":"masscan","simulated":true,"at":1006,"clock_error":1,"vendor":"acme"}'
+```
+
+The answer holds `joined`, `confidence`, the ceiling `most` (25 of 100) and `basis`. A simulated sighting
+beside a real one, a missing time and a clock error wider than the window are errors, not low scores.
+You write the sightings, for example from what a joined waveglass answered; weapon passes none in by
+itself. A join goes to the audit log and permits nothing.
+
 ## From a program, an agent or a script
 
 The operations are defined once, in `crates/weapon-core/src/operations.rs`. HTTP, MCP and
@@ -375,6 +393,8 @@ four pass the same checks.
 | One page of what a scan found, after a cursor | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` | introspect, orchestrate |
 | What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` | introspect, orchestrate |
 | Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` | orchestrate |
+| Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent | `weapon correlate` | `POST /correlate` | `weapon_correlate` | `operate("correlate", #{…})` | orchestrate |
+| Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed | `weapon react` | `POST /react` | `weapon_react` | `operate("react", #{…})` | introspect, orchestrate |
 <!-- /derived -->
 
 ```bash
@@ -399,8 +419,11 @@ other descriptions or other annotations is refused until you look at it again an
 ## The proof that it works
 
 `just neighbours` starts the real masscan, waveglass and majordomus servers, loads the libraries of
-waveglass and algoglyph, and runs the paths above against them. CI does it on each change, from the pinned submodules.
-nmap is asked for the machine itself; nothing leaves it. Its scan results are kept in [`site/runs.json`](../site/runs.json) and
+waveglass and algoglyph, and runs the paths above against them. CI does it on each change:
+masscan, waveglass and algoglyph come from the pinned submodules, majordomus is a pinned release and nmap
+is the package of the system.
+nmap is asked for the machine itself, and on Linux masscan and nmap also scan as one flow in a closed
+network inside it. No packet of a scan leaves the machine. The results of masscan's scans are kept in [`site/runs.json`](../site/runs.json) and
 compared on every run. One of the tests runs the built `weapon` itself and
 asks each operation through all four ways in: the answers agree, each scan is logged with its
 engagement, and a target outside it is refused everywhere.
@@ -409,7 +432,8 @@ engagement, and a target outside it is refused everywhere.
 
 IPv4 only.
 
-weapon passes the duration on and cannot check it, because the plan does not state it. The end of
+weapon passes the duration on to a joined scanner such as masscan and cannot check it, because the plan
+does not state it. For nmap and for a flow weapon holds the time itself. The end of
 the engagement is checked at the start, so a job that waits in the scanner's queue can begin later.
 And the engagement binds the operation `scan` and the active programs of the [arsenal](arsenal.md) only: a
 script or a recipe of yours that runs a scanner by itself is not judged by it.

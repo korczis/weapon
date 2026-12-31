@@ -7,9 +7,10 @@
 //! [`run_script`] answers its value with what it printed, and [`run_saved`] does so for a script that is a capability.
 
 use std::cell::{Cell, RefCell};
+use std::panic::resume_unwind;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rhai::module_resolvers::DummyModuleResolver;
@@ -158,9 +159,12 @@ type Answer = Result<String, Box<EvalAltResult>>;
 type Value = Result<rhai::Dynamic, Box<EvalAltResult>>;
 
 /// How deep a script nests and how deep its functions call each other. They are no settings: more
-/// would not fit the stack of a thread, and that ends the whole program.
+/// would not fit the stack of a script, and that ends the whole program.
 const DEPTH: usize = 64;
 const CALLS: usize = 16;
+/// What a script gets to parse and run on. The bounds above fit it in every kind of build: one without
+/// optimization that counts its lines took more than the 2 MiB of a server's thread.
+const STACK: usize = 16 << 20;
 /// The most arguments of one call. Each is a value of its own, and no variable.
 const ARGUMENTS: usize = 32;
 const NO_IMPORT: &str =
@@ -320,10 +324,28 @@ fn literal_too_large(error: &ParseErrorType) -> bool {
     matches!(error, ParseErrorType::LiteralTooLarge(..))
 }
 
+/// Do this on a thread with the stack of a script, whatever thread asks, and wait for it.
+pub fn on_its_stack<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T, String> {
+    on_a_stack(STACK, work)
+}
+
+fn on_a_stack<T: Send>(size: usize, work: impl FnOnce() -> T + Send) -> Result<T, String> {
+    std::thread::scope(|all| {
+        let thread = std::thread::Builder::new().stack_size(size);
+        let begun = thread.spawn_scoped(all, work);
+        let begun = begun.map_err(|why| format!("no thread for a script: {why}"))?;
+        Ok(begun.join().unwrap_or_else(|why| resume_unwind(why)))
+    })
+}
+
 /// Parse a script without running it, until `stop` is set. Blocking.
 pub fn check(limits: &ScriptLimits, script: &str, stop: Arc<AtomicBool>) -> Option<Fault> {
-    let end = End::new(limits.of_a_run(), stop);
-    compile(&engine(&end, |_| ()), &end, script).err()
+    let look = || {
+        let end = End::new(limits.of_a_run(), stop);
+        compile(&engine(&end, |_| ()), &end, script).map(|_| ())
+    };
+    let read = on_its_stack(look).map_err(Fault::from);
+    read.and_then(|read| read).err()
 }
 
 /// How many printed bytes an answer holds. A script that prints for ever fills no memory.
@@ -381,16 +403,16 @@ pub fn run_script(
     script: &str,
     by: By,
 ) -> anyhow::Result<Said> {
-    let said = Rc::new(RefCell::new(Said::default()));
+    let said = Arc::new(Mutex::new(Said::default()));
     let sink = said.clone();
     let hear = move |event| {
         if let Event::Print { text } = event {
-            sink.borrow_mut().print(&text, MOST_PRINTED);
+            sink.lock().unwrap().print(&text, MOST_PRINTED);
         }
     };
     let value = run(cfg, reg, audit, script, by, hear);
     let result = value.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?;
-    let said = said.take();
+    let said = std::mem::take(&mut *said.lock().unwrap());
     Ok(Said { result, ..said })
 }
 
@@ -576,6 +598,17 @@ fn write_real_json(engine: &mut Engine) {
 /// Run a script and `tell` what it does. Setting `by.stop` ends it at its next step, and so do the
 /// bounds of the configuration; a capability that already runs is waited for, never killed. Blocking.
 pub fn run(
+    cfg: &Config,
+    reg: Arc<Registry>,
+    audit: Audit,
+    script: &str,
+    by: By,
+    tell: impl Fn(Event) + Send + 'static,
+) -> Result<String, Fault> {
+    on_its_stack(|| run_here(cfg, reg, audit, script, by, tell))?
+}
+
+fn run_here(
     cfg: &Config,
     reg: Arc<Registry>,
     audit: Audit,
@@ -1446,9 +1479,25 @@ mod tests {
         }
     }
 
-    /// Too deep a script is refused by the parser. A deeper stack would end the program itself.
+    /// Too deep a script is refused by the parser. A deeper stack would end the program itself. The
+    /// thread that asks has less than any server gives, so a script cannot be on it.
     #[test]
-    fn the_deepest_script_fits_the_stack_of_a_thread() {
+    fn the_deepest_script_fits_its_stack() {
+        let small = std::thread::Builder::new().stack_size(256 << 10);
+        small.spawn(deepest_scripts).unwrap().join().unwrap();
+    }
+
+    /// A machine without room for the stack is an answer, and a fault of weapon is not hidden.
+    #[test]
+    fn a_thread_that_is_refused_or_panics_is_told() {
+        let why = on_a_stack(1 << 60, || ()).unwrap_err();
+        assert!(why.starts_with("no thread for a script: "), "{why}");
+        let broken = std::thread::spawn(|| on_its_stack(|| panic!("a fault of weapon")));
+        let why = broken.join().unwrap_err();
+        assert_eq!(why.downcast_ref(), Some(&"a fault of weapon"));
+    }
+
+    fn deepest_scripts() {
         for (open, close) in [
             ("(", ")"),
             ("[", "]"),

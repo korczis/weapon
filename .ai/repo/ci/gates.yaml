@@ -27,7 +27,7 @@ gates:
   - id: neighbours
     job: neighbours
     runs: bash scripts/neighbours.sh
-    summary: weapon works with the real masscan, waveglass, majordomus and algoglyph; no packet of a scan leaves the machine
+    summary: weapon works with the real masscan, nmap, waveglass, majordomus and algoglyph; no packet of a scan leaves the machine
   - id: bench
     job: bench
     runs: cargo bench -p weapon-core -p weapon-arsenal --bench discovery --bench arsenal -- --warm-up-time 1 --measurement-time 2 --sample-size 10
@@ -68,6 +68,10 @@ gates:
     job: site
     runs: node scripts/gates/numbers.mjs
     summary: a number in a published text is claimed, derived or cited, but for a list that only shrinks
+  - id: read
+    job: site
+    runs: node scripts/gates/read.mjs
+    summary: a reader has read the texts for this version and in the last 30 days, and in a new version they are as they were read
   - id: existence
     job: site
     runs: node scripts/gates/existence.mjs

@@ -45,6 +45,8 @@ impl Frame {
 pub struct Tell {
     to: Sender<Frame>,
     room: Arc<Semaphore>,
+    /// The runtime of the reader. A script writes from a thread of its own, which has none.
+    runtime: Handle,
 }
 
 impl Tell {
@@ -58,9 +60,9 @@ impl Tell {
         self.to.send(frame).await.is_ok()
     }
 
-    /// The same from a thread that may wait.
+    /// The same from any thread that may wait.
     pub fn blocking_send(&self, said: Value) -> bool {
-        Handle::current().block_on(self.send(said))
+        self.runtime.block_on(self.send(said))
     }
 }
 
@@ -82,12 +84,14 @@ impl Drop for Told {
     }
 }
 
+/// Both sides, made where the reader runs.
 pub fn outbox() -> (Tell, Told) {
     let (to, from) = channel(FRAMES);
     let room = Arc::new(Semaphore::new(BYTES));
     let tell = Tell {
         to,
         room: room.clone(),
+        runtime: Handle::current(),
     };
     (tell, Told { from, room })
 }
@@ -122,6 +126,15 @@ mod tests {
             drop(read);
             assert_eq!(fits(&tell, frame).await, most != FRAMES);
         }
+    }
+
+    /// A script runs on a thread that knows nothing of the server's runtime.
+    #[tokio::test]
+    async fn a_thread_without_a_runtime_may_write() {
+        let (tell, mut told) = outbox();
+        let wrote = std::thread::spawn(move || tell.blocking_send(json!({ "type": "print" })));
+        assert!(told.recv().await.is_some());
+        assert!(wrote.join().unwrap());
     }
 
     #[tokio::test]

@@ -39,17 +39,17 @@ share of the `rate`.
 - **The rate is divided.** Each step gets an even share and has one job at a time. One flow runs at a time
   in an engagement. A scan that somebody starts beside a flow is not counted in its rate. A step that uses
   a program of the [arsenal](arsenal.md) waits until another run of one is over.
-- **`seconds` is the time of the whole flow.** A step takes at most 256 hosts at once, and no more than its
+- **`seconds` is the time of the whole flow.** A step after the first takes at most 256 hosts at once, and no more than its
   rate can probe in the time that is left. A flow whose later step could not look at even one host in that
   time is refused at the plan. When the time gets too short for one more host, what runs goes on to its end,
   and the flow says how many hosts were left over. The plan counts each step for itself: with little time a
   flow can still end before its last step had its turn.
 - **What a step was not asked for is told.** A record of another address, of an excluded host or of a port
   outside the step's own may mean that its scanner sent there. Such records are counted as `outside`, the
-  first one is written into the audit log as `flow.outside`, and none crosses a step or stands among the
+  first one of each step is written into the audit log as `flow.outside`, and none crosses a step or stands among the
   records of the flow. An address or a port that cannot be read counts as one of them. The
-  flow has failed. An address that nobody permitted ends it at once; for a permitted one the job may end
-  first.
+  flow has failed. An address that nobody permitted ends the flow at once. After a record of a
+  permitted address or of another port it goes on, also with new jobs, and has failed at its end.
 
 [`Flow.lean`](../lean/Weapon/Flow.lean) proves the first point for every history of findings, and also that
 no host is taken twice, that none is forgotten once nothing waits, and that the shares fit into the rate.
@@ -69,8 +69,9 @@ The records of a flow are those of its last step, and from every step the ports 
 `place` counts the steps from 1. The numbers of a `step` are whole counts, never differences: of hosts, but for
 `unanswered`, which counts ports, and `outside`, which counts records.
 `hosts` is null for the first step, which has the targets instead. `not_scanned` is 0 while the flow goes
-on. `why` is null while nothing went wrong in that step. `state` has the scanner's own word for its last
-job, or `waiting` before the first one, `failed` when a job could not be started, and `unknown` when the
+on. `why` is null while nothing went wrong in that step. `state` is
+`waiting` before the first job, `running` while one is open, and then the scanner's own word for how it
+ended; it is `failed` when a job could not be started, and `unknown` when the
 scanner no longer tells what became of it. [`tests/flow-events.json`](../tests/flow-events.json) holds all
 events of a flow with a failed step, of one that was stopped and of one that succeeded.
 
@@ -93,7 +94,8 @@ of its steps has null. A record that says only that a host is up crosses no step
   first is gone, tells every scanner at once, and writes the end down. It tries for as long as a job of the
   flow could run. When both were killed, the flow is `lost` and `weapon stop` ends its jobs. A flow whose
   guard is gone stops.
-- **A start that got no answer** may still begin a job, unless no connection was made for it. The flow ends with `left` above 0, its guard goes on
+- **A start that got no answer** may still begin a job, unless no connection was made for it. The flow ends with `left` above 0, which
+  stands in the entry `flow.end` of the audit log, and its guard goes on
   looking for the job by its label and ends it. Until then, or until half a minute after the time of the
   flow, no other flow begins, and `weapon stop` cannot shorten that: it only ends a job that has begun.
 

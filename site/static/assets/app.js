@@ -29,6 +29,7 @@
 
   /** A block of code: it is copied, and wrapped when its lines are cut. */
   const code = () => ({
+    waits: null,
     ready: true,
     cut: false,
     wrapped: false,
@@ -67,6 +68,7 @@
   }, true);
 
   const search = (index) => ({
+    from: null,
     query: '',
     at: 0,
     rows: [],
@@ -167,6 +169,7 @@
   const RISK = ['low', 'medium', 'high'];
 
   const table = () => ({
+    rows: [],
     q: '',
     kinds: [],
     state: '',
@@ -290,9 +293,26 @@
       this.box.after(image);
       await image.decode();
     },
+    // The text of a figure that has no picture for a print.
+    write() {
+      const text = this.$root.querySelector('details');
+      const plain = !this.$root.querySelector('.drawn');
+      text.toggleAttribute('data-printed', plain);
+      if (plain) text.open = true;
+    },
     // A search that lies over the figure has the keys.
     covered: () => covered,
   });
+
+  // A print that did not start here has no time to draw: it gets the light ink, the figures that
+  // are drawn, and the text of the others.
+  let dimmed = false;
+  addEventListener('beforeprint', () => {
+    dimmed = isDark();
+    root.classList.remove('dark');
+    for (const figure of figures) figure.write();
+  });
+  addEventListener('afterprint', () => { if (dimmed) root.classList.add('dark'); });
 
   // A paper prints in the light theme with every figure that can be drawn, whatever the screen shows.
   const paper = () => ({

@@ -1401,6 +1401,11 @@ async function operations(r, l, { scan, server }) {
   await entry('library').locator('[data-field=questions]').fill('[');
   await send('library');
   await entry('library').locator('[data-said=answer][data-kind=error]', { hasText: w.not_json.replace('{name}', w.labels.questions) }).waitFor();
+  // A script has room for its lines, and is rehearsed on the job that the page filled in.
+  assert.equal(await value('react', 'job'), ready[1].view.id);
+  await entry('react').locator('textarea[data-field=script]').fill('// each finding\non("masscan.*", |event| {\n  log(event.name);\n});');
+  await send('react');
+  await answer('react', '"firings"');
   // An operation that sends packets only plans at first, here as well.
   const before = started(scan);
   await send('scan', 'plan');
@@ -1471,13 +1476,17 @@ async function silence(r, l, { scan, server }) {
   await page.waitForTimeout(300);
   assert.equal(follows, asked);
   await page.clock.fastForward(limit + 1000);
-  await found(r, 2);
-  assert.equal(follows, asked + 1);
+  // A slow machine may lose the first new question to that leap: the page then waits and asks again.
+  const pause = async () => {
+    if (await page.locator('[data-said=follow][data-kind=error]').count()) await page.clock.fastForward(29_000);
+  };
+  await until(async () => { await pause(); return await rows(r) === 2; }, '2 records');
+  assert.ok(follows > asked);
   scan.state.failing = Infinity; // also when a slow machine loses an answer to the leaps of the clock
   await said('follow', 'error', w.again.split('{')[0]);
   await until(async () => {
     // Only the pause after an error is skipped; an answer that is under way is waited for.
-    if (await page.locator('[data-said=follow][data-kind=error]').count()) await page.clock.fastForward(29_000);
+    await pause();
     return await it('watch').locator('[data-act=unfollow]:visible').count() === 0;
   }, 'the job is left alone');
   await said('follow', 'error', 'no job');

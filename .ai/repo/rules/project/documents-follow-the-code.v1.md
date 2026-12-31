@@ -24,6 +24,9 @@ cover. Each had been true once.
   it, in the same change. Search for the old wording before the commit: `git grep`.
 - A list that the program can print stands between `<!-- derived:NAME -->` and `<!-- /derived -->`.
   `just docs` writes it; a hand never does.
+- A list written inside a text, such as the theorems of a paper or the tools of a page, stands in
+  `docs/claims.toml` as a `[[list]]` with its section and its source. A new name then has to enter the text,
+  in both languages of the site. What the text leaves out on purpose is listed there with the reason.
 - A setting stands in `weapon.example.toml` with its default, switched on or in a comment. A value there
   that is only an example has `Default: …` in the comment above it. `just docs` renews the table of
   `docs/settings.md`.
@@ -57,12 +60,15 @@ changed code, which would have stopped 13 of the last 26 merges, and no check of
 `crates/weapon/tests/docs.rs` fails and names the file and the words: a link or anchor that leads
 to nothing git tracks, a path in code marks that starts with a folder of this repository and does not
 exist, a `weapon` command or long option, a `just` recipe or a `WEAPON_` variable that nothing reads,
-a TOML example the program refuses, a stale derived list, and a crate, submodule, proof, script
-function or workflow that its document leaves out. The OpenAPI document needs no comparison: it, the router
+a TOML example the program refuses, a stale derived list, and a name that the section of a `[[list]]` in
+`docs/claims.toml` leaves out. It also refuses an entry whose section is gone, that speaks of a name its
+source no longer has, or whose source gives fewer than two names. It does not find a list that nobody
+declared. The OpenAPI document needs no comparison: it, the router
 and the list at `/` are made from the one table in `crates/weapon/src/routes.rs`, and a test refuses an address
 served beside it. `crates/weapon/tests/rules.rs` refuses a port of this machine that is neither the default of
-the server nor one of `weapon.example.toml`, in `README.md`, `docs/` and the texts of the site. The hooks run it before each commit and push, and CI
-runs it with the tests, so a clone without the hooks is judged too. Decision records are held to their links only.
+the server nor one of `weapon.example.toml`, in `README.md`, `docs/` and the texts of the site. The hooks run
+`docs.rs` before each commit and push, and CI runs it with the tests, so a clone without
+the hooks is judged too. Decision records are held to their links only.
 
 `crates/weapon/tests/examples.rs` fails when a script under `examples/` is run by no test, when one says
 something else than its table, and when the page about Rhai leaves out a function in either language. That page, the editor and the matrix of
@@ -87,7 +93,7 @@ marked at all; a drawing is marked `text`. A setting named without its table, su
 `max_depth`, is not checked in a sentence, nor is the default a sentence gives it, nor a default in the example
 of a neighbour, a library or the grouping. The hook reads the working tree, not the staged one; CI reads the commit. No check can
 tell whether a sentence is true. The author reads the documents a change touches, and the reviewer asks
-for it.
+for it. An independent reader does so before each release: `project.texts-are-read-before-a-release`.
 
 # Verification
 
@@ -102,6 +108,7 @@ cargo test -p weapon --test examples
   "gates": ["documents", "coverage", "existence", "generated", "renewed", "gates-tested"],
   "tests": [
     "crates/weapon/tests/docs.rs::the_documents_follow_the_code",
+    "crates/weapon/tests/docs.rs::a_list_that_leaves_a_name_out_is_refused",
     "crates/weapon/tests/docs.rs::a_changed_limit_and_a_list_without_its_marks_are_refused",
     "crates/weapon/tests/rules.rs::a_text_names_no_other_port_of_this_machine",
     "crates/weapon/src/routes.rs::every_method_that_is_served_stands_in_the_table",

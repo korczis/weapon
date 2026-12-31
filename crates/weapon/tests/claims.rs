@@ -148,6 +148,9 @@ fn facts() -> Value {
         "mib": constant(&keep, "LARGEST") });
     all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"),
         "patience": constant(&flow, "PATIENCE") });
+    let desk = read("crates/weapon-core/src/operations.rs");
+    all["rehearsal"] = json!({ "firings": constant(&desk, "FIRINGS"),
+        "seconds": constant(&desk, "REHEARSAL"), "each": constant(&desk, "ONE_FIRING") });
     let egress = read("lean/Weapon/Egress.lean");
     let scope = egress
         .lines()

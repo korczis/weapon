@@ -13,8 +13,8 @@ An active program is also a scanner, for everything weapon does with one: see
 [nmap as a scanner](#nmap-as-a-scanner).
 
 With `--plan` the run is judged and its command line is printed. Without it the program starts, and
-every event is one JSON object on a line: `started`, `finding`, `line`, and at the end `exited` or
-`failed`. weapon does not install the programs. It looks them up on `PATH`, and one that is missing is
+every event is one JSON object on a line: `started`, `finding`, `line`, `unanswered` with
+the number of ports that gave no answer when there are any, and at the end `exited` or `failed`. weapon does not install the programs. It looks them up on `PATH`, and one that is missing is
 an error, also with `--plan`.
 
 ## The programs
@@ -68,7 +68,8 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
   file of the engagement, also when two configurations name it, and it stays the same when the file is
   moved, linked or written anew in its place. Moved and written anew while a run goes on, or while the program
   of one that lost its guards does, it is a new engagement with a turn of its own. A copy of that file, another user of
-  this machine and a scan by `weapon scan` have turns of their own, so together they can exceed the rate.
+  this machine and a scan by another scanner, such as masscan, are not held back by this turn, so together
+  they can exceed the rate.
   The locks lie in `/tmp/weapon-UID`.
 - **Duration.** A run ends at its limit by the clock of the machine or by the time it has run,
   whichever comes first, so a laptop that slept does not go on scanning. Both are read five times a
@@ -135,7 +136,7 @@ given, the exit code of `arsenal run` is 1 and a job has failed. What is missing
 The event `exited` and the entry `arsenal.end` in the audit log say only how the program ended; the log then
 gets a second entry, `arsenal.cut`, with what is missing.
 
-A port in the state `filtered` gave no answer. That is not the same as closed: the machine may be gone, or
+A port in the state `filtered` gave no answer of its own. That is not the same as closed: the machine may be gone, or
 something on the way drops the packets. weapon counts those ports and tells which they are, as a finding
 `no-answer` with the ports and ranges of ports of one host, `1-21,23-60/tcp`.
 Since version 7.92 nmap says which they are when it tells many together. With an older one such a scan is not whole, and
@@ -151,8 +152,8 @@ and refuses an output without an element or attribute that weapon reads in an or
 ## nmap as a scanner
 
 The server `local:nmap` is a part of weapon. With the entry below, nmap is asked as masscan is: `weapon scan
-nmap`, `jobs`, `events`, `records`, `compare`, `stop` and `react`, and the same operations over HTTP, MCP and
-Rhai ([`federation.md`](federation.md)).
+nmap`, `jobs`, `events`, `records`, `compare` and `stop`, the same operations over HTTP, MCP and Rhai, and
+`weapon react` on the command line ([`federation.md`](federation.md)).
 
 ```toml
 [[federation]]

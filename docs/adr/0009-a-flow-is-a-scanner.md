@@ -82,7 +82,7 @@ days; weapon then deletes older jobs that have ended and writes that into the au
    are read to the number that the finished job tells.
 6. **At most once.** A batch is written down before it starts, and nothing is repeated by itself. While a
    job of an earlier flow may still run, the next flow in that engagement is refused. A start without an
-   answer counts as such a job until the time of its flow is over. A second process, the guard, ends what is
+   answer counts as such a job until half a minute after the time of its flow. A second process, the guard, ends what is
    open when the one that keeps the flow is killed or leaves a job behind. No flow goes on without a guard.
 7. **A stop comes first.** It is looked at before every start; then every open job is cancelled and its end
    waited for. A flow with a step that may not be cancelled, or whose jobs carry no label to find them by,
@@ -96,7 +96,8 @@ and the shares add up to at most the rate.
 
 ## What it does not do yet
 
-- A scan that is started beside a flow is not counted in its rate. The plan says so. A ledger over all
+- A scan that is started beside a flow is not counted in its rate. The flow's own tool
+  `flow_scan_plan` says so, and `weapon scan --plan` does not show it. A ledger over all
   scanners of an engagement is the next step.
 - A flow whose process was killed is not resumed.
 - masscan finds open ports, not machines: a host with none of the asked ports open is not discovered.

@@ -1,0 +1,101 @@
+lab = "correlate"
+sources = ["crates/weapon-core/src/correlation.rs", "crates/weapon-core/src/observation.rs", "crates/weapon-core/src/operations.rs", "docs/adr/0001-cross-layer-rf-network-federation.md", "lean/Weapon/Correlation.lean"]
+title = { en = "Weak evidence stays weak: radio joined to the network", cs = "Slabý důkaz zůstane slabý: spojení rádia a sítě" }
+about = { en = "How weapon judges whether a device heard on the radio and one seen on the network may be the same, and why that never counts as proof.", cs = "Jak weapon posuzuje, zda zařízení zachycené v rádiu a zařízení nalezené v síti může být totéž, a proč to nikdy neplatí za důkaz." }
+[abstract]
+en = '''
+A door reader is heard on the radio. A few seconds later a scan sees a door controller of the same maker. Are they one installation? Perhaps. Many devices share a maker, and sensors transmit all day, so a match in time is cheap. weapon can join two such sightings, but the score has a low ceiling, distance in time only lowers it, and some pairs are refused outright. The page shows the rules, how to ask, and what the answer does not mean.
+'''
+cs = '''
+V rádiu se ozve čtečka u dveří. O pár vteřin později sken uvidí řídicí jednotku dveří od stejného výrobce. Patří k sobě? Možná. Jeden výrobce má spoustu zařízení a čidla vysílají celý den, takže shoda v čase nic nestojí. weapon umí dvě taková pozorování spojit, ale skóre má nízký strop, časový odstup ho jen snižuje a některé dvojice odmítne rovnou. Stránka ukazuje pravidla, jak se zeptat a co odpověď neznamená.
+'''
+[[sections]]
+id = "ask"
+title = { en = "How to ask", cs = "Jak se zeptat" }
+[sections.text]
+en = '''
+You give two sightings and the most seconds that may lie between them:
+
+```sh
+weapon correlate \
+  '{"source":"waveglass","simulated":true,"at":1000,"clock_error":1,"vendor":"acme"}' \
+  '{"source":"masscan","simulated":true,"at":1006,"clock_error":1,"vendor":"acme"}' \
+  --window 30
+```
+
+The same question goes to `POST /correlate` [over HTTP](topic:http-openapi), to `weapon_correlate` [over MCP](topic:mcp-server) and to `operate("correlate", …)` [in a script](topic:rhai-pipelines). [Every way gives the same answer](test:weapon/surfaces::a_pair_of_sightings_is_judged_alike_on_every_surface): `joined`, `confidence`, the ceiling as `most`, and `basis`, the list of what the join rests on.
+
+Each sighting must say whether it is simulated and by how much its clock may be wrong. weapon does not guess either.
+'''
+cs = '''
+Zadáte dvě pozorování a kolik vteřin mezi nimi smí nejvýš být:
+
+```sh
+weapon correlate \
+  '{"source":"waveglass","simulated":true,"at":1000,"clock_error":1,"vendor":"acme"}' \
+  '{"source":"masscan","simulated":true,"at":1006,"clock_error":1,"vendor":"acme"}' \
+  --window 30
+```
+
+Totéž se dá poslat na `POST /correlate` [přes HTTP](topic:http-openapi), nástroji `weapon_correlate` [přes MCP](topic:mcp-server) a funkci `operate("correlate", …)` [ve skriptu](topic:rhai-pipelines). [Všechny cesty odpovídají stejně](test:weapon/surfaces::a_pair_of_sightings_is_judged_alike_on_every_surface): `joined`, `confidence`, strop jako `most` a `basis`, seznam toho, o co se spojení opírá.
+
+U každého pozorování musí být uvedeno, zda je simulované a o kolik se jeho hodiny mohou mýlit. weapon ani jedno neodhaduje.
+'''
+[[sections]]
+id = "score"
+title = { en = "A score with a ceiling", cs = "Skóre se stropem" }
+[sections.text]
+en = '''
+The same maker within the window gives half of the ceiling. The same model as well gives all of it. Then the distance in time takes its part away, until nothing is left at the edge of the window. Such a pair still answers `joined: true`, with a confidence of 0, so read both fields. The ceiling is 25 of 100, so a join never reads as a probable match.
+
+Lean proves on a model that [the score never passes the ceiling](test:proofs/Correlation.score_capped) and that [a longer gap never raises it](test:proofs/Correlation.score_antitone_in_gap). The Rust code [answers the same cases](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model).
+
+The ceiling is a decision, not a measurement. Nobody has counted how often such a match is right, and the number says only that it must not be trusted alone.
+'''
+cs = '''
+Stejný výrobce uvnitř okna dá polovinu stropu. Stejný model k tomu dá celý. Časový odstup z toho pak ubírá, až na okraji okna nezbude nic. I taková dvojice odpoví `joined: true`, jen s `confidence` 0, čtěte proto obě pole. Strop je 25 ze 100, takže spojení nikdy nevypadá jako pravděpodobná shoda.
+
+Lean na modelu dokazuje, že [skóre strop nikdy nepřekročí](test:proofs/Correlation.score_capped) a že ho [delší odstup nikdy nezvýší](test:proofs/Correlation.score_antitone_in_gap). Kód v Rustu [odpovídá na tytéž případy](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model).
+
+Strop je rozhodnutí, ne měření. Nikdo nespočítal, jak často je taková shoda správná. Číslo říká jen tolik, že se na ni samotnou nedá spoléhat.
+'''
+[[sections]]
+id = "refused"
+title = { en = "What is refused, not scored", cs = "Co se odmítne, místo aby dostalo body" }
+[sections.text]
+en = '''
+Some pairs get no score at all, because even a low one would mislead:
+
+- **A simulated sighting and a real one.** A rehearsal must not mix with the world.
+- **An unknown time.** A recording that is played again does not know when it happened.
+- **Clocks whose errors together are larger than the window.** That two events fall into it would then say nothing.
+
+[Each of these is an error with its reason](test:weapon-core/operations::tests::a_radio_and_a_network_sighting_are_joined_weakly_or_refused), so a script cannot take it for a low number. Different makers, or sightings too far apart, are not an error: the answer is simply that nothing joins them.
+'''
+cs = '''
+Některé dvojice žádné skóre nedostanou, protože by klamalo i nízké:
+
+- **Simulované pozorování a skutečné.** Zkouška se nesmí smíchat s realitou.
+- **Neznámý čas.** Přehraná nahrávka neví, kdy k události došlo.
+- **Hodiny, jejichž možné chyby jsou dohromady větší než okno.** To, že se do něj dvě události vejdou, by pak nic neříkalo.
+
+[Každý takový případ je chyba i s důvodem](test:weapon-core/operations::tests::a_radio_and_a_network_sighting_are_joined_weakly_or_refused), takže ho skript nemůže zaměnit za nízké číslo. Různí výrobci nebo příliš vzdálená pozorování chyba nejsou: odpověď prostě zní, že je nic nespojuje.
+'''
+[[sections]]
+id = "limits"
+title = { en = "What it does not do", cs = "Co to nedělá" }
+[sections.text]
+en = '''
+- weapon does not receive or decode radio. You or a script write the sighting, for example from what a [joined server](topic:mcp-federation) such as waveglass told you. Nothing passes one in by itself.
+- It does not check what you say. The maker and the time are taken as given, and a wrong one gives a wrong join.
+- A join starts nothing. It is no permit: a scan still has to be asked for and has to lie inside the [engagement](topic:scoped-recon).
+- A join is written to the [audit log](topic:audit-log) with both sightings. A pair that does not join is not.
+- A join concerns devices. It is not meant to follow people.
+'''
+cs = '''
+- weapon rádio nepřijímá ani nedekóduje. Pozorování zapíšete vy nebo skript, třeba podle toho, co řekl [připojený server](topic:mcp-federation), jako je waveglass. Samo se sem nic nepředává.
+- Co zadáte, to neověřuje. Výrobce a čas bere tak, jak jsou, a z chybného údaje vyjde chybné spojení.
+- Spojení nic nespouští. Není to povolení: o sken musí pořád někdo požádat a musí ležet v rozsahu [zakázky](topic:scoped-recon).
+- Spojení se zapíše do [auditního logu](topic:audit-log) i s oběma pozorováními. Dvojice, kterou nic nespojuje, se nezapíše.
+- Spojení se týká zařízení. Není určené ke sledování lidí.
+'''

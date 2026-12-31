@@ -3,9 +3,8 @@
 
 category = "white"
 audience = "assurance"
-status = "partial"
 capabilities = []
-applications = ["authorized-external-pentest", "osint-due-diligence"]
+services = ["external-attack-surface", "due-diligence"]
 
 title = { en = "Pre-deal exposure audit of a public footprint", cs = "Audit expozice veřejné stopy před transakcí" }
 about = { en = "How a company can measure what an acquirer's investigators will find about it, and spend a short remediation window on the findings that matter.", cs = "Jak firma změří, co o ní zjistí vyšetřovatelé kupce, a jak krátký čas na nápravu věnuje nálezům, na kterých záleží." }
@@ -49,14 +48,14 @@ Text stojí na publikovaných měřeních, na zdrojovém kódu weaponu v revizi 
 en = '''
 A sale, a merger or a funding round places a company under examination by people whose task is to find reasons to lower the price. The seller usually knows more about the business than the buyer does. That asymmetry is the classical setting in which quality is hard to signal and doubt is priced in [@akerlof]. For external exposure the asymmetry can run the other way: a buyer's investigator with a scanner, a certificate log and a breach corpus may know things about the seller's perimeter that the seller does not.
 
-The raw material is public. Internet-wide scans are indexed and searchable [@censys]. Every publicly trusted certificate leaves an entry in a log that anyone can read, and those entries disclose host names their owners never announced [@ct-rise]. Secrets are committed to public repositories continuously and at scale [@git-secrets].
+The raw material is public. Internet-wide scans are indexed and searchable [@censys]. Almost every publicly trusted certificate leaves an entry in a log that anyone can read, and those entries disclose host names their owners never announced [@ct-rise]. Secrets are committed to public repositories continuously and at scale [@git-secrets].
 
 The seller's difficulty is therefore not access to the evidence. It is that the evidence arrives as fragments, in volume, a few weeks before a deadline. An unranked list of several hundred items does not help a team that can repair ten. This paper treats the problem as three smaller ones: collecting evidence within a mandate, linking fragments to assets, and choosing what to repair first.
 '''
 cs = '''
 Prodej, fúze nebo investiční kolo vystaví firmu prověrce lidí, jejichž úkolem je najít důvody ke snížení ceny. Prodávající obvykle ví o firmě víc než kupující. Taková nerovnost je klasická situace, v níž se kvalita těžko prokazuje a pochybnost se promítne do ceny [@akerlof]. U vnější expozice to může být naopak. Vyšetřovatel kupce, který má skener, log certifikátů a korpus úniků, může o perimetru prodávajícího vědět věci, které prodávající sám neví.
 
-Vstupní materiál je veřejný. Výsledky skenů celého internetu jsou indexované a dá se v nich hledat [@censys]. Každý veřejně důvěryhodný certifikát zanechá záznam v logu, který může číst kdokoli, a tyto záznamy prozrazují i jména strojů, která jejich majitelé nikdy neoznámili [@ct-rise]. Do veřejných repozitářů se neustále a ve velkém dostávají tajné klíče [@git-secrets].
+Vstupní materiál je veřejný. Výsledky skenů celého internetu jsou indexované a dá se v nich hledat [@censys]. Téměř každý veřejně důvěryhodný certifikát zanechá záznam v logu, který může číst kdokoli, a tyto záznamy prozrazují i jména strojů, která jejich majitelé nikdy neoznámili [@ct-rise]. Do veřejných repozitářů se neustále a ve velkém dostávají tajné klíče [@git-secrets].
 
 Potíž prodávajícího tedy není v přístupu k důkazům. Důkazy přicházejí v útržcích, ve velkém množství a pár týdnů před termínem. Neseřazený seznam několika set položek nepomůže týmu, který jich stihne opravit deset. Text proto úlohu dělí na tři menší: sebrat důkazy v mezích mandátu, přiřadit útržky k aktivům a rozhodnout, co opravit první.
 '''
@@ -129,23 +128,23 @@ en = '''
 The audit runs in the five steps of [fig:protocol].
 
 1. **Mandate.** The owner lists the domains, address ranges and organisations that belong to it and signs the list. Anything outside is out of scope even when evidence points there.
-2. **Collection.** Names, secrets and artifacts are read from their sources without touching the owner's systems. Only the services class needs packets, and those go through the [scope check](topic:scoped-recon): weapon compares the resolved targets, the packet rate and the deadline with the signed engagement and [refuses a scan that does not fit](src:crates/weapon-core/src/egress.rs).
+2. **Collection.** Names, secrets and artifacts are read from their sources without touching the owner's systems. Only the services class needs packets, and those go through the [scope check](topic:scoped-recon): weapon compares the resolved targets, the ports, the packet rate and the duration with the engagement file, into which the operator copied the signed mandate, and [refuses a scan that does not fit](test:weapon-core/engagement::tests::every_limit_is_asked).
 3. **Linkage.** Each fragment is compared with the asset list. Agreement on a strong identifier, such as a certificate key or a registered address, makes a link. Agreement on weak ones only, such as a similar name, sends the pair to a person. The three outcomes are those of [@fellegi].
 4. **Ranking.** Linked findings are ordered by the rule of the next section.
-5. **Repair and repeat.** After repair the same collection runs again. A finding is closed when the second run no longer sees it, not when someone reports it fixed.
+5. **Repair and repeat.** After repair the same collection runs again. A finding is closed when the second run no longer sees it, not when someone reports it fixed. A disclosed secret is the exception: it stays in the corpus and is closed when its revocation is documented.
 
-weapon carries the parts that must be bounded and recorded: the scan, the [pipeline](topic:rhai-pipelines) that repeats the steps in the same order, and the [audit log](topic:audit-log) of what was run. Certificate logs, breach corpora and registries are separate sources that the analyst queries; weapon does not ship connectors for them.
+weapon carries the parts that must be bounded and recorded: the scan, the [pipeline](topic:rhai-pipelines) that repeats the steps in the same order, and the [audit log](topic:audit-log) of what was run. Certificate logs and breach corpora are separate sources that the analyst queries; weapon has no connector of its own to them. For names, `weapon arsenal` can start whois, dig and subfinder if they are installed, from the command line and not from a pipeline.
 '''
 cs = '''
 Audit probíhá v pěti krocích podle [fig:protocol].
 
 1. **Mandát.** Majitel vypíše domény, rozsahy adres a organizace, které mu patří, a seznam podepíše. Co je mimo něj, zůstává mimo rozsah, i když tam důkazy ukazují.
-2. **Sběr.** Jména, tajemství a artefakty se čtou ze svých zdrojů, aniž by se kdokoli dotkl systémů majitele. Pakety potřebuje jen třída služeb a ty procházejí [kontrolou rozsahu](topic:scoped-recon): weapon porovná skutečné cíle, rychlost paketů a termín s podepsanou zakázkou a [sken, který se do ní nevejde, odmítne](src:crates/weapon-core/src/egress.rs).
+2. **Sběr.** Jména, tajemství a artefakty se čtou ze svých zdrojů, aniž by se kdokoli dotkl systémů majitele. Pakety potřebuje jen třída služeb a ty procházejí [kontrolou rozsahu](topic:scoped-recon): weapon porovná skutečné cíle, porty, rychlost paketů a dobu běhu se souborem zakázky, do kterého operátor přepsal podepsaný mandát, a [sken, který se do zakázky nevejde, odmítne](test:weapon-core/engagement::tests::every_limit_is_asked).
 3. **Párování.** Každý útržek se porovná se seznamem aktiv. Shoda na silném identifikátoru, třeba na klíči certifikátu nebo registrované adrese, znamená spojení. Shoda jen na slabých, třeba na podobném jménu, posílá dvojici k posouzení člověku. Tyto tři výsledky odpovídají [@fellegi].
 4. **Řazení.** Spojené nálezy se seřadí podle pravidla z další kapitoly.
-5. **Oprava a opakování.** Po opravě proběhne tentýž sběr znovu. Nález je uzavřený, když ho druhý běh už nevidí, a ne když někdo ohlásí, že je opravený.
+5. **Oprava a opakování.** Po opravě proběhne tentýž sběr znovu. Nález je uzavřený, když ho druhý běh už nevidí, a ne když někdo ohlásí, že je opravený. Výjimkou je vyzrazené tajemství: v korpusu zůstane a uzavře se, když je doložené jeho zneplatnění.
 
-weapon nese části, které musejí mít meze a záznam: sken, [pipeline](topic:rhai-pipelines), která kroky zopakuje ve stejném pořadí, a [auditní log](topic:audit-log) toho, co se spustilo. Logy certifikátů, korpusy úniků a rejstříky jsou samostatné zdroje, kterých se ptá analytik. Konektory k nim weapon neobsahuje.
+weapon nese části, které musejí mít meze a záznam: sken, [pipeline](topic:rhai-pipelines), která kroky zopakuje ve stejném pořadí, a [auditní log](topic:audit-log) toho, co se spustilo. Logy certifikátů a korpusy úniků jsou samostatné zdroje, kterých se ptá analytik. Vlastní konektor k nim weapon nemá. Pro jména umí `weapon arsenal` spustit whois, dig a subfinder, jsou-li nainstalované, a to z příkazové řádky, ne z pipeline.
 '''
 [sections.figure]
 caption = { en = "The audit protocol, from the signed mandate to the repeated run", cs = "Postup auditu od podepsaného mandátu po opakovaný běh" }
@@ -256,7 +255,7 @@ en = '''
 |---|---|---|
 | Recall of assets | known assets found / known assets | a withheld asset is not found |
 | Precision of linkage | correct links / links made | a third party's asset is linked to the owner |
-| Closure | findings absent from the repeated run / repaired findings | a finding reported as repaired is still visible |
+| Closure | findings closed by the rule of step 5 / repaired findings | a finding reported as repaired is still visible, or a secret's revocation is not documented |
 | Surprise | in-scope items only the other side reports | the count is above zero |
 '''
 cs = '''
@@ -264,7 +263,7 @@ cs = '''
 |---|---|---|
 | Úplnost aktiv | nalezená známá aktiva / známá aktiva | zatajené aktivum se nenašlo |
 | Přesnost párování | správná spojení / vytvořená spojení | majiteli bylo přiřazeno aktivum třetí strany |
-| Uzavření | nálezy, které opakovaný běh nevidí / opravené nálezy | nález hlášený jako opravený je stále vidět |
+| Uzavření | nálezy uzavřené podle pravidla z kroku 5 / opravené nálezy | nález hlášený jako opravený je stále vidět nebo není doložené zneplatnění tajemství |
 | Překvapení | položky v rozsahu, které uvede jen druhá strana | je jich víc než nula |
 '''
 
@@ -274,14 +273,14 @@ role = "discussion"
 title = { en = "Discussion", cs = "Diskuse" }
 [sections.text]
 en = '''
-**Disclosure is an alternative to repair.** Some findings cannot be repaired in the window. The ranking then says what to disclose, and a seller who names a weakness with a plan and a date is in a different position from one who is confronted with it. In the terms of [@akerlof], a credible disclosure is a signal that a worse seller would find costly to imitate.
+**Disclosure is an alternative to repair.** Some findings cannot be repaired in the window. The ranking then says what to disclose, and a seller who names a weakness with a plan and a date is in a different position from one who is confronted with it. Where the buyer cannot tell good quality from bad, the doubt lowers the price for every seller [@akerlof], and a disclosure that can be checked removes part of that doubt.
 
 **The audit creates a sensitive object.** A linked and ranked list of exposures is a target list for whoever obtains it. It should be held by few people and deleted when its purpose ends. Raw secrets should not be stored at all: a fingerprint is enough to recognise the same secret in a repeated run.
 
 **Threats to validity.** The factors of [eq:ranking] are not independent. A finding that is easy to discover is also easier to exploit, so the product counts part of the same effect twice. We accept this because the bias pushes easily found items upwards, which suits the question. An audit made for another purpose should drop *o*. The consequence scale is ordinal and multiplying by it is a convention; a different scale can reorder findings of similar score. An analyst should therefore repeat the ranking with *b* shifted by one step and report which positions change.
 '''
 cs = '''
-**Místo opravy lze nález přiznat.** Některé nálezy se v daném čase opravit nedají. Pořadí pak říká, co přiznat. Prodávající, který slabinu sám pojmenuje a přidá plán a datum, je v jiné situaci než ten, komu ji předloží druhá strana. Řečeno s [@akerlof], věrohodné přiznání je signál, který by horšího prodávajícího přišel draho.
+**Místo opravy lze nález přiznat.** Některé nálezy se v daném čase opravit nedají. Pořadí pak říká, co přiznat. Prodávající, který slabinu sám pojmenuje a přidá plán a datum, je v jiné situaci než ten, komu ji předloží druhá strana. Kde kupující nerozezná dobrou kvalitu od špatné, sráží pochybnost cenu všem prodávajícím [@akerlof], a přiznání, které se dá ověřit, část té pochybnosti odstraní.
 
 **Audit vytváří citlivý předmět.** Propojený a seřazený seznam expozic je pro toho, kdo ho získá, seznamem cílů. Má ho mít v ruce málo lidí a po splnění účelu se má smazat. Samotná tajemství se nemají ukládat vůbec. K rozpoznání téhož tajemství při opakovaném běhu stačí otisk.
 
@@ -292,12 +291,12 @@ cs = '''
 en = '''
 The protocol covers assets the owner controls and information that is openly available. It excludes logging in with recovered credentials, exploiting a service and examining a third party, even when a fragment leads there. An exposure is shown by correlation and never by entry.
 
-The status of this case is *partial*. weapon provides the scoped scan, the repeatable pipeline and the log. It does not query certificate logs or breach corpora, does not perform the linkage and does not compute the ranking; an analyst does. The audit log records the actions that were started and the requests that were refused, and [does not record how an action ended](topic:audit-log), so it documents the work and not its results. IPv6 is outside the scope check described here, which handles IPv4 ranges. The audit describes a moment: an asset created the day after the repeated run is not in it.
+weapon provides the scoped scan, the repeatable pipeline and the log. It does not query breach corpora, has no connector of its own to certificate logs, does not perform the linkage and does not compute the ranking; an analyst does. The audit log records the actions that were started and [the requests that were refused](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). It [does not say how a call ended](topic:audit-log), except for a run of the arsenal, a flow of scanners, a scan whose start went wrong or that is followed in the console, and a reaction, so it documents the work and not its findings. IPv6 is outside the scope check described here, which handles IPv4 ranges. The audit describes a moment: an asset created the day after the repeated run is not in it.
 '''
 cs = '''
 Postup se týká aktiv, která majitel ovládá, a informací, které jsou volně dostupné. Vylučuje přihlášení nalezenými údaji, zneužití služby i zkoumání třetí strany, i kdyby k ní útržek vedl. Expozice se dokládá souvislostmi, nikdy vstupem.
 
-Stav tohoto případu je *zčásti*. weapon zajišťuje sken v rozsahu, opakovatelnou pipeline a záznam. Neptá se logů certifikátů ani korpusů úniků, neprovádí párování a nepočítá pořadí, to dělá analytik. Auditní log zachycuje spuštěné akce a odmítnuté žádosti a [neukládá, jak akce skončila](topic:audit-log), dokládá tedy práci, ne její výsledky. Popsaná kontrola rozsahu pracuje s rozsahy IPv4, IPv6 nepokrývá. Audit popisuje jeden okamžik: aktivum, které vznikne den po opakovaném běhu, v něm není.
+weapon zajišťuje sken v rozsahu, opakovatelnou pipeline a záznam. Neptá se korpusů úniků, vlastní konektor k logům certifikátů nemá, neprovádí párování a nepočítá pořadí, to dělá analytik. Auditní log zachycuje spuštěné akce a [odmítnuté žádosti](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). Jak volání skončilo, [neříká](topic:audit-log). Výjimkou je běh arzenálu, flow, sken, jehož spuštění se nepovedlo nebo který sleduje konzole, a reakce. Log tedy dokládá práci, ne její nálezy. Popsaná kontrola rozsahu pracuje s rozsahy IPv4, IPv6 nepokrývá. Audit popisuje jeden okamžik: aktivum, které vznikne den po opakovaném běhu, v něm není.
 '''
 
 [outcome]

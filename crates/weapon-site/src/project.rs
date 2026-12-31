@@ -2,10 +2,14 @@
 //!
 //! Every page, link, graph, search entry and count is derived here, once per language.
 
+use std::collections::BTreeMap;
+
 use crate::cases::{Cases, Told, CLOSING, OPENING};
 use crate::code;
 use crate::model::Words;
 use crate::paper;
+use crate::parts;
+use crate::relations::{self, Family};
 use crate::suites::{Evidence, State, Test, SUITES};
 use crate::topics::Topics;
 use crate::{LANGS, ORIGIN, ROOT};
@@ -30,6 +34,25 @@ const FAMILIES: [(&str, &str); 3] = [
     ("applications", "applications"),
     ("use-cases", "usecases"),
 ];
+
+/// The records of every family of articles.
+fn records<'a>(topics: &'a Topics, cases: &'a Cases) -> [(Family, &'a BTreeMap<String, Words>); 4] {
+    let [use_cases, applications, services] = cases.records();
+    [topics.records(), use_cases, applications, services]
+}
+
+/// Every relation between the articles. A use case that no application composes is refused: no
+/// reader would be told where it applies.
+pub fn relations(topics: &Topics, cases: &Cases) -> Result<relations::Graph, String> {
+    let records = records(topics, cases);
+    let graph = relations::graph(&records)?;
+    let [_, (_, use_cases), ..] = records;
+    let composed = |id: &&String| graph.reached("composes", &(Family::UseCase, id.to_string()));
+    match use_cases.keys().find(|id| !composed(id)) {
+        Some(id) => Err(format!("use-cases/{id}: no application composes it")),
+        None => Ok(graph),
+    }
+}
 
 /// Every page that heads a list of others, and the group of words that names it. The menu, the search
 /// and the page take the name from there, so that one thing has one name.
@@ -61,7 +84,8 @@ pub fn files(
     let caps = caps.ok_or("discovery found no capability")?;
     explained(caps, &about.by_lang[0])?;
     let order = topics.order(&words.by_lang[0])?;
-    let topic_ids = topics.ids();
+    let graph = relations(topics, cases)?;
+    let records = records(topics, cases);
     let operations = api_operations(openapi)?;
     let tools = openapi["x-mcp-tools"].as_array();
     let mcp_tools = tools.ok_or("openapi: the document names no MCP tools")?;
@@ -80,8 +104,26 @@ pub fn files(
         };
         let entries = site.capabilities(caps);
         let kinds = site.kinds(&entries);
-        let told = topics.told(i, &order, evidence, commit, |path| site.url(path));
-        let cases = cases.told(i, &topic_ids, evidence, commit, |path| site.url(path));
+        let mut told = topics.told(i, &order, evidence, commit, |path| site.url(path));
+        let mut cases = cases.told(i, evidence, commit, |path| site.url(path));
+        for (family, pages) in [
+            (Family::Topic, &mut told),
+            (Family::UseCase, &mut cases.use_cases),
+            (Family::Application, &mut cases.applications),
+            (Family::Service, &mut cases.services),
+        ] {
+            for page in pages {
+                let id = (family, s(page, "id").to_string());
+                let around = graph.context(&id, &records, i, site.words, &|path| site.url(path))?;
+                page["around"] = json!(around);
+                if s(page, "lab") == "editor" {
+                    let every = site.words["examples"].as_array().into_iter().flatten();
+                    let shown = every.map(|e| site.code("rhai", s(e, "path"), s(e, "code")));
+                    page["examples"] = shown.collect();
+                }
+                page["parts"] = json!(parts::contents(family, page, site.words)?);
+            }
+        }
         out.push((
             format!("data/{lang}.json"),
             site.shared(&entries, &kinds, &told, &cases, &operations)?,
@@ -596,11 +638,6 @@ impl Lang<'_> {
         for (i, topic) in topics.iter().enumerate() {
             let mut told = topic.clone();
             self.parted(&mut told, &["abstract"]);
-            if s(topic, "lab") == "editor" {
-                let every = self.words["examples"].as_array().into_iter().flatten();
-                let shown = every.map(|e| self.code("rhai", s(e, "path"), s(e, "code")));
-                told["examples"] = shown.collect();
-            }
             let mut model = json!({ "topic": told });
             for (key, at) in [("prev", i.checked_sub(1)), ("next", Some(i + 1))] {
                 if let Some(near) = at.and_then(|at| topics.get(at)) {
@@ -685,6 +722,10 @@ impl Lang<'_> {
         let mut claims: Vec<(&str, Value)> = Vec::new();
         let told = topics.iter().chain(&cases.use_cases);
         for e in told.chain(&cases.applications).chain(&cases.services) {
+            // What stands outside a section is claimed by the page.
+            let page = json!({ "title": e["title"], "url": e["url"] });
+            let rests = e["rests"].as_array().into_iter().flatten();
+            claims.extend(rests.map(|r| (s(r, "id"), page.clone())));
             for section in e["sections"].as_array().into_iter().flatten() {
                 let title = format!("{}: {}", s(e, "title"), s(section, "title"));
                 let claim = json!({ "title": title, "url": format!("{}#{}", s(e, "url"), s(section, "id")) });
@@ -814,7 +855,7 @@ impl Lang<'_> {
                 "suite.html",
                 &format!("tests/{id}/"),
                 &format!("{}: {}", self.word("tests", "one"), s(suite, "label")),
-                s(suite, "about"),
+                &summary(s(suite, "about")),
                 std::slice::from_ref(&list),
                 json!({ "suite": suite, "results": results(id, &tests), "states": states(&tests.iter().collect::<Vec<_>>()) }),
                 json!([]),
@@ -926,7 +967,9 @@ impl Lang<'_> {
             let edges = drawn
                 .map(|x| edge(&part(x, 0), &part(x, 1), &part(x, 2)))
                 .collect();
-            section["figure"]["graph"] = self.graph("figure_edges", nodes, edges);
+            let mut graph = self.graph("figure_edges", nodes, edges);
+            own_words(&mut graph["legend"], &section["figure"]["legend"]);
+            section["figure"]["graph"] = graph;
         }
         let url = format!("{ORIGIN}{}", self.url(&format!("{kind}/{}/", s(&e, "id"))));
         let revision = self.commit.get(..8).unwrap_or(self.commit);
@@ -1315,9 +1358,30 @@ fn pretty(value: &Value) -> String {
     format!("{value:#}\n")
 }
 
+/// A figure may say in its own words what its arrows mean; the others keep those of every figure.
+fn own_words(legend: &mut Value, words: &Value) {
+    for line in legend.as_array_mut().into_iter().flatten() {
+        if let Some(word) = words[s(line, "kind")].as_str() {
+            line["label"] = json!(word);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{listed, summary};
+
+    #[test]
+    fn a_figure_names_its_arrows_in_its_own_words() {
+        use super::own_words;
+        use serde_json::{json, Value};
+        let mut legend = json!([{ "kind": "surface", "label": "evidence" }, { "kind": "peer", "label": "exchange" }]);
+        own_words(&mut legend, &json!({ "surface": "a share" }));
+        assert_eq!(legend[0]["label"], "a share");
+        assert_eq!(legend[1]["label"], "exchange");
+        own_words(&mut legend, &Value::Null);
+        assert_eq!(legend[0]["label"], "a share");
+    }
 
     #[test]
     fn names_are_listed_as_a_sentence_lists_them() {

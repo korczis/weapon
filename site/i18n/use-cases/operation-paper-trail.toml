@@ -1,0 +1,442 @@
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
+
+modelled = true
+category = "white"
+audience = "assurance"
+capabilities = []
+services = ["due-diligence", "supplier-vetting"]
+
+title = { en = "Who really stands behind a company before you sign", cs = "Kdo za firmou opravdu stojí, než podepíšete" }
+about = { en = "How to trace a company's owners and past through public records, count its sources without counting copies, and turn every gap into a question for the other side.", cs = "Jak z veřejných záznamů zjistit vlastníky a minulost firmy, nepočítat opisy jako další zdroje a z každé mezery udělat otázku na druhou stranu." }
+keywords = { en = "due diligence, beneficial ownership, circular ownership, source independence, public registers", cs = "due diligence, skutečný majitel, kruhové vlastnictví, nezávislost zdrojů, veřejné rejstříky" }
+
+[abstract]
+en = '''
+You are about to buy a company, invest in it or sign a contract with it, and something does not fit. This paper describes a review that uses public records only. It fixes the identity of the company by its registration number, keeps the state of the evidence for each claim, and calculates who holds what share when companies own each other. It gives two rules. Copies of one record count as one source. A ring of owners is solved as a system of equations and is not cut off after the first pass. On a constructed example a partner shown with 20 % holds an effective 73.9 % and commands every vote. Counting documents would confirm six of eight claims about the same company; three of those six rest on copies or are contradicted. The example illustrates the method. It is not a case.
+'''
+cs = '''
+Chystáte se koupit firmu, vložit do ní peníze nebo s ní podepsat smlouvu a něco vám na ní nesedí. Text popisuje prověrku, která vystačí s veřejnými záznamy. Totožnost firmy určuje podle identifikačního čísla, u každého tvrzení vede, v jakém stavu jsou důkazy, a počítá, kdo má jaký podíl, když se firmy vlastní navzájem. Stojí na dvou pravidlech. Opisy jednoho záznamu jsou jeden zdroj. Kruh vlastníků se řeší jako soustava rovnic a neutíná se po prvním oběhu. Na sestaveném příkladu má společník uváděný s 20 % ve skutečnosti 73,9 % a ovládá všechny hlasy. Kdyby se počítaly dokumenty, potvrdilo by se o téže firmě šest tvrzení z osmi. Tři z těch šesti ale stojí na opisech, nebo jim jiný záznam odporuje. Příklad ukazuje metodu, není to popis případu.
+'''
+
+[question]
+en = '''
+Given only public records and a date by which you must decide, who owns and controls the company, which statements about it hold, and what must the other side answer before you sign?
+'''
+cs = '''
+Kdo firmu vlastní a ovládá, co z toho, co se o ní říká, obstojí a na co musí druhá strana odpovědět, než podepíšete? K dispozici jsou jen veřejné záznamy a termín, do kterého se musíte rozhodnout.
+'''
+
+[[contributions]]
+en = "Six states of evidence, kept for each claim and never merged into one score, with a count of sources that ignores copies ([tab:evidence-states], [eq:evidence-states])."
+cs = "Šest stavů důkazů, které se vedou u každého tvrzení zvlášť a neslévají se do jednoho skóre, a počítání zdrojů, které nebere v úvahu opisy ([tab:evidence-states], [eq:evidence-states])."
+[[contributions]]
+en = "A calculation of effective shares that also works when companies own each other in a ring, kept apart from the question of control ([eq:ownership])."
+cs = "Výpočet skutečných podílů, který funguje i tehdy, když se firmy vlastní v kruhu, oddělený od otázky, kdo firmu ovládá ([eq:ownership])."
+[[contributions]]
+en = "A list of warning signs in which each sign carries the innocent explanation that must be tried first ([tab:signs])."
+cs = "Seznam varovných znaků, kde má každý znak u sebe nevinné vysvětlení, které se musí ověřit jako první ([tab:signs])."
+[[contributions]]
+en = "A constructed example, calculated in full, that shows where a count of documents and a share cut off after one pass go wrong ([tab:shares], [tab:claims])."
+cs = "Sestavený a celý propočtený příklad, na kterém je vidět, kde se splete počítání dokumentů a podíl utnutý po prvním oběhu ([tab:shares], [tab:claims])."
+
+[evidence]
+en = '''
+The procedure follows the pattern of our own reviews of public records, combined and generalised. The example is constructed: its companies and people are letters and its numbers were chosen and then calculated. No client, company or person is described. The rest rests on published work, on Czech and European law read in December 2026, and on the source code of weapon at the revision named above. The paper reports no engagement and no result from one.
+'''
+cs = '''
+Postup vychází z toho, jak sami prověřujeme veřejné záznamy, je ale složený a zobecněný. Příklad je sestavený: firmy a lidé jsou v něm písmena, čísla jsme zvolili a pak propočítali. Žádný klient, firma ani člověk tu popsaný není. Zbytek stojí na publikovaných pracích, na českém a evropském právu ve znění čteném v prosinci 2026 a na zdrojovém kódu weaponu v revizi uvedené výše. Text nepopisuje žádnou zakázku ani její výsledek.
+'''
+
+[situation]
+en = '''
+The seller knows the company and you do not. Where quality is hard to see, doubt lowers the price for everyone, the honest seller included [@akerlof]. The usual remedy is a data room, but its contents are chosen by the other side. Public records are not.
+
+They have limits of their own. A register shows who was entered, not who decides. Large companies in many countries turn out to have one controlling owner behind them, often a family or a state, and that owner's power commonly exceeds the money at stake, mainly through chains of companies and a part in management [@laporta]. The Czech register of beneficial owners was built to answer the question directly. It has been closed to the public since 17 December 2025 [@esm]. The Court of Justice had earlier struck down the rule that opened such registers to anyone [@sovim].
+
+So the answer has to be put together from what remains open: the commercial register and its collection of deeds, ARES, the insolvency register, court decisions, records of public contracts and subsidies, archived web pages and independent media. This paper has no data room, no interviews and no bank or tax records. It says what can be learned without them, and it writes down what cannot.
+'''
+cs = '''
+Prodávající firmu zná a vy ne. Kde se kvalita špatně pozná, sráží pochybnost cenu všem, i poctivému prodávajícímu [@akerlof]. Obvyklým lékem je data room, jenže co v něm bude, vybírá druhá strana. Obsah veřejných záznamů nevybírá.
+
+I ty mají své meze. Rejstřík ukazuje, kdo je zapsaný, ne kdo rozhoduje. Za velkými firmami v mnoha zemích stojí jeden ovládající vlastník, často rodina nebo stát, a jeho moc bývá větší než peníze, které v podniku má. Zajišťují mu ji hlavně řetězce firem a účast ve vedení [@laporta]. Přímo na tuhle otázku měla v Česku odpovídat evidence skutečných majitelů. Od 17. prosince 2025 je veřejnosti uzavřená [@esm]. Pravidlo, které podobné evidence otevíralo komukoli, předtím zrušil Soudní dvůr [@sovim].
+
+Odpověď se proto musí složit z toho, co zůstalo otevřené: z obchodního rejstříku a jeho sbírky listin, z ARES, insolvenčního rejstříku, soudních rozhodnutí, záznamů o veřejných zakázkách a dotacích, z archivovaných webů a nezávislých médií. Data room, rozhovory ani bankovní a daňové podklady tu k dispozici nejsou. Text říká, co se dá zjistit bez nich, a zapisuje, co se zjistit nedá.
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Who is who.** Deciding whether two records describe one company is record linkage. Fellegi and Sunter gave it three outcomes: a link, a non-link and a case left to a person [@fellegi]. A recent review shows how much later analysis depends on that step [@er].
+
+**Shares along chains.** Brioschi, Buzzacchi and Colombo studied how ownership and control part ways in business groups [@brioschi]. Vitali, Glattfelder and Battiston build on their definition of integrated ownership in a study of transnational corporations. They also warn that the basic calculation overstates control where companies own each other in cycles [@vitali]. Chapelle and Szafarz avoid double counting and apply the majority rule to direct votes before any chain is multiplied; applied afterwards, it can name the wrong person [@majority]. We take that order from them.
+
+**Sources that copy.** Dong, Berti-Equille and Srivastava show why the majority of sources is a poor judge: a false value spreads by copying, so dependence between sources has to be found before votes are counted [@copying]. We apply the idea by hand, to documents about one company.
+
+**How sure, and how bad.** Friedman and Zeckhauser separate the probability that a judgement is true from the confidence behind it, and split confidence further, beginning with the reliability of the evidence [@confidence]. We keep the seriousness of a finding as a third, separate entry.
+'''
+cs = '''
+**Kdo je kdo.** Rozhodnout, zda dva záznamy popisují tutéž firmu, je úloha párování záznamů. Fellegi a Sunter jí dali tři výsledky: shodu, neshodu a případ, který rozhodne člověk [@fellegi]. Novější přehled ukazuje, kolik dalších rozborů na tomto kroku závisí [@er].
+
+**Podíly v řetězcích.** Brioschi, Buzzacchi a Colombo zkoumali, jak se ve skupinách firem rozchází vlastnictví a ovládání [@brioschi]. Vitali, Glattfelder a Battiston z jejich definice integrovaného vlastnictví vycházejí ve studii nadnárodních korporací. Zároveň varují, že základní výpočet nadhodnocuje ovládání tam, kde se firmy vlastní v cyklech [@vitali]. Chapelle a Szafarz se vyhýbají dvojímu započtení a pravidlo většiny používají na přímé hlasy, ještě než se cokoli násobí. Použité až potom může ukázat na nesprávného člověka [@majority]. Toto pořadí od nich přebíráme.
+
+**Zdroje, které opisují.** Dong, Berti-Equille a Srivastava ukazují, proč se nedá spolehnout na většinu zdrojů: nepravdivý údaj se šíří opisováním, takže závislost zdrojů se musí najít dřív, než se začnou počítat hlasy [@copying]. My stejnou myšlenku používáme ručně, na dokumenty o jedné firmě.
+
+**Jak jisté to je a jak je to vážné.** Friedman a Zeckhauser oddělují pravděpodobnost, že úsudek platí, od důvěry, která za ním stojí, a důvěru dál dělí, počínaje spolehlivostí důkazů [@confidence]. Závažnost zjištění vedeme jako třetí, samostatný údaj.
+'''
+
+[[sections]]
+id = "evidence-states"
+role = "model"
+title = { en = "Six states of evidence", cs = "Šest stavů důkazů" }
+formula = "k(c) = | { o(z) : z ∈ Z(c) } |"
+[sections.text]
+en = '''
+The unit of the file is a claim: one sentence that can be true or false. For a claim *c*, let *Z* be the documents that support it and *o* the origin of a document, the place where its content was first stated. [eq:evidence-states] counts origins, not documents. A business portal that republishes the register has the register as its origin. An article that reprints a press release has the company as its origin. ARES itself passes on data from source registers and calls its content informative only [@ares], so it is a good way in and not a second witness.
+
+Each claim gets one state from [tab:evidence-states]. A contradiction outranks everything else: if one document speaks against the claim, no number of others makes it verified. What rests on a single outside report is entered as assessed, with the report named.
+
+*Verified* has a narrow meaning. A register proves what was filed and entered. It does not prove that the filing was true.
+
+Two entries stand beside the state and are never multiplied with it. One is severity: what the finding would mean for your decision if it is true. The other is the date on which the source was read. A single score would let a grave but uncertain finding look like a small and certain one.
+'''
+cs = '''
+Jednotkou spisu je tvrzení: jedna věta, která může být pravdivá, nebo nepravdivá. Pro tvrzení *c* je *Z* množina dokumentů, které ho podporují, a *o* původ dokumentu, tedy místo, kde jeho obsah zazněl poprvé. [eq:evidence-states] počítá původy, ne dokumenty. Portál, který přetiskuje rejstřík, má původ v rejstříku. Článek, který přebírá tiskovou zprávu, má původ ve firmě. Sám ARES zprostředkovává údaje ze zdrojových registrů a svůj obsah označuje za pouze informativní [@ares]. Hodí se jako vstupní brána, ne jako druhý svědek.
+
+Každé tvrzení dostane jeden stav z [tab:evidence-states]. Rozpor má přednost před vším ostatním: mluví-li proti tvrzení jediný dokument, neověří ho sebevíc dalších. Co stojí na jediné zprávě zvenčí, zapisuje se jako úsudek a zpráva se uvede.
+
+*Ověřeno* má úzký význam. Rejstřík dokazuje, co bylo podáno a zapsáno. Že podání bylo pravdivé, nedokazuje.
+
+Vedle stavu stojí dva údaje, které se s ním nikdy nenásobí. Prvním je závažnost: co by zjištění znamenalo pro vaše rozhodnutí, kdyby platilo. Druhým je den, kdy se zdroj četl. V jediném skóre by vážné, ale nejisté zjištění vypadalo stejně jako drobné a jisté.
+'''
+[sections.table]
+caption = { en = "States of evidence for one claim", cs = "Stavy důkazů u jednoho tvrzení" }
+[sections.table.body]
+en = '''
+| State | Condition | What it does not say |
+|---|---|---|
+| Verified | a primary record states it | that the record is true |
+| Corroborated | at least two independent origins outside the company, no primary record | that they cannot both be wrong |
+| Self-reported | the company is the only origin | that it is false |
+| Assessed | our inference, or a single outside report | that anyone recorded it |
+| Contradicted | a document speaks against it | which side is right |
+| Searched, not found | the named source held nothing on the named day | that it does not exist |
+'''
+cs = '''
+| Stav | Podmínka | Co neříká |
+|---|---|---|
+| Ověřeno | uvádí to primární záznam | že je záznam pravdivý |
+| Potvrzeno nezávisle | nejméně dva nezávislé původy mimo firmu, žádný primární záznam | že se nemohou mýlit oba |
+| Tvrdí firma | jediným původem je firma sama | že to není pravda |
+| Úsudek | náš závěr nebo jediná zpráva zvenčí | že to někdo zaznamenal |
+| V rozporu | některý dokument mluví proti | která strana má pravdu |
+| Hledáno, nenalezeno | uvedený zdroj v uvedený den nic neobsahoval | že to neexistuje |
+'''
+
+[[sections]]
+id = "ownership"
+role = "model"
+title = { en = "Shares when companies own each other", cs = "Podíly, když se firmy vlastní navzájem" }
+formula = "eᵢ = dᵢ + Σⱼ sᵢⱼ · eⱼ ,     e = (I − S)⁻¹ · d"
+[sections.text]
+en = '''
+Take one person. Let *d* be the share the person holds directly in company *i*, *s* the share of company *i* held by company *j*, and *e* the effective share we want. [eq:ownership] says that the effective share is the direct one plus what comes through each company in between. There is one equation per company. With a ring they refer to each other, and they are solved together. A solution exists when every company in the ring is owned at least in part by someone outside it, directly or through the others.
+
+Czech law gives the arithmetic for the ordinary cases. The indirect share is multiplied along a chain and the products of separate chains are added, and a share above 25 % is one of the ways in which a person counts as an owner in the end [@esm-act]. The provision names chains and branches. It does not say what to do with a ring. Our equation gives the same number where there is no ring.
+
+Control is a different question. Whoever holds more than half of the votes in a company decides for that company, and so commands all of the votes it holds elsewhere. We apply this rule step by step to direct votes, in the order recommended by [@majority], and report the result beside the effective share. [fig:ownership] shows the structure used later in the example.
+'''
+cs = '''
+Vezměme jednoho člověka. *d* je podíl, který má přímo ve firmě *i*, *s* je podíl firmy *j* ve firmě *i* a *e* je skutečný podíl, který hledáme. [eq:ownership] říká, že skutečný podíl je ten přímý a k němu všechno, co přijde přes firmy uprostřed. Na každou firmu připadá jedna rovnice. V kruhu na sebe rovnice odkazují, proto se řeší najednou. Řešení existuje, když každou firmu v kruhu aspoň zčásti vlastní někdo mimo něj, ať přímo, nebo přes ostatní.
+
+Pro běžné případy dává počty český zákon. Nepřímý podíl se v řetězci násobí, součiny jednotlivých řetězců se sčítají a podíl větší než 25 % je jedním ze způsobů, jak se člověk stává tím, kdo firmu v konečném důsledku vlastní [@esm-act]. Ustanovení mluví o řetězení a větvení. Co s kruhem, neříká. Kde kruh není, dává naše rovnice stejné číslo.
+
+Ovládání je jiná otázka. Kdo má ve firmě víc než polovinu hlasů, rozhoduje za ni, a tím i o všech hlasech, které má ona jinde. Toto pravidlo používáme krok za krokem na přímé hlasy, v pořadí, které doporučuje [@majority], a výsledek uvádíme vedle skutečného podílu. [fig:ownership] ukazuje strukturu, se kterou dál počítá příklad.
+'''
+[sections.figure]
+caption = { en = "Constructed ownership of company A. An arrow leads from the holder to the company held. P holds 20 % of A, 10 % of B and 55 % of C; R holds 30 % of B; B holds 50 % of A and 45 % of C; C holds 30 % of A and 60 % of B", cs = "Sestavené vlastnictví firmy A. Šipka vede od držitele k firmě, ve které má podíl. P má 20 % v A, 10 % v B a 55 % v C, R má 30 % v B, B má 50 % v A a 45 % v C, C má 30 % v A a 60 % v B" }
+nodes = [
+  { id = "p", kind = "surface", label = { en = "Person P", cs = "Osoba P" } },
+  { id = "r", kind = "surface", label = { en = "Person R", cs = "Osoba R" } },
+  { id = "c", kind = "core", label = { en = "Company C", cs = "Firma C" } },
+  { id = "b", kind = "core", label = { en = "Company B", cs = "Firma B" } },
+  { id = "a", kind = "defense", label = { en = "Company A, under review", cs = "Prověřovaná firma A" } },
+]
+edges = [
+  ["p", "a", "surface"],
+  ["p", "b", "surface"],
+  ["p", "c", "surface"],
+  ["r", "b", "surface"],
+  ["b", "c", "default"],
+  ["c", "b", "default"],
+  ["b", "a", "default"],
+  ["c", "a", "default"],
+]
+legend.surface = { en = "share held by a person", cs = "podíl, který drží člověk" }
+legend.default = { en = "share held by a company", cs = "podíl, který drží firma" }
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "Procedure", cs = "Postup" }
+[sections.text]
+en = '''
+The review runs in the steps of [fig:procedure].
+
+1. **Mandate.** Write down the decision, its date, the lawful basis and what will not be collected.
+2. **Identity.** Match the registration number in the register with the number on the company's own page. A business that has been given one must state it there [@civil-code]. A similar name is never enough. Record earlier names, earlier seats and former officers, and search for each of them too.
+3. **Collection.** Read the register entry with its history. Then open the deeds: the founding documents, decisions on officers, accounts, reports on relations between controlled companies, and decisions of the insolvency court all belong to the collection [@registers-act]. Save each document with its address and the day it was read.
+4. **Origins.** For each document, ask who said it first. Group the copies.
+5. **Graph.** Draw holders and companies, solve [eq:ownership] and apply the majority rule.
+6. **States.** Give each claim its state and its severity, one beside the other.
+7. **Questions.** Turn every gap and every contradiction into a question that a document can answer.
+8. **File and corrections.** Hand over the file with a way to correct it. A correction enters as a new document with its own origin. The earlier entry stays visible with its date.
+
+weapon does none of the registry work. It does not query ARES, the commercial register or the insolvency register, does not resolve who is who and does not calculate shares. prismatic, a sibling engine, is meant for registers and entity resolution, and no connection to it is configured in weapon. What weapon offers is general: it can [call a tool of a server that is joined to it](topic:mcp-federation) and [write that call to its log](topic:audit-log). The shares in this paper were calculated by a separate script.
+'''
+cs = '''
+Prověrka probíhá v krocích podle [fig:procedure].
+
+1. **Mandát.** Zapište, o čem se rozhoduje a do kdy, na jakém právním základě se pracuje a co se sbírat nebude.
+2. **Totožnost.** Porovnejte identifikační číslo v rejstříku s číslem na vlastním webu firmy. Podnikatel, kterému bylo přidělené, ho tam uvádět musí [@civil-code]. Podobný název nikdy nestačí. Zapište si dřívější názvy, dřívější sídla i bývalé členy orgánů a hledejte i podle nich.
+3. **Sběr.** Přečtěte zápis v rejstříku i s historií. Potom otevřete listiny: do sbírky patří zakladatelské dokumenty, rozhodnutí o jednatelích a dalších členech orgánů, účetní závěrky, zprávy o vztazích mezi ovládanými firmami i rozhodnutí insolvenčního soudu [@registers-act]. Každý dokument uložte s adresou a dnem, kdy jste ho četli.
+4. **Původ.** U každého dokumentu se ptejte, kdo to řekl první. Opisy dejte k sobě.
+5. **Graf.** Nakreslete vlastníky a firmy, vyřešte [eq:ownership] a použijte pravidlo většiny.
+6. **Stavy.** Každému tvrzení přiřaďte stav a vedle něj závažnost.
+7. **Otázky.** Z každé mezery a z každého rozporu udělejte otázku, na kterou se dá odpovědět listinou.
+8. **Spis a opravy.** Předejte spis a s ním i způsob, jak ho opravit. Oprava se zapíše jako nový dokument s vlastním původem. Dřívější zápis zůstane vidět i s datem.
+
+Práci s rejstříky weapon nedělá. Neptá se ARES, obchodního ani insolvenčního rejstříku, neurčuje, kdo je kdo, a nepočítá podíly. Na rejstříky a určování totožnosti je sesterský engine prismatic a ve weaponu není nastavené žádné spojení s ním. weapon nabízí jen obecné věci: umí [zavolat nástroj serveru, který je k němu připojený](topic:mcp-federation), a [zapsat to volání do svého logu](topic:audit-log). Podíly v tomto textu spočítal samostatný skript.
+'''
+[sections.figure]
+caption = { en = "The review, from the mandate to corrections that return to the evidence", cs = "Prověrka od mandátu po opravy, které se vracejí mezi důkazy" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Mandate", cs = "Mandát" } },
+  { id = "identity", kind = "defense", label = { en = "Identity by number", cs = "Totožnost podle IČO" } },
+  { id = "collection", kind = "core", label = { en = "Public records", cs = "Veřejné záznamy" } },
+  { id = "origins", kind = "core", label = { en = "Origins, copies grouped", cs = "Původ, opisy u sebe" } },
+  { id = "graph", kind = "core", label = { en = "Shares and control", cs = "Podíly a ovládání" } },
+  { id = "states", kind = "core", label = { en = "State of each claim", cs = "Stav každého tvrzení" } },
+  { id = "questions", kind = "surface", label = { en = "Open questions", cs = "Otevřené otázky" } },
+  { id = "file", kind = "surface", label = { en = "File", cs = "Spis" } },
+  { id = "corrections", kind = "surface", label = { en = "Corrections", cs = "Opravy" } },
+]
+edges = [
+  ["mandate", "identity", "defense"],
+  ["identity", "collection", "defense"],
+  ["collection", "origins", "default"],
+  ["collection", "graph", "default"],
+  ["origins", "states", "default"],
+  ["graph", "states", "default"],
+  ["states", "questions", "default"],
+  ["states", "file", "default"],
+  ["questions", "file", "default"],
+  ["file", "corrections", "surface"],
+  ["corrections", "origins", "surface"],
+]
+
+[[sections]]
+id = "signs"
+role = "method"
+title = { en = "Warning signs and their innocent explanations", cs = "Varovné znaky a jejich nevinná vysvětlení" }
+[sections.text]
+en = '''
+A warning sign says where to look. It is not a finding. [tab:signs] therefore pairs each sign with an ordinary reason for it and with the document that decides between the two. The reviewer tries the ordinary reason first and writes down the attempt, also when it fails.
+
+Late accounts show why. A company entered in the register must file its accounts within 12 months of the balance sheet date at the latest [@accounting-act]. A small company without a mandatory audit need not publish its income statement, so revenue may be missing from the collection lawfully [@accounting-act]. In a sample of small Belgian firms about one third filed after the legal deadline, and it was the extremely late filings that went with poorer accounts [@late-filing]. If Czech firms behave alike, a late document alone means little, and the length of the delay says more.
+
+The insolvency register needs a similar caution. Five years after the final decision that ends the proceedings, the court removes the debtor from the list and closes the data to the public; in some cases it happens sooner [@insolvency-act]. An empty search is no proof of a clean past. The collection of deeds and archived pages may still hold the trace.
+'''
+cs = '''
+Varovný znak říká, kam se podívat. Zjištění to není. V [tab:signs] má proto každý znak vedle sebe běžný důvod, proč může nastat, a listinu, která mezi nimi rozhodne. Nejdřív se zkouší běžný důvod a zapisuje se i pokus, který nevyšel.
+
+Proč, je vidět na opožděných závěrkách. Firma zapsaná v rejstříku musí účetní závěrku zveřejnit nejpozději do 12 měsíců od rozvahového dne [@accounting-act]. Malá firma bez povinného auditu přitom nemusí zveřejnit výkaz zisku a ztráty, takže tržby ve sbírce mohou chybět v souladu se zákonem [@accounting-act]. Ve vzorku malých belgických firem ji po zákonné lhůtě podala zhruba třetina a s horším účetnictvím souvisela až mimořádně dlouhá zpoždění [@late-filing]. Pokud se české firmy chovají podobně, samo zpoždění znamená málo a jeho délka řekne víc.
+
+Podobná opatrnost patří k insolvenčnímu rejstříku. Pět let po pravomocném skončení řízení soud dlužníka vyškrtne ze seznamu a údaje znepřístupní, někdy i dřív [@insolvency-act]. Prázdný výsledek hledání není důkaz čisté minulosti. Stopa může zůstat ve sbírce listin a v archivovaných webech.
+'''
+[sections.table]
+caption = { en = "Signs, ordinary reasons and the document that decides", cs = "Znaky, běžné důvody a listina, která rozhodne" }
+[sections.table.body]
+en = '''
+| Sign | Ordinary reason to try first | What decides |
+|---|---|---|
+| Accounts missing from the collection | late filing, or a filing not yet published | the accounts themselves, with proof of filing |
+| Companies that own each other | an old group reorganisation | lists of holders and the contracts behind the transfers |
+| An officer of several dissolved companies | a career in restructuring, or companies closed in good order | how each company ended, and when the officer left |
+| An address shared by many companies | a serviced office or an accountant's seat | the lease, and where people really work |
+| Insolvency under an earlier name | a petition rejected, or a debt settled long ago | the decision that ended the proceedings |
+| Presentation and filings disagree | different dates, or group figures beside company figures | one figure for one company on one day |
+'''
+cs = '''
+| Znak | Běžný důvod, který se zkouší první | Co rozhodne |
+|---|---|---|
+| Ve sbírce chybí účetní závěrky | opožděné podání nebo podání, které ještě není zveřejněné | samotná závěrka a doklad o podání |
+| Firmy, které se vlastní navzájem | dávná reorganizace skupiny | seznamy společníků a smlouvy o převodech |
+| Jednatel více zaniklých firem | práce krizového manažera nebo firmy řádně ukončené | jak která firma skončila a kdy z ní odešel |
+| Adresa společná mnoha firmám | virtuální kancelář nebo sídlo u účetní | nájemní smlouva a místo, kde lidé opravdu pracují |
+| Insolvence pod dřívějším názvem | odmítnutý návrh nebo dávno vyrovnaný dluh | rozhodnutí, kterým řízení skončilo |
+| Prezentace nesouhlasí s listinami | jiné datum nebo čísla skupiny vedle čísel firmy | jedno číslo za jednu firmu k jednomu dni |
+'''
+
+[[sections]]
+id = "shares"
+role = "evaluation"
+title = { en = "Constructed example: the ring", cs = "Sestavený příklad: kruh" }
+[sections.text]
+en = '''
+Company A is offered to you by a minority partner, person P. The presentation shows P with 20 % and two investors, companies B and C, with 50 % and 30 %. The entries of B and C complete the picture in [fig:ownership]: they own each other, and P is in both. Person R appears nowhere in the presentation.
+
+[tab:shares] gives four readings of the same entries. The direct share is what the presentation shows. The second column multiplies and adds the chains but passes through each company only once; it leaves 21.6 % of A assigned to nobody. [eq:ownership] assigns all of it. P has 1079/1460 of A, or 73.9 %, and R has 381/1460, or 26.1 %.
+
+The difference matters for R. Cut off after one pass, R stays at 19.05 %, below the 25 % line. Solved in full, R is above it. What the law makes of that in a ring is a question for a lawyer. The reviewer's task is to notice R at all.
+
+Control is simpler to state. P holds 55 % of C, so P decides for C. C and P together hold 70 % of B, so P decides for B. P then commands all three blocks in A. The minority partner decides everything, and the two investors are the partner's own companies.
+
+One entry carries that result. If P held 50 % of C and B the other half, the effective share would move from 73.9 % to 72.1 %, but P would no longer have a majority of C and the chain of control would break at its first link. The exact size of that stake, on the day of signature, is therefore the first thing to have proved.
+'''
+cs = '''
+Firmu A vám nabízí menšinový společník, osoba P. Prezentace u ní uvádí 20 % a vedle ní dva investory, firmy B a C, s 50 % a 30 %. Zápisy firem B a C obrázek doplní, jak ukazuje [fig:ownership]: vlastní se navzájem a P je v obou. O osobě R v prezentaci není ani slovo.
+
+[tab:shares] čte tytéž zápisy čtyřmi způsoby. Přímý podíl je to, co ukazuje prezentace. Druhý sloupec řetězce násobí a sčítá, každou firmou ale projde jen jednou, a 21,6 % firmy A tak nepřiřadí nikomu. [eq:ownership] přiřadí všechno. P má v A podíl 1079/1460, tedy 73,9 %, a R má 381/1460, tedy 26,1 %.
+
+Rozdíl je důležitý pro R. Když se výpočet utne po jednom oběhu, má R 19,05 % a zůstane pod hranicí 25 %. V úplném řešení je nad ní. Co z toho v kruhu plyne podle zákona, je otázka pro právníka. Úkolem prověrky je si R vůbec všimnout.
+
+Ovládání se popíše snáz. P má 55 % v C, takže rozhoduje za C. C a P mají dohromady 70 % v B, takže P rozhoduje i za B. V A má pak v ruce všechny tři podíly. Menšinový společník rozhoduje o všem a oba investoři jsou jeho vlastní firmy.
+
+Celý výsledek nese jediný zápis. Kdyby P měl v C 50 % a B druhou polovinu, skutečný podíl by se posunul ze 73,9 % na 72,1 %, P by ale v C ztratil většinu a řetěz ovládání by se přetrhl hned v prvním článku. Přesnou výši tohoto podílu ke dni podpisu je proto potřeba doložit jako první.
+'''
+[sections.table]
+caption = { en = "Shares in company A read in four ways (constructed)", cs = "Podíly ve firmě A přečtené čtyřmi způsoby (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| Holder | Direct | Chains, each company once | Effective | Votes commanded |
+|---|---:|---:|---:|---:|
+| Person P | 20.0 % | 59.35 % | 73.9 % | 100 % |
+| Person R | 0.0 % | 19.05 % | 26.1 % | 0 % |
+| Companies B and C | 80.0 % | – | – | – |
+| Assigned to nobody | 0.0 % | 21.60 % | 0.0 % | 0 % |
+'''
+cs = '''
+| Držitel | Přímo | Řetězce, každou firmou jednou | Skutečný podíl | Ovládané hlasy |
+|---|---:|---:|---:|---:|
+| Osoba P | 20,0 % | 59,35 % | 73,9 % | 100 % |
+| Osoba R | 0,0 % | 19,05 % | 26,1 % | 0 % |
+| Firmy B a C | 80,0 % | – | – | – |
+| Nepřiřazeno nikomu | 0,0 % | 21,60 % | 0,0 % | 0 % |
+'''
+
+[[sections]]
+id = "claims"
+role = "evaluation"
+title = { en = "Constructed example: eight claims", cs = "Sestavený příklad: osm tvrzení" }
+[sections.text]
+en = '''
+The same constructed file holds 16 documents that speak to eight claims about company A. [tab:claims] counts them twice: as documents and, by [eq:evidence-states], as origins.
+
+Suppose a claim were confirmed by any two documents. Six of the eight would pass. Three of those six should not. The growth in revenue has three documents and one origin, the company. The independence of B and C has two documents for it and the entry of C against it. The clean past has two documents for it and an insolvency file, found under an earlier name, against it. Three claims are left as verified or corroborated.
+
+Severity has a column of its own. The two contradicted claims and the assessed one are among the most serious, and none of the three is verified. In one combined score that would disappear. Here it decides the order of the questions:
+
+1. Who holds shares in B and C today, and which contracts put them there?
+2. How did the insolvency proceedings end, and who was in charge at the time?
+3. Where are the two missing accounts, and what do they say about revenue?
+4. Which customer left, and what part of the revenue went with it?
+
+Each question names the document that would answer it. A refusal to answer is written into the file as well, with its date.
+'''
+cs = '''
+V témže sestaveném spisu je 16 dokumentů, které se týkají osmi tvrzení o firmě A. [tab:claims] je počítá dvakrát: jako dokumenty a podle [eq:evidence-states] jako původy.
+
+Dejme tomu, že by k potvrzení stačily libovolné dva dokumenty. Prošlo by šest tvrzení z osmi. Tři z těch šesti by projít neměla. Růst tržeb má tři dokumenty a jediný původ, firmu samotnou. Pro nezávislost firem B a C mluví dva dokumenty, proti ní zápis firmy C. Pro čistou minulost mluví dva dokumenty, proti ní insolvenční spis vedený pod dřívějším názvem. Ověřená nebo nezávisle potvrzená zůstanou tři tvrzení.
+
+Závažnost má vlastní sloupec. Mezi nejvážnější patří obě tvrzení v rozporu i to, které je jen úsudkem, a ani jedno z těch tří není ověřené. V jednom společném skóre by to zapadlo. Tady to určuje pořadí otázek:
+
+1. Kdo má dnes podíly v B a C a podle jakých smluv je získal?
+2. Jak skončilo insolvenční řízení a kdo firmu tehdy vedl?
+3. Kde jsou dvě chybějící závěrky a co říkají o tržbách?
+4. Který zákazník odešel a jaká část tržeb s ním?
+
+U každé otázky je listina, která by na ni odpověděla. Do spisu se i s datem zapíše také to, že druhá strana odpovědět odmítla.
+'''
+[sections.table]
+caption = { en = "Eight constructed claims about company A", cs = "Osm sestavených tvrzení o firmě A" }
+[sections.table.body]
+en = '''
+| Claim | Documents for | Origins | Against | State | Severity |
+|---|---:|---:|---:|---|---|
+| P, B and C are the entered holders | 3 | 1 | 0 | verified | low |
+| B and C are independent of P | 2 | 1 | 1 | contradicted | high |
+| Revenue doubled last year | 3 | 1 | 0 | self-reported | medium |
+| The company was never insolvent | 2 | 1 | 1 | contradicted | high |
+| The largest customer has left | 2 | 2 | 0 | corroborated | high |
+| The last two accounts are filed | 0 | 0 | 0 | searched, not found | medium |
+| A former officer led two companies that ended in insolvency | 2 | 2 | 0 | verified | medium |
+| P controls company A | inference | – | 0 | assessed | high |
+'''
+cs = '''
+| Tvrzení | Dokumenty pro | Původy | Proti | Stav | Závažnost |
+|---|---:|---:|---:|---|---|
+| Zapsanými společníky jsou P, B a C | 3 | 1 | 0 | ověřeno | nízká |
+| B a C jsou na P nezávislé | 2 | 1 | 1 | v rozporu | vysoká |
+| Tržby se loni zdvojnásobily | 3 | 1 | 0 | tvrdí firma | střední |
+| Firma nikdy nebyla v insolvenci | 2 | 1 | 1 | v rozporu | vysoká |
+| Odešel největší zákazník | 2 | 2 | 0 | potvrzeno nezávisle | vysoká |
+| Poslední dvě závěrky jsou podané | 0 | 0 | 0 | hledáno, nenalezeno | střední |
+| Bývalý jednatel vedl dvě firmy, které skončily v insolvenci | 2 | 2 | 0 | ověřeno | střední |
+| P ovládá firmu A | vlastní závěr | – | 0 | úsudek | vysoká |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**What the calculation assumes.** [eq:ownership] treats a share as a claim on money that passes in full through each company. Real companies keep profits, issue shares with different votes and sign agreements between shareholders that no register shows. The majority rule misses a person who decides with less than half because the rest do not turn up, and anyone who decides by contract, by credit or by family. The numbers are a reading of the entries. They are not proof of who decides.
+
+**Independence is a judgement.** Two newspapers may share one unnamed source. The reviewer records why two origins were taken as independent, so that someone else can dispute it. When in doubt, they count as one.
+
+**A mistake here harms someone.** An innocent person with a common name, or a manager who was called in to close failing companies, looks bad in a careless file. That is why the number comes before the name, the ordinary reason before the suspicion, and corrections have an address. A person whose data are inaccurate has a right to have them corrected, and people whose data were collected from elsewhere must as a rule be told [@gdpr].
+
+**When to stop.** A search in public records has no natural end. We stop when a further source would not change any question for the other side, or when the deadline comes. The file says which of the two it was.
+'''
+cs = '''
+**Co výpočet předpokládá.** [eq:ownership] bere podíl jako nárok na peníze, které každou firmou projdou celé. Skutečné firmy si zisk nechávají, vydávají podíly s různými hlasy a jejich společníci mezi sebou uzavírají dohody, které v žádném rejstříku nejsou. Pravidlo většiny přehlédne toho, kdo rozhoduje s méně než polovinou hlasů, protože ostatní nechodí na valnou hromadu, i toho, kdo rozhoduje díky smlouvě, úvěru nebo rodině. Čísla jsou výkladem zápisů. Nedokazují, kdo opravdu rozhoduje.
+
+**Nezávislost je úsudek.** Dvoje noviny mohou mít tentýž nejmenovaný zdroj. Do spisu se proto píše, proč dva původy platí za nezávislé, aby to mohl někdo jiný zpochybnit. V pochybnostech se počítají jako jeden.
+
+**Chyba tu někomu ublíží.** Nevinný člověk s běžným jménem nebo manažer, kterého si volali k zavírání krachujících firem, vypadá v nedbalém spisu špatně. Proto má číslo přednost před jménem, běžný důvod před podezřením a opravy mají svou adresu. Komu se zpracovávají nepřesné údaje, ten má právo na jejich opravu, a lidé, jejichž údaje pocházejí odjinud než od nich, se to zpravidla musí dozvědět [@gdpr].
+
+**Kdy přestat.** Hledání ve veřejných záznamech samo neskončí. Přestáváme, když by další zdroj už nezměnil žádnou otázku na druhou stranu, nebo když přijde termín. Spis uvádí, co z toho nastalo.
+'''
+
+[boundary]
+en = '''
+The review reads what is open to everyone or lawfully accessible to the client. It does not log in under a false name, buy leaked data, call former employees under a pretext or examine the private life of an owner. The company can obtain a full extract about itself from the register of beneficial owners, including deleted entries, so ask the other side for it. Some professions have access of their own, but only for the purpose the law names, such as checking a client. An extract obtained lawfully enters the file as one more document.
+
+The status is *research*. The method is described and the example can be recalculated from [fig:ownership] and [tab:claims]; [a script does so and compares the numbers with this text](test:experiments/ownership-ring). weapon does not carry it out: it reads no registers and does not calculate shares, and [its log](topic:audit-log) records calls, not findings.
+
+A clean file means that the named sources held nothing on the named days. It does not mean that the company is sound. The paper describes Czech registers; other countries publish more or less. It is not legal, tax or accounting advice, and whether to sign remains your decision.
+'''
+cs = '''
+Prověrka čte to, co je otevřené každému nebo k čemu má klient zákonný přístup. Nepřihlašuje se pod cizím jménem, nekupuje uniklá data, nevolá pod záminkou bývalým zaměstnancům a nezkoumá soukromí majitele. Úplný výpis z evidence skutečných majitelů, i s vymazanými údaji, může o sobě získat sama firma, proto o něj požádejte druhou stranu. Některé profese mají vlastní přístup, ale jen k účelu, který jmenuje zákon, třeba ke kontrole klienta. Zákonně získaný výpis přijde do spisu jako další dokument.
+
+Stav je *výzkum*. Metoda je popsaná a příklad se dá přepočítat z [fig:ownership] a [tab:claims]. [Dělá to i skript a čísla porovná s tímto textem](test:experiments/ownership-ring). weapon ji neprovádí: rejstříky nečte, podíly nepočítá a [jeho log](topic:audit-log) zaznamenává volání, ne zjištění.
+
+Čistý spis znamená, že v uvedených zdrojích v uvedené dny nic nebylo. Neznamená, že je firma zdravá. Text popisuje české rejstříky, jiné země zveřejňují víc nebo míň. Není to právní, daňové ani účetní poradenství a rozhodnutí, zda podepsat, zůstává na vás.
+'''
+
+[outcome]
+en = '''
+Public records can show who stands behind a company further than its presentation does, provided that two habits are dropped. The first is counting documents: in the constructed example it confirmed six claims, three of them wrongly. The second is reading ownership one level deep: it showed 20 % where the entries together gave 73.9 % and every vote.
+
+What you hold at the end is a file in which each finding has a source and a date, each gap is written as a gap, and the open questions are in order. Put them to the other side before you sign. The example proves only the arithmetic. How often such structures occur, and how often a review of this kind misses one, would have to be measured on companies whose owners are known.
+'''
+cs = '''
+Z veřejných záznamů se dá zjistit, kdo za firmou stojí, i o kus dál, než kam sahá její prezentace. Je k tomu potřeba opustit dva zvyky. Prvním je počítat dokumenty: v sestaveném příkladu tak prošlo šest tvrzení, tři z nich neprávem. Druhým je číst vlastnictví jen do první úrovně: ukázalo 20 % tam, kde zápisy dohromady dávají 73,9 % a všechny hlasy.
+
+Na konci máte spis, kde má každé zjištění zdroj a datum, každá mezera je zapsaná jako mezera a otevřené otázky jsou seřazené. Položte je druhé straně dřív, než podepíšete. Příklad dokazuje jen počty. Jak často se takové struktury vyskytují a jak často je podobná prověrka přehlédne, by se muselo změřit na firmách, jejichž vlastníci jsou známí.
+'''
