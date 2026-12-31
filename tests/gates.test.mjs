@@ -6,12 +6,16 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
+import { createServer as createNet } from 'node:net';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import { createServer as createTls } from 'node:tls';
 import { patient } from './ask.mjs';
 import * as address from '../scripts/gates/address.mjs';
 import * as baseline from '../scripts/gates/baseline.mjs';
 import * as ci from '../scripts/gates/ci-model.mjs';
+import * as domain from '../scripts/gates/domain.mjs';
 import * as done from '../scripts/gates/done.mjs';
 import * as existence from '../scripts/gates/existence.mjs';
 import * as production from '../scripts/gates/production.mjs';
@@ -243,6 +247,7 @@ test('done: the program answers with the exit code finish reads', async () => {
   const root = folder({});
   cpSync(join(ROOT, 'scripts/gates'), join(root, 'scripts/gates'), { recursive: true });
   cpSync(join(ROOT, 'site/config.toml'), join(root, 'site/config.toml'));
+  cpSync(join(ROOT, 'Cargo.toml'), join(root, 'Cargo.toml'));
   git(root, 'init', '-q', '-b', 'main');
   const run = spawnSync(process.execPath, ['scripts/gates/done.mjs'], { cwd: root, encoding: 'utf8' });
   assert.deepEqual([run.status, run.stdout], [12, 'could not tell: git could not fetch origin/main\n']);
@@ -345,7 +350,7 @@ async function verified(sites, bad = [], options = {}) {
 test('production: the suite and the audit run on the tree that is served', async () => {
   const { code, did } = await verified([HEAD]);
   assert.equal(code, 0);
-  assert.deepEqual(did, [`git checkout -q --detach ${HEAD}`, 'bash scripts/site-deps.sh --browser', 'node scripts/verify-production.mjs',
+  assert.deepEqual(did, [`git checkout -q --detach ${HEAD}`, 'bash scripts/site-deps.sh --browser', 'node scripts/gates/domain.mjs', 'node scripts/verify-production.mjs',
     'node scripts/gates/site-audit.mjs https://weaponized.dev/']);
   const broken = await verified([HEAD], [HEAD]);
   assert.equal(broken.code, 1);
@@ -980,6 +985,9 @@ test('address: the site has one, and a configuration without it is refused', () 
   assert.equal(address.address('base_url = "https://a.example/b"\n'), 'https://a.example/b/');
   assert.throws(() => address.address('title = "x"'), /names no base_url/);
   assert.ok(address.SITE.endsWith('/'));
+  assert.equal(address.repository('repository = "https://github.com/a/b-c"\n'), 'a/b-c');
+  assert.throws(() => address.repository('repository = "https://example.com/a/b"'), /names no repository/);
+  assert.match(address.REPOSITORY, /^[\w-]+\/[\w-]+$/);
 });
 
 test('uses: a capability that nothing runs is refused unless it is listed with its reason', async () => {
@@ -1216,4 +1224,97 @@ test('ci model: a second workflow and a hook that does nothing are refused', asy
     if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
   }
   assert.deepEqual(passed, []);
+});
+
+/** A domain where all holds, but for what `other` changes. */
+const network = (other = {}) => ({
+  names: async (host, family) => (family === 'CNAME' ? ['a.github.io'] : [`${family}.0.0.1`]),
+  leads: async (url) => (url.startsWith('http://www.') ? `301 https://${url.slice(7)}` : '301 https://a.example/cs/?q=1'),
+  ends: async () => new Date(90 * 86400000),
+  upgraded: async () => 'HSTS',
+  ...other,
+});
+const FACTS = { site: 'https://a.example/', repository: 'a/b', now: 0 };
+
+test('domain: each fault of DNS, of the certificate and of a page without encryption is refused', async () => {
+  assert.deepEqual(await domain.faults(network(), null, FACTS), []);
+  const said = async (other) => (await domain.faults(network(other), null, FACTS)).join('\n');
+  const names = (own, www = 'a.github.io') => async (host, family) => {
+    if (family === 'CNAME') return [www].filter(Boolean);
+    return host === 'a.example' ? own : ['4.0.0.1'];
+  };
+  assert.match(await said({ names: names(['4.0.0.1', '104.16.0.1']) }), /^A of a\.example: found 4\.0\.0\.1, 104\.16\.0\.1, wanted 4\.0\.0\.1$/m);
+  assert.match(await said({ names: names([]) }), /^AAAA of a\.example: found nothing/m);
+  assert.match(await said({ names: names(['4.0.0.1'], '') }), /^CNAME of www\.a\.example: found nothing, wanted a\.github\.io$/m);
+  assert.match(await said({ names: async () => [] }), /a\.github\.io has no address to compare with/);
+  const pages = await said({ leads: async () => '200' });
+  assert.equal(pages.match(/answers 200, wanted 301 https:\/\/a\.example\/cs\/\?q=1/g).length, 3);
+  // The path is lost, and only http://www. may lead over https://www.
+  assert.equal((await said({ leads: async () => '301 https://a.example/' })).split('\n').length, 3);
+  assert.equal((await said({ leads: async () => '301 https://www.a.example/cs/?q=1' })).split('\n').length, 2);
+  assert.match(await said({ ends: async () => new Date(5 * 86400000) }), /^certificate of www\.a\.example: ends in 5 days/m);
+  assert.match(await said({ upgraded: async () => 'HttpsUpgrades' }), /^HSTS of a\.example: found HttpsUpgrades, wanted HSTS$/m);
+  const lost = (error) => said({ ends: async () => { throw error; } });
+  assert.match(await lost(Object.assign(new Error('x'), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' })), /ERR_TLS_CERT_ALTNAME_INVALID/);
+  assert.match(await lost(new Error('fetch failed', { cause: { code: 'ECONNREFUSED' } })), /ECONNREFUSED/);
+  assert.match(await lost(new Error('odd')), /: odd$/m);
+});
+
+test('domain: one late answer is asked again, a fault that stays is refused', async () => {
+  let asked = 0;
+  const late = network({ upgraded: async () => ((asked += 1) === 1 ? 'late' : 'HSTS') });
+  const passed = await heard(() => domain.main(late, null, { ...FACTS, pause: 0.001 }));
+  assert.equal(passed.code, 0);
+  assert.equal(asked, 2);
+  const bad = await heard(() => domain.main(network({ upgraded: async () => 'none' }), null, { ...FACTS, looks: 2, pause: 0.001 }));
+  assert.equal(bad.code, 1);
+  assert.match(bad.said, /domain: refused, HSTS of a\.example/);
+});
+
+test('domain: names, redirects and certificates are read as they are', async () => {
+  const broken = (code) => ({ resolve4: async () => { throw Object.assign(new Error(code), { code }); } });
+  assert.deepEqual(await domain.world.names('a', '4', { resolve4: async () => ['2', '1'] }), ['1', '2']);
+  assert.deepEqual(await domain.world.names('a', 'CNAME', { resolveCname: async () => ['b'] }), ['b']);
+  assert.deepEqual(await domain.world.names('a', '4', broken('ENODATA')), []);
+  await assert.rejects(domain.world.names('a', '4', broken('ETIMEOUT')), /ETIMEOUT/);
+
+  const http = createServer((q, a) => a.writeHead(q.url === '/on' ? 301 : 200, q.url === '/on' ? { location: 'https://a.example/' } : {}).end());
+  await new Promise((up) => { http.listen(0, '127.0.0.1', up); });
+  const at = `http://127.0.0.1:${http.address().port}`;
+  assert.equal(await domain.world.leads(`${at}/on`), '301 https://a.example/');
+  assert.equal(await domain.world.leads(at), '200');
+  http.close();
+
+  const root = folder({});
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '9', '-subj', '/CN=a.example', '-addext', 'subjectAltName=DNS:a.example',
+    '-keyout', join(root, 'key'), '-out', join(root, 'cert')], { stdio: 'ignore' });
+  const [key, cert] = ['key', 'cert'].map((f) => readFileSync(join(root, f)));
+  const tls = createTls({ key, cert }, () => {});
+  // One that takes the connection and says nothing.
+  const mute = createNet(() => {});
+  for (const server of [tls, mute]) await new Promise((up) => { server.listen(0, '127.0.0.1', up); });
+  const to = (server) => ({ host: '127.0.0.1', port: server.address().port });
+  const days = (await domain.world.ends('a.example', { ...to(tls), ca: cert }) - Date.now()) / 86400000;
+  assert.ok(days > 8 && days < 9.1, `${days}`);
+  await assert.rejects(domain.world.ends('b.example', { ...to(tls), ca: cert }), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' });
+  await assert.rejects(domain.world.ends('a.example', to(tls)), /self.signed/);
+  await assert.rejects(domain.world.ends('a.example', { ...to(mute), timeout: 50 }), /no answer/);
+  tls.close();
+  mute.close();
+});
+
+test('domain: a browser is asked why it left http, and closed after that', async () => {
+  let closed = 0;
+  const opens = (reason) => async () => ({
+    newPage: async () => ({
+      waitForResponse: async (is) => { assert.ok(is({ url: () => 'http://a.example/' })); return { headerValue: async () => reason }; },
+      goto: async () => { throw new Error('the page is not judged here'); },
+    }),
+    close: async () => { closed += 1; },
+  });
+  assert.equal(await domain.world.upgraded('http://a.example/', opens('HSTS')), 'HSTS');
+  assert.equal(await domain.world.upgraded('http://a.example/', opens(null)), 'asked over http');
+  assert.equal(closed, 2);
+  const load = async (name) => (name === 'playwright-core' ? { chromium: 'c' } : { launch: (kind) => `opened ${kind}` });
+  assert.equal(await domain.browser(load), 'opened c');
 });

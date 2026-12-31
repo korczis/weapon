@@ -40,6 +40,9 @@ Answer: **"Přesměrovat (Recommended)"**: pages in the repository `korczis.gith
 Then, in the owner's own words: "zmen to i vsue v code, a enforce vi .ai/", that is, change it everywhere in the
 code too and enforce it by `.ai/`.
 
+And: "vse propoj, spravne nastav https, htst, github pagges, ci.cdd, enforce, validae … coer with test … be strict",
+that is, connect everything, set HTTPS, HSTS, GitHub Pages and the pipeline right, enforce it, and cover it with tests.
+
 ## Decision
 
 - `base_url` in `site/config.toml` is the one source of the site's address, and `repository` in `Cargo.toml` that of the
@@ -48,6 +51,11 @@ code too and enforce it by `.ai/`.
 - No file names an old address, except this record.
 - The names in DNS lead to GitHub Pages directly. Cloudflare does not stand between, because GitHub has to
   see the domain to renew its certificate.
+- HSTS rests on the browsers. GitHub Pages lets nobody set a header, and a header would need the proxy that the line
+  above excludes. The list that browsers carry holds the whole of `.dev`, so none of them asks over `http://`, not
+  even the first time. A program that carries no such list is redirected.
+- After every deploy `scripts/gates/domain.mjs` asks from outside whether all of this holds, and a deploy whose
+  domain does not is red.
 
 ## What it costs
 

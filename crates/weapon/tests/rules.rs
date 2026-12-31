@@ -59,7 +59,11 @@ fn the_address_of_the_site_stands_once() {
 
 /// Where the text names a former address of the site or of the repository, by its line.
 fn old_addresses(text: &str) -> Vec<usize> {
-    let old = ["korczis.github.io/weapon", "korczis/weapon"];
+    let old = [
+        "korczis.github.io/weapon",
+        "korczis/weapon",
+        "owner:\"korczis\",name:\"weapon",
+    ];
     // A longer name, such as that of a neighbour, is another one.
     let ends =
         |rest: &str| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_');
