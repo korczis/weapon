@@ -158,6 +158,17 @@ impl fmt::Debug for Programs {
     }
 }
 
+/// Wait until something is no longer there, and tell whether that came before `until`.
+fn faded(there: impl Fn() -> bool, until: Instant) -> bool {
+    while there() {
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    true
+}
+
 /// A lock whose last holder panicked still guards whole values here.
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
@@ -743,11 +754,8 @@ impl Live {
         ended(self.group);
         let _ = kill_process_group(self.group, Signal::KILL);
         let _ = watcher.wait();
-        let until = Instant::now() + FADE;
-        while self.left_behind() && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let (gone, talk) = (!self.left_behind(), held(&self.talk));
+        let gone = faded(|| self.left_behind(), Instant::now() + FADE);
+        let talk = held(&self.talk);
         let why = talk.why.clone().unwrap_or_default();
         let last = without(&talk.words, talk.cut, &self.secrets);
         drop(talk);
@@ -1150,9 +1158,8 @@ mod tests {
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
             .collect();
-        let [_, end] = &lines[..] else {
-            panic!("{text}")
-        };
+        assert_eq!(lines.len(), 2, "{text}");
+        let end = &lines[1];
         assert_eq!(
             (&end["action"], &end["of"]),
             (&json!("remote.end"), &end["prev"])
@@ -1312,6 +1319,30 @@ mod tests {
         other.kill().unwrap();
         other.wait().unwrap();
         live.gone(Duration::ZERO).unwrap();
+    }
+
+    /// Both ends, of a group that is gone and of one in which something still runs.
+    #[test]
+    fn the_end_names_the_group_that_is_left() {
+        let place = std::env::temp_dir().join(format!("weapon-left-{}.jsonl", std::process::id()));
+        for (left, gone) in [(None, true), (Some(42), false)] {
+            let _ = std::fs::remove_file(&place);
+            log(&place).over("it was told to", left);
+            let end = told(&place);
+            assert_eq!(
+                (&end["group_gone"], end["group"].as_i64()),
+                (&json!(gone), left.map(i64::from))
+            );
+        }
+    }
+
+    /// The system knows a group a little longer than its processes.
+    #[test]
+    fn what_fades_is_waited_for_and_not_for_ever() {
+        let asked = std::cell::Cell::new(0);
+        let ask = |rest, until| faded(|| asked.replace(asked.get() + 1) < rest, until);
+        assert!(ask(2, Instant::now() + at(60)));
+        assert!(!ask(u32::MAX, Instant::now()));
     }
 
     /// The question has its line, and the log fails between that and the start.

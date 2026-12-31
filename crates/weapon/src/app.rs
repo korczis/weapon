@@ -194,7 +194,7 @@ impl AppState {
             audit.refuse(&asked, &caller, detail, told)
         };
         let told = tokio::task::spawn_blocking(write).await;
-        told.unwrap_or_else(|_| why.into())
+        told.unwrap_or(why.into())
     }
 
     /// Refuse a caller of the server that does not show its local token. A server without one
@@ -497,7 +497,11 @@ impl AppState {
 pub async fn told_to_stop() {
     // One that could not be told would lose the ends of what it runs, so it stops at once.
     let told = signalled().await;
-    let _ = told.inspect_err(|e| tracing::warn!("weapon cannot be told to stop: {e}"));
+    let _ = told.inspect_err(deaf);
+}
+
+fn deaf(e: &std::io::Error) {
+    tracing::warn!("weapon cannot be told to stop: {e}");
 }
 
 #[cfg(unix)]
@@ -518,7 +522,7 @@ async fn signalled() -> std::io::Result<()> {
 }
 
 /// What an error says, for a caller that gets text.
-fn message(e: impl std::fmt::Display) -> String {
+pub(crate) fn message(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
@@ -527,6 +531,12 @@ pub(crate) mod tests {
     use super::*;
     use weapon_core::config::RemoteMcp;
     use weapon_core::Modes;
+
+    /// A server that cannot be told goes on to its end, and only says so.
+    #[test]
+    fn a_signal_that_cannot_be_heard_is_no_panic() {
+        deaf(&std::io::Error::other("no signals here"));
+    }
 
     /// A state with the library `l`, which answers 7 to every question.
     pub(crate) fn with_library() -> AppState {

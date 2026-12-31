@@ -197,8 +197,8 @@ impl<T> Running<T> {
         let (out, err) = (child.stdout.take(), child.stderr.take());
         let (stdout, stderr) = std::thread::scope(|both| {
             let err = both.spawn(|| read(err));
-            let lost = |_| Err(io::Error::other("its reader was lost"));
-            (read(out), err.join().unwrap_or_else(lost))
+            let lost = Err(io::Error::other("its reader was lost"));
+            (read(out), err.join().unwrap_or(lost))
         });
         group::ended(child.id());
         {

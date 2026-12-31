@@ -72,7 +72,7 @@ impl Go {
     /// ends, before the word is given, this process ends too, with a line for everything it had begun.
     pub fn awaited(audit: &Audit) -> Result<Self, String> {
         // A signal of the terminal, or the end of the server, is not meant for the job.
-        setsid().map_err(|e| format!("no session for the job: {e}"))?;
+        or_say("no session for the job", setsid())?;
         let (say, heard) = channel();
         let audit = audit.clone();
         let listen = move || {
@@ -86,7 +86,7 @@ impl Go {
             let _ = writeln!(io::stderr(), "Error: {LEFT}");
             std::process::exit(1);
         };
-        apart(listen).map_err(|e| format!("nobody would hear the word: {e}"))?;
+        or_say("nobody would hear the word", apart(listen))?;
         Ok(Self(heard))
     }
 
@@ -96,9 +96,14 @@ impl Go {
         let said = out
             .write_all(b"{\"ready\":true}\n")
             .and_then(|()| out.flush());
-        said.map_err(|e| format!("nobody waits for the job: {e}"))?;
-        self.0.recv().map_err(|_| LEFT.into())
+        or_say("nobody waits for the job", said)?;
+        self.0.recv().or(Err(LEFT.into()))
     }
+}
+
+/// The result, or what could not be done and why.
+fn or_say<T, E: std::fmt::Display>(what: &str, done: Result<T, E>) -> Result<T, String> {
+    done.map_err(|e| format!("{what}: {e}"))
 }
 
 /// Make a job of a run that was asked for and keep it to its end. `guard` is the command that starts
@@ -214,6 +219,13 @@ pub fn ask(mut keeper: Command, audit: &Audit) -> Result<String, String> {
 mod tests {
     use super::*;
     use std::sync::Mutex;
+
+    #[test]
+    fn what_could_not_be_done_is_said_with_its_reason() {
+        assert_eq!(or_say("no session", Ok::<_, String>(1)), Ok(1));
+        let why = or_say::<(), _>("no session", Err("not now"));
+        assert_eq!(why.unwrap_err(), "no session: not now");
+    }
 
     /// Takes some bytes and is then full, in the middle of a line.
     #[derive(Clone)]

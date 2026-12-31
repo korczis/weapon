@@ -797,8 +797,12 @@ fn within(text: &str, most: usize) -> String {
 /// 128 bits that nobody can guess, from the system.
 fn salt() -> std::io::Result<String> {
     let mut bytes = [0; 16];
-    getrandom::getrandom(&mut bytes).map_err(|e| std::io::Error::other(e.to_string()))?;
+    getrandom::getrandom(&mut bytes).map_err(unguessed)?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn unguessed(e: impl std::fmt::Display) -> std::io::Error {
+    std::io::Error::other(format!("no random number: {e}"))
 }
 
 /// Why a line was not written.
@@ -1075,6 +1079,25 @@ fn open(place: &Path) -> std::io::Result<File> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_turn_is_waited_for_and_survives_a_panic() {
+        let one = Mutex::new(1);
+        let soon = Instant::now() + std::time::Duration::from_secs(60);
+        let held = turn(&one, soon, "held").unwrap();
+        assert!(turn(&one, Instant::now(), "held").is_err());
+        drop(held);
+        let lost = std::thread::scope(|s| {
+            let work = || {
+                let _held = turn(&one, soon, "held").unwrap();
+                panic!("its holder is lost");
+            };
+            s.spawn(work).join().is_err()
+        });
+        assert!(lost && one.is_poisoned());
+        assert_eq!(*turn(&one, soon, "held").unwrap(), 1);
+        assert_eq!(unguessed("none").to_string(), "no random number: none");
+    }
 
     #[test]
     fn records_jsonl_lines() {

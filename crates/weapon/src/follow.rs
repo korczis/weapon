@@ -27,7 +27,7 @@ use weapon_core::remote::Hub;
 use weapon_core::secret::Known;
 use weapon_core::transport::MEETING;
 
-use crate::app::AppState;
+use crate::app::{message, AppState};
 use crate::outbox::Tell;
 
 /// Jobs that all sockets together may follow at a time; each holds a thread.
@@ -138,7 +138,7 @@ impl Follows {
         let write = move || audit.begin(Start::Follow, "live", detail);
         let noted = tokio::task::spawn_blocking(write).await;
         let begun = noted
-            .map_err(|e| e.to_string())?
+            .map_err(message)?
             .map_err(|e| format!("not followed, the audit log cannot be written: {e}"))?;
 
         let stop = Arc::new(AtomicBool::new(false));
