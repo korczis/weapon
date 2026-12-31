@@ -32,10 +32,18 @@ fn the_address_of_the_site_stands_once() {
         .lines()
         .find_map(|l| l.strip_prefix("base_url = "));
     let base = line.expect("a base_url").trim_matches('"');
-    let (host, folder) = base.rsplit_once('/').expect("a folder");
+    // The host ends at the first slash, and a site without a folder has none.
+    let (host, folder) = match base.trim_start_matches("https://").split_once('/') {
+        Some((_, folder)) => (base.trim_end_matches(folder).trim_end_matches('/'), folder),
+        None => (base, ""),
+    };
+    let folder = match folder {
+        "" => "/".to_string(),
+        folder => format!("/{folder}/"),
+    };
     let library = text("crates/weapon-site/src/lib.rs");
     assert!(library.contains(&format!("ORIGIN: &str = \"{host}\"")));
-    assert!(library.contains(&format!("ROOT: &str = \"/{folder}/\"")));
+    assert!(library.contains(&format!("ROOT: &str = \"{folder}\"")));
     assert!(text("site/static/robots.txt").contains(&format!("Sitemap: {base}/sitemap.xml")));
     let asks = |f: &str| {
         f.starts_with("scripts/") || f.starts_with("site/templates/") || f.starts_with("tests/")
@@ -47,6 +55,55 @@ fn the_address_of_the_site_stands_once() {
         typed.is_empty(),
         "the address is typed in {typed:?}; ask scripts/gates/address.mjs or `d.origin`"
     );
+}
+
+/// Where the text names a former address of the site or of the repository, by its line.
+fn old_addresses(text: &str) -> Vec<usize> {
+    let old = [
+        "korczis.github.io/weapon",
+        "korczis/weapon",
+        "owner:\"korczis\",name:\"weapon",
+    ];
+    // A longer name, such as that of a neighbour, is another one.
+    let ends =
+        |rest: &str| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    let names = |line: &str| {
+        old.iter().any(|name| {
+            line.match_indices(name)
+                .any(|(at, _)| ends(&line[at + name.len()..]))
+        })
+    };
+    let lines = text.lines().enumerate().filter(|(_, line)| names(line));
+    lines.map(|(n, _)| n + 1).collect()
+}
+
+/// The site and the repository moved once (ADR 0022), and an old address leads on only for a while.
+#[test]
+fn no_file_names_an_old_address() {
+    let old = "korczis/weapon";
+    for bad in [
+        format!("git clone https://github.com/{old}"),
+        format!("{old}/pull/1"),
+    ] {
+        assert_eq!(old_addresses(&format!("one\n{bad}\n")), [2]);
+    }
+    for good in ["ized", "-ceh-site", "_x"] {
+        assert!(old_addresses(&format!("{old}{good}")).is_empty());
+    }
+    let own = [
+        "docs/adr/0022-the-address-is-weaponized-dev.md",
+        "crates/weapon/tests/rules.rs",
+    ];
+    let all = tracked();
+    let found = all.iter().filter(|(f, _)| !own.contains(&f.as_str()));
+    let found = found.map(|(f, text)| (f, old_addresses(text)));
+    let found: Vec<_> = found.filter(|(_, lines)| !lines.is_empty()).collect();
+    assert!(found.is_empty(), "an old address (ADR 0022): {found:?}");
+    let (_, cargo) = all
+        .iter()
+        .find(|(f, _)| f == "Cargo.toml")
+        .expect("it is tracked");
+    assert!(cargo.contains("repository = \"https://github.com/korczis/weaponized\""));
 }
 
 /// The default address of the server is Config's. A script, page or browser test takes it from
@@ -431,6 +488,7 @@ const JUDGE: &str = "
         node scripts/gates/numbers.mjs
         node scripts/gates/translations.mjs
         node scripts/gates/papers.mjs
+        node scripts/gates/uses.mjs
         node scripts/gates/read.mjs
         node scripts/gates/existence.mjs
     - name: ";
@@ -519,6 +577,36 @@ fn the_step_that_judges_the_others_runs() {
     ] {
         assert!(ci.contains(from), "{from}");
         assert!(!is_judged(&ci.replacen(from, to, 1), &site), "{to}");
+    }
+}
+
+/// A certificate ends and a record changes without a deploy, so the domain is asked every day too. The
+/// gate `ci-model` holds the steps of the workflow; when it runs is held here.
+#[test]
+fn the_domain_is_asked_every_day() {
+    let text = std::fs::read_to_string(root().join(".github/workflows/domain.yml")).unwrap();
+    let daily = |text: &str| {
+        let times: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.split("cron: '").nth(1))
+            .collect();
+        let every = |time: &&str| {
+            let fields: Vec<&str> = time.trim_end_matches('\'').split(' ').collect();
+            let [minute, hour, rest @ ..] = &fields[..] else {
+                return false;
+            };
+            [minute, hour].iter().all(|n| n.parse::<u8>().is_ok()) && rest == ["*", "*", "*"]
+        };
+        text.contains("\non:\n  schedule:\n") && times.len() == 1 && times.iter().all(every)
+    };
+    assert!(daily(&text));
+    for (from, to) in [
+        ("* * *'", "* * 1'"),
+        ("  schedule:\n", "  push:\n"),
+        ("    - cron: '17 5 * * *'\n", ""),
+    ] {
+        assert!(text.contains(from), "{from}");
+        assert!(!daily(&text.replacen(from, to, 1)), "{to}");
     }
 }
 

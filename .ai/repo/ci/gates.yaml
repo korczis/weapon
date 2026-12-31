@@ -2,6 +2,7 @@
 # scripts/gates/ci-model.mjs refuses a gate here that no job or hook runs, and a check there that
 # no gate here names, may be skipped or runs beside something else. It also lists every other line a
 # workflow or a hook may hold. The jobs are those of .github/workflows/ci.yml: the tests, then `site`, then on main `deploy` and `verify`.
+# The job `domain` is that of .github/workflows/domain.yml, once a day.
 version: 1
 gates:
   - id: lockfiles
@@ -30,7 +31,7 @@ gates:
     summary: weapon works with the real masscan, nmap, waveglass, majordomus and algoglyph; no packet of a scan leaves the machine
   - id: bench
     job: bench
-    runs: cargo bench -p weapon-core -p weapon-arsenal --bench discovery --bench arsenal -- --warm-up-time 1 --measurement-time 2 --sample-size 10
+    runs: cargo bench -p weapon-core -p weapon-arsenal -p weapon-cases --bench discovery --bench arsenal --bench cases -- --warm-up-time 1 --measurement-time 2 --sample-size 10
     summary: the benchmarks compile and run
   - id: lean
     job: lean
@@ -72,6 +73,10 @@ gates:
     job: site
     runs: node scripts/gates/papers.mjs
     summary: every article is a paper in both languages and leads to what it can be checked by, but for a list that only shrinks
+  - id: uses
+    job: site
+    runs: node scripts/gates/uses.mjs
+    summary: a test, a gate, a hook or a workflow runs every capability, but for a list that only shrinks and gives the reasons
   - id: read
     job: site
     runs: node scripts/gates/read.mjs
@@ -103,7 +108,13 @@ gates:
     on-demand: true
     network: true
     runs: node scripts/gates/production.mjs
-    summary: production serves the commit, and its site passes the browser suite in both languages and the site audit
+    summary: production serves the commit, its domain holds (DNS, certificate, HTTPS, HSTS), and its site passes the browser suite in both languages and the site audit
+  - id: domain
+    job: domain
+    on-demand: true
+    network: true
+    runs: node scripts/gates/domain.mjs
+    summary: every day DNS leads to GitHub Pages alone, the certificate is trusted and fresh, and nobody reads the site unencrypted
   # Run by the hooks, in this order. CI judges the documents inside the coverage gate.
   - id: whitespace
     stage: [pre-commit]

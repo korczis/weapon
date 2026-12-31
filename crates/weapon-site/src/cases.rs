@@ -15,13 +15,10 @@ use crate::paper;
 use crate::parts;
 use crate::project::s;
 use crate::relations::{self, Family};
-use crate::suites::{Evidence, CONNECTIONS};
+use crate::suites::Evidence;
 use crate::topics::{cites, files_of, marks, operations_of, tests_of, Mark};
 
 /// The states an entity may declare, strongest first. The label is localised in the template.
-/// Words a reader takes in per minute.
-const PACE: usize = 200;
-
 /// Required keys of a use case.
 const USE_CASE_KEYS: [&str; 9] = [
     "title",
@@ -335,62 +332,14 @@ impl Cases {
         let kind = family.path();
         from.iter()
             .map(|(id, words)| {
-                let mut entity = words.by_lang[lang].clone();
-                let text = prose(&entity);
-                let mut cited: Vec<String> = Vec::new();
-                for c in cites(&text) {
-                    if !cited.contains(&c) {
-                        cited.push(c);
-                    }
-                }
-                let floats = paper::floats(&entity, lang);
-                let finish = |text: &str| -> Value {
-                    let mut text = evidence.sources(&paper::referred(text, &floats), lang, commit);
-                    text = relations::linked(&evidence.linked(&text, url), url);
-                    for (i, mark) in cited.iter().enumerate() {
-                        let n = i + 1;
-                        text =
-                            text.replace(&format!("[@{mark}]"), &format!("[\\[{n}\\]](#ref-{n})"));
-                    }
-                    json!(text)
-                };
-                let loose = relations::blocks(&entity).into_iter();
-                let loose = loose.filter(|(section, _)| section.is_none());
-                let loose: Vec<String> = loose.map(|(_, text)| text).collect();
-                entity["rests"] = evidence.rests(&loose.join("\n"), url);
-                let mut connections = evidence.connections(&text, lang, commit, url);
-                let some = CONNECTIONS.iter().any(|k| connections[*k] != json!([]));
-                let without = entity["without"].as_object().cloned();
-                connections["without"] = json!(without.unwrap_or_default());
-                if some && paper::FAMILIES.contains(&family) {
-                    entity["connections"] = connections;
-                }
-                for block in OPENING.into_iter().chain(CLOSING) {
-                    if !entity[block].is_null() {
-                        entity[block] = finish(s(&entity, block));
-                    }
-                }
-                for section in entity["sections"].as_array_mut().into_iter().flatten() {
-                    section["rests"] = evidence.rests(&paper::section(section), url);
-                    section["text"] = finish(s(section, "text"));
-                    for (float, key) in [
-                        ("figure", "caption"),
-                        ("table", "caption"),
-                        ("table", "body"),
-                    ] {
-                        if section[float][key].is_string() {
-                            section[float][key] = finish(s(&section[float], key));
-                        }
-                    }
-                }
-                let stated = entity
-                    .get_mut("contributions")
-                    .and_then(Value::as_array_mut);
-                for stated in stated.into_iter().flatten() {
-                    *stated = finish(stated.as_str().unwrap_or_default());
-                }
-                paper::numbered(&mut entity, &floats);
-                let words = text.split_whitespace().count();
+                let mut entity = paper::told(
+                    &words.by_lang[lang],
+                    lang,
+                    evidence,
+                    commit,
+                    url,
+                    &self.works,
+                );
                 let band = band_of(s(&entity, "category"));
                 entity["id"] = json!(id);
                 entity["kind"] = json!(kind);
@@ -398,9 +347,6 @@ impl Cases {
                 entity["band"] = json!(band);
                 entity["art"] = json!(art(id));
                 entity["url"] = json!(url(&format!("{kind}/{id}/")));
-                entity["words"] = json!(words);
-                entity["minutes"] = json!(words.div_ceil(PACE));
-                entity["refs"] = cited.iter().map(|k| self.works[k].clone()).collect();
                 entity
             })
             .collect()

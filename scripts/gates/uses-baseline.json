@@ -1,0 +1,15 @@
+{
+  "description": "What scripts/gates/uses.mjs tolerates: the capabilities that only a hand runs, each with its reason. The page of the capability shows it. It only shrinks.",
+  "entries": [
+    {"check":"uses","finding":"local-root-just-build","reason":"It compiles the workspace and judges nothing. The jobs coverage and clippy compile the same workspace.","issue":"https://github.com/korczis/weaponized/issues/84"},
+    {"check":"uses","finding":"local-root-just-default","reason":"It prints the list of recipes.","issue":"https://github.com/korczis/weaponized/issues/84"},
+    {"check":"uses","finding":"local-root-just-demo-clean","reason":"It deletes the generated lab of the demo, which only a workstation keeps.","issue":"https://github.com/korczis/weaponized/issues/84"},
+    {"check":"uses","finding":"local-root-just-discover","reason":"It prints what weapon found. The build of the site asks the program itself.","issue":"https://github.com/korczis/weaponized/issues/84"},
+    {"check":"uses","finding":"local-root-just-generate","reason":"It writes the generated files again. The gate generated compares them without writing.","issue":"https://github.com/korczis/weaponized/issues/84"},
+    {"check":"uses","finding":"local-root-just-hooks","reason":"It switches the hooks on in one clone, and a CI run has no clone to keep.","issue":"https://github.com/korczis/weaponized/issues/84"},
+    {"check":"uses","finding":"local-root-just-mcp","reason":"It starts the MCP server for an agent. The tests start the same server through the program.","issue":"https://github.com/korczis/weaponized/issues/84"},
+    {"check":"uses","finding":"local-root-just-serve","reason":"It starts the HTTP server for a person. The tests start the same server through the program.","issue":"https://github.com/korczis/weaponized/issues/84"},
+    {"check":"uses","finding":"local-root-just-site-check","reason":"It checks a built site once more. The build of the site runs the same check at its end.","issue":"https://github.com/korczis/weaponized/issues/84"},
+    {"check":"uses","finding":"local-root-just-test","reason":"It runs the tests without measuring coverage. The job coverage runs the same tests.","issue":"https://github.com/korczis/weaponized/issues/84"}
+  ]
+}

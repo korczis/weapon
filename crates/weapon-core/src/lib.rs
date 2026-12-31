@@ -8,10 +8,13 @@
 
 pub mod audit;
 pub mod capability;
+pub mod cases;
 pub mod chain;
 pub mod chase;
 pub mod config;
 pub mod correlation;
+#[cfg(test)]
+mod danger_cases;
 pub mod definition;
 pub mod discovery;
 pub mod egress;

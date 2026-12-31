@@ -1310,7 +1310,7 @@ work = "Testing Intrusion Detection Systems: A Critique of the 1998 and 1999 DAR
 venue = "ACM Transactions on Information and System Security"
 href = "https://doi.org/10.1145/382912.382923"
 
-[closed-world]
+[outside-closed-world]
 by = "R. Sommer, V. Paxson, 2010"
 work = "Outside the Closed World: On Using Machine Learning for Network Intrusion Detection"
 venue = "IEEE Symposium on Security and Privacy"
@@ -1451,3 +1451,29 @@ by = "K. Aaltonen, P. Ihantola, O. Seppälä, 2010"
 work = "Mutation analysis vs. code coverage in automated assessment of students' testing skills"
 venue = "OOPSLA Companion"
 href = "https://doi.org/10.1145/1869542.1869567"
+
+[prov]
+by = "L. Moreau, P. Missier, W3C, 2013"
+work = "PROV-DM: The PROV Data Model"
+venue = "W3C Recommendation"
+href = "https://www.w3.org/TR/2013/REC-prov-dm-20130430/"
+[why-where]
+by = "P. Buneman, S. Khanna, W.-C. Tan, 2001"
+work = "Why and Where: A Characterization of Data Provenance"
+venue = "Database Theory, ICDT 2001"
+href = "https://doi.org/10.1007/3-540-44503-X_20"
+[closed-world]
+by = "R. Reiter, 1978"
+work = "On Closed World Data Bases"
+venue = "Logic and Data Bases"
+href = "https://doi.org/10.1007/978-1-4684-3384-5_3"
+[absence]
+by = "D. G. Altman, J. M. Bland, 1995"
+work = "Statistics notes: Absence of evidence is not evidence of absence"
+venue = "BMJ"
+href = "https://doi.org/10.1136/bmj.311.7003.485"
+[ach]
+by = "M. K. Dhami, I. K. Belton, D. R. Mandel, 2019"
+work = "The \"analysis of competing hypotheses\" in intelligence analysis"
+venue = "Applied Cognitive Psychology"
+href = "https://doi.org/10.1002/acp.3550"

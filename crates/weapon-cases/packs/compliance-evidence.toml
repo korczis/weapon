@@ -1,0 +1,35 @@
+id = "compliance-evidence"
+version = 1
+title = { en = "Compliance evidence", cs = "Podklady pro soulad" }
+question = { en = "Which requirements do the documents show to be met, and which not?", cs = "Které požadavky podklady dokládají a které ne?" }
+output = { en = "A table of requirements with documents, contradictions and gaps", cs = "Tabulka požadavků s podklady, rozpory a mezerami" }
+limits = { en = "A document shows what was written down, not that it is done. Whether the law is met is for a lawyer.", cs = "Dokument ukazuje, co bylo zapsáno, ne že se to děje. Soulad se zákonem posuzuje právník." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "state", "review", "report"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The material that was handed over, as it was", cs = "Předané podklady v původní podobě" }
+
+[[step]]
+id = "requirement"
+holds = "requirement"
+about = { en = "The requirements that are judged", cs = "Posuzované požadavky" }
+
+[[step]]
+id = "assessment"
+holds = "assessment"
+judged = true
+about = { en = "What the documents show about each", cs = "Co podklady o každém z nich dokládají" }
+
+[[step]]
+id = "finding"
+holds = "finding"
+judged = true
+about = { en = "What the client has to know, each with its place in the material", cs = "Co klient potřebuje vědět, vždy s místem v podkladech" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }

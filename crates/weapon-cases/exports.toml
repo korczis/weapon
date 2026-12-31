@@ -1,0 +1,91 @@
+# The audit exports that weapon reads. Each field is the first of its places (JSON pointers) that holds a value.
+# `~` starts at an element of `each`, for a source that puts several events into one record. This reads files that were handed
+# over. It asks no service, and a service that changes its form is read wrongly or not at all until this table follows.
+
+[[export]]
+id = "entra"
+title = "Microsoft Entra sign-ins and directory audit (Microsoft Graph)"
+source = "https://learn.microsoft.com/graph/api/resources/azure-ad-auditlog-overview"
+list = "/value"
+key = ["/id"]
+at = ["/activityDateTime", "/createdDateTime"]
+actor = ["/initiatedBy/user/userPrincipalName", "/initiatedBy/app/displayName", "/userPrincipalName"]
+does = ["/activityDisplayName"]
+otherwise = "sign-in"
+object = ["/targetResources/0/userPrincipalName", "/targetResources/0/displayName", "/appDisplayName"]
+
+[[export]]
+id = "m365"
+title = "Microsoft 365 management activity"
+source = "https://learn.microsoft.com/office/office-365-management-api/office-365-management-activity-api-schema"
+key = ["/Id"]
+at = ["/CreationTime"]
+# The schema gives the time in UTC and writes no zone.
+utc = true
+actor = ["/UserId"]
+does = ["/Operation"]
+object = ["/ObjectId"]
+
+[[export]]
+id = "google-workspace"
+title = "Google Workspace activities (Reports API)"
+source = "https://developers.google.com/workspace/admin/reports/reference/rest/v1/activities/list"
+list = "/items"
+each = "/events"
+key = ["/id/uniqueQualifier"]
+at = ["/id/time"]
+actor = ["/actor/email", "/actor/key"]
+does = ["~/name"]
+object = ["/id/applicationName"]
+
+[[export]]
+id = "okta"
+title = "Okta System Log"
+source = "https://developer.okta.com/docs/api/openapi/okta-management/management/tag/SystemLog/"
+key = ["/uuid"]
+at = ["/published"]
+actor = ["/actor/alternateId", "/actor/id"]
+does = ["/eventType"]
+object = ["/target/0/alternateId", "/target/0/displayName"]
+
+[[export]]
+id = "github"
+title = "GitHub organization audit log"
+source = "https://docs.github.com/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/reviewing-the-audit-log-for-your-organization"
+key = ["/_document_id"]
+at = ["/@timestamp", "/created_at"]
+actor = ["/actor"]
+does = ["/action"]
+object = ["/repo", "/user", "/org"]
+
+[[export]]
+id = "cloudtrail"
+title = "AWS CloudTrail"
+source = "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html"
+list = "/Records"
+key = ["/eventID"]
+at = ["/eventTime"]
+actor = ["/userIdentity/arn", "/userIdentity/principalId", "/userIdentity/invokedBy"]
+does = ["/eventName"]
+object = ["/resources/0/ARN", "/requestParameters/bucketName", "/eventSource"]
+
+[[export]]
+id = "azure-activity"
+title = "Azure activity log"
+source = "https://learn.microsoft.com/azure/azure-monitor/platform/activity-log-schema"
+list = "/value"
+key = ["/eventDataId", "/id"]
+at = ["/eventTimestamp"]
+actor = ["/caller"]
+does = ["/operationName/value", "/operationName"]
+object = ["/resourceId"]
+
+[[export]]
+id = "google-cloud"
+title = "Google Cloud audit logs"
+source = "https://cloud.google.com/logging/docs/audit/understanding-audit-logs"
+key = ["/insertId"]
+at = ["/timestamp"]
+actor = ["/protoPayload/authenticationInfo/principalEmail"]
+does = ["/protoPayload/methodName"]
+object = ["/protoPayload/resourceName"]

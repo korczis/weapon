@@ -1,0 +1,34 @@
+id = "recovery"
+version = 1
+title = { en = "Recovery after an incident", cs = "Obnova po incidentu" }
+question = { en = "What was restored, what was verified, and what was not?", cs = "Co bylo obnoveno, co ověřeno a co ne?" }
+output = { en = "A state of recovery with the parts that are not restored or not verified", cs = "Stav obnovy s částmi, které obnovené nebo ověřené nejsou" }
+limits = { en = "A backup that nobody restored is not verified. An entry here restores nothing.", cs = "Záloha, kterou nikdo neobnovil, není ověřená. Zápis v tomto spisu nic neobnovuje." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "state", "review", "report"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The material that was handed over, as it was", cs = "Předané podklady v původní podobě" }
+
+[[step]]
+id = "event"
+holds = "event"
+about = { en = "The events with their times, for the timeline", cs = "Události s časy pro časovou osu" }
+
+[[step]]
+id = "systems"
+holds = "entity"
+about = { en = "What had to be restored", cs = "Co bylo potřeba obnovit" }
+
+[[step]]
+id = "action"
+holds = "action"
+judged = true
+about = { en = "Each recovery with its state, the failed ones too", cs = "Každá obnova se svým stavem, i neúspěšná" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }

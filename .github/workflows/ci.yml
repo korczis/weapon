@@ -130,7 +130,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Run criterion (short)
         shell: bash scripts/evidence.sh bench -eo pipefail {0}
-        run: cargo bench -p weapon-core -p weapon-arsenal --bench discovery --bench arsenal -- --warm-up-time 1 --measurement-time 2 --sample-size 10
+        run: cargo bench -p weapon-core -p weapon-arsenal -p weapon-cases --bench discovery --bench arsenal --bench cases -- --warm-up-time 1 --measurement-time 2 --sample-size 10
       - name: Keep what the benchmarks said, for the site
         uses: actions/upload-artifact@v4
         with:

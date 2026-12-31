@@ -11,7 +11,7 @@ import { sources } from './sources.mjs';
 
 const FIELDS = ['check', 'finding', 'reason', 'issue'];
 /** Every baseline there is, with the entries it may hold where the base commit has none of it yet. */
-export const SEEDS = { 'scripts/gates/existence-baseline.json': 19, 'scripts/gates/numbers-baseline.json': 436, 'scripts/gates/papers-baseline.json': 259, 'scripts/gates/proofs-baseline.json': 2, 'scripts/gates/rules-baseline.json': 5, 'scripts/gates/site-audit-baseline.json': 0, 'scripts/gates/translations-baseline.json': 7 };
+export const SEEDS = { 'scripts/gates/existence-baseline.json': 19, 'scripts/gates/numbers-baseline.json': 436, 'scripts/gates/papers-baseline.json': 259, 'scripts/gates/proofs-baseline.json': 2, 'scripts/gates/rules-baseline.json': 5, 'scripts/gates/site-audit-baseline.json': 0, 'scripts/gates/translations-baseline.json': 7, 'scripts/gates/uses-baseline.json': 10 };
 const show = (e) => `${e.check}: ${e.finding}`;
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const tried = (call) => { try { return call(); } catch { return null; } };

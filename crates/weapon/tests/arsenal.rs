@@ -62,7 +62,7 @@ impl Desk {
         write(
             "weapon.toml",
             format!(
-                "engagement = '{at}/engagement.toml'\naudit_log = '{at}/audit.jsonl'\n\
+                "root = '{at}'\nengagement = '{at}/engagement.toml'\naudit_log = '{at}/audit.jsonl'\n\
                  [modes]\nelevated = true\n"
             ),
         );

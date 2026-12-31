@@ -1,0 +1,70 @@
+# What a report calls the facts of a statement and their fixed values. The manifest keeps the names of the program.
+
+[fact]
+about = { en = "concerns", cs = "týká se" }
+actor = { en = "who", cs = "kdo" }
+ask = { en = "who can answer", cs = "kdo může odpovědět" }
+at = { en = "when", cs = "kdy" }
+basis = { en = "basis", cs = "podklad vazby" }
+because = { en = "because of", cs = "kvůli" }
+catalogue = { en = "catalogue", cs = "katalog" }
+code = { en = "number", cs = "číslo" }
+does = { en = "did", cs = "co udělal" }
+due = { en = "due", cs = "termín" }
+from = { en = "from", cs = "od" }
+identifier = { en = "identifier", cs = "identifikátor" }
+impact = { en = "impact", cs = "dopad" }
+instead_of = { en = "competes with", cs = "místo" }
+jurisdiction = { en = "country", cs = "země" }
+object = { en = "to what", cs = "s čím" }
+of = { en = "requirement", cs = "požadavek" }
+owner = { en = "answers for it", cs = "odpovídá" }
+reach = { en = "data were", cs = "data byla" }
+relation = { en = "relation", cs = "vztah" }
+result = { en = "result", cs = "výsledek" }
+scheme = { en = "given by", cs = "přidělil" }
+source_id = { en = "id at the source", cs = "id u zdroje" }
+standing = { en = "stands as", cs = "povaha" }
+to = { en = "to", cs = "k" }
+type = { en = "what it is", cs = "druh" }
+valid_from = { en = "valid from", cs = "platí od" }
+valid_to = { en = "valid until", cs = "platí do" }
+
+[value]
+accessed = { en = "opened", cs = "otevřena" }
+account = { en = "account", cs = "účet" }
+acts_for = { en = "acts for", cs = "jedná za" }
+address = { en = "address", cs = "adresa" }
+asserted = { en = "stated by a source", cs = "uvádí ho zdroj" }
+available = { en = "within reach", cs = "dostupná" }
+backup = { en = "backup", cs = "záloha" }
+candidate = { en = "only a candidate", cs = "jen kandidát" }
+cannot_decide = { en = "cannot be decided", cs = "nelze rozhodnout" }
+company = { en = "company", cs = "firma" }
+contract = { en = "contract", cs = "smlouva" }
+contradicted = { en = "contradicted", cs = "vyvrácený" }
+controls = { en = "controls", cs = "ovládá" }
+country = { en = "country", cs = "země" }
+covers = { en = "covers", cs = "pokrývá" }
+decided = { en = "decided", cs = "rozhodnuto" }
+depends_on = { en = "depends on", cs = "závisí na" }
+derived = { en = "derived", cs = "odvozeno" }
+device = { en = "device", cs = "zařízení" }
+document = { en = "document", cs = "dokument" }
+documented = { en = "documented", cs = "doložený" }
+domain = { en = "domain", cs = "doména" }
+estimate = { en = "estimate", cs = "odhad" }
+human = { en = "decided by a person", cs = "rozhodl člověk" }
+identifier = { en = "identifier", cs = "identifikátor" }
+name = { en = "name", cs = "jméno" }
+not_assessed = { en = "not assessed", cs = "neposouzený" }
+other = { en = "something else", cs = "jiné" }
+owns = { en = "owns", cs = "vlastní" }
+person = { en = "person", cs = "osoba" }
+replaces = { en = "replaces", cs = "nahrazuje" }
+same_as = { en = "is the same as", cs = "je totéž co" }
+service = { en = "service", cs = "služba" }
+source = { en = "said by a source", cs = "říká to zdroj" }
+supplies = { en = "supplies", cs = "dodává" }
+transferred = { en = "transferred", cs = "přenesena" }
+undocumented = { en = "undocumented", cs = "nedoložený" }

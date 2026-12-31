@@ -1,0 +1,77 @@
+# Constructed. A dependency with a replacement that nobody has tested.
+end = "answered"
+title = { en = "One payment provider", cs = "Jediný poskytovatel plateb" }
+question = { en = "What stops when the payment provider fails, and what replaces it?", cs = "Co se zastaví, když vypadne poskytovatel plateb, a co ho nahradí?" }
+
+[[file]]
+name = "contract.txt"
+source = { en = "the client", cs = "klient" }
+text = { en = """
+Example Pay Ltd processes all card payments of the shop.
+Either side may end the contract with 30 days notice.
+""", cs = """
+Example Pay Ltd zpracovává všechny platby kartou v e-shopu.
+Smlouvu může kterákoli strana vypovědět s lhůtou 30 dní.
+""" }
+
+[[file]]
+name = "plan.txt"
+source = { en = "the client", cs = "klient" }
+text = { en = """
+If Example Pay fails, Example Bank takes over card payments.
+The change was never tested.
+""", cs = """
+Když vypadne Example Pay, platby kartou převezme Example Bank.
+Přechod nikdo nevyzkoušel.
+""" }
+
+[[say]]
+kind = "entity"
+text = { en = "Online shop", cs = "E-shop" }
+facts = { type = "service", owner = { en = "head of sales", cs = "vedoucí prodeje" } }
+supports = ["a1#L1"]
+
+[[say]]
+kind = "entity"
+text = "Example Pay Ltd"
+facts = { type = "company" }
+supports = ["a1#L1"]
+
+[[say]]
+kind = "entity"
+text = "Example Bank"
+facts = { type = "company" }
+supports = ["a2#L1"]
+
+[[say]]
+kind = "relation"
+text = { en = "The shop depends on Example Pay for every card payment", cs = "E-shop je u každé platby kartou závislý na Example Pay" }
+facts = { from = "e1", to = "e2", relation = "depends_on", standing = "asserted", basis = "document", impact = { en = "No card payments", cs = "Nejdou platby kartou" } }
+supports = ["a1#L1"]
+
+[[say]]
+kind = "relation"
+text = { en = "Example Bank may replace Example Pay", cs = "Example Bank může nahradit Example Pay" }
+facts = { from = "e3", to = "e2", relation = "replaces", standing = "asserted", basis = "document" }
+supports = ["a2#L1"]
+to = ["undecided"]
+why = { en = "It is planned and was never tested.", cs = "Je to v plánu a nikdo to nevyzkoušel." }
+
+[[say]]
+kind = "finding"
+text = { en = "The replacement is planned and not tested, and the contract can end in 30 days", cs = "Náhrada je naplánovaná a nevyzkoušená a smlouva může skončit do 30 dnů" }
+facts = { about = "e2" }
+supports = ["a1#L2", "a2#L2"]
+
+[[say]]
+kind = "action"
+text = { en = "Test the change to Example Bank with one payment", cs = "Vyzkoušet přechod na Example Bank jednou platbou" }
+facts = { owner = { en = "head of sales", cs = "vedoucí prodeje" }, because = "f1", due = "2026-07-01" }
+to = ["reviewed"]
+why = { en = "It answers the finding.", cs = "Odpovídá na nález." }
+
+[[say]]
+kind = "decision"
+text = { en = "Card payments stop; a replacement exists on paper and has to be tested", cs = "Zastaví se platby kartou; náhrada existuje na papíře a musí se vyzkoušet" }
+facts = { result = "decided" }
+supports = ["a1", "a2"]

@@ -1,0 +1,29 @@
+# The domain between two deploys: a certificate that nobody renewed, or a changed DNS record, would else be
+# seen only by a reader. GitHub writes to the owner when a scheduled run fails.
+name: domain
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  domain:
+    name: The domain, asked from outside
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: DNS, the certificate, the redirects and HSTS
+        run: |
+          bash scripts/site-deps.sh
+          node scripts/gates/domain.mjs

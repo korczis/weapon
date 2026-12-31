@@ -20,6 +20,7 @@ en = '''
 - `POST /lookup` asks a [passive program of this machine](topic:local-arsenal), such as whois.
 - `POST /tools`, `POST /call` and `POST /library` reach the [joined servers](topic:mcp-federation) and libraries.
 - `POST /correlate` judges whether [a radio and a network sighting](topic:weak-evidence) may be of one device.
+- `POST /cases` lists the [cases of clients](topic:cases) and `POST /open_case` opens one. `POST /case` shows what it holds and lacks, `POST /add_evidence`, `POST /evidence` and `POST /read_evidence` take, show and read a document, `POST /source` keeps how a source answered, `POST /state` and `POST /review` add a statement and judge it, `POST /report` writes the report and `POST /forget_case` deletes the case.
 - `POST /react` rehearses [handlers](topic:event-reactions) on one job and changes nothing.
 - `POST /manifest` lists every capability with the hash of what defines it, and `POST /drift` says what changed since.
 - `GET /healthz` answers while the server runs, and `GET /summary` tells its modes and how many capabilities of each kind it found.
@@ -40,6 +41,7 @@ cs = '''
 - `POST /lookup` se zeptá [pasivního programu na tomto stroji](topic:local-arsenal), třeba whois.
 - `POST /tools`, `POST /call` a `POST /library` sahají na [připojené servery](topic:mcp-federation) a knihovny.
 - `POST /correlate` posoudí, zda může být [pozorování z rádia a pozorování ze sítě](topic:weak-evidence) od jednoho zařízení.
+- `POST /cases` vypíše [případy klientů](topic:cases) a `POST /open_case` jeden založí. `POST /case` ukáže, co obsahuje a co mu chybí, `POST /add_evidence`, `POST /evidence` a `POST /read_evidence` podklad přijmou, ukážou a přečtou, `POST /source` uloží, jak odpověděl zdroj, `POST /state` a `POST /review` přidají výrok a posoudí ho, `POST /report` napíše zprávu a `POST /forget_case` případ smaže.
 - `POST /react` zkusí [obsluhy](topic:event-reactions) nad jednou úlohou a nic nezmění.
 - `POST /manifest` vypíše každou schopnost s hashem toho, co ji určuje, a `POST /drift` řekne, co se od té doby změnilo.
 - `GET /healthz` odpovídá, dokud server běží, a `GET /summary` řekne, jaké má režimy a kolik schopností kterého druhu našel.
@@ -94,8 +96,8 @@ id = "practice"
 title = { en = "Using it with care", cs = "Jak ho používat opatrně" }
 [sections.text]
 en = '''
-Start the server for the time you need it and stop it afterwards. If you only read weapon's own registry, set `orchestrate = false`: `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift` and `/engagement` then refuse, and so do `run`, `save` and `follow` on `/live`. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption, so the token travels in the open, and reading needs none.
+Start the server for the time you need it and stop it afterwards. If you only read weapon's own registry, set `orchestrate = false`: `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift`, `/engagement` and everything on a case, that is `/cases`, `/open_case`, `/case`, `/add_evidence`, `/evidence`, `/read_evidence`, `/source`, `/state`, `/review`, `/report` and `/forget_case`, then refuse, and so do `run`, `save` and `follow` on `/live`. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption, so the token travels in the open, and reading needs none.
 '''
 cs = '''
-Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud čtete jen vlastní registr weaponu, nastavte `orchestrate = false`. `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift` a `/engagement` pak odmítnou a na `/live` také `run`, `save` a `follow`. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: spojení není šifrované, takže token putuje čitelně, a čtení ho ani nepotřebuje.
+Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud čtete jen vlastní registr weaponu, nastavte `orchestrate = false`. `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift`, `/engagement` a vše, co pracuje s případem, tedy `/cases`, `/open_case`, `/case`, `/add_evidence`, `/evidence`, `/read_evidence`, `/source`, `/state`, `/review`, `/report` a `/forget_case`, pak odmítnou a na `/live` také `run`, `save` a `follow`. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: spojení není šifrované, takže token putuje čitelně, a čtení ho ani nepotřebuje.
 '''

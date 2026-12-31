@@ -440,12 +440,13 @@ fn the_page_of_the_rules_leads_to_each_test_or_to_its_file() {
     }
     let files = files_in(&caps(), ABOUT, words, &Evidence::default()).unwrap();
     for (page, here) in [
-        ("content/rules/_index.md", "/weapon/"),
-        ("content/rules/_index.cs.md", "/weapon/cs/"),
+        ("content/rules/_index.md", "/"),
+        ("content/rules/_index.cs.md", "/cs/"),
     ] {
         let front: toml::Table = files[page].trim_matches(['+', '\n']).parse().unwrap();
         let rule = &front["extra"]["rules"][0];
-        let blob = |file: &str| format!("https://github.com/korczis/weapon/blob/0123456789/{file}");
+        let blob =
+            |file: &str| format!("https://github.com/korczis/weaponized/blob/0123456789/{file}");
         assert_eq!(rule["url"].as_str(), Some(blob(".ai/one.v1.md").as_str()));
         let [with, without] = &rule["tests"].as_array().unwrap()[..] else {
             unreachable!()
@@ -458,6 +459,53 @@ fn the_page_of_the_rules_leads_to_each_test_or_to_its_file() {
         assert_eq!(without["url"].as_str(), Some(blob("b.mjs").as_str()));
         assert_eq!(without["row"].as_bool(), Some(false));
     }
+}
+
+#[test]
+fn what_holds_a_capability_leads_to_its_place_in_the_language_of_the_page() {
+    let mut words = model::load(WORDS).unwrap();
+    for lang in &mut words.by_lang {
+        lang["uses"] = json!({ "all": { "run-sh": {
+            "state": "tested", "gates": [{ "id": "g" }], "files": [{ "file": ".githooks/pre-commit" }],
+            "by": [{ "id": "peer" }], "rules": [{ "id": "r" }],
+            "tests": [{ "path": "tests/gates/#a" }, { "file": "demo/e2e.sh" }] } } });
+    }
+    // A theorem of the way every capability shares.
+    let shared = Test {
+        suite: "proofs".into(),
+        name: "allowed_iff".into(),
+        about: "It holds.".into(),
+        note: None,
+        file: "lean/A.lean".into(),
+        line: 7,
+        run: ("lean".into(), "allowed_iff".into()),
+        kind: State::Model,
+        state: State::Model,
+        took: None,
+        why: None,
+    };
+    let evidence = Evidence {
+        tests: vec![shared],
+        ..Default::default()
+    };
+    let files = files_in(&caps(), ABOUT, words, &evidence).unwrap();
+    let front: toml::Table = files["content/c/run-sh.cs.md"]
+        .trim_matches(['+', '\n'])
+        .parse()
+        .unwrap();
+    let extra = &front["extra"];
+    let url = |kind: &str, at: usize| extra["uses"][kind][at]["url"].as_str().unwrap().to_string();
+    let blob = |file: &str| format!("https://github.com/korczis/weaponized/blob/0123456789/{file}");
+    assert_eq!(url("gates", 0), blob(".ai/repo/ci/gates.yaml"));
+    assert_eq!(url("files", 0), blob(".githooks/pre-commit"));
+    assert_eq!(url("by", 0), "/cs/c/peer/");
+    assert_eq!(url("rules", 0), "/cs/rules/#r");
+    assert_eq!(url("tests", 0), "/cs/tests/gates/#a");
+    assert_eq!(url("tests", 1), blob("demo/e2e.sh"));
+    assert!(url("way", 0).starts_with("/cs/tests/proofs/#"));
+    assert!(extra["rhai"].to_string().contains("run-sh"));
+    let told: Value = serde_json::from_str(&files["static/data/uses.json"]).unwrap();
+    assert_eq!(told["run-sh"]["state"], "tested");
 }
 
 #[test]
@@ -497,13 +545,13 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     assert!(files["content/c/_index.cs.md"].contains("\"cs/c/old\""));
 
     let cs: Value = serde_json::from_str(&files["data/cs.json"]).unwrap();
-    assert_eq!(cs["nav"][0]["href"], "/weapon/cs/#a");
+    assert_eq!(cs["nav"][0]["href"], "/cs/#a");
     assert_eq!(cs["short"], "01234567");
     assert_eq!(cs["items"][0]["runs"], "bash ./scripts/run.sh");
     assert_eq!(cs["items"][0]["file"], "scripts/run.sh");
     assert_eq!(cs["items"][1]["file"], "");
     let flow = &cs["graphs"]["tools"];
-    assert_eq!(flow["data"]["nodes"][1]["href"], "/weapon/llms.txt");
+    assert_eq!(flow["data"]["nodes"][1]["href"], "/llms.txt");
     assert_eq!(flow["legend"][2]["label"], "volitelné");
     assert_eq!(flow["text"][1]["to"], json!(["kam", "nástroj", "kam"]));
     assert_eq!(flow["data"]["edges"][1]["kind"], "offense");
@@ -517,33 +565,26 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         let rows = search.as_array().unwrap().iter();
         rows.filter(|r| r["url"] == url).collect()
     };
-    for url in [
-        "/weapon/cs/api/",
-        "/weapon/cs/services/#contact",
-        "/weapon/cs/services/vet/",
-    ] {
+    for url in ["/cs/api/", "/cs/services/#contact", "/cs/services/vet/"] {
         assert_eq!(found(url).len(), 1, "{url}: {search}");
     }
-    assert_eq!(found("/weapon/cs/services/vet/")[0]["kind"], "Služba");
+    assert_eq!(found("/cs/services/vet/")[0]["kind"], "Služba");
     // What the foot links to is found under the title of its column, and the API page only once.
     for (url, name) in [
-        ("/weapon/cs/tests/", "Co je otestováno"),
-        ("/weapon/llms.txt", "Pro modely"),
+        ("/cs/tests/", "Co je otestováno"),
+        ("/llms.txt", "Pro modely"),
     ] {
         let row = json!({ "name": name, "about": "", "url": url, "kind": "Pro programy" });
         assert_eq!(found(url), [&row], "{search}");
     }
     assert_eq!(search.as_array().unwrap().len(), 15);
-    assert_eq!(cs["surfaces"]["tabs"][0]["url"], "/weapon/cs/topics/one/");
-    assert_eq!(flow["data"]["nodes"][2]["href"], "/weapon/cs/topics/one/");
+    assert_eq!(cs["surfaces"]["tabs"][0]["url"], "/cs/topics/one/");
+    assert_eq!(flow["data"]["nodes"][2]["href"], "/cs/topics/one/");
     assert_eq!(cs["topics_list"][1]["lab"], "guard");
     let page = &files["content/topics/one.cs.md"];
     let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
     let extra = &front["extra"];
-    assert_eq!(
-        extra["next"]["url"].as_str(),
-        Some("/weapon/cs/topics/two/")
-    );
+    assert_eq!(extra["next"]["url"].as_str(), Some("/cs/topics/two/"));
     assert!(extra.get("prev").is_none());
     let ld = extra["jsonld"].as_str().unwrap();
     assert!(
@@ -551,10 +592,10 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         "{ld}"
     );
     let llms = &files["static/llms.txt"];
-    assert!(llms.contains("/weapon/cs/c/run-sh/): Spustí to"));
+    assert!(llms.contains("/cs/c/run-sh/): Spustí to"));
     for file in ["openapi.json", "data/capabilities.json"] {
         assert!(files.contains_key(format!("static/{file}").as_str()));
-        let link = format!("- [{file}](https://korczis.github.io/weapon/{file}): ");
+        let link = format!("- [{file}](https://weaponized.dev/{file}): ");
         assert_eq!(llms.matches(&link).count(), 2, "{llms}");
     }
 
@@ -574,7 +615,7 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     assert_eq!(ops[2]["anchor"].as_str(), Some("invoke"));
     assert_eq!(ops[2]["summary"].as_str(), Some("Invoke a capability"));
     let en: Value = serde_json::from_str(&files["data/en.json"]).unwrap();
-    assert_eq!(en["api_url"], "/weapon/api/");
+    assert_eq!(en["api_url"], "/api/");
 }
 
 #[test]
@@ -603,14 +644,14 @@ fn a_claim_and_its_test_lead_to_each_other() {
         |path: &str| -> toml::Table { files[path].trim_matches(['+', '\n']).parse().unwrap() };
     // From the sentence to the row, in the language of the page.
     let topic = &front("content/topics/one.cs.md")["extra"]["topic"]["sections"][0];
-    let url = "/weapon/cs/tests/proofs/#a";
+    let url = "/cs/tests/proofs/#a";
     assert!(topic["text"].to_string().contains(url), "{topic}");
     assert_eq!(topic["rests"][0]["url"].as_str(), Some(url));
     assert_eq!(topic["rests"][0]["state"].as_str(), Some("model"));
     // From the row back to the sentence, and to the source at the commit.
     let page = front("content/tests/proofs.cs.md");
     let row = &page["extra"]["suite"]["tests"][0];
-    let back = "/weapon/cs/topics/one/#s";
+    let back = "/cs/topics/one/#s";
     assert_eq!(row["claims"][0]["url"].as_str(), Some(back));
     let source = row["source_url"].as_str().unwrap();
     assert!(
@@ -680,8 +721,8 @@ fn a_claim_and_its_test_lead_to_each_other() {
         // The section of both topics, the text and the conclusion of the case, and the application.
         5
     );
-    assert!(files["static/data/search.en.json"].contains("/weapon/tests/proofs/"));
-    assert!(files["static/llms.txt"].contains("/weapon/data/tests.json"));
+    assert!(files["static/data/search.en.json"].contains("/tests/proofs/"));
+    assert!(files["static/llms.txt"].contains("/data/tests.json"));
     assert!(files["static/data/build.json"].contains("\"results\":true"));
     // A suite has to say what it is.
     evidence.tests[1].suite = "experiments".into();
@@ -774,22 +815,18 @@ fn a_menu_of_the_navbar_is_its_family_of_pages() {
     let cs: Value = serde_json::from_str(&files["data/cs.json"]).unwrap();
     let menus = cs["menus"].as_array().unwrap();
     let services = json!({
-        "id": "services", "label": "Služby", "all": "Všechny služby", "url": "/weapon/cs/services/",
+        "id": "services", "label": "Služby", "all": "Všechny služby", "url": "/cs/services/",
         "items": [{ "title": "Prověrka", "about": "Kdo za tím stojí.",
-                    "url": "/weapon/cs/services/vet/" }],
+                    "url": "/cs/services/vet/" }],
     });
     assert_eq!(menus[0], services);
-    assert_eq!(
-        menus[1]["items"][0]["url"],
-        "/weapon/cs/applications/engage/"
-    );
+    assert_eq!(menus[1]["items"][0]["url"], "/cs/applications/engage/");
     assert_eq!(menus[2]["items"].as_array().unwrap().len(), 2);
     // A service says so to a search engine; an application stays a paper.
     assert!(files["content/services/vet.md"].contains(r#""@type":"Service""#));
     assert!(files["content/services/vet.md"].contains(r#""email":"desk@example.org""#));
     assert!(files["content/applications/engage.md"].contains("ScholarlyArticle"));
-    assert!(files["static/llms.txt"]
-        .contains("[Vetting](https://korczis.github.io/weapon/services/vet/)"));
+    assert!(files["static/llms.txt"].contains("[Vetting](https://weaponized.dev/services/vet/)"));
 
     let wrong = WORDS.replace("id = \"use-cases\"", "id = \"ghosts\"");
     let said = files_of(&caps(), ABOUT, &wrong).unwrap_err();
@@ -820,25 +857,25 @@ fn a_case_and_its_service_lead_to_each_other() {
     assert_eq!(
         around(&case, "item"),
         [
-            "Nasazeno v: Nasazení akce /weapon/cs/applications/engage/",
-            "Děláme to: Prověrka /weapon/cs/services/vet/",
-            "Pojmy: První téma /weapon/cs/topics/one/",
+            "Nasazeno v: Nasazení akce /cs/applications/engage/",
+            "Děláme to: Prověrka /cs/services/vet/",
+            "Pojmy: První téma /cs/topics/one/",
         ]
     );
     assert_eq!(
         around(&service, "item"),
         [
-            "Metoda: Nasazení akce /weapon/cs/applications/engage/",
-            "Takové případy: Udělat práci /weapon/cs/use-cases/job/",
+            "Metoda: Nasazení akce /cs/applications/engage/",
+            "Takové případy: Udělat práci /cs/use-cases/job/",
         ]
     );
     let topic = front("topics/one.cs.md");
-    let back = "Studie, které to používají: Udělat práci /weapon/cs/use-cases/job/";
+    let back = "Studie, které to používají: Udělat práci /cs/use-cases/job/";
     assert_eq!(around(&topic, "topic"), [back]);
     let later = front("use-cases/later.md");
     assert_eq!(
         around(&later, "item"),
-        ["Applied in: Engagement /weapon/applications/engage/"]
+        ["Applied in: Engagement /applications/engage/"]
     );
 }
 
@@ -940,11 +977,11 @@ fn a_text_of_the_site_links_a_topic_and_its_section() {
         let files = files_of(&caps(), ABOUT, &words).unwrap();
         serde_json::from_str(&files[&format!("data/{lang}.json")]).unwrap()
     };
-    let told = "See [it](/weapon/topics/one/#a) or [all](/weapon/topics/two/).";
+    let told = "See [it](/topics/one/#a) or [all](/topics/two/).";
     assert_eq!(of("en")["faq"]["items"][0]["a"], told);
     assert_eq!(
         of("cs")["faq"]["items"][0]["a"],
-        "Viz [to](/weapon/cs/topics/one/#a)."
+        "Viz [to](/cs/topics/one/#a)."
     );
 }
 
@@ -1011,7 +1048,7 @@ const TEXT: &str = "a description that is long enough to be read by a search eng
 
 fn page(lang: &str, path: &str, said: &str, links: &str) -> String {
     let bare = path.strip_prefix("cs/").unwrap_or(path);
-    let base = "https://korczis.github.io/weapon/";
+    let base = "https://weaponized.dev/";
     format!(
         r##"<html lang="{lang}"><head><title>T {said}</title>
 <meta name="viewport" content="w"><meta name="description" content="{lang} {TEXT}">
@@ -1034,8 +1071,8 @@ fn built() -> BTreeMap<String, String> {
         let twin = if lang == "en" { "cs/" } else { "" };
         let other = if lang == "en" { "cs" } else { "en" };
         let links = format!(
-            "<a href=\"/weapon/{prefix}c/?q=1#main\">{word} c</a><a href=\"https://example.org\">{word} x</a>\
-             <a hreflang=\"{other}\" href=\"/weapon/{twin}\">{word} l</a><a href=\"/weapon/llms.txt\">{word} t</a>"
+            "<a href=\"/{prefix}c/?q=1#main\">{word} c</a><a href=\"https://example.org\">{word} x</a>\
+             <a hreflang=\"{other}\" href=\"/{twin}\">{word} l</a><a href=\"/llms.txt\">{word} t</a>"
         );
         out.insert(
             format!("{prefix}index.html"),
@@ -1044,13 +1081,13 @@ fn built() -> BTreeMap<String, String> {
         let at = format!("{prefix}c/");
         out.insert(format!("{at}index.html"), page(lang, &at, word, ""));
         for p in [prefix, &at] {
-            map.push_str(&format!("<loc>https://korczis.github.io/weapon/{p}</loc>"));
+            map.push_str(&format!("<loc>https://weaponized.dev/{p}</loc>"));
         }
     }
     out.insert("sitemap.xml".into(), map);
     out.insert(
         "404.html".into(),
-        "<html lang=\"en\"><a href=\"/weapon/cs/\">x</a>".into(),
+        "<html lang=\"en\"><a href=\"/cs/\">x</a>".into(),
     );
     out.insert(
         "c/old.html".into(),
@@ -1164,15 +1201,15 @@ fn each_fault_is_refused() {
         ),
         (
             cs,
-            "/weapon/cs/c/?q=1",
-            "/weapon/cs/",
+            "/cs/c/?q=1",
+            "/cs/",
             "no page of its language links to it",
         ),
         (
             cs,
             "Ahoj x</a>",
             "<b>Ahoj</b> c</a>",
-            "“ahoj c” is the text of links to https://example.org and https://korczis",
+            "“ahoj c” is the text of links to https://example.org and https://weaponized.dev",
         ),
         (
             cs,
@@ -1192,8 +1229,8 @@ fn each_fault_is_refused() {
         (cs, "<i>MCP", "<table></table><i>MCP", "a table outside"),
         (
             "sitemap.xml",
-            "weapon/cs/c/",
-            "weapon/",
+            "weaponized.dev/cs/c/",
+            "weaponized.dev/",
             "not in sitemap.xml",
         ),
     ] {
@@ -1434,7 +1471,7 @@ fn code_comes_from_the_examples_or_names_its_language() {
     let (block, every) = (&told["sections"][0]["text"][1], &told["examples"][0]);
     assert_eq!(block, every);
     assert_eq!(block["code"].as_str(), Some("list()"));
-    let open = "/weapon/cs/topics/rhai-editor/?example=a.rhai#lab";
+    let open = "/cs/topics/rhai-editor/?example=a.rhai#lab";
     assert_eq!(block["open"].as_str(), Some(open));
     let shared: Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join("data/en.json")).unwrap()).unwrap();

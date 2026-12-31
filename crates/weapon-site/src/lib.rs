@@ -20,6 +20,7 @@ pub mod scripts;
 pub mod suites;
 pub mod topics;
 pub mod typeset;
+pub mod uses;
 
 use std::fs;
 use std::path::Path;
@@ -28,13 +29,14 @@ use std::path::Path;
 pub const LANGS: [(&str, &str); 2] = [("en", ""), ("cs", "cs/")];
 /// Where production serves the site.
 /// With `ROOT` it is the `base_url` of site/config.toml, which a test compares.
-pub const ORIGIN: &str = "https://korczis.github.io";
+pub const ORIGIN: &str = "https://weaponized.dev";
 /// The path of the site under its origin.
-pub const ROOT: &str = "/weapon/";
+pub const ROOT: &str = "/";
 
 const USAGE: &str =
     "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json> <evidence dir> [demanded]
        weapon-site papers <site dir>
+       weapon-site uses <capabilities.json> <site dir>
        weapon-site check <site dir>
        weapon-site look <site dir>
        weapon-site set <site dir>
@@ -50,6 +52,7 @@ pub fn run(args: &[&str]) -> Result<String, String> {
             data(caps, Path::new(site), commit, built_at, openapi, evidence)
         }
         ["papers", site] => papers(Path::new(site)),
+        ["uses", caps, site] => used(caps, Path::new(site)),
         ["check", site] => check::site(Path::new(site)),
         ["look", site] => look::site(Path::new(site)),
         ["set", site] => typeset::site(&Path::new(site).join("public")),
@@ -66,7 +69,8 @@ fn data(
     openapi: &str,
     (evidence, demanded): (&Path, bool),
 ) -> Result<String, String> {
-    let caps = serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
+    let caps: serde_json::Value =
+        serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
     let openapi: serde_json::Value =
         serde_json::from_str(&read(Path::new(openapi))?).map_err(|e| format!("{openapi}: {e}"))?;
     let words = read(&site.join("i18n/site.toml"))?;
@@ -84,9 +88,13 @@ fn data(
     let langs = words.by_lang[0]["code"]["langs"].as_object().cloned();
     let langs = langs.unwrap_or_default();
     showing(&mut words, &root, &langs)?;
-    let held = serde_json::Value::from(rules::held(&root, &evidence)?);
+    let held = rules::held(&root, &evidence)?;
+    let every = caps.as_array().cloned().unwrap_or_default();
+    let uses = serde_json::json!(uses::found(&root, &every, &held, &evidence)?);
+    let held = serde_json::Value::from(held);
     for lang in &mut words.by_lang {
         lang["rules"]["all"] = held.clone();
+        lang["uses"]["all"] = uses.clone();
     }
     let (topics, cases) = articles(site, &root, &langs)?;
     // A relation that leads nowhere is the cause of works nothing cites: it is told first.
@@ -162,6 +170,25 @@ fn papers(site: &Path) -> Result<String, String> {
         }
     }
     Ok(serde_json::json!(out).to_string())
+}
+
+/// The capabilities that nothing but a hand runs, as JSON. scripts/gates/uses.mjs compares it with its
+/// baseline, which only shrinks.
+fn used(caps: &str, site: &Path) -> Result<String, String> {
+    let caps: Vec<serde_json::Value> =
+        serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
+    let root = site.join("..");
+    read(&root.join(".ai/repo/ci/gates.yaml"))?; // elsewhere nothing would hold anything
+    let tests = suites::found(&root)?;
+    let evidence = suites::Evidence {
+        tests,
+        ..Default::default()
+    };
+    let uses = uses::found(&root, &caps, &[], &evidence)?;
+    let alone = uses.iter().filter(|(_, u)| u["state"] == "by_hand");
+    let alone =
+        alone.map(|(id, _)| serde_json::json!({ "check": "uses", "finding": id, "why": [] }));
+    Ok(serde_json::Value::from_iter(alone).to_string())
 }
 
 /// The last look before the site is published. Its pages say of the tests that run on them that they
