@@ -221,8 +221,9 @@ async function reading(browser, l, env) {
     for (const figure of await page.locator('figure[x-data=graph]').all()) {
       const box = figure.locator('[role=application]');
       await box.scrollIntoViewIfNeeded();
-      const seen = await box.evaluate(async (el) => {
-        while (!el._cy) await new Promise((done) => { setTimeout(done, 50); });
+      const id = await box.getAttribute('id');
+      await until(page, (at) => document.getElementById(at)._cy, id).catch((e) => { throw new Error(`${path}: ${id} is never drawn`, { cause: e }); });
+      const seen = await box.evaluate((el) => {
         return { size: el._cy.zoom() * el._cy.nodes()[0].data('font'), linked: el._cy.nodes().some((n) => n.data('href')) };
       });
       if (seen.size < 9.5) small.push(`${path}: ${seen.size.toFixed(1)} px`);

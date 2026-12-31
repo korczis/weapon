@@ -14,7 +14,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LAB="${WEAPON_LAB:-$ROOT/target/weapon-lab}"
-BIN="${WEAPON_BIN:-$ROOT/target/debug/weapon}"
+BIN="${WEAPON_BIN:-${CARGO_TARGET_DIR:-$ROOT/target}/debug/weapon}"
 AUDIT="$LAB/.weapon/audit.jsonl"
 
 say() { printf '\n\033[1;35m== %s\033[0m\n' "$1"; }

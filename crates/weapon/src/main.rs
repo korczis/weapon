@@ -666,7 +666,9 @@ async fn main() -> anyhow::Result<()> {
                 Some(named) => named,
                 None => cfg.only_scanner().map_err(anyhow::Error::msg)?,
             };
-            tokio::task::block_in_place(|| react(&cfg, &script, remote, job.as_deref(), live))?;
+            let react = || react(&cfg, &script, remote, job.as_deref(), live);
+            let done = tokio::task::block_in_place(|| rhai_engine::on_its_stack(react));
+            done.map_err(anyhow::Error::msg)??;
         }
         Command::Arsenal { what } => match what {
             Arsenal::Tools => print!("{}", catalog::table()),

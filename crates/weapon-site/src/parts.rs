@@ -28,60 +28,58 @@ enum Part {
     Sections(bool),
 }
 
-const fn part(id: &'static str, title: &'static str, field: &'static str) -> Part {
-    Part::Named(Named {
-        id,
-        title,
-        field,
-        numbered: false,
-    })
-}
-
-const fn numbered(id: &'static str, title: &'static str, field: &'static str) -> Part {
-    Part::Named(Named {
-        id,
-        title,
-        field,
-        numbered: true,
-    })
+/// One line for one part. A list is made when the program is built, so no function stands here
+/// that a test could never run.
+macro_rules! part {
+    ($id:expr, $title:expr, $field:expr) => {
+        part!($id, $title, $field, false)
+    };
+    ($id:expr, $title:expr, $field:expr, $numbered:expr) => {
+        Part::Named(Named {
+            id: $id,
+            title: $title,
+            field: $field,
+            numbered: $numbered,
+        })
+    };
 }
 
 const TOPIC: [Part; 6] = [
-    part("abstract", "/topics/abstract", "abstract"),
-    part("lab", "/topics/lab", "lab"),
+    part!("abstract", "/topics/abstract", "abstract"),
+    part!("lab", "/topics/lab", "lab"),
     Part::Sections(true),
-    part("examples", "/labs/editor/examples", "examples"),
-    part("sources", "/topics/sources", "sources"),
-    part("references", "/topics/references", "refs"),
+    part!("examples", "/labs/editor/examples", "examples"),
+    part!("sources", "/topics/sources", "sources"),
+    part!("references", "/topics/references", "refs"),
 ];
 const USE_CASE: [Part; 8] = [
-    part("abstract", "/topics/abstract", "abstract"),
-    part("question", "/paper/question", "question"),
-    numbered("situation", "/paper/introduction", "situation"),
+    part!("abstract", "/topics/abstract", "abstract"),
+    part!("question", "/paper/question", "question"),
+    part!("situation", "/paper/introduction", "situation", true),
     Part::Sections(true),
-    numbered("boundary", "/paper/limits", "boundary"),
-    numbered("outcome", "/paper/conclusion", "outcome"),
-    part("references", "/topics/references", "refs"),
-    part("cite", "/paper/cite", "id"),
+    part!("boundary", "/paper/limits", "boundary", true),
+    part!("outcome", "/paper/conclusion", "outcome", true),
+    part!("references", "/topics/references", "refs"),
+    part!("cite", "/paper/cite", "id"),
 ];
 const APPLICATION: [Part; 6] = [
-    part("abstract", "/topics/abstract", "abstract"),
-    part("context", "/applications/context", "context"),
-    part("fits", "/applications/fits", "fits"),
+    part!("abstract", "/topics/abstract", "abstract"),
+    part!("context", "/applications/context", "context"),
+    part!("fits", "/applications/fits", "fits"),
     Part::Sections(true),
-    part("does-not-fit", "/applications/does_not_fit", "does_not_fit"),
-    part("references", "/topics/references", "refs"),
+    part!("does-not-fit", "/applications/does_not_fit", "does_not_fit"),
+    part!("references", "/topics/references", "refs"),
 ];
 const SERVICE: [Part; 9] = [
-    part("abstract", "/topics/abstract", "abstract"),
-    part("context", "/services/context", "context"),
-    part("supplies", "/services/supplies", "supplies"),
-    part("deliverable", "/services/deliverable", "deliverable"),
+    part!("abstract", "/topics/abstract", "abstract"),
+    part!("context", "/services/context", "context"),
+    part!("supplies", "/services/supplies", "supplies"),
+    part!("deliverable", "/services/deliverable", "deliverable"),
     Part::Sections(false),
-    part("basis", "/services/basis", "basis"),
-    part("does-not-fit", "/services/does_not_fit", "does_not_fit"),
-    part("references", "/topics/references", "refs"),
-    part("contact", "/services/contact/title", "id"),
+    part!("basis", "/services/basis", "basis"),
+    part!("does-not-fit", "/services/does_not_fit", "does_not_fit"),
+    part!("references", "/topics/references", "refs"),
+    part!("contact", "/services/contact/title", "id"),
 ];
 
 fn of(family: Family) -> &'static [Part] {

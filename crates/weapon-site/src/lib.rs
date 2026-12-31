@@ -94,12 +94,10 @@ fn data(
     let references = read(&site.join("i18n/references.toml"))?;
     let topic_texts = filled("topics", texts)?;
     let topics = topics::load(&references, &topic_texts)?;
-    let cases = cases::load(
-        &references,
-        &filled("use-cases", maybe_texts)?,
-        &filled("applications", maybe_texts)?,
-        &filled("services", maybe_texts)?,
-    )?;
+    let papers = filled("use-cases", maybe_texts)?;
+    let applications = filled("applications", maybe_texts)?;
+    let services = filled("services", maybe_texts)?;
+    let cases = cases::load(&references, &papers, &applications, &services)?;
     // A relation that leads nowhere is the cause of works nothing cites: it is told first.
     project::relations(&topics, &cases)?;
     let mut faults = topics.unused(&cases.cited());

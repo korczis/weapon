@@ -9,7 +9,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LAB="$(mktemp -d "${TMPDIR:-/tmp}/weapon-lab-test.XXXXXX")"
-BIN="${WEAPON_BIN:-$ROOT/target/debug/weapon}"
+BIN="${WEAPON_BIN:-${CARGO_TARGET_DIR:-$ROOT/target}/debug/weapon}"
 pass=0
 trap 'rm -rf "$LAB"' EXIT
 

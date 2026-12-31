@@ -415,16 +415,15 @@ mod tests {
         let graph = asked(&topics, &cases).unwrap();
         let records = [(Family::Topic, &topics), (Family::UseCase, &cases)];
         let id = (Family::Topic, "x".to_string());
-        let told = graph
-            .context(&id, &records, 1, &labels(), &|p| p.into())
-            .unwrap();
+        let url = |p: &str| p.to_string();
+        let told = graph.context(&id, &records, 1, &labels(), &url).unwrap();
         let titles = |key: &str| -> Vec<String> {
             let items = told[0][key].as_array().unwrap().iter();
             items.map(|i| s(i, "title").to_string()).collect()
         };
         assert_eq!(titles("items"), ["f cs", "a cs", "b cs", "c cs", "d cs"]);
         assert_eq!(titles("more"), ["e cs", "g cs"]);
-        let none = graph.context(&id, &records, 0, &json!({}), &|p| p.into());
+        let none = graph.context(&id, &records, 0, &json!({}), &url);
         assert!(none
             .unwrap_err()
             .contains("[relations.mentions.in] lacks use-cases"));

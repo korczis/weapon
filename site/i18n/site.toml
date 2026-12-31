@@ -811,7 +811,7 @@ audit = { en = "The log is written by a script in the page, so the buttons are m
 detection = { en = "The rule and its odds are computed by a script, so nothing can be set here. The sections below work through one case.", cs = "Pravidlo a jeho úspěšnost počítá skript, takže tu nic nenastavíte. Oddíly níže rozeberou jeden případ." }
 doors = { en = "The two doors are opened and closed by a script, so the switches are missing here. Both ask for the same things: `exec` on, a token set and the same one sent.", cs = "Oboje dveře otevírá a zavírá skript, takže tu přepínače chybí. Obě žádají totéž: zapnutý `exec`, nastavený token a tentýž od volajícího." }
 plugin = { en = "The manifest is checked by a script, so it cannot be edited here. What a plugin must hand over is listed in the sections below.", cs = "Manifest kontroluje skript, takže ho tu neupravíte. Co musí plugin předat, vypisují oddíly níže." }
-correlate = { en = "The score is worked out by a script, so the two sightings cannot be changed here. The rules it follows, the ceiling and the pairs that are refused stand in the sections below.", cs = "Skóre počítá skript, takže tu pozorování nezměníte. Pravidla, strop a dvojice, které weapon odmítne, popisují oddíly níže." }
+correlate = { en = "The score is worked out by a script, so the two sightings cannot be changed here. How it is made and what is refused stands in the sections below; `weapon correlate` answers the same in a terminal.", cs = "Skóre počítá skript, takže tu pozorování nezměníte. Jak vzniká a co se odmítne, popisují oddíly níže; v terminálu totéž odpoví `weapon correlate`." }
 
 [status]
 shipped = { en = "backed by tests", cs = "doloženo testy" }

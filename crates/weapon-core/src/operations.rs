@@ -24,6 +24,7 @@ use crate::library::{hash, Library};
 use crate::observation::{Observation, Provenance, TimeSpan};
 use crate::reactor::{Limits, Reactor};
 use crate::remote::{Caller, Effect, Hub};
+use crate::rhai_engine::on_its_stack;
 
 /// The modes that have to be on. [`Desk::run`] asks for them before the operation, for every caller,
 /// and the documents, the OpenAPI document and the page read them here. In JSON it is the list of
@@ -323,7 +324,7 @@ pub const OPERATIONS: [Operation; 12] = [
                     "script": "on(\"masscan.record\", |event| log(event.data.ip));" }),
             )
         },
-        run: |desk, own, input| desk.open(own, input, Desk::react),
+        run: |desk, own, input| on_its_stack(|| desk.open(own, input, Desk::react))?,
     },
 ];
 
@@ -1320,6 +1321,30 @@ mod tests {
         refused(|p| p["window"] = json!(1), "clock error 2s exceeds");
         refused(|p| p["radio"]["when"] = json!(1), "unknown field");
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A rehearsal reads a caller's script too, so the stack of whoever asks does not bound it.
+    #[test]
+    fn a_rehearsal_has_the_stack_of_a_script() {
+        let ask = || {
+            let dir = dir("react-deep");
+            let script = format!(
+                "fn f(n) {{ {}f(n - 1){} }} f(1000)",
+                "(".repeat(20),
+                ")".repeat(20)
+            );
+            let input = json!({ "remote": "m", "job": "j", "script": script });
+            let mut cfg = scanner(&dir, vec![]);
+            let why = run(&cfg, "react", input.clone()).unwrap_err();
+            assert!(why.contains("call each other more than"), "{why}");
+            // A script that nobody can look up later is not run.
+            cfg.audit_log = dir.clone();
+            let why = run(&cfg, "react", input).unwrap_err();
+            assert!(why.starts_with("not run, the audit log"), "{why}");
+            std::fs::remove_dir_all(dir).unwrap();
+        };
+        let small = std::thread::Builder::new().stack_size(256 << 10);
+        small.spawn(ask).unwrap().join().unwrap();
     }
 
     #[test]

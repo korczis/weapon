@@ -524,10 +524,8 @@ mod tests {
             let text = use_case("").replace("Sken [@t1046].", &format!("Sken {half} [@t1046]."));
             let text = text.replace("A scan [@t1046].", &format!("A scan {half} [@t1046]."));
             let said = ask(text).err().unwrap();
-            assert!(
-                said.contains(&format!("the text calls it {half}")),
-                "{said}"
-            );
+            let told = format!("the text calls it {half}");
+            assert!(said.contains(&told), "{said}");
         }
     }
 

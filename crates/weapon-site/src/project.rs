@@ -967,7 +967,9 @@ impl Lang<'_> {
             let edges = drawn
                 .map(|x| edge(&part(x, 0), &part(x, 1), &part(x, 2)))
                 .collect();
-            section["figure"]["graph"] = self.graph("figure_edges", nodes, edges);
+            let mut graph = self.graph("figure_edges", nodes, edges);
+            own_words(&mut graph["legend"], &section["figure"]["legend"]);
+            section["figure"]["graph"] = graph;
         }
         let url = format!("{ORIGIN}{}", self.url(&format!("{kind}/{}/", s(&e, "id"))));
         let revision = self.commit.get(..8).unwrap_or(self.commit);
@@ -1356,9 +1358,30 @@ fn pretty(value: &Value) -> String {
     format!("{value:#}\n")
 }
 
+/// A figure may say in its own words what its arrows mean; the others keep those of every figure.
+fn own_words(legend: &mut Value, words: &Value) {
+    for line in legend.as_array_mut().into_iter().flatten() {
+        if let Some(word) = words[s(line, "kind")].as_str() {
+            line["label"] = json!(word);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{listed, summary};
+
+    #[test]
+    fn a_figure_names_its_arrows_in_its_own_words() {
+        use super::own_words;
+        use serde_json::{json, Value};
+        let mut legend = json!([{ "kind": "surface", "label": "evidence" }, { "kind": "peer", "label": "exchange" }]);
+        own_words(&mut legend, &json!({ "surface": "a share" }));
+        assert_eq!(legend[0]["label"], "a share");
+        assert_eq!(legend[1]["label"], "exchange");
+        own_words(&mut legend, &Value::Null);
+        assert_eq!(legend[0]["label"], "a share");
+    }
 
     #[test]
     fn names_are_listed_as_a_sentence_lists_them() {

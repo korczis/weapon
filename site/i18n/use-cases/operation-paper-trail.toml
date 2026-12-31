@@ -175,6 +175,8 @@ edges = [
   ["b", "a", "default"],
   ["c", "a", "default"],
 ]
+legend.surface = { en = "share held by a person", cs = "podíl, který drží člověk" }
+legend.default = { en = "share held by a company", cs = "podíl, který drží firma" }
 
 [[sections]]
 id = "procedure"

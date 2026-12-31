@@ -1625,7 +1625,7 @@ const LABS = {
     assert.deepEqual(sent, [], 'the lab sends nothing');
     await at('[data-tab=scan]').click();
   },
-  async editor(page) {
+  async editor(page, view, path) {
     await page.locator('#lab').scrollIntoViewIfNeeded();
     await shows(page, 'off');
     await tokens(page);
@@ -1651,6 +1651,16 @@ const LABS = {
     await page.waitForSelector('.editor-full', { state: 'detached' });
     await page.locator('[data-address]').fill('ws://[');
     await page.locator('[data-act=connect]').click();
+    await shows(page, 'off');
+    // A server that never says hello is told once. Only one that has said it is dialled again.
+    await page.routeWebSocket('ws://nobody.invalid/live', (socket) => socket.close());
+    await view.visit(path);
+    await page.locator('#lab').scrollIntoViewIfNeeded();
+    await shows(page, 'off');
+    await page.locator('[data-address]').fill('ws://nobody.invalid/live');
+    await page.locator('[data-act=connect]').click();
+    const closed = await page.evaluate(() => JSON.parse(document.querySelector('[data-page-data]').textContent).words.connection.closed);
+    await page.locator('[data-said=link][data-kind=error]').filter({ hasText: closed }).waitFor({ timeout: WAIT });
     await shows(page, 'off');
   },
   async recipes(page) {
@@ -2078,9 +2088,13 @@ async function narrow(browser, l, env) {
     const boxes = page.locator('.figure [x-ref=box]');
     for (let i = 0; i < await boxes.count(); i += 1) {
       await boxes.nth(i).scrollIntoViewIfNeeded();
-      await boxes.nth(i).evaluate((el) => new Promise((done) => { const look = () => (el._cy ? done() : requestAnimationFrame(look)); look(); }));
+      const id = await boxes.nth(i).getAttribute('id');
+      await page.waitForFunction((at) => document.getElementById(at)._cy, id).catch((e) => { throw new Error(`${url}: ${id} is never drawn`, { cause: e }); });
     }
     if (await boxes.count()) await readable(page, url);
+    // Alpine writes a field that a part did not declare into the part around it, and parts then share it.
+    const kept = await page.evaluate(() => { const paper = document.querySelector('[x-data=paper]'); return paper ? Object.keys(paper._x_dataStack[0]) : ['print']; });
+    assert.deepEqual(kept, ['print'], `${url}: a part keeps its fields in the article around it`);
   }
   assert.ok(found.addresses > 5 && found.equations > 5 && found.tables > 20, JSON.stringify(found));
   await view.close(`${l.lang} narrow`);

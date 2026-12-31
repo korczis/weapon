@@ -29,6 +29,7 @@
 
   /** A block of code: it is copied, and wrapped when its lines are cut. */
   const code = () => ({
+    waits: null,
     ready: true,
     cut: false,
     wrapped: false,
@@ -67,6 +68,7 @@
   }, true);
 
   const search = (index) => ({
+    from: null,
     query: '',
     at: 0,
     rows: [],
@@ -167,6 +169,7 @@
   const RISK = ['low', 'medium', 'high'];
 
   const table = () => ({
+    rows: [],
     q: '',
     kinds: [],
     state: '',
