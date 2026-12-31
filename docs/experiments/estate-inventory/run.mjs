@@ -1,6 +1,6 @@
 // The constructed estate of operation-last-ledger, calculated again and compared with the paper.
 // Usage: node docs/experiments/estate-inventory/run.mjs
-import { example } from '../calculated.mjs';
+import { example } from '../calculated.shared.mjs';
 
 const { same, both: row, finish } = example(import.meta.url, 'operation-last-ledger');
 // Thousands of CZK, and the step after which the heirs see the item.

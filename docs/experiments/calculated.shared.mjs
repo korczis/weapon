@@ -1,6 +1,6 @@
 // What the calculated examples of the papers share: compare each number with both languages of the
 // paper, and keep the list of numbers that scripts/gates/numbers.mjs lets the paper state.
-// Usage: node docs/experiments/calculated.mjs [--write]     calculates every example again
+// Usage: node docs/experiments/calculated.shared.mjs [--write]     calculates every example again
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,6 +1,6 @@
 // The constructed company of operation-paper-trail, calculated in exact fractions and compared with
 // the paper. Usage: node docs/experiments/ownership-ring/run.mjs
-import { example } from '../calculated.mjs';
+import { example } from '../calculated.shared.mjs';
 
 const { same, both: row, finish, text } = example(import.meta.url, 'operation-paper-trail');
 

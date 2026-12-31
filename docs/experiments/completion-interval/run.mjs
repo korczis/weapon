@@ -1,6 +1,6 @@
 // The constructed project of operation-second-opinion, calculated again and compared with the paper.
 // Usage: node docs/experiments/completion-interval/run.mjs
-import { example } from '../calculated.mjs';
+import { example } from '../calculated.shared.mjs';
 
 const { same, both: row, finish } = example(import.meta.url, 'operation-second-opinion');
 const CLAIM = 82;
