@@ -651,7 +651,7 @@ impl Server {
                 break;
             }
             match self.end_left(&job) {
-                Ok(ran) => {
+                Ok((ran, mine)) => {
                     let also = match self.what {
                         _ if ran => "",
                         What::Flow { .. } => ", and none of its scans ran",
@@ -659,8 +659,8 @@ impl Server {
                     };
                     let end = json!({ "event": "failed",
                         "why": format!("stopped; the processes that kept it were gone{also}") });
-                    // What ended before was told by whoever ended it.
-                    if ran {
+                    // What ended before was told by whoever ended it. A flow that nobody settled is told here.
+                    if mine && (ran || state == State::Lost) {
                         let mut how = Ending::told(&end).job(id);
                         if let Some(group) = group(&job) {
                             how = how.count("group", group);
@@ -680,14 +680,15 @@ impl Server {
         self.told(&job)
     }
 
-    fn end_left(&self, job: &Job) -> Result<bool, String> {
+    /// Whether something of the job still ran, and whether its end is for this one to tell.
+    fn end_left(&self, job: &Job) -> Result<(bool, bool), String> {
         if let What::Flow { .. } = &self.what {
             return flow::end_left(&self.cfg, &self.audit, &self.caller, job);
         }
         let group = group(job);
         let lives = || group.filter(|group| lives(*group));
         if lives().is_none() && job.end()?.is_some() {
-            return Ok(false);
+            return Ok((false, false));
         }
         let engagement = job.request()?.engagement;
         let ended = engagement.map_or(Ok(false), |file| end_left(&file, group))?;
@@ -696,7 +697,7 @@ impl Server {
             Some(group) => Err(format!(
                 "the process group {group}, which the job started, is there, and nothing tells whether it is still its program; look with `ps -g {group}`, and end it with `kill -9 -{group}`"
             )),
-            None => Ok(ended),
+            None => Ok((ended, ended)),
         }
     }
 }

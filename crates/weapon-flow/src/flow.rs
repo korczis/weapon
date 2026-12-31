@@ -191,17 +191,17 @@ pub fn guard(
         }
         thread::sleep(AGAIN);
     };
-    if ended.is_ok() {
-        flow.settle();
-    }
+    let mine = ended.is_err() || flow.settle();
     let mut end = flow
         .end()
         .ok()
         .flatten()
         .unwrap_or_else(|| failed("the process that kept it was killed".into()));
     end["left"] = if ended.is_ok() { 0 } else { open.len() }.into();
-    let how = Ending::told(&end).job(&flow.id);
-    audit.ended(After::Flow, caller, &request.log, how);
+    if mine {
+        let how = Ending::told(&end).job(&flow.id);
+        audit.ended(After::Flow, caller, &request.log, how);
+    }
     flow.finish(&end)
 }
 
@@ -572,15 +572,15 @@ fn left_open(
     free.map(drop)
 }
 
-/// End what a flow left behind. False when nothing went on.
+/// End what a flow left behind: whether something went on, and whether its end is the caller's to tell.
 pub(crate) fn end_left(
     cfg: &Config,
     audit: &Audit,
     caller: &str,
     flow: &Job,
-) -> Result<bool, String> {
+) -> Result<(bool, bool), String> {
     if flow.is_settled() {
-        return Ok(false);
+        return Ok((false, false));
     }
     let some = end_all(
         cfg,
@@ -589,8 +589,7 @@ pub(crate) fn end_left(
         &unfinished(flow)?,
         limit(&flow.request()?),
     )?;
-    flow.settle();
-    Ok(some)
+    Ok((some, flow.settle()))
 }
 
 /// End these jobs, each by a thread of its own: a scanner that does not answer does not keep the others
