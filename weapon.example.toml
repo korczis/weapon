@@ -17,7 +17,8 @@ max_depth = 4
 
 # Append-only audit log for every invocation and exec, readable for your user alone. weapon does not write
 # through a link that lies in `root` or beside this file: when a folder on the way is a link, give the
-# real path. A link that is put there while weapon runs is not followed: nothing starts then.
+# real path. A link that is put there while weapon runs is not followed: nothing starts then. Each line holds
+# the hash of the one before it, and `weapon audit` checks them.
 audit_log = ".weapon/audit.jsonl"
 
 # After how many days a job of nmap or of a flow is deleted: its folder beside the log tells of
@@ -218,6 +219,18 @@ name = "waveglass"
 url = "http://127.0.0.1:8073/mcp"
 description = "What a radio hears: spectrum, emissions, known devices"
 effects = { receiver = "read", spectrum = "read", devices = "read", emissions = "read", changes = "read", explain = "read" }
+
+# A server that is a program: weapon starts it at the first question and speaks with it over its standard
+# input and output. `command` stands in place of `url`; no shell reads it. The program runs as you, gets the
+# variables you name and no others, and ends with weapon. What it starts as another user, for example with
+# sudo, does not. Of PATH it gets no folder of the tree that weapon examines. docs/federation.md explains it, and
+# federation/prismatic.toml is one more such entry.
+# [[federation]]
+# name = "notes"
+# command = ["notes-server", "--read-only"]
+# folder = "notes"              # where it starts; write it when this file lies in `root`
+# pass_env = ["PATH", "HOME"]   # names, never values
+# secret_env = ["NOTES_TOKEN"]  # and these reach nothing else that weapon starts
 
 # A library of another project, asked in JSON: weapon library survey '{"op":...}'
 # It is a WebAssembly module that imports nothing, and only this very file is loaded.

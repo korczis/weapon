@@ -95,6 +95,16 @@ impl Desk {
         lines.collect()
     }
 
+    /// Wait until the program has written its number to the file `pid`.
+    fn program_runs(&self) {
+        let until = Instant::now() + Duration::from_secs(30);
+        let pid = self.0.join("pid");
+        while std::fs::read_to_string(&pid).map_or(true, |text| !text.ends_with('\n')) {
+            assert!(Instant::now() < until, "the program did not start");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
     /// The program wrote its number to the file `pid`. Wait until it is gone.
     fn program_is_gone(&self) {
         let pid = std::fs::read_to_string(self.0.join("pid")).unwrap();
@@ -296,11 +306,34 @@ fn a_program_that_sends_packets_is_refused_over_http() {
 }
 
 /// The program says nothing, so no closed pipe tells it, and the server has no time to stop it.
+/// The run writes its own lines, so the server has to wait for them.
+#[test]
+fn a_server_that_is_told_to_stop_ends_the_program_and_leaves_no_beginning_open() {
+    let desk = Desk::new("term", "echo $$ > \"$D/pid\"\nexec sleep 300", "");
+    let mut server = desk.serve();
+    let url = format!("{}/lookup", server.url);
+    let asked = std::thread::spawn(move || {
+        let ask = ureq::post(&url).set("authorization", "Bearer local");
+        ask.send_json(json!({ "tool": "whois", "target": "example.com" }))
+            .is_err()
+    });
+    desk.program_runs();
+    assert!(server.stop().success());
+    let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
+    let count = |action: &str| log.matches(&format!("\"action\":\"{action}\"")).count();
+    assert_eq!(
+        (count("arsenal.run"), count("arsenal.end")),
+        (1, 1),
+        "{log}"
+    );
+    assert!(asked.join().unwrap());
+    desk.program_is_gone();
+}
+
 #[test]
 fn a_program_ends_with_a_server_that_is_killed() {
     let desk = Desk::new("killed", "echo $$ > \"$D/pid\"\nexec sleep 600", "");
     let server = desk.serve();
-    let pid = desk.0.join("pid");
     std::thread::scope(|all| {
         let url = server.url.clone();
         let asked = all.spawn(move || {
@@ -308,11 +341,7 @@ fn a_program_ends_with_a_server_that_is_killed() {
             ask.send_json(json!({ "tool": "whois", "target": "example.com" }))
                 .is_err()
         });
-        let until = Instant::now() + Duration::from_secs(30);
-        while std::fs::read_to_string(&pid).map_or(true, |text| !text.ends_with('\n')) {
-            assert!(Instant::now() < until, "the program did not start");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        desk.program_runs();
         drop(server);
         assert!(asked.join().unwrap());
     });

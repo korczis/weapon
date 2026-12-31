@@ -23,7 +23,7 @@
   "rpc": [
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", "out": { "id": 1 } },
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"initialize\"}", "out": { "id": "a", "version": "2024-11-05" } },
-    { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_rhai_check", "weapon_rhai_functions", "weapon_exec", "weapon_tools", "weapon_call", "weapon_scan", "weapon_jobs", "weapon_records", "weapon_engagement", "weapon_stop", "weapon_events", "weapon_compare", "weapon_library", "weapon_lookup", "weapon_correlate", "weapon_react"] } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_rhai_check", "weapon_rhai_functions", "weapon_exec", "weapon_tools", "weapon_call", "weapon_scan", "weapon_jobs", "weapon_records", "weapon_engagement", "weapon_stop", "weapon_events", "weapon_compare", "weapon_library", "weapon_lookup", "weapon_correlate", "weapon_react", "weapon_audit"] } },
     { "in": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "out": null },
     { "in": "  ", "out": null },
     { "in": "{\"id\":2,\"method\":\"resources/list\"}", "out": { "id": 2, "code": -32601 } },
@@ -95,10 +95,10 @@
     { "in": { "pattern": "masscan.record", "once": "ip", "limit": 1, "events": "masscan.record {\"port\":1}\nmasscan.record {\"port\":2}\nmasscan.record {\"ip\":\"b\"}" }, "out": ["run", "duplicate", "rate_limited"] }
   ],
   "audit": [
-    { "in": "invoke", "out": [["invoke", { "args": [], "id": "local-root-just-test" }]] },
+    { "in": "invoke", "out": [["invoke", { "args": [], "id": "local-root-just-test" }], ["end", { "exit": 0 }]] },
     { "in": "unknown", "out": [["refused", { "asked": "invoke", "request": { "args": [], "id": "no-such-id" }, "why": "unknown capability: no-such-id" }]] },
-    { "in": "script", "out": [["rhai.invoke", { "args": [], "id": "local-root-just-test" }]] },
-    { "in": "exec_ok", "out": [["exec", { "command": "uname" }]] },
+    { "in": "script", "out": [["rhai.invoke", { "args": [], "id": "local-root-just-test" }], ["end", { "exit": 0 }]] },
+    { "in": "exec_ok", "out": [["exec", { "command": "uname" }], ["end", { "exit": 0 }]] },
     { "in": "exec_bad", "out": [["refused", { "asked": "exec", "request": { "command": "uname" }, "why": "invalid or missing exec token" }]] },
     { "in": "list", "out": [] }
   ],

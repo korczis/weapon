@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::{json, Value};
-use weapon_core::audit::Audit;
+use weapon_core::audit::{After, Audit, Ending};
 
 use crate::turn::{started, touch, Turn};
 use crate::{apart, hear_end, hear_signals, line, pass_on, settle, trouble, Rest, Word};
@@ -191,7 +191,7 @@ pub(crate) fn watch(
 
     let (mut group, mut killed, mut end) = (None, false, None);
     let (mut ended, mut hung_up, mut lost) = (false, false, None);
-    let mut all = false;
+    let (mut all, mut begun) = (false, Value::Null);
     let (mut stop, mut rest) = (None, Rest::Slow);
     while !(ended && hung_up) {
         let left = stop.map(|at: Instant| at.saturating_duration_since(Instant::now()));
@@ -209,6 +209,7 @@ pub(crate) fn watch(
                     let _ = (&wire).write_all(b"\n");
                 }
             }
+            Ok(Word::Begun(line)) => begun = line,
             Ok(Word::Killed) => {
                 killed = true;
                 turn = None;
@@ -236,11 +237,8 @@ pub(crate) fn watch(
     if end.is_none() && (group.is_some() || status.code().is_none()) {
         // The guard is gone, so this process does the last of its work, before anything waits.
         let told = finish(group.filter(|_| !killed));
-        audit.after(
-            weapon_core::audit::After::Arsenal,
-            caller,
-            json!({ "end": told }),
-        );
+        let how = Ending::failed("the guard of the program was killed");
+        audit.ended(After::Arsenal, caller, &begun, how);
         end = Some(told);
     }
     let line = end.as_ref().map(|end| line(&end.to_string()));
@@ -250,9 +248,10 @@ pub(crate) fn watch(
     let whole = settle(&inbox, rest);
     let given_up = || (!whole).then(|| "not all of the output was read".into());
     let cut = cut.try_recv().ok().or(lost).or_else(given_up);
-    if let (Some(why), false, Some(_)) = (&cut, logged, &end) {
+    if cut.is_some() && !logged && end.is_some() {
         // The guard logs what it sees itself, and this is what it could not see.
-        audit.record("arsenal.cut", caller, json!({ "why": why }));
+        let how = Ending::failed("not all of the output was passed on").cut(true);
+        audit.ended(After::ArsenalCut, caller, &begun, how);
     }
     // A run without an end was refused, and its guard says so with its own code.
     let code = end.as_ref();
@@ -320,6 +319,7 @@ fn word(line: &str) -> Word {
             group.map(|group| (group, born.into()))
         })),
         Some(("cut", why)) => Word::Cut(why.into()),
+        Some(("begun", line)) => Word::Begun(serde_json::from_str(line).unwrap_or_default()),
         Some((_, end)) => Word::End(serde_json::from_str(end).unwrap_or(Value::Null)),
         None if line == "whole" => Word::Whole,
         None => Word::Killed,

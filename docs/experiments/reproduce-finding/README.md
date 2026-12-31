@@ -3,7 +3,7 @@
 *[Česky](README.cs.md)*
 
 Measures whether twenty [generated labs](../../../demo/gen-lab.sh) give equal artifacts once the lab
-folder is renamed and time stamps and durations are removed, and which artifacts reveal a change
+folder is renamed and time stamps, durations and, in the log, the hashes that cover them are removed, and which artifacts reveal a change
 made on purpose. Used by the paper
 [reproduce-a-finding](../../../site/i18n/use-cases/reproduce-a-finding.toml).
 

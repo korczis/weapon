@@ -404,12 +404,12 @@ cs = '''
 en = '''
 The method reads public registers, documents the heir lawfully holds, and answers that come through the notary. It excludes access to accounts, mail and devices without right, any way around bank secrecy, and pretending to be someone else. It does not look into the private life of living relatives, co-owners or buyers: a record about them enters the file only if it concerns an item of the estate.
 
-The status of this case is *research*. weapon has no function made for estates. It can run and log a script that the analyst wrote; it does not query registers, match persons, calculate exposure or watch deadlines. The log shows that a call was made and [not how it ended](topic:audit-log). The paper covers proceedings under Czech law and leaves out estates with a foreign element, trusts and tax. It is not legal advice and does not replace a lawyer. Read the instruction you received from the court first, and take it with you.
+The status of this case is *research*. weapon has no function made for estates. It can run and log a script that the analyst wrote; it does not query registers, match persons, calculate exposure or watch deadlines. The log shows that a call was made and [how it ended](topic:audit-log), not what it returned. The paper covers proceedings under Czech law and leaves out estates with a foreign element, trusts and tax. It is not legal advice and does not replace a lawyer. Read the instruction you received from the court first, and take it with you.
 '''
 cs = '''
 Metoda čte veřejné rejstříky, listiny, které má dědic oprávněně v ruce, a odpovědi, které přijdou přes notáře. Vylučuje neoprávněný přístup k účtům, poště a zařízením, jakékoli obcházení bankovního tajemství i vydávání se za někoho jiného. Nezkoumá soukromý život žijících příbuzných, spoluvlastníků ani kupujících: záznam o nich patří do spisu, jen když se týká položky z pozůstalosti.
 
-Stav tohoto případu je *výzkum*. weapon nemá žádnou funkci určenou pro pozůstalosti. Umí spustit a zaznamenat skript, který napsal analytik. Neptá se rejstříků, nepáruje osoby, nepočítá, co dědici hrozí, a nehlídá lhůty. Log ukáže, že volání proběhlo, a [ne jak skončilo](topic:audit-log). Text se týká řízení podle českého práva a vynechává dědictví s cizím prvkem, svěřenské fondy a daně. Není to právní rada a nenahrazuje advokáta. Nejdřív si přečtěte poučení, které jste dostali od soudu, a vezměte ho s sebou.
+Stav tohoto případu je *výzkum*. weapon nemá žádnou funkci určenou pro pozůstalosti. Umí spustit a zaznamenat skript, který napsal analytik. Neptá se rejstříků, nepáruje osoby, nepočítá, co dědici hrozí, a nehlídá lhůty. Log ukáže, že volání proběhlo a [jak skončilo](topic:audit-log), ne co vrátilo. Text se týká řízení podle českého práva a vynechává dědictví s cizím prvkem, svěřenské fondy a daně. Není to právní rada a nenahrazuje advokáta. Nejdřív si přečtěte poučení, které jste dostali od soudu, a vezměte ho s sebou.
 '''
 
 [outcome]

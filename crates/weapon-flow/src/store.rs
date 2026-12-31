@@ -53,6 +53,9 @@ pub struct Request {
     pub label: Option<String>,
     /// What the run will do, as its keeper judged it.
     pub plan: Value,
+    /// The line of the audit log that says that it starts. Null for a program, whose first event has it.
+    #[serde(default)]
+    pub log: Value,
 }
 
 /// Events of a job after a cursor. The cursor is a place in the file: it only grows, and what is
@@ -402,6 +405,7 @@ mod tests {
             engagement: None,
             label: None,
             plan: Value::Null,
+            log: Value::Null,
         }
     }
 

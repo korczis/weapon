@@ -103,17 +103,18 @@ impl Route {
         // Not a layer: a method that the path does not have keeps its own answer.
         self.answers.route_layer(middleware::from_fn(
             move |Query(given): Query<Vec<(String, String)>>, asked: Asked, next: Next| {
-                let judged = judge(&known, &given).map_err(|why| {
-                    let closed = looks.as_ref().map_or(Ok(()), |name| {
-                        state.may_look(name, door::caller(asked.headers()))
-                    });
-                    http::refused(&state, closed.err().unwrap_or(why)).into_response()
-                });
+                let judged = judge(&known, &given);
+                let (state, looks) = (state.clone(), looks.clone());
                 async move {
-                    match judged {
-                        Ok(()) => next.run(asked).await,
-                        Err(answer) => answer,
-                    }
+                    let Err(why) = judged else {
+                        return next.run(asked).await;
+                    };
+                    let caller = door::caller(asked.headers());
+                    let closed = match looks {
+                        Some(name) => state.may_look(&name, caller).await.err(),
+                        None => None,
+                    };
+                    http::refused(&state, closed.unwrap_or(why)).into_response()
                 }
             },
         ))

@@ -13,6 +13,7 @@ use chrono::Utc;
 use rustix::process::{kill_process, Pid, Signal};
 use serde_json::{json, Value};
 use weapon_arsenal::{catalog, clear, Asked, Mode};
+use weapon_core::audit::Own;
 use weapon_core::lookup::Question;
 
 use crate::apart;
@@ -77,12 +78,12 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
     run.stdin(Stdio::piped()).stdout(Stdio::piped());
     waits()?;
     let failed = |e: std::io::Error| format!("`{}` was not started: {e}", tool.id);
-    let mut child = run.stderr(Stdio::piped()).spawn().map_err(failed)?;
+    let (mut child, own) = audit.own(run.stderr(Stdio::piped())).map_err(failed)?;
     let answer = listen(&mut child)
         .map_err(failed)
         .and_then(|heard| gather(&heard, question, longest));
     let whole = matches!(&answer, Ok(answer) if answer["cut"].is_null());
-    let ended = end(&mut child, whole);
+    let ended = end(&mut child, &own, whole);
     let mut answer = answer?;
     // Killed after the last event of the program, it had no time to say whether that was all.
     if whole && !ended {
@@ -194,7 +195,8 @@ fn refused(tool: &str, why: &str) -> String {
 
 /// Wait for its end, and tell whether it ended by itself. One that has not told its last event is asked to stop, which
 /// tells the guard. When it has to be killed, the guard sees the wire close and kills the program.
-fn end(child: &mut Child, told: bool) -> bool {
+fn end(child: &mut Child, own: &Own, told: bool) -> bool {
+    own.ends();
     let until = Instant::now() + TO_STOP;
     if !told {
         let _ = kill_process(Pid::from_child(child), Signal::TERM);

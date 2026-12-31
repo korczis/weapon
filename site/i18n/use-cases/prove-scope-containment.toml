@@ -350,12 +350,12 @@ cs = '''
 
 [boundary]
 en = '''
-weapon provides the theorems, the tests, the permit and the log line before each start. It does not capture traffic and does not make the log resistant to change. How a scan ended is recorded only when its start went wrong or the console follows it. Whoever needs evidence for a dispute has to add an independent capture and an outside copy of the log.
+weapon provides the theorems, the tests, the permit and the log line before each start. It does not capture traffic, and the hash chain of the log shows a rewritten file only against a hash that was kept elsewhere. How a scan ended is recorded only when its start went wrong or the console follows it. Whoever needs evidence for a dispute has to add an independent capture and an outside copy of the log.
 
 The argument covers scans started through a federated scanner. It does not cover nmap started by weapon's [arsenal](topic:local-arsenal), which passes the same engagement check but has no plan of its own to compare and no list of jobs, nor a scanner run from a shell, from a recipe or by hand on the same host. A reviewer should ask about those separately. Nothing here is a legal opinion on admissibility.
 '''
 cs = '''
-weapon dodává věty, testy, povolení a řádek záznamu před každým spuštěním. Nezachytává provoz a záznam nechrání proti změně. Jak sken skončil, zapíše, jen když se jeho spuštění nepovedlo nebo ho sleduje konzole. Kdo potřebuje důkazy pro spor, musí přidat nezávislý záznam provozu a vnější kopii auditního logu.
+weapon dodává věty, testy, povolení a řádek záznamu před každým spuštěním. Nezachytává provoz a řetěz otisků v logu prozradí přepsaný soubor, jen když je otisk uložený jinde. Jak sken skončil, zapíše, jen když se jeho spuštění nepovedlo nebo ho sleduje konzole. Kdo potřebuje důkazy pro spor, musí přidat nezávislý záznam provozu a vnější kopii auditního logu.
 
 Argument se týká skenů spuštěných přes připojený skener. Netýká se nmapu, který spouští [arzenál](topic:local-arsenal) weaponu: ten projde stejnou kontrolou zakázky, ale nemá vlastní plán k porovnání ani seznam úloh. Netýká se ani skeneru spuštěného na témž stroji ze shellu, z receptu nebo ručně. Na obojí se má posuzovatel ptát zvlášť. Text není právním stanoviskem k přípustnosti důkazů.
 '''

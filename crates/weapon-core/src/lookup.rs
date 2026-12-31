@@ -60,7 +60,7 @@ pub type Ask = Arc<dyn Fn(&Question) -> Result<Value, String> + Send + Sync>;
 
 /// Who runs the programs, and how many run now. The copies of a configuration share the number.
 #[derive(Clone, Default)]
-pub struct Programs {
+pub struct Lookups {
     ask: Option<Ask>,
     running: Arc<AtomicUsize>,
 }
@@ -74,7 +74,7 @@ impl Drop for Place<'_> {
     }
 }
 
-impl Programs {
+impl Lookups {
     pub fn new(ask: Ask) -> Self {
         Self {
             ask: Some(ask),
@@ -107,9 +107,9 @@ impl Programs {
     }
 }
 
-impl fmt::Debug for Programs {
+impl fmt::Debug for Lookups {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "Programs({})", self.ask.is_some())
+        write!(f, "Lookups({})", self.ask.is_some())
     }
 }
 
@@ -169,7 +169,7 @@ mod tests {
             target: "example.com".into(),
         };
         let ask = |cfg: &Config| {
-            cfg.programs.ask(&Question {
+            cfg.asks.ask(&Question {
                 cfg,
                 audit: &audit,
                 caller: "test",
@@ -179,18 +179,18 @@ mod tests {
         };
         assert_eq!(ask(&cfg).unwrap_err(), "this weapon runs no programs");
         // The one that runs asks for another, also through a copy of the configuration.
-        let again: Ask = Arc::new(|q| match q.cfg.programs.clone().ask(q) {
+        let again: Ask = Arc::new(|q| match q.cfg.asks.clone().ask(q) {
             Err(why) => Ok(json!(why)),
             Ok(_) => Err("two at once".into()),
         });
-        cfg.programs = Programs::new(again);
+        cfg.asks = Lookups::new(again);
         for _ in 0..2 {
             let told = ask(&cfg).unwrap();
             assert_eq!(told, "1 programs run already; ask again later");
         }
         cfg.lookups = 0;
         assert!(ask(&cfg).unwrap_err().contains("`lookups` is 0"));
-        assert_eq!(format!("{:?}", cfg.programs), "Programs(true)");
+        assert_eq!(format!("{:?}", cfg.asks), "Lookups(true)");
         let lines = std::fs::read_to_string(&log).unwrap();
         assert_eq!(lines.lines().count(), 3);
         assert!(lines.lines().all(|l| l.contains("\"refused\"")));

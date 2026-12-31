@@ -390,8 +390,12 @@
       lines: [],
       last: '',
       act(name) {
-        const wrote = audit(name).map(([action, detail]) =>
-          JSON.stringify({ action, caller: 'http', detail, ts: new Date().toISOString() }));
+        // The hashes are not reckoned here.
+        const wrote = audit(name).map(([action, detail], i) => {
+          const n = this.lines.length + i + 1;
+          const of = action === 'end' ? '…' : undefined;
+          return JSON.stringify({ action, caller: 'http', detail, n, of, prev: n > 1 ? '…' : null, salt: '…', ts: new Date().toISOString() });
+        });
         this.lines.push(...wrote);
         this.last = wrote.length ? 'wrote' : 'silent';
       },

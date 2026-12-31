@@ -678,8 +678,8 @@ async function switched(r, l) {
     assert.equal(await focused(page), 'send');
     assert.equal(await form.locator('[data-act=sure]').count(), 0);
     await page.keyboard.press('Enter');
-    await form.locator('[data-field=job]').press('End');
-    await form.locator('[data-field=job]').press('Backspace');
+    await form.locator('[data-sure]').waitFor();
+    await form.locator('[data-field=job]').pressSequentially('x');
     assert.equal(await form.locator('[data-act=sure]').count(), 0, 'an edit takes the question away');
     await form.locator('[data-field=job]').fill(mine.view.id);
     await page.keyboard.press('Enter');

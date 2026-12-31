@@ -654,7 +654,7 @@ weapon = { label = { en = "Program and servers", cs = "Program a servery" }, abo
 weapon-arsenal = { label = { en = "Arsenal: the gate", cs = "Arzenál: brána" }, about = { en = "Which programs on your own machine may run, on what target and within which limits.", cs = "Které programy na vašem stroji smějí běžet, na jaký cíl a v jakých mezích." } }
 weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about = { en = "Starting such a program, passing on what it says and ending it in time, and handing what one scanner found to the next.", cs = "Spuštění takového programu, předávání toho, co vypisuje, včasné ukončení a předání nálezů jednoho skeneru dalšímu." } }
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
-proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, a skóre, které spojuje pozorování z rádia a ze sítě." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
 browser = { label = { en = "In a browser", cs = "V prohlížeči" }, about = { en = "What a reader does on this site and in the console of weapon, in Czech and in English, in a real browser.", cs = "Co čtenář dělá na tomto webu a v konzoli weaponu, česky i anglicky, ve skutečném prohlížeči." } }
@@ -1086,6 +1086,7 @@ library = { cs = "Zeptá se knihovny, která běží uvnitř weaponu; otázky sd
 lookup = { cs = "Zeptá se na jméno pasivního programu na tomto stroji, třeba whois nebo dig; jméno se dozvědí registry, archivy nebo jmenné servery a odpovědi nevěřte", of = "f9dfc6ef" }
 correlate = { cs = "Zda může jít o jedno zařízení, když jedno pozorování je z rádia a druhé ze sítě; skóre nikdy nepřekročí 25 ze 100 a nic se neodesílá", of = "249be6d9" }
 react = { cs = "Zkusí obsluhy na tom, co úloha zatím oznámila: které by se spustily a co by zavolaly. Nástroje, které jen čtou, opravdu zavolá, a nic nezmění", of = "c619fc44" }
+audit = { cs = "Zkontroluje auditní log: zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná.", of = "a984ce3e" }
 [labs.console.labels]
 remote = { same = "Server" }
 tool = { en = "Tool", cs = "Nástroj" }
@@ -1117,6 +1118,8 @@ window = { en = "Window", cs = "Okno" }
 script = { en = "Handlers", cs = "Obsluhy" }
 lookup_tool = { same = "Program" }
 lookup_target = { en = "Name or address", cs = "Jméno nebo adresa" }
+hash = { en = "Noted hash", cs = "Poznamenaný otisk" }
+line = { en = "Noted line", cs = "Poznamenaný řádek" }
 [labs.console.fields]
 lookup_tool = { en = "whois, dig, subfinder, gau or dnstwist; it has to be installed", cs = "whois, dig, subfinder, gau nebo dnstwist; musí být nainstalovaný" }
 lookup_target = { en = "A host name, or for whois also an address; no URL", cs = "Název hostitele, u whois i adresa; ne URL" }
@@ -1145,6 +1148,8 @@ vendor = { en = "The maker of the device, if known", cs = "Výrobce zařízení,
 model = { en = "The model of the device, if known", cs = "Model zařízení, je-li známý" }
 window = { en = "The most seconds that may lie between the two", cs = "Kolik vteřin mezi nimi smí nejvýš být" }
 script = { en = "A Rhai script of `on(name, handler)`", cs = "Skript v Rhai z volání `on(name, handler)`" }
+hash = { en = "The hash of a line that you noted, such as `last.hash` of an earlier answer", cs = "Otisk řádku, který jste si poznamenali, třeba `last.hash` z dřívější odpovědi" }
+line = { en = "Instead of the hash, the noted line itself, exactly as it stood in the log", cs = "Místo otisku samotný poznamenaný řádek, přesně jak stál v logu" }
 
 [labs.recorded]
 title = { en = "The console over a recorded scan", cs = "Konzole nad zaznamenaným skenem" }

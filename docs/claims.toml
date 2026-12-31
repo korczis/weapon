@@ -5,9 +5,9 @@
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
-# `script/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs and door.rs, and the
-# defaults of `[script]`; `arsenal/`, `lookup/` and `flows/` from those of their crates and the
-# default of `lookups`; `rehearsal/` from those of
+# `script/`, `program/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs and door.rs, and the
+# defaults of `[script]`; `arsenal/`, `lookup/` and `flows/` from those of their crates and
+# the default of `lookups`; `rehearsal/` from those of
 # operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
 #
@@ -68,6 +68,9 @@ says = [
   "has more than {findings/MOST_RECORDS} records or {findings/MOST_PAGES} pages",
   "more than {findings/MOST_RANGES} ranges of ports without an answer",
   "may take {findings/minutes:w} minutes",
+  "sends a line longer than {program/line} MiB, or, within a minute, more than {program/lines} lines or {program/line} MiB",
+  "At most {program/waits} MiB of questions wait",
+  "The next question starts it again, {program/starts:w} times in {program/minutes} minutes at most",
 ]
 
 [[claim]]
@@ -159,18 +162,31 @@ cs = [
 ]
 
 [[claim]]
+file = "site/i18n/topics/audit-log.toml"
+en = ["Of {invocation-log/requests} MCP requests in", "{invocation-log/leave_a_line} leave a line and {invocation-log/leave_none} leave none"]
+cs = ["Z {invocation-log/requests} požadavků MCP v", "řádek zanechá {invocation-log/leave_a_line} a {invocation-log/leave_none} ne"]
+
+[[claim]]
+file = "docs/experiments/invocation-log/README.md"
+says = ["lines left by {invocation-log/requests} MCP requests", "{invocation-log/leave_a_line} requests leave a line, {invocation-log/leave_none} leave none"]
+
+[[claim]]
 file = "site/i18n/use-cases/invocation-timeline.toml"
 en = [
   "drove {invocation-log/requests:w} requests through the MCP server",
   "We sent {invocation-log/calls} calls of a harmless recipe",
   "this concerned {invocation-log/before_the_fix/3/shared} of {invocation-log/before_the_fix/3/calls} records",
-  "we took the {invocation-log/leave_a_line:w} records of the first experiment",
+  "we took the {invocation-log/leave_a_line:w} first lines that the requests leave today",
+  "and {invocation-log/leave_a_line:w} of the {invocation-log/requests:w} leave a line.",
+  "{invocation-log/leave_a_line:w} left a line and {invocation-log/leave_none:w} left none",
 ]
 cs = [
   "poslali přes server MCP {invocation-log/requests:w} požadavků",
   "jsme poslali {invocation-log/calls} volání neškodného receptu",
   "týkalo {invocation-log/before_the_fix/3/shared} z {invocation-log/before_the_fix/3/calls} záznamů",
-  "vzali jsme {invocation-log/leave_a_line:w} záznamů z prvního pokusu",
+  "vzali jsme {invocation-log/leave_a_line:w} prvních řádků, které požadavky zanechají dnes",
+  "a řádek zanechá {invocation-log/leave_a_line:w} požadavků.",
+  "řádek zanechalo {invocation-log/leave_a_line:w} požadavků a {invocation-log/leave_none:w} ne",
 ]
 
 [[claim]]
@@ -303,6 +319,7 @@ Flow = { en = "hosts a flow hands on", cs = "předává flow" }
 Follow = { en = "following a scan", cs = "sledování skenu" }
 Guard = { en = "guard of reactions", cs = "pojistce reakcí" }
 Live = { en = "which web page may ask", cs = "která webová stránka se smí ptát" }
+Log = { en = "the chain of the log", cs = "řetěz auditního logu" }
 Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
 
 [[list]]
@@ -319,6 +336,7 @@ Flow = { en = "hosts a flow hands on", cs = "které předává flow" }
 Follow = { en = "a lost connection", cs = "po ztraceném spojení" }
 Guard = { en = "limits of reactions", cs = "limitů reakcí" }
 Live = { en = "origin of web pages", cs = "původ webových stránek" }
+Log = { en = "chain of the audit log", cs = "řetěz auditního logu" }
 Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
 
 [[list]]
@@ -331,6 +349,8 @@ discover_50_crates = { en = "discovery", cs = "zjišťování" }
 filter_query = { en = "filters", cs = "filtry" }
 rhai_check_200_lines = { en = "scripts", cs = "skripty" }
 rhai_run_1000_events = { en = "scripts", cs = "skripty" }
+audit_line = { en = "the audit log", cs = "auditní log" }
+audit_800_lines_by_8 = { en = "the audit log", cs = "auditní log" }
 engagement_permit_and_cover = { en = "scope checks", cs = "kontrolu rozsahu" }
 findings_changes_10000 = { en = "comparing scans", cs = "porovnání skenů" }
 findings_read_10000 = { en = "comparing scans", cs = "porovnání skenů" }
@@ -349,6 +369,8 @@ discover_50_crates = "criterion: discovery"
 filter_query = "filtering"
 rhai_check_200_lines = "filtering, rhai"
 rhai_run_1000_events = "filtering, rhai"
+audit_line = "the audit log"
+audit_800_lines_by_8 = "the audit log"
 engagement_permit_and_cover = "the engagement"
 findings_changes_10000 = "reading, difference and grouping of scans"
 findings_read_10000 = "reading, difference and grouping of scans"
@@ -367,6 +389,8 @@ discover_50_crates = "cover discovery"
 filter_query = "filtering"
 rhai_check_200_lines = "the script engine"
 rhai_run_1000_events = "the script engine"
+audit_line = "the audit log"
+audit_800_lines_by_8 = "the audit log"
 engagement_permit_and_cover = "the engagement check"
 findings_changes_10000 = "the comparison of scans"
 findings_read_10000 = "the comparison of scans"

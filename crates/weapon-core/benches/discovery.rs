@@ -100,6 +100,28 @@ fn bench_run(c: &mut Criterion) {
     });
 }
 
+/// A line of the audit log, as every call writes one before its start: by one writer, and 800 lines by
+/// eight at once.
+fn bench_audit(c: &mut Criterion) {
+    let path = std::env::temp_dir().join(format!("weapon-bench-log-{}", std::process::id()));
+    let _ = fs::remove_file(&path);
+    let audit = Audit::new(&path);
+    let detail = || serde_json::json!({ "id": "local-root-just-test", "args": [] });
+    c.bench_function("audit_line", |b| {
+        b.iter(|| audit.write("invoke", "bench", detail()).unwrap())
+    });
+    c.bench_function("audit_800_lines_by_8", |b| {
+        b.iter(|| {
+            std::thread::scope(|all| {
+                for _ in 0..8 {
+                    all.spawn(|| (0..100).for_each(|_| audit.record("invoke", "bench", detail())));
+                }
+            })
+        })
+    });
+    fs::remove_file(&path).unwrap();
+}
+
 /// What the gate costs one scan: judge the action, then compare the scanner's plan with it.
 fn bench_permit(c: &mut Criterion) {
     let engagement: Engagement =
@@ -258,6 +280,7 @@ criterion_group!(
     bench_filter,
     bench_check,
     bench_run,
+    bench_audit,
     bench_permit,
     bench_changes,
     bench_read_and_group,

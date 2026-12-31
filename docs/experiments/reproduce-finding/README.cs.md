@@ -1,10 +1,10 @@
-<!-- of: b97b948d -->
+<!-- of: b3e8d488 -->
 # Zopakovat nález: dvacet laboratoří a čtyři vložené změny
 
 *[English](README.md)*
 
 Měří, zda dvacet [vygenerovaných laboratoří](../../../demo/gen-lab.sh) dá stejné artefakty, když se
-sjednotí název složky laboratoře a odstraní časová razítka a doby trvání. Dál měří, které artefakty
+sjednotí název složky laboratoře a odstraní časová razítka, doby trvání a v logu otisky, které je zahrnují. Dál měří, které artefakty
 prozradí záměrně vloženou změnu. O výsledek se opírá článek
 [reproduce-a-finding](../../../site/i18n/use-cases/reproduce-a-finding.toml).
 

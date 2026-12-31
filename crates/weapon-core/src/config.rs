@@ -7,12 +7,13 @@ use std::collections::BTreeMap;
 use std::num::{NonZeroU16, NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{json, Map, Value};
 
 use crate::capability::Danger;
 use crate::library::LibraryEntry;
-use crate::lookup::Programs;
+use crate::lookup::Lookups;
+use crate::program::Programs;
 use crate::remote::Effect;
 use crate::secret::Secret;
 use crate::transport::Locals;
@@ -100,7 +101,26 @@ pub struct RemoteMcp {
     pub name: String,
     /// `http://…` of a server of its own, or `local:<name>` of one inside weapon. It is shown to
     /// callers and written to the log, so it holds no user and no password.
+    #[serde(default)]
     pub url: String,
+    /// In place of `url`: the program that is the server, and its arguments. weapon starts it at the
+    /// first question and speaks with it over its standard input and output. No shell reads it. Callers
+    /// learn only that there is one: `/summary` answers without a token.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", serialize_with = "yes")]
+    pub command: Vec<String>,
+    /// The folder the program starts in. Left out, it is the folder of the configuration file.
+    #[serde(default, skip_serializing)]
+    pub folder: PathBuf,
+    /// The entry named no folder, so it is that of the configuration file. It is not a setting.
+    #[serde(skip)]
+    pub folder_left_out: bool,
+    /// The names of the variables the program gets, such as `PATH`. It gets no others but those below.
+    #[serde(default, skip_serializing)]
+    pub pass_env: Vec<String>,
+    /// The names of the variables that hold a secret of this program. Nothing else that weapon starts
+    /// gets them.
+    #[serde(default, skip_serializing)]
+    pub secret_env: Vec<String>,
     #[serde(default)]
     pub description: String,
     /// Tools that may change something and may still be called.
@@ -130,6 +150,10 @@ pub struct RemoteMcp {
     /// How long one call may take.
     #[serde(default = "default_timeout")]
     pub timeout_seconds: u64,
+    /// How many seconds this caller waits for one answer, when it is in more of a hurry than the entry. A
+    /// program that others share keeps the time of the entry. It is not a setting.
+    #[serde(skip)]
+    pub hurry: Option<u64>,
 }
 
 /// One scanner of a flow.
@@ -371,6 +395,10 @@ pub struct ScanAnswer {
     pub steps: Option<String>,
 }
 
+fn yes<S: Serializer>(_: &[String], to: S) -> Result<S::Ok, S::Error> {
+    to.serialize_bool(true)
+}
+
 fn default_timeout() -> u64 {
     60
 }
@@ -389,6 +417,12 @@ impl Default for RemoteMcp {
         Self {
             name: String::new(),
             url: String::new(),
+            command: Vec::new(),
+            folder: PathBuf::new(),
+            folder_left_out: false,
+            pass_env: Vec::new(),
+            secret_env: Vec::new(),
+            hurry: None,
             description: String::new(),
             allow: Vec::new(),
             effects: BTreeMap::new(),
@@ -403,6 +437,63 @@ impl Default for RemoteMcp {
 }
 
 impl RemoteMcp {
+    /// Whether the entry names one way to its server, and nothing that belongs to the other. `all` are
+    /// the entries of the configuration: the tokens they name are weapon's own.
+    pub(crate) fn one_way(&self, all: &[Self]) -> Result<(), String> {
+        let wrong = |why: &str| Err(format!("the server {} {why}", self.name));
+        match (self.url.is_empty(), self.command.is_empty()) {
+            (false, false) => {
+                return wrong("names both `url` and `command`; keep the one it is reached by")
+            }
+            (true, true) => {
+                return wrong("names no `url` and no `command`, so nobody knows how to reach it")
+            }
+            (false, true)
+                if !self.pass_env.is_empty()
+                    || !self.secret_env.is_empty()
+                    || !self.folder.as_os_str().is_empty() =>
+            {
+                return wrong("has a `url`; `folder`, `pass_env` and `secret_env` are for a `command`")
+            }
+            (false, true) => return Ok(()),
+            (true, false) if self.command[0].is_empty() => {
+                return wrong("has a `command` whose first word, the program, is empty")
+            }
+            (true, false) if !self.token_env.is_empty() => {
+                return wrong("has a `command`; name the variable with its token in `secret_env`, and not in `token_env`")
+            }
+            (true, false) => {}
+        }
+        let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN"];
+        for name in self.pass_env.iter().chain(&self.secret_env) {
+            if name.is_empty() || name.contains(['=', '\0']) {
+                return wrong("names something else than a variable in `pass_env` or `secret_env`");
+            }
+            if own.contains(&name.as_str()) || all.iter().any(|r| r.token_env == *name) {
+                return wrong(&format!(
+                    "asks for {name}, which holds a token of weapon; no program gets it"
+                ));
+            }
+            // Its own entry is one of them.
+            let holders = all.iter().filter(|r| r.secret_env.contains(name)).count();
+            if holders > usize::from(self.secret_env.contains(name)) {
+                return wrong(&format!(
+                    "asks for {name}, which is in `secret_env` of another server; only one gets it"
+                ));
+            }
+        }
+        for name in &self.pass_env {
+            let big = name.to_uppercase();
+            let secret = ["TOKEN", "SECRET", "PASSWORD", "KEY", "CREDENTIAL"];
+            if self.secret_env.contains(name) || secret.iter().any(|s| big.contains(s)) {
+                return wrong(&format!(
+                    "passes {name} in `pass_env`, which looks like a secret; name it in `secret_env` alone, so that nothing else weapon starts gets it"
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Refuses an address with a user or a password in it. The reason does not repeat it.
     fn bare(&self) -> Result<(), String> {
         let rest = self
@@ -434,10 +525,13 @@ pub struct Config {
     pub locals: Locals,
     /// Who runs the passive programs of the arsenal for a caller. It is not a setting.
     #[serde(skip)]
-    pub programs: Programs,
+    pub asks: Lookups,
     /// How many passive programs of the arsenal may run at once for the callers of `lookup`, in each
     /// process of weapon. 0: none.
     pub lookups: usize,
+    /// The servers that weapon started by a `command`, one process for all callers. It is not a setting.
+    #[serde(skip)]
+    pub programs: Programs,
     /// The file with the authorization of the test (`engagement.example.toml`). Empty: no scan and
     /// no active program of the arsenal starts. Recipes, scripts and passive programs do not ask it.
     pub engagement: PathBuf,
@@ -488,8 +582,9 @@ impl Default for Config {
             root: home_dir().join("dev"),
             base: PathBuf::new(),
             locals: Locals::default(),
-            programs: Programs::default(),
+            asks: Lookups::default(),
             lookups: 4,
+            programs: Programs::default(),
             engagement: PathBuf::new(),
             libraries: Vec::new(),
             groups: None,
@@ -552,7 +647,19 @@ impl Config {
     /// A source that is not there is an error: it would close nothing, and the scanner it was meant
     /// for would run.
     fn settle(&mut self, base: &Path) -> Result<(), String> {
-        self.federation.iter().try_for_each(RemoteMcp::bare)?;
+        for entry in &self.federation {
+            entry.bare()?;
+            entry.one_way(&self.federation)?;
+        }
+        for entry in self.federation.iter_mut().filter(|e| !e.command.is_empty()) {
+            entry.folder_left_out = entry.folder.as_os_str().is_empty();
+            entry.folder = base.join(expand_tilde(&entry.folder));
+            // A bare name is looked for in PATH when it is started.
+            if entry.command[0].contains('/') {
+                let program = base.join(expand_tilde(Path::new(&entry.command[0])));
+                entry.command[0] = program.display().to_string();
+            }
+        }
         let sources = self.federation.iter_mut().flat_map(|f| &mut f.sources);
         let libraries = self.libraries.iter_mut().map(|l| &mut l.path);
         let own = [&mut self.root, &mut self.audit_log, &mut self.engagement];
@@ -589,6 +696,12 @@ impl Config {
             let scanner = self.federation.iter().find(|r| r.name == *name);
             let scanner = scanner.filter(|r| r.scan.is_some() && !r.is_flow());
             let scanner = scanner.ok_or_else(|| format!("its step `{name}` is no scanner"))?;
+            // The process that keeps a flow is another one than the process that ends what it left.
+            if !scanner.command.is_empty() {
+                return Err(format!(
+                    "its step `{name}` is started by a `command`, so nobody but the flow could stop its jobs"
+                ));
+            }
             own += usize::from(scanner.url.starts_with(crate::transport::LOCAL));
         }
         match own {
@@ -620,6 +733,16 @@ impl Config {
                 link.display()
             )),
         }
+    }
+
+    /// The trees that weapon examines, whole and without links. What lies there may be anybody's. A
+    /// module may be a link that leads elsewhere, and discovery goes there.
+    pub(crate) fn examined(&self) -> Vec<PathBuf> {
+        let modules = self.root.join(&self.modules_dir);
+        let mut trees = vec![self.root.clone(), modules.clone()];
+        let each = std::fs::read_dir(modules).into_iter().flatten().flatten();
+        trees.extend(each.map(|m| m.path()).filter(|m| m.is_dir()));
+        trees.iter().filter_map(|t| t.canonicalize().ok()).collect()
     }
 
     /// Whether there is a folder to look in. Without it every list would be empty.
@@ -762,17 +885,23 @@ impl Config {
 
     /// The variables that hold weapon's own secrets. No program it starts gets them.
     pub fn secrets(&self) -> Vec<String> {
-        let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN"].map(String::from);
-        let remote = self.federation.iter().map(|r| r.token_env.clone());
-        own.into_iter()
-            .chain(remote.filter(|name| !name.is_empty()))
-            .collect()
+        secrets(&self.federation)
     }
 
     /// True when exec mode is both enabled and protected by a non-empty token.
     pub fn exec_allowed(&self) -> bool {
         self.modes.exec && self.exec_token.is_set()
     }
+}
+
+fn secrets(federation: &[RemoteMcp]) -> Vec<String> {
+    let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN"].map(String::from);
+    let remote = federation
+        .iter()
+        .flat_map(|r| r.secret_env.iter().chain([&r.token_env]).cloned());
+    own.into_iter()
+        .chain(remote.filter(|name| !name.is_empty()))
+        .collect()
 }
 
 fn env_flag(key: &str) -> bool {
@@ -911,6 +1040,102 @@ mod tests {
         ] {
             assert_eq!(read(url).unwrap().federation[0].url, url);
         }
+        std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn an_entry_names_one_way_to_its_server_and_nothing_of_the_other() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let file = std::env::temp_dir().join(format!("weapon-ways-{}.toml", std::process::id()));
+        let read = |lines: &str| {
+            let text = format!(
+                "[[federation]]\nname = 'm'\n{lines}\n\
+                 [[federation]]\nname = 'n'\nurl = 'u'\ntoken_env = 'N_TOKEN'\n\
+                 [[federation]]\nname = 'o'\ncommand = ['o']\nsecret_env = ['OTHERS']\n"
+            );
+            std::fs::write(&file, text).unwrap();
+            Config::load(Some(&file)).map_err(|e| e.to_string())
+        };
+        for (lines, wanted) in [
+            ("", "no `url` and no `command`"),
+            ("url = 'u'\ncommand = ['c']", "both `url` and `command`"),
+            ("url = 'u'\nfolder = 'f'", "are for a `command`"),
+            ("url = 'u'\npass_env = ['A']", "are for a `command`"),
+            ("url = 'u'\nsecret_env = ['A']", "are for a `command`"),
+            ("command = ['']", "the program, is empty"),
+            (
+                "command = ['c']\ntoken_env = 'T'",
+                "in `secret_env`, and not",
+            ),
+            ("command = ['c']\npass_env = ['']", "else than a variable"),
+            (
+                "command = ['c']\npass_env = ['A=b']",
+                "else than a variable",
+            ),
+            (
+                "command = ['c']\npass_env = ['WEAPON_LOCAL_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\npass_env = ['A', 'WEAPON_EXEC_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\npass_env = ['N_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\nsecret_env = ['N_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\nsecret_env = ['WEAPON_EXEC_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\npass_env = ['o_token']",
+                "looks like a secret",
+            ),
+            (
+                "command = ['c']\npass_env = ['MY_API_KEY']",
+                "looks like a secret",
+            ),
+            (
+                "command = ['c']\nsecret_env = ['A']\npass_env = ['A']",
+                "looks like a secret",
+            ),
+            ("command = ['c']\nsecret_env = ['OTHERS']", "another server"),
+            ("command = ['c']\npass_env = ['OTHERS']", "another server"),
+            ("command = 'c --serve'", "invalid type: string"),
+        ] {
+            let why = read(lines).unwrap_err();
+            assert!(why.contains(wanted), "{lines}: {why}");
+        }
+        let folder = file.parent().unwrap().canonicalize().unwrap();
+        let entry = |lines: &str| read(lines).unwrap().federation.remove(0);
+        let lines =
+            "command = ['c', '--key=s3cret', 'b']\npass_env = ['A']\nsecret_env = ['B_KEY']";
+        let one = entry(lines);
+        // Nothing else that weapon starts gets a secret of the program.
+        let secrets = read(lines).unwrap().secrets();
+        assert!(["B_KEY", "OTHERS", "N_TOKEN"]
+            .iter()
+            .all(|n| secrets.contains(&n.to_string())));
+        assert!(!secrets.contains(&"A".into()));
+        assert_eq!((&*one.command[0], &one.folder), ("c", &folder.join("")));
+        // Whoever is shown the configuration learns that it is a program, and nothing of it.
+        let shown = json!(one);
+        assert_eq!(shown["command"], true);
+        for name in ["folder", "pass_env", "secret_env"] {
+            assert!(shown.get(name).is_none(), "{shown}");
+        }
+        assert!(json!(RemoteMcp::default()).get("command").is_none());
+        let own = entry("command = ['bin/c', '~/x']\nfolder = 'f'");
+        let program = folder.join("bin/c").display().to_string();
+        assert_eq!(own.command, [program, "~/x".into()]);
+        assert_eq!(own.folder, folder.join("f"));
+        let home = entry("command = ['~/c']").command.remove(0);
+        assert_eq!(PathBuf::from(home), home_dir().join("c"));
         std::fs::remove_file(file).unwrap();
     }
 
@@ -1225,6 +1450,15 @@ mod tests {
             flow.steps = steps.into_iter().map(step).collect();
             assert!(cfg.steps_fit(&flow).unwrap_err().contains(wanted));
         }
+        flow.steps = ["masscan", "nmap"].map(step).into();
+        let first = |cfg: &mut Config, command: &[&str]| {
+            let entry = cfg.federation.iter_mut().find(|r| r.name == "masscan");
+            entry.unwrap().command = command.iter().map(|w| w.to_string()).collect();
+        };
+        first(&mut cfg, &["scanner"]);
+        let why = cfg.steps_fit(&flow).unwrap_err();
+        assert!(why.contains("nobody but the flow could stop"), "{why}");
+        first(&mut cfg, &[]);
         cfg.federation.last_mut().unwrap().steps.clear();
         cfg.federation.iter_mut().for_each(|r| r.sources.clear());
         let why = cfg.settle(Path::new("")).unwrap_err();

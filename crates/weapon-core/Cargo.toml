@@ -20,12 +20,13 @@ chrono.workspace = true
 rhai.workspace = true
 ureq.workspace = true
 wasmi.workspace = true
+getrandom = "0.2"
 sha2.workspace = true
 tracing.workspace = true
 libloading = "0.8"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["fs"] }
+rustix = { version = "1", features = ["event", "fs", "pipe", "process"] }
 
 [dev-dependencies]
 criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
@@ -39,3 +40,11 @@ bench = false
 [[bench]]
 name = "discovery"
 harness = false
+
+# A server for tests/by_command.rs, and for nothing else. Cargo tells a test only the place of a binary
+# of its own package. `cargo install` of weapon does not build it.
+[[bin]]
+name = "weapon-test-server"
+path = "tests/server/server.rs"
+test = false
+doc = false

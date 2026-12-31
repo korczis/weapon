@@ -50,6 +50,29 @@ def fired (g : Guard) (every count : Nat) : List Bool := Id.run do
     recent := step g 0 (i * every) recent
   return out
 
+/-- A log of `old` lines from before the chain and `count` of it, the oldest first. The texts are numbers. -/
+def written (old count : Nat) : List (Log.Line (Log.Ideal Nat) Nat) :=
+  let before := (List.range old).map fun text => { n := none, prev := none, text }
+  (Log.write Log.ideal before.reverse ((List.range count).map (· + old))).reverse
+
+/-- What somebody makes of it at one place. A line put in has the text 99. -/
+def edited (log : List (Log.Line (Log.Ideal Nat) Nat)) (at_ : Nat) :
+    String → Except String (List (Log.Line (Log.Ideal Nat) Nat))
+  | "none" => .ok log
+  | "change" => .ok (log.modify at_ ({ · with text := 99 }))
+  | "number" => .ok (log.modify at_ ({ · with n := some 99 }))
+  | "prev" => .ok (log.modify at_ ({ · with prev := some (.first none 99) }))
+  | "twice" => .ok ((log.modify at_ ({ · with text := 99 })).modify (at_ + 2) ({ · with n := some 99 }))
+  | "remove" => .ok (log.eraseIdx at_)
+  | "repeat" => .ok (log.take (at_ + 1) ++ log.drop at_)
+  | "insert" => .ok (log.insertIdx at_ { n := none, prev := none, text := 99 })
+  | "begin" => .ok (log.insertIdx at_ { n := some 1, prev := none, text := 99 })
+  | "swap" => .ok (log.take at_ ++ ((log.drop at_).take 2).reverse ++ log.drop (at_ + 2))
+  | "cut" => .ok (log.take at_)
+  -- Without the line, and written anew from there on.
+  | "rewrite" => .ok (Log.write Log.ideal (log.take at_).reverse ((log.drop (at_ + 1)).map (·.text))).reverse
+  | other => .error s!"no edit: {other}"
+
 /-- One question to a model: the cases it gets, and how it answers one. -/
 structure Question where
   name : String
@@ -352,7 +375,24 @@ def questions : List Question := [
       -- A batch is told in order, since the code tells it as ranges.
       let begun := line.begun.map (·.mergeSort)
       return json% { "begun": $(begun), "waiting": $(line.waiting.length),
-        "known": $(line.known.length) } }]
+        "known": $(line.known.length) } },
+  { name := "sealed"
+    cases :=
+      let edits := ["none", "change", "number", "prev", "twice", "remove", "repeat", "insert", "begin", "swap", "cut", "rewrite"]
+      -- The lines of the log, those from before the chain, the places of the edits and of the noted line.
+      ([(0, 4), (2, 3)] : List (Nat × Nat)).flatMap fun (old, count) =>
+        edits.flatMap fun edit => (List.range (if edit = "none" then 1 else 4)).flatMap fun at_ =>
+          ([0, 2, 3] : List Nat).map fun noted =>
+            json% { "old": $(old), "count": $(count), "edit": $(edit), "at": $(at_), "noted": $(noted) }
+    answer := fun case => do
+      let log := written (← field Nat case "old") (← field Nat case "count")
+      let some noted := log[← field Nat case "noted"]? | throw "no such line"
+      let log ← edited log (← field Nat case "at") (← field String case "edit")
+      let sound := Log.whole Log.ideal log.reverse
+      let chained := if sound then (Log.chain log.reverse).length else 0
+      let held := Log.held Log.ideal (Log.ideal noted) log
+      return json% { "breaks": $(Log.breaks Log.ideal none 1 log), "whole": $(sound),
+        "chained": $(chained), "line": $(held.map (·.1 + 1)), "from": $(held.map (·.2 + 1)) } }]
 
 /-- What a definition is made of, through the library and this file, and no further. -/
 partial def reach (env : Environment) (seen : NameSet) (name : Name) : NameSet :=

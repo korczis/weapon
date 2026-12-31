@@ -52,7 +52,8 @@ const observe = (name, change = () => {}) => {
     normalized: {
       files,
       catalog: catalog.replaceAll(lab, 'LAB'),
-      log: log.replace(/"ts":"[^"]*"/g, '"ts":"T"'),
+      // The time, the duration and, because of them, the hash of the line before.
+      log: log.replace(/"(ts|prev|of|salt)":"[^"]*"/g, '"$1":"T"').replace(/"ms":\d+/g, '"ms":D'),
       output,
       result: result.replace(/"duration_ms": \d+/, '"duration_ms": D'),
     },

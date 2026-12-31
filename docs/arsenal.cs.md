@@ -1,9 +1,9 @@
-<!-- of: 7486a4b3 -->
+<!-- of: ccaf6bc0 -->
 # Arzenál: programy, které weapon spouští na tomto stroji
 
 *[English](arsenal.md)*
 
-`weapon scan` se obrací na skener, který běží jako server ([`federation.md`](federation.md)). `weapon arsenal`
+`weapon scan` se obrací na skener, který běží jako server ([`federation.md`](federation.cs.md)). `weapon arsenal`
 spouští program nainstalovaný přímo tady, třeba nmap, a průběžně hlásí, co dělá.
 
 ```sh
@@ -75,7 +75,8 @@ Zakázka je soubor, který určuje `weapon.toml`, tentýž, podle kterého se ř
   nastane dřív. Notebook, který se uspal, tedy neskenuje dál. Obojí se čte pětkrát za sekundu. Běh nesmí
   přesáhnout platnost zakázky a na to se weapon ptá znovu při startu.
 - **Log.** `arsenal.run` obsahuje příkaz s úplnou cestou k programu a značku zakázky, `arsenal.end` to, jak
-  běh skončil, a `refused` to, co se odmítlo a proč.
+  běh skončil (návratový kód nebo slovo jako `stopped`, ne text události), a v `of` řádek, ke kterému patří,
+  a `refused` to, co se odmítlo a proč.
 
 ## Co program dostane
 
@@ -122,7 +123,7 @@ doby nepřečetl, je ztracené a konec je v logu.
   `killall -KILL weapon`, program běží dál.
 - Hlídač zastavený signálem SIGSTOP nepočítá čas. Ctrl-C běh ukončí i tak.
 - Program, který se weaponu nepodařilo ukončit, je jmenovaný v konci běhu.
-- Když někdo hlídače ukončí přesně ve chvíli, kdy běh končí, může mít log pro něj dva konce a skupina se
+- Když někdo hlídače ukončí přesně ve chvíli, kdy běh končí, může mít log pro něj dva konce, což `weapon audit` řekne, a skupina se
   může ukončovat dvakrát. Druhé ukončení by mohlo zasáhnout novou skupinu s týmž číslem, ale jen téhož
   uživatele.
 
@@ -132,7 +133,7 @@ Návratový kód 0 u nmapu nestačí: weapon chce i prvek `finished` s `exit="su
 naposled. Když chybí, když se některý prvek nepodařilo přečíst nebo když nmap ohlásí méně adres, než dostal,
 je návratový kód `arsenal run` 1 a úloha selhala. To, co chybí, by se jinak četlo jako „nic se nenašlo“.
 Událost `exited` a záznam `arsenal.end` v auditním logu říkají jen, jak skončil program; log pak dostane
-ještě druhý záznam, `arsenal.cut`, s tím, co chybí.
+ještě další záznam, `arsenal.cut`.
 
 Port ve stavu `filtered` sám nic neodpověděl. To není totéž co zavřený: stroj může být pryč, nebo pakety
 něco cestou zahazuje. weapon takové porty spočítá a řekne které, jako nález `no-answer` s porty a rozsahy
@@ -151,7 +152,7 @@ nejsou.
 
 Server `local:nmap` je součástí weaponu. S položkou níže se nmapu ptáte stejně jako masscanu: `weapon scan
 nmap`, `jobs`, `events`, `records`, `compare` a `stop`, tytéž operace přes HTTP, MCP a Rhai a na příkazové
-řádce `weapon react` ([`federation.md`](federation.md)).
+řádce `weapon react` ([`federation.md`](federation.cs.md)).
 
 ```toml
 [[federation]]

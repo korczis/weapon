@@ -1,4 +1,4 @@
-<!-- of: 2c45ce75 -->
+<!-- of: 9d0d99df -->
 # Připojené nástroje a reakce
 
 *[English](reactions.md)*
@@ -8,7 +8,7 @@ Příkazy níže potřebují vaši konfiguraci: `export WEAPON_CONFIG="$PWD/weap
 
 ## Volání nástroje
 
-`weapon tools` a `weapon call` popisuje dokument [Joining another tool](federation.md) (anglicky). Obsluha se
+`weapon tools` a `weapon call` popisuje dokument [Joining another tool](federation.cs.md) (anglicky). Obsluha se
 řídí stejným pravidlem: nástroj, který čte, se spustí, nástroj, který mění svůj server, musí stát v `allow`,
 a nástroj, který může sáhnout na síť, se odmítne, ať je uvedený, nebo ne.
 
@@ -57,7 +57,7 @@ Události masscanu jsou `masscan.state`, `masscan.progress`, `masscan.record`, `
   události o úroveň hlouběji, takže skončí i řetěz úloh, které spouštějí úlohy. weapon ví jen o tom, co spustil
   jeho vlastní běh: úloha, na jejíž spuštění nepřišla odpověď, nebo úloha z doby před restartem má hloubku 0.
 - Sledování se dívá na seznam úloh zhruba každých 5 sekund (`wait_ms`). Každý takový pohled i každé čtení úlohy
-  je řádek v auditním logu: asi 17 000 denně, když není otevřená žádná úloha.
+  je volání skeneru, které zanechá v auditním logu dva řádky: asi 35 000 denně, když není otevřená žádná úloha.
 - Skeneru, který neodpovídá, se weapon zeptá znovu po 10 sekundách a pak čím dál řidčeji, až jednou za
   minutu. Po 10 neúspěšných pohledech v řadě, tedy nejméně po 7 minutách, nebo po neúspěšném prvním pohledu skončí weapon
   s chybou. Úlohu, kterou se nepodaří přečíst třikrát po sobě, opustí a v ostatních pokračuje. masscan

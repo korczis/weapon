@@ -1,29 +1,4 @@
 {
   "description": "Documents that have no Czech twin yet. A new document comes with its own.",
-  "entries": [
-    {
-      "check": "PAPER.md",
-      "finding": "has no Czech twin",
-      "reason": "Written in English only, before this gate.",
-      "issue": "https://github.com/korczis/weapon/issues/72"
-    },
-    {
-      "check": "README.md",
-      "finding": "has no Czech twin",
-      "reason": "Written in English only, before this gate.",
-      "issue": "https://github.com/korczis/weapon/issues/72"
-    },
-    {
-      "check": "docs/ARCHITECTURE.md",
-      "finding": "has no Czech twin",
-      "reason": "Written in English only, before this gate.",
-      "issue": "https://github.com/korczis/weapon/issues/72"
-    },
-    {
-      "check": "docs/federation.md",
-      "finding": "has no Czech twin",
-      "reason": "Written in English only, before this gate.",
-      "issue": "https://github.com/korczis/weapon/issues/72"
-    }
-  ]
+  "entries": []
 }

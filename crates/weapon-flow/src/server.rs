@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use weapon_arsenal::{clear, Asked, Limits, Mode, Plan, Tool};
-use weapon_core::audit::Audit;
+use weapon_core::audit::{After, Audit, Ending};
 use weapon_core::config::Step;
 use weapon_core::engagement::Action;
 use weapon_core::transport::Transport;
@@ -331,10 +331,10 @@ impl What {
     }
 
     /// What the log calls the end of its jobs.
-    fn log(&self) -> &str {
+    fn log(&self) -> After {
         match self {
-            Self::Program(_) => "arsenal.end",
-            Self::Flow { .. } => "flow.end",
+            Self::Program(_) => After::Arsenal,
+            Self::Flow { .. } => After::Flow,
         }
     }
 
@@ -351,17 +351,20 @@ pub struct Server {
     cfg: Config,
     caller: String,
     again: Again,
+    /// That of the one that asks: what is told to stop there starts nothing here.
+    audit: Audit,
     /// Where the next page of a job's records begins: its offset, and the cursor of its events.
     places: BTreeMap<String, (u64, u64)>,
 }
 
 impl Server {
-    pub fn new(what: What, cfg: Config, caller: &str, again: Again) -> Self {
+    pub fn new(what: What, cfg: Config, caller: &str, again: Again, audit: Audit) -> Self {
         Self {
             what,
             cfg,
             caller: caller.into(),
             again,
+            audit,
             places: BTreeMap::new(),
         }
     }
@@ -399,11 +402,18 @@ impl Server {
         let tool = match &self.what {
             What::Program(tool) => tool,
             What::Flow { name, steps } => {
-                return flow::plan(&self.cfg, &self.caller, name, steps, &scan.action())
+                return flow::plan(
+                    &self.cfg,
+                    &self.audit,
+                    &self.caller,
+                    name,
+                    steps,
+                    &scan.action(),
+                )
             }
         };
         let asked = scan.asked(tool.id);
-        let (audit, vars) = (Audit::new(&self.cfg.audit_log), self.again.vars.clone());
+        let (audit, vars) = (self.audit.clone(), self.again.vars.clone());
         let cleared = clear(&self.cfg, audit, &self.caller, &asked, Utc::now(), vars)?;
         Ok(planned(cleared.plan(), asked.limits.as_ref()))
     }
@@ -450,7 +460,7 @@ impl Server {
         };
         let mut keeper = self.again.command(&keeping);
         keeper.args(self.again(scan));
-        self.told(&self.job(&ask(keeper)?)?)
+        self.told(&self.job(&ask(keeper, &self.audit)?)?)
     }
 
     /// Delete the jobs that are older than the setting allows, each after a line in the log. A scan is not
@@ -459,7 +469,7 @@ impl Server {
         let Some(days) = self.cfg.keep_jobs_days else {
             return;
         };
-        let audit = Audit::new(&self.cfg.audit_log);
+        let audit = &self.audit;
         let before = Utc::now() - TimeDelta::days(days.get().into());
         let forget = |job: &Job| {
             let detail = json!({ "job": job.id, "days": days });
@@ -626,8 +636,8 @@ impl Server {
     fn cancel(&self, id: &str) -> Result<Value, String> {
         let job = self.job(id)?;
         // A stop is never held up by a log that cannot be written.
-        let audit = Audit::new(&self.cfg.audit_log);
-        audit.record("arsenal.stop", &self.caller, json!({ "job": id }));
+        let audit = &self.audit;
+        audit.record_and_go("arsenal.stop", &self.caller, json!({ "job": id }));
         job.stop()?;
         let until = Instant::now() + STOPPING;
         while job.state()? == State::Running && Instant::now() < until {
@@ -651,8 +661,11 @@ impl Server {
                         "why": format!("stopped; the processes that kept it were gone{also}") });
                     // What ended before was told by whoever ended it.
                     if ran {
-                        let detail = json!({ "job": id, "group": group(&job), "end": end });
-                        audit.record(self.what.log(), &self.caller, detail);
+                        let mut how = Ending::told(&end).job(id);
+                        if let Some(group) = group(&job) {
+                            how = how.count("group", group);
+                        }
+                        audit.ended(self.what.log(), &self.caller, &began(&job), how);
                     }
                     if state == State::Lost {
                         job.finish(&end)?;
@@ -669,7 +682,7 @@ impl Server {
 
     fn end_left(&self, job: &Job) -> Result<bool, String> {
         if let What::Flow { .. } = &self.what {
-            return flow::end_left(&self.cfg, &self.caller, job);
+            return flow::end_left(&self.cfg, &self.audit, &self.caller, job);
         }
         let group = group(job);
         let lives = || group.filter(|group| lives(*group));
@@ -686,6 +699,13 @@ impl Server {
             None => Ok(ended),
         }
     }
+}
+
+/// The first event of a job. For a program it holds its process group and its line in the audit log.
+fn first(job: &Job) -> Value {
+    let page = job.page(0, 1).ok();
+    page.and_then(|page| page.events.into_iter().next())
+        .unwrap_or_default()
 }
 
 /// Whether nothing that a job started can run any more. The next flow is refused by the folder of one
@@ -707,8 +727,17 @@ fn settled(job: &Job) -> bool {
 
 /// The process group of the program of a job, as the job told it.
 fn group(job: &Job) -> Option<i64> {
-    let began = job.page(0, 1).ok()?.events;
-    began.first()?["pid"].as_i64()
+    first(job)["pid"].as_i64()
+}
+
+/// The line of the audit log that says that a job starts, null when the job does not know it.
+fn began(job: &Job) -> Value {
+    let own = job.request().map(|request| request.log);
+    let own = own.unwrap_or_default();
+    if own.is_null() {
+        return first(job)["log"].clone();
+    }
+    own
 }
 
 /// Whether a process group of this user is there.

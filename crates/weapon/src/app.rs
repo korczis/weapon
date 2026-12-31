@@ -2,14 +2,15 @@
 //! surfaces, so the two front-ends stay DRY over one core.
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
-use tokio::sync::{RwLock, Semaphore};
+use tokio::sync::{OwnedSemaphorePermit, RwLock, Semaphore};
 use tokio::task::JoinHandle;
-use weapon_core::audit::Audit;
+use weapon_core::audit::{Audit, Start};
 use weapon_core::capability::execute_raw;
 use weapon_core::operations::Desk;
 use weapon_core::registry::{Call, Filter};
@@ -20,6 +21,13 @@ use weapon_core::{scripts, Config, Registry};
 
 use crate::door::Knocks;
 use crate::token;
+
+/// How long the answers of what was ended may take to reach their callers.
+const LAST: Duration = Duration::from_millis(500);
+
+/// How many refusals of strangers may wait for the log at once. Another process may hold it, and the
+/// threads are for those who have shown a token.
+const WAITING: usize = 4;
 
 /// The scripts and operations whose callers wait for the answer.
 #[derive(Default)]
@@ -54,6 +62,7 @@ pub struct AppState {
     pub reads: Duration,
     /// One count for each reason, so that a flood of one kind hides no other.
     knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
+    strangers: Arc<Semaphore>,
     awaited: Arc<Mutex<Awaited>>,
     began: Instant,
 }
@@ -61,7 +70,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(cfg: Config) -> Self {
         let reg = Arc::new(Registry::discover(&cfg));
-        let audit = Audit::new(&cfg.audit_log);
+        let audit = Audit::new(&cfg.audit_log).serving();
         Self {
             cfg: Arc::new(cfg),
             reg: Arc::new(RwLock::new(reg)),
@@ -71,6 +80,7 @@ impl AppState {
             idle: crate::live::IDLE,
             reads: crate::live::READS,
             knocks: Arc::default(),
+            strangers: Arc::new(Semaphore::new(WAITING)),
             awaited: Arc::default(),
             began: Instant::now(),
         }
@@ -78,19 +88,24 @@ impl AppState {
 
     /// Turn down a caller that has shown no token, and give back why. A flood of them is only
     /// counted.
-    pub fn turn_away(&self, asked: &str, caller: &str, why: &str) -> String {
-        self.turn_away_in(self.began.elapsed().as_secs() / 60, asked, caller, why)
+    pub async fn turn_away(&self, asked: &str, caller: &str, why: &str) -> String {
+        let minute = self.began.elapsed().as_secs() / 60;
+        self.turn_away_in(minute, asked, caller, why).await
     }
 
-    fn turn_away_in(&self, minute: u64, asked: &str, caller: &str, why: &str) -> String {
+    async fn turn_away_in(&self, minute: u64, asked: &str, caller: &str, why: &str) -> String {
+        let turn = self.strangers.clone().try_acquire_owned().ok();
         let noted = self.knocks.lock().map_or(Some(0), |mut all| {
-            all.entry(why.into()).or_default().note(minute)
+            all.entry(why.into())
+                .or_default()
+                .note(minute, turn.is_some())
         });
-        match noted {
-            Some(0) => self.refuse(asked, caller, json!({}), why),
-            Some(n) => self.refuse(asked, caller, json!({ "not_logged_before": n }), why),
-            None => why.into(),
-        }
+        let detail = match noted {
+            Some(0) => json!({}),
+            Some(n) => json!({ "not_logged_before": n }),
+            None => return why.into(),
+        };
+        self.turn_down(asked, caller, detail, why, turn).await
     }
 
     fn wait(&self) -> Wait {
@@ -110,39 +125,113 @@ impl AppState {
         }
     }
 
+    /// Do `work` until it is over, or until somebody has `told` weapon to stop. Then everything that runs is
+    /// ended and gets its line in the log, which takes about four seconds at most, and the work has a moment
+    /// to tell its answers. None when it did not come to an end.
+    pub async fn until_told<T>(
+        &self,
+        work: impl Future<Output = T>,
+        told: impl Future<Output = ()>,
+    ) -> Option<T> {
+        let mut work = std::pin::pin!(work);
+        tokio::select! {
+            done = &mut work => return Some(done),
+            () = told => self.stop_scripts(),
+        }
+        let (audit, programs) = (self.audit.clone(), self.cfg.programs.clone());
+        let (say, over) = tokio::sync::oneshot::channel();
+        // Not one of the threads for calls: all of them may be busy with what has to be ended.
+        std::thread::spawn(move || {
+            // Each joined program writes its own end meanwhile, with what weapon knows of its group.
+            std::thread::scope(|both| {
+                both.spawn(|| programs.end());
+                audit.leave();
+            });
+            let _ = say.send(());
+        });
+        let mut over = std::pin::pin!(over);
+        tokio::select! {
+            done = &mut work => {
+                let _ = over.await;
+                Some(done)
+            }
+            _ = &mut over => tokio::time::timeout(LAST, work).await.ok(),
+        }
+    }
+
+    /// End the joined programs, and wait until everything that began has its end in the log.
+    pub async fn idle(&self) {
+        let programs = self.cfg.programs.clone();
+        let _ = tokio::task::spawn_blocking(move || programs.end()).await;
+        while !self.audit.idle() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
     pub async fn registry(&self) -> Arc<Registry> {
         self.reg.read().await.clone()
     }
 
-    /// Record a request that is turned down, and give back why.
-    pub fn refuse(&self, asked: &str, caller: &str, detail: Value, why: &str) -> String {
-        self.audit.refuse(asked, caller, detail, why)
+    /// Record a request that is turned down, and give back why. Another process may hold the log for
+    /// seconds, so this waits on no thread that answers requests.
+    pub async fn refuse(&self, asked: &str, caller: &str, detail: Value, why: &str) -> String {
+        self.turn_down(asked, caller, detail, why, None).await
+    }
+
+    /// The same. A `turn` is given back when the line is written, also when the caller has gone.
+    async fn turn_down(
+        &self,
+        asked: &str,
+        caller: &str,
+        detail: Value,
+        why: &str,
+        turn: Option<OwnedSemaphorePermit>,
+    ) -> String {
+        let audit = self.audit.clone();
+        let [asked, caller, told] = [asked, caller, why].map(String::from);
+        let write = move || {
+            let _turn = turn;
+            audit.refuse(&asked, &caller, detail, told)
+        };
+        let told = tokio::task::spawn_blocking(write).await;
+        told.unwrap_or(why.into())
     }
 
     /// Refuse a caller of the server that does not show its local token. A server without one
     /// lets nobody in.
-    pub fn knows(&self, shown: &Shown, asked: &str, caller: &str) -> Result<Known, String> {
-        let known = self.cfg.knows(shown);
-        known.ok_or_else(|| self.turn_away(asked, caller, token::NEEDED))
+    pub async fn knows(&self, shown: &Shown, asked: &str, caller: &str) -> Result<Known, String> {
+        match self.cfg.knows(shown) {
+            Some(known) => Ok(known),
+            None => Err(self.turn_away(asked, caller, token::NEEDED).await),
+        }
     }
 
-    pub fn may_look(&self, asked: &str, caller: &str) -> Result<(), String> {
-        let looked = self.cfg.may_look();
-        looked.map_err(|why| match caller {
+    pub async fn may_look(&self, asked: &str, caller: &str) -> Result<(), String> {
+        let Err(why) = self.cfg.may_look() else {
+            return Ok(());
+        };
+        Err(match caller {
             // Reads of the server ask for no token, so anybody may send them.
-            "http" | "live" if asked != "discover" => self.turn_away(asked, caller, &why),
-            _ => self.refuse(asked, caller, json!({}), &why),
+            "http" | "live" if asked != "discover" => self.turn_away(asked, caller, &why).await,
+            _ => self.refuse(asked, caller, json!({}), &why).await,
         })
     }
 
-    pub fn may_orchestrate(&self, asked: &str, caller: &str, detail: Value) -> Result<(), String> {
-        let ran = self.cfg.may_run();
-        ran.map_err(|why| self.refuse(asked, caller, detail, &why))
+    pub async fn may_orchestrate(
+        &self,
+        asked: &str,
+        caller: &str,
+        detail: Value,
+    ) -> Result<(), String> {
+        match self.cfg.may_run() {
+            Ok(()) => Ok(()),
+            Err(why) => Err(self.refuse(asked, caller, detail, &why).await),
+        }
     }
 
     /// Re-run discovery for a caller, who learns the new count.
     pub async fn discover(&self, caller: &str) -> Result<Value, String> {
-        self.may_look("discover", caller)?;
+        self.may_look("discover", caller).await?;
         Ok(json!({ "capabilities": self.rediscover().await }))
     }
 
@@ -182,6 +271,17 @@ impl AppState {
         told["capabilities"] = json!(reg.len());
         told["kinds"] = json!(kinds);
         told["federation"] = json!(self.cfg.federation);
+        // The sources of a program would say which one it is.
+        for (entry, shown) in self
+            .cfg
+            .federation
+            .iter()
+            .zip(told["federation"].as_array_mut().into_iter().flatten())
+        {
+            if !entry.command.is_empty() {
+                shown["sources"] = json!([]);
+            }
+        }
         told
     }
 
@@ -191,14 +291,14 @@ impl AppState {
         word: impl Fn(&str) -> Option<&'a str>,
         caller: &str,
     ) -> Result<Value, String> {
-        self.may_look("list", caller)?;
+        self.may_look("list", caller).await?;
         let filter = Filter::read(word)?;
         let reg = self.registry().await;
         Ok(json!(reg.list(&filter)))
     }
 
     pub async fn describe_json(&self, id: &str, caller: &str) -> Result<Option<Value>, String> {
-        self.may_look("describe", caller)?;
+        self.may_look("describe", caller).await?;
         let reg = self.registry().await;
         Ok(reg.get(id).map(|c| json!(c)))
     }
@@ -216,10 +316,15 @@ impl AppState {
         let detail = read
             .as_ref()
             .map_or_else(|_| json!({}), |asked| json!(asked));
-        self.may_orchestrate("invoke", caller, detail.clone())?;
-        let Invoke { id, args } = read.inspect_err(|_| {
-            self.refuse("invoke", caller, json!({}), UNREAD);
-        })?;
+        self.may_orchestrate("invoke", caller, detail.clone())
+            .await?;
+        let Invoke { id, args } = match read {
+            Ok(asked) => asked,
+            Err(why) => {
+                self.refuse("invoke", caller, json!({}), UNREAD).await;
+                return Err(why);
+            }
+        };
         let (reg, cfg, shell) = (
             self.registry().await,
             self.cfg.clone(),
@@ -234,9 +339,12 @@ impl AppState {
                 Ok(call) => call,
                 Err(why) => return Err(audit.refuse("invoke", caller, detail, why)),
             };
-            audit.write("invoke", caller, detail).map_err(message)?;
+            let begun = audit.begin(Start::Invoke, caller, detail);
+            let begun = begun.map_err(message)?;
             match call {
-                Call::Program(program) => program.run().map(|ran| json!(ran)),
+                Call::Program(program) => {
+                    begun.around(|with| program.run(with)).map(|ran| json!(ran))
+                }
                 // A saved script gets no shell, whoever calls it.
                 Call::Script(saved) => {
                     let by = By {
@@ -244,7 +352,7 @@ impl AppState {
                         shell: None,
                         stop,
                     };
-                    rhai_engine::run_saved(&cfg, reg.clone(), audit, saved, &args, by)
+                    rhai_engine::run_saved(&cfg, reg.clone(), audit, saved, &args, by, begun)
                 }
             }
             .map_err(message)
@@ -256,7 +364,7 @@ impl AppState {
     /// Run a script to its end, or until its caller no longer waits for it. Its `sh()` works only for
     /// a caller that knows the exec token.
     pub async fn rhai(&self, script: String, token: &Shown, caller: &str) -> Result<Said, String> {
-        self.may_orchestrate("rhai", caller, json!({}))?;
+        self.may_orchestrate("rhai", caller, json!({})).await?;
         let reg = self.registry().await;
         let (cfg, shell) = (self.cfg.clone(), self.cfg.shell(token));
         let audit = self.audit.clone();
@@ -305,6 +413,7 @@ impl AppState {
                 audit,
                 caller,
                 gone,
+                until: None,
             };
             desk.run(name, input)
         })
@@ -322,7 +431,7 @@ impl AppState {
         stop: Arc<AtomicBool>,
         tell: impl Fn(Event) + Send + 'static,
     ) -> Result<JoinHandle<Result<String, Fault>>, String> {
-        self.may_orchestrate("rhai", "live", json!({}))?;
+        self.may_orchestrate("rhai", "live", json!({})).await?;
         let (cfg, shell) = (self.cfg.clone(), self.cfg.shell(token));
         let (reg, audit) = (self.registry().await, self.audit.clone());
         Ok(tokio::task::spawn_blocking(move || {
@@ -338,9 +447,14 @@ impl AppState {
 
     /// Save a script of the workspace; it is a capability from then on.
     pub async fn save_script(&self, _: &Known, name: &str, script: &str) -> Result<(), String> {
-        self.may_orchestrate("rhai.save", "live", json!({ "name": name }))?;
-        self.audit
-            .write("rhai.save", "live", json!({ "name": name }))
+        let detail = json!({ "name": name });
+        self.may_orchestrate("rhai.save", "live", detail.clone())
+            .await?;
+        let audit = self.audit.clone();
+        let write = move || audit.write("rhai.save", "live", detail);
+        tokio::task::spawn_blocking(write)
+            .await
+            .map_err(message)?
             .map_err(message)?;
         scripts::save(&self.cfg, name, script).map_err(message)?;
         self.rediscover().await;
@@ -356,24 +470,59 @@ impl AppState {
         let detail = json!({ "command": command });
         if !self.cfg.exec_allowed() {
             let why = "exec mode is disabled (set modes.exec and an exec token)";
-            return Err(self.refuse("exec", caller, detail, why));
+            return Err(self.refuse("exec", caller, detail, why).await);
         }
         let Some(shell) = self.cfg.shell(token) else {
-            return Err(self.refuse("exec", caller, detail, "invalid or missing exec token"));
+            let why = "invalid or missing exec token";
+            return Err(self.refuse("exec", caller, detail, why).await);
         };
-        self.audit.write("exec", caller, detail).map_err(message)?;
+        let (audit, caller) = (self.audit.clone(), caller.to_string());
         let (root, hidden) = (self.cfg.root.clone(), self.cfg.secrets());
-        let result =
-            tokio::task::spawn_blocking(move || execute_raw(&shell, &command, &root, &hidden))
-                .await
-                .map_err(message)?
-                .map_err(message)?;
+        // Both lines are written there: a caller who leaves takes this function along, and another
+        // process may hold the log.
+        let run = move || {
+            let begun = audit.begin(Start::Exec, &caller, detail)?;
+            begun.around(|with| Ok(execute_raw(&shell, &command, &root, &hidden, with)?))
+        };
+        let result = tokio::task::spawn_blocking(run)
+            .await
+            .map_err(message)?
+            .map_err(message)?;
         serde_json::to_value(result).map_err(message)
     }
 }
 
+/// Ends when somebody tells weapon to stop: the system, or Ctrl-C at the terminal. It listens from the moment
+/// it is first waited for; before that a signal ends weapon at once, which has begun nothing yet.
+pub async fn told_to_stop() {
+    // One that could not be told would lose the ends of what it runs, so it stops at once.
+    let told = signalled().await;
+    let _ = told.inspect_err(deaf);
+}
+
+fn deaf(e: &std::io::Error) {
+    tracing::warn!("weapon cannot be told to stop: {e}");
+}
+
+#[cfg(unix)]
+async fn signalled() -> std::io::Result<()> {
+    use tokio::signal::unix::{signal, SignalKind};
+    let mut term = signal(SignalKind::terminate())?;
+    let mut int = signal(SignalKind::interrupt())?;
+    tokio::select! {
+        _ = term.recv() => {}
+        _ = int.recv() => {}
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+async fn signalled() -> std::io::Result<()> {
+    tokio::signal::ctrl_c().await
+}
+
 /// What an error says, for a caller that gets text.
-fn message(e: impl std::fmt::Display) -> String {
+pub(crate) fn message(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
@@ -382,6 +531,12 @@ pub(crate) mod tests {
     use super::*;
     use weapon_core::config::RemoteMcp;
     use weapon_core::Modes;
+
+    /// A server that cannot be told goes on to its end, and only says so.
+    #[test]
+    fn a_signal_that_cannot_be_heard_is_no_panic() {
+        deaf(&std::io::Error::other("no signals here"));
+    }
 
     /// A state with the library `l`, which answers 7 to every question.
     pub(crate) fn with_library() -> AppState {
@@ -436,6 +591,18 @@ pub(crate) mod tests {
             exec_token: exec_token.into(),
             ..Config::default()
         })
+    }
+
+    #[tokio::test]
+    async fn a_program_that_leaves_waits_for_the_ends_of_what_began() {
+        use weapon_core::audit::{Ending, Start};
+        let state = with_a_recipe();
+        let begun = state.audit.begin(Start::Call, "test", json!({})).unwrap();
+        let mut idle = std::pin::pin!(state.idle());
+        let soon = tokio::time::timeout(Duration::from_millis(50), &mut idle);
+        assert!(soon.await.is_err());
+        begun.end(Ending::done());
+        idle.await;
     }
 
     #[tokio::test]
@@ -538,8 +705,61 @@ pub(crate) mod tests {
         assert!(out["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
     }
 
+    /// The test runs on one thread. While a line waits for another process, that thread goes on.
+    #[tokio::test]
+    async fn a_log_that_another_process_holds_stops_no_thread_that_answers() {
+        let state = with_a_recipe();
+        state.refuse("exec", "http", json!({}), "x").await;
+        let held = std::fs::File::open(&state.cfg.audit_log).unwrap();
+        for _ in 0..4 {
+            held.lock().unwrap();
+            let free = async { held.unlock().unwrap() };
+            let (stranger, look) = ("x".into(), "t".into());
+            let known = state.knows(&stranger, "run", "live");
+            let (_, exec, ()) = tokio::join!(known, state.exec("true".into(), &look, "http"), free);
+            assert_eq!(exec.unwrap()["exit"], 0);
+        }
+        // A thread that waited itself would have given up after five seconds, without the line.
+        let log = std::fs::read_to_string(&state.cfg.audit_log).unwrap();
+        assert_eq!(log.matches("\"refused\"").count(), 5, "{log}");
+    }
+
+    /// Six threads for all that waits, and forty strangers while another process holds the log.
     #[test]
-    fn a_flood_of_strangers_leaves_a_line_with_its_count() {
+    fn strangers_do_not_use_up_the_threads_of_the_others() {
+        let mut runtime = tokio::runtime::Builder::new_current_thread();
+        let runtime = runtime.enable_all().max_blocking_threads(6).build();
+        runtime.unwrap().block_on(async {
+            let state = with_a_recipe();
+            state.refuse("exec", "http", json!({}), "x").await;
+            let held = std::fs::File::open(&state.cfg.audit_log).unwrap();
+            held.lock().unwrap();
+            let strangers: Vec<_> = (0..40)
+                .map(|_| {
+                    let state = state.clone();
+                    tokio::spawn(async move {
+                        let shown = "x".into();
+                        state.knows(&shown, "run", "live").await.is_err()
+                    })
+                })
+                .collect();
+            tokio::task::yield_now().await;
+            let began = Instant::now();
+            assert_eq!(state.check("1 +".into()).await.len(), 1);
+            assert!(began.elapsed() < Duration::from_secs(4), "it waited");
+            held.unlock().unwrap();
+            for turned_down in strangers {
+                assert!(turned_down.await.unwrap());
+            }
+            // The next one tells how many had no line.
+            state.turn_away("run", "live", token::NEEDED).await;
+            let left = last(&state)["detail"]["request"]["not_logged_before"].clone();
+            assert_eq!(left, 40 - WAITING);
+        });
+    }
+
+    #[tokio::test]
+    async fn a_flood_of_strangers_leaves_a_line_with_its_count() {
         let mut cfg = Config::default();
         let name = format!("weapon-flood-{}.jsonl", std::process::id());
         cfg.audit_log = std::env::temp_dir().join(name);
@@ -547,7 +767,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_file(&cfg.audit_log);
         let s = AppState::new(cfg);
         for minute in [1; 70].into_iter().chain([2]) {
-            assert_eq!(s.turn_away_in(minute, "run", "live", "no"), "no");
+            assert_eq!(s.turn_away_in(minute, "run", "live", "no").await, "no");
         }
         let log = || std::fs::read_to_string(&s.cfg.audit_log).unwrap();
         let lines = || log().lines().count();
@@ -558,13 +778,13 @@ pub(crate) mod tests {
         blind.modes.introspect = false;
         let blind = AppState::new(blind);
         for _ in 0..70 {
-            assert!(blind.may_look("list", "http").is_err());
+            assert!(blind.may_look("list", "http").await.is_err());
         }
         assert_eq!(lines(), 61 + 60);
-        assert!(blind.may_look("discover", "http").is_err());
-        assert!(blind.knows(&"guess".into(), "run", "live").is_err());
+        assert!(blind.may_look("discover", "http").await.is_err());
+        assert!(blind.knows(&"guess".into(), "run", "live").await.is_err());
         for _ in 0..70 {
-            assert!(blind.may_look("list", "mcp").is_err());
+            assert!(blind.may_look("list", "mcp").await.is_err());
         }
         assert_eq!(lines(), 61 + 60 + 2 + 70);
         std::fs::remove_file(&s.cfg.audit_log).unwrap();
@@ -644,7 +864,13 @@ pub(crate) mod tests {
             let actions: Vec<Value> = lines
                 .lines()
                 .map(|l| serde_json::from_str::<Value>(l).unwrap())
-                .map(|l| json!([l["action"], l["detail"]]))
+                .map(|mut l| {
+                    // How long it took is another number each time.
+                    if let Some(detail) = l["detail"].as_object_mut() {
+                        detail.remove("ms");
+                    }
+                    json!([l["action"], l["detail"]])
+                })
                 .collect();
             assert_eq!(json!(actions), case["out"], "{case}");
         }
@@ -755,9 +981,11 @@ pub(crate) mod tests {
         wanted: Wanted,
         told: Result<Value, String>,
     ) {
-        let line = last(state);
         match wanted {
             Ok(said) => {
+                let log = std::fs::read_to_string(&state.cfg.audit_log).unwrap();
+                let line: Value = log.lines().nth_back(1).unwrap().parse().unwrap();
+                assert_eq!(last(state)["detail"]["exit"], 0, "{input}");
                 assert_eq!(told.unwrap()["stdout"], said, "{input}");
                 assert_eq!(
                     (&line["action"], &line["detail"]),
@@ -825,7 +1053,7 @@ pub(crate) mod tests {
         }
         let seen = Arc::<Mutex<Vec<String>>>::default();
         let (mut locals, asked) = (Locals::default(), seen.clone());
-        let open = move |_: &RemoteMcp, _: &str| -> Result<Box<dyn Transport>, String> {
+        let open = move |_: &RemoteMcp, _: &str, _: &Audit| -> Result<Box<dyn Transport>, String> {
             Ok(Box::new(Slow(asked.clone())))
         };
         locals.add("slow", Arc::new(open));
@@ -897,7 +1125,9 @@ pub(crate) mod tests {
         let job = state.operate("scan", a_scan(), "http").await.unwrap();
         assert_eq!(job["id"], "j-1");
         assert_eq!(seen.lock().unwrap().last().unwrap(), "masscan_scan_start");
-        let line = last(&state);
+        let log = std::fs::read_to_string(&state.cfg.audit_log).unwrap();
+        let line: Value = log.lines().nth_back(1).unwrap().parse().unwrap();
+        assert_eq!(last(&state)["action"], "end");
         let named = (&line["action"], &line["detail"]["job"]);
         assert_eq!(named, (&json!("remote.emit.started"), &json!("j-1")));
     }

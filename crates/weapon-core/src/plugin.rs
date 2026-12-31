@@ -71,7 +71,8 @@ pub fn trusted(cfg: &Config) -> Result<Vec<PathBuf>, String> {
         if is_plugin_file(&path) {
             let file = full(&path)?;
             outside(&file)?;
-            files.push(file);
+            // The system would wait at a pipe with such a name.
+            files.extend(file.is_file().then_some(file));
         }
     }
     files.sort();
