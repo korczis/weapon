@@ -2077,11 +2077,7 @@ pub(crate) mod tests {
                 .effects
                 .extend(effect.map(|effect| ("register".into(), effect)));
             let known = &hub.tools("m").unwrap()[0];
-            assert_eq!(
-                (known.effect, known.permitted),
-                (Effect::Emit, runs),
-                "{tool}"
-            );
+            assert_eq!((known.effect, known.permitted), (Effect::Emit, runs));
             let told = hub.call("m", "register", &json!({ "query": "a question" }));
             let log = std::fs::read_to_string(audit).unwrap();
             // What was asked stands in the log, as with a passive program of the arsenal.
