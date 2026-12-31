@@ -29,9 +29,9 @@ use std::path::Path;
 pub const LANGS: [(&str, &str); 2] = [("en", ""), ("cs", "cs/")];
 /// Where production serves the site.
 /// With `ROOT` it is the `base_url` of site/config.toml, which a test compares.
-pub const ORIGIN: &str = "https://korczis.github.io";
+pub const ORIGIN: &str = "https://weaponized.dev";
 /// The path of the site under its origin.
-pub const ROOT: &str = "/weapon/";
+pub const ROOT: &str = "/";
 
 const USAGE: &str =
     "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json> <evidence dir> [demanded]
