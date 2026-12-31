@@ -27,8 +27,10 @@ const LEVEL: usize = 4 << 10;
 /// Lists and maps are each bounded by `items`, and a value may have both. One call may put such a value
 /// into another before it is measured; measuring, copying and dropping that takes half a level at most.
 const LEVELS: usize = 2;
-/// What everything else needs, as `the_deepest_script_fits_its_stack` shows.
-const REST: usize = 32 << 20;
+/// What everything else needs: twice what the deepest scripts of `the_deepest_script_fits_its_stack` took.
+/// Without optimization they fit 8 MiB and not 6, on arm64, on arm64 with coverage and on x86_64 with
+/// coverage, all three on macOS.
+const REST: usize = 16 << 20;
 /// How deep a value may nest that leaves the script. A reader of JSON takes no more either.
 const OUT: usize = 128;
 
@@ -135,10 +137,11 @@ fn nests(value: &Dynamic, most: usize) -> bool {
 
 /// Whether a value may leave the script: threads outside it have an ordinary stack.
 pub(crate) fn leaves(engine: &Engine, value: &Dynamic) -> Fallible<()> {
+    rhai_guards::measure(engine, value)?;
     if nests(value, OUT) {
         return Err(format!("a value that nests more than {OUT} deep stays in the script").into());
     }
-    rhai_guards::measure(engine, value)
+    Ok(())
 }
 
 /// A value of the script for everything outside it.
@@ -215,26 +218,42 @@ fn look(path: &[ASTNode], found: &mut Option<(String, Position)>) -> bool {
     asked
 }
 
+/// Whether Rhai or weapon gives a script a function of this name.
+fn is_native(engine: &Engine, name: &str) -> bool {
+    let same = |f: rhai::FuncInfo| (f.metadata.name == name).then_some(());
+    !engine.collect_fn_metadata(None, same, true).is_empty()
+}
+
 fn bound(name: &str) -> String {
     format!(
         "a function that takes `{name}` from around it is written where it is asked, as in \
-        `list.map(|x| x + {name})`: kept, it could hold others without end. One that is kept takes it \
-        as an argument, as in `let f = |x, {name}| x + {name};`"
+        `list.map(|x| x + {name})`: kept, or given to a function of the script, it could hold others without \
+        end. Such a one takes it as an argument, as in `let f = |x, {name}| x + {name};`"
     )
 }
 
 /// A map may name a function of the script `map`, and that one would get the function in a variable.
-/// It cannot do anything with it.
+/// It cannot do anything with it. What the map names has to be a function of the script. One of Rhai would
+/// put it into the map: `set` does. So no script has a pointer to one of Rhai. The parser refuses `Fn`, and
+/// this one a function of the script whose name is also one of Rhai's: asked with other arguments, Rhai would
+/// ask its own.
 pub(crate) fn no_bound_function(engine: &mut Engine) {
     let read = |name: &str, _: usize, context: EvalContext| {
         let value = context.scope().get(name);
         let holds = value.and_then(|v| v.read_lock::<FnPtr>().map(|f| f.is_curried()));
-        match holds {
-            Some(true) => {
-                Err(format!("`{name}` is a function that holds values, and is not kept").into())
-            }
-            _ => Ok(None),
+        if holds == Some(true) {
+            return Err(
+                format!("`{name}` is a function that holds values, and is not kept").into(),
+            );
         }
+        if value.is_none() && is_native(context.engine(), name) {
+            return Err(format!(
+                "`{name}` is no variable, and a function of that name is not kept, because Rhai has \
+                one too: write `|x| {name}(x)`"
+            )
+            .into());
+        }
+        Ok(None)
     };
     // Rhai calls a hook deprecated that may change with a version, and says so itself.
     #[expect(deprecated)]

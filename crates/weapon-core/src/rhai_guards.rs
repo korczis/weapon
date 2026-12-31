@@ -10,6 +10,10 @@
 //! looks for in a list at each entry: one `a == b` took minutes, and no bound looks into one call. Writing a value as a text is here for the
 //! same reason: Rhai copies the text of the inside once more at each level.
 //!
+//! A function of the script that holds a value is refused wherever a value is measured. The parser lets no
+//! script keep one, and the two do not depend on each other: what such a function holds is not counted,
+//! and may be such a function again.
+//!
 //! `no_function_of_rhai_is_unjudged` in `rhai_engine.rs` holds a list of all the others.
 
 use rhai::{Array, Blob, Dynamic, Engine, EvalAltResult, FnPtr, ImmutableString, Map};
@@ -27,6 +31,8 @@ struct Held {
     /// Entries of lists, and bytes of blobs.
     items: usize,
     fields: usize,
+    /// Whether a function that holds a value is in it.
+    bound: bool,
 }
 
 impl Held {
@@ -45,6 +51,8 @@ impl Held {
             }
         } else if let Some(bytes) = value.read_lock::<Blob>() {
             all.items = bytes.len();
+        } else if let Some(function) = value.read_lock::<FnPtr>() {
+            all.bound = function.is_curried();
         }
         all
     }
@@ -53,6 +61,7 @@ impl Held {
         self.text = self.text.saturating_add(more.text);
         self.items = self.items.saturating_add(more.items);
         self.fields = self.fields.saturating_add(more.fields);
+        self.bound |= more.bound;
     }
 
     fn times(self, n: usize) -> Self {
@@ -60,6 +69,7 @@ impl Held {
             text: self.text.saturating_mul(n),
             items: self.items.saturating_mul(n),
             fields: self.fields.saturating_mul(n),
+            bound: self.bound,
         }
     }
 
@@ -69,17 +79,21 @@ impl Held {
             text: self.text.saturating_sub(before.text),
             items: self.items.saturating_sub(before.items),
             fields: self.fields.saturating_sub(before.fields),
+            bound: self.bound,
         }
     }
 
     fn within(self, engine: &Engine) -> Fallible<()> {
+        if self.bound {
+            return Err("a function that holds values is not kept, written or given away".into());
+        }
         let fits = self.fits(engine.max_string_size(), engine.max_array_size());
         fits.then_some(()).ok_or_else(too_large)
     }
 
     /// Lists and maps have the same bound, each its own.
     fn fits(self, text: usize, items: usize) -> bool {
-        self.text <= text && self.items <= items && self.fields <= items
+        !self.bound && self.text <= text && self.items <= items && self.fields <= items
     }
 }
 
@@ -267,6 +281,7 @@ fn write(ctx: &Context, value: &mut Dynamic, into: &mut String) -> Fallible<()> 
     if let Some(mut map) = value.write_lock::<Map>() {
         return write_map(ctx, &mut map, into);
     }
+    measure(ctx.engine(), value)?;
     let told = ctx.call_native_fn_raw("to_debug", true, &mut [value])?;
     put(ctx, into, &told.into_immutable_string().unwrap_or_default())
 }
@@ -299,28 +314,6 @@ fn place(ctx: &Context, mut list: Array, mut value: Dynamic, start: i64) -> Fall
         }
     }
     Ok(-1)
-}
-
-/// The place of a text in a list. Rhai takes the text for the name of a function first.
-fn index_of_text(ctx: &Context, list: Array, text: &str, start: i64) -> Fallible<i64> {
-    if let Ok(asked) = named(text) {
-        match index_of(ctx, list.clone(), &asked, start) {
-            Err(why) if unknown(&why, text) => {}
-            told => return told,
-        }
-    }
-    let start = from(list.len(), start);
-    let mut entries = list.into_iter().enumerate().skip(start);
-    let found = entries.find(|(_, entry)| {
-        entry
-            .read_lock::<ImmutableString>()
-            .is_some_and(|held| *held == text)
-    });
-    Ok(found.map_or(-1, |(i, _)| i as i64))
-}
-
-fn named(function: &str) -> Fallible<FnPtr> {
-    FnPtr::new(function)
 }
 
 /// Whether there is no function of this name.
@@ -401,13 +394,35 @@ fn replace(ctx: &Context, text: &mut ImmutableString, old: &str, new: &str) -> F
     Ok(())
 }
 
+/// The parts of a text. Rhai made all of them before it counted: a megabyte in letters took eighty.
+fn few<T: Into<Dynamic>>(ctx: &Context, parts: impl Iterator<Item = T>) -> Fallible<Array> {
+    let most = ctx.engine().max_array_size();
+    let made: Array = parts.take(most.saturating_add(1)).map(Into::into).collect();
+    let held = Held {
+        items: made.len(),
+        ..Held::default()
+    };
+    held.within(ctx.engine()).map(|()| made)
+}
+
+fn split(ctx: &Context, text: &str, by: &str, most: i64, back: bool) -> Fallible<Array> {
+    let most = usize::try_from(most).unwrap_or(0).max(1);
+    match back {
+        _ if text.is_empty() => Ok(vec![text.into()]),
+        true => few(ctx, text.rsplitn(most, by)),
+        false => few(ctx, text.splitn(most, by)),
+    }
+}
+
 /// Put weapon's own in place of the functions that no bound reaches into. One that Rhai lets a
 /// script call on a constant takes a copy of the list, because a function that may change it is
 /// refused there. One that takes entries out works on a copy as well, so a list is whole when the
 /// function of the script fails. `ended` says so when a text could not be written whole.
 pub(crate) fn guard(engine: &mut Engine, ended: &Ended) {
     text(engine);
+    splits(engine);
     lists(engine);
+    by_name(engine);
     maps(engine);
     compares(engine);
     writes(engine, ended);
@@ -495,55 +510,92 @@ fn text(engine: &mut Engine) {
     });
 }
 
-/// The functions that take one of the script as a pointer, as in `a.map(|x| x)`, and by its name as
-/// well, as in `a.map("f")`. Rhai calls the second old, and it has it still.
-macro_rules! asking {
-    ($engine:ident, $pointer:ty, $function:expr) => {
-        $engine.register_fn("map", |c: Context, mut l: Array, f: $pointer| {
-            let f = $function(f)?;
-            let mut asking = Asking::new("map", &c, &f);
-            let entries = l.iter_mut().enumerate();
-            let made = entries.map(|(i, entry)| {
-                let made = asking.at(entry, i)?;
-                asking.keep(made)
-            });
-            made.collect::<Fallible<Array>>()
+/// A function of the script is given itself, and not its name: a name may be that of a function of Rhai.
+fn by_name(engine: &mut Engine) {
+    const WHY: &str =
+        "a function is given itself and not its name: write `|x| f(x)` in place of `\"f\"`";
+    for name in [
+        "map",
+        "filter",
+        "drain",
+        "retain",
+        "some",
+        "all",
+        "sort",
+        "dedup",
+        "reduce",
+        "reduce_rev",
+    ] {
+        engine.register_fn(name, |_: Array, _: &str| Fallible::<()>::Err(WHY.into()));
+        engine.register_fn(name, |_: Array, _: &str, _: Dynamic| {
+            Fallible::<()>::Err(WHY.into())
         });
-        $engine.register_fn("filter", |c: Context, l: Array, f: $pointer| {
-            part("filter", &c, l, &$function(f)?).map(|(yes, _)| yes)
+    }
+}
+
+fn splits(engine: &mut Engine) {
+    for (name, back) in [("split", false), ("split_rev", true)] {
+        engine.register_fn(name, move |c: Context, t: &str, by: &str| {
+            split(&c, t, by, i64::MAX, back)
         });
-        $engine.register_fn("drain", |c: Context, l: List, f: $pointer| {
-            let (yes, no) = part("drain", &c, l.clone(), &$function(f)?)?;
-            *l = no;
-            Fallible::Ok(yes)
+        engine.register_fn(name, move |c: Context, t: &str, by: &str, n: i64| {
+            split(&c, t, by, n, back)
         });
-        $engine.register_fn("retain", |c: Context, l: List, f: $pointer| {
-            let (yes, no) = part("retain", &c, l.clone(), &$function(f)?)?;
-            *l = yes;
-            Fallible::Ok(no)
+        engine.register_fn(name, move |c: Context, t: &str, by: char| {
+            split(&c, t, by.encode_utf8(&mut [0; 4]), i64::MAX, back)
         });
-        $engine.register_fn("some", |c: Context, mut l: Array, f: $pointer| {
-            first("some", &c, &mut l, &$function(f)?, 0).map(|found| found.is_some())
+        engine.register_fn(name, move |c: Context, t: &str, by: char, n: i64| {
+            split(&c, t, by.encode_utf8(&mut [0; 4]), n, back)
         });
-        $engine.register_fn("all", |c: Context, l: Array, f: $pointer| {
-            all(&c, l, &$function(f)?)
+    }
+    engine.register_fn("split", |c: Context, t: &str| match t.is_empty() {
+        true => Ok(vec![t.into()]),
+        false => few(&c, t.split_whitespace()),
+    });
+    engine.register_fn("to_chars", |c: Context, t: &str| few(&c, t.chars()));
+}
+
+/// The functions that take one of the script and ask it about each entry.
+fn asking(engine: &mut Engine) {
+    engine.register_fn("map", |c: Context, mut l: Array, f: FnPtr| {
+        let mut asking = Asking::new("map", &c, &f);
+        let entries = l.iter_mut().enumerate();
+        let made = entries.map(|(i, entry)| {
+            let made = asking.at(entry, i)?;
+            asking.keep(made)
         });
-        $engine.register_fn("reduce", |c: Context, l: Array, f: $pointer| {
-            reduce("reduce", &c, l, false, &$function(f)?, Dynamic::UNIT)
-        });
-        $engine.register_fn("reduce", |c: Context, l: Array, f: $pointer, v: Dynamic| {
-            reduce("reduce", &c, l, false, &$function(f)?, v)
-        });
-        $engine.register_fn("reduce_rev", |c: Context, l: Array, f: $pointer| {
-            reduce("reduce_rev", &c, l, true, &$function(f)?, Dynamic::UNIT)
-        });
-        $engine.register_fn(
-            "reduce_rev",
-            |c: Context, l: Array, f: $pointer, v: Dynamic| {
-                reduce("reduce_rev", &c, l, true, &$function(f)?, v)
-            },
-        );
-    };
+        made.collect::<Fallible<Array>>()
+    });
+    engine.register_fn("filter", |c: Context, l: Array, f: FnPtr| {
+        part("filter", &c, l, &f).map(|(yes, _)| yes)
+    });
+    engine.register_fn("drain", |c: Context, l: List, f: FnPtr| {
+        let (yes, no) = part("drain", &c, l.clone(), &f)?;
+        *l = no;
+        Fallible::Ok(yes)
+    });
+    engine.register_fn("retain", |c: Context, l: List, f: FnPtr| {
+        let (yes, no) = part("retain", &c, l.clone(), &f)?;
+        *l = yes;
+        Fallible::Ok(no)
+    });
+    engine.register_fn("some", |c: Context, mut l: Array, f: FnPtr| {
+        first("some", &c, &mut l, &f, 0).map(|found| found.is_some())
+    });
+    engine.register_fn("all", |c: Context, l: Array, f: FnPtr| all(&c, l, &f));
+    engine.register_fn("reduce", |c: Context, l: Array, f: FnPtr| {
+        reduce("reduce", &c, l, false, &f, Dynamic::UNIT)
+    });
+    engine.register_fn("reduce", |c: Context, l: Array, f: FnPtr, v: Dynamic| {
+        reduce("reduce", &c, l, false, &f, v)
+    });
+    engine.register_fn("reduce_rev", |c: Context, l: Array, f: FnPtr| {
+        reduce("reduce_rev", &c, l, true, &f, Dynamic::UNIT)
+    });
+    engine.register_fn(
+        "reduce_rev",
+        |c: Context, l: Array, f: FnPtr, v: Dynamic| reduce("reduce_rev", &c, l, true, &f, v),
+    );
 }
 
 fn lists(engine: &mut Engine) {
@@ -577,12 +629,13 @@ fn lists(engine: &mut Engine) {
     engine.register_fn("index_of", |c: Context, l: Array, f: FnPtr, start: i64| {
         index_of(&c, l, &f, start)
     });
+    // Rhai takes the text for the name of a function first.
     engine.register_fn("index_of", |c: Context, l: Array, text: &str| {
-        index_of_text(&c, l, text, 0)
+        place(&c, l, text.into(), 0)
     });
     engine.register_fn(
         "index_of",
-        |c: Context, l: Array, text: &str, start: i64| index_of_text(&c, l, text, start),
+        |c: Context, l: Array, text: &str, start: i64| place(&c, l, text.into(), start),
     );
     engine.register_fn("find", |c: Context, l: Array, f: FnPtr| find(&c, l, &f, 0));
     engine.register_fn("find", |c: Context, l: Array, f: FnPtr, start: i64| {
@@ -594,8 +647,7 @@ fn lists(engine: &mut Engine) {
     engine.register_fn("find_map", |c: Context, l: Array, f: FnPtr, start: i64| {
         find_map(&c, l, &f, start)
     });
-    asking!(engine, FnPtr, Fallible::Ok);
-    asking!(engine, &str, named);
+    asking(engine);
 }
 
 fn maps(engine: &mut Engine) {

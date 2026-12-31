@@ -165,6 +165,7 @@ const CALLS: usize = 16;
 /// The most arguments of one call. Each is a value of its own, and no variable.
 const ARGUMENTS: usize = 32;
 const NO_CURRY: &str = "`curry` is refused: write `|x| ...` where the function is asked";
+const NO_FN: &str = "`Fn` is refused, because it could name a function of Rhai: write `|x| f(x)`";
 const NO_IMPORT: &str =
     "`import` is refused: a script runs no other file, because it could name any file \
     that the user of weapon can read";
@@ -289,8 +290,16 @@ fn cut_off() -> Token {
     Token::LexError(LexError::UnterminatedString.into())
 }
 
-fn names_curry(token: &Token) -> bool {
-    matches!(token, Token::Identifier(name) | Token::Reserved(name) if name.as_str() == "curry")
+/// Why a script may not say this word.
+fn refused(token: &Token) -> Option<&'static str> {
+    let (Token::Identifier(name) | Token::Reserved(name)) = token else {
+        return None;
+    };
+    match name.as_str() {
+        "curry" => Some(NO_CURRY),
+        "Fn" => Some(NO_FN),
+        _ => None,
+    }
 }
 
 /// A word of a script as the parser gets it: refused when the script is over, opens a file or gives a
@@ -302,10 +311,10 @@ fn taken(end: &End, open: &mut Vec<Option<usize>>, token: Token) -> Token {
     if token == Token::Import {
         return Token::LexError(LexError::Runtime(NO_IMPORT.into()).into());
     }
-    if names_curry(&token) {
+    if let Some(why) = refused(&token) {
         // After a dot the parser would say that it misses a name.
-        end.refused.set(Some(NO_CURRY));
-        return Token::LexError(LexError::Runtime(NO_CURRY.into()).into());
+        end.refused.set(Some(why));
+        return Token::LexError(LexError::Runtime(why.into()).into());
     }
     if crowded(open, &token) {
         let why = format!("a call takes at most {ARGUMENTS} arguments");
@@ -868,6 +877,8 @@ mod tests {
     use super::*;
     use crate::capability::{Capability, CapabilityKind, Danger, Invocation};
     use crate::secret::tests::with_shell;
+    use rhai::{FnPtr, ImmutableString};
+    use std::any::TypeId;
     use std::collections::BTreeMap;
     use std::path::PathBuf;
     use std::sync::Mutex;
@@ -1474,15 +1485,6 @@ mod tests {
                 "{of}.{name}(|{args}| {{ print(1); this = blob(900); {says} }})"
             ));
         }
-        // By its name, as older scripts give a function.
-        for name in [
-            "map", "filter", "drain", "retain", "some", "all", "index_of",
-        ] {
-            let says = !["some", "index_of"].contains(&name);
-            grows(&format!(
-                "fn f() {{ print(1); this = blob(900); {says} }} a.{name}(\"f\")"
-            ));
-        }
         for name in ["reduce", "reduce_rev"] {
             grows(&format!(
                 "a.{name}(|sum| {{ print(1); this = blob(900); 1 }})"
@@ -1529,11 +1531,12 @@ mod tests {
             "[1, 2, 3].reduce_rev(|s, x| if s.type_of() == \"()\" { [x] } else { s + x })",
             "[1, 2, 3].reduce_rev(|s, x, i| s + x * i, 10)",
             "[].reduce(|s, x| s, 4)",
-            r#"fn f(x) { x > 1 } let a = [1, 2]; [a.map("f"), a.filter("f"), a.some("f"), a.all("f")]"#,
-            r#"fn f(x) { x > 1 } let a = [1, 2]; let b = a; [a.drain("f"), a, b.retain("f"), b]"#,
-            r#"fn f(s, x) { (s ?? 0) + x } let a = [1, 2]; [a.reduce("f"), a.reduce("f", 5)]"#,
-            r#"fn f(s, x) { (s ?? 0) + x } let a = [1, 2]; [a.reduce_rev("f"), a.reduce_rev("f", 5)]"#,
-            r#"fn f(x) { x > 1 } [[1, 2].index_of("f"), [2, 2].index_of("f", 1), [].index_of("f")]"#,
+            r#"let s = " a  b-c-d "; [s.split(), s.split("-"), s.split(""), s.split("no"), s.split('-'), s.split("  "), s.split(3)]"#,
+            r#"let s = "b-c-d"; [s.split("-", 2), s.split("-", 0), s.split("-", -1), s.split("-", 9), s.split('-', 2), s.split('-', 1)]"#,
+            r#"let s = "b-c-d"; [s.split_rev("-"), s.split_rev(""), s.split_rev('-'), s.split_rev("-", 2), s.split_rev('-', 2), s.split_rev("-", 0)]"#,
+            r#"let s = ""; [s.split(), s.split("-"), s.split(""), s.split('-', 3), s.split_rev("", 3), s.to_chars(), "  ".split()]"#,
+            r#""añb".to_chars()"#,
+            r#"[blob(2, 1).split(1), [1, 2].split(1)]"#,
             r#"let a = ["b", "c d", 3, "b"]; [a.index_of("b"), a.index_of("b", 1), a.index_of("c d"), a.index_of("e")]"#,
             "[[] == [], [1] == [1], [1] == [2], [1] == [1, 2], [1, [2]] == [1, [2]], [1] == [\"a\"], [1] == 1]",
             "[[1] != [1], [1] != [2], #{a: 1} != #{a: 1}, #{a: 1} != #{b: 1}, #{a: 1} != 3]",
@@ -1542,16 +1545,12 @@ mod tests {
             "#{a: 1} == #{a: \"b\"}",
             "#{a: [1]} == #{a: 1}",
             "[|x| x] == [|x| x]",
-            "[Fn(\"a\")] == [1]",
             "const A = [1, [2]]; [A == A, A.contains([2]), [2] in A, 3 in A, [] in [], A.index_of([2])]",
             "[[1, 2, 1].index_of(1, 1), [1, 2].index_of(1, 9), [1, [2]].index_of([2], -1), [].index_of(1)]",
             "let a = [[1], [1], 2, 2, #{a: 1}, #{a: 1}]; a.dedup(); a",
-            r#"fn f(x) { nope(x) } [1].index_of("f")"#,
             r##"let a = [1, 2.5, "a\"b", 'c', true, (), [], [1], #{}, #{ "a b": [2], c: "d" }, |x| x]; let m = #{ a: a };
                 [a.to_string(), a.to_debug(), m.to_string(), m.to_debug(), `${a} ${m}`, "" + a, a + "", m + ""]"##,
             "const A = [1, [2]]; [A.to_string(), blob(2).to_string(), [blob(2)].to_string(), [1..3].to_string()]",
-            r#"fn f(x) { nope(x) } [1].index_of("f")"#,
-            r#"[1].map("no name")"#,
             "let m = #{ a: 1, b: 2 }; [m.map(|k, v| k + v), m.map(|k| this * 2)]",
             "let m = #{ a: 1, b: 2 }; [m.filter(|k| this > 1), m.filter(|k, v| v < 2)]",
             "let m = #{ a: 1, b: 2 }; [m.drain(|k| k == \"a\"), m]",
@@ -1589,11 +1588,10 @@ mod tests {
         ("joins what it was given, and no more",
             "+ 32, += 8, append 7, fill_with 1, insert 2, mixin 1, push 2, splice 6"),
         ("keeps, orders or drops the entries it was given, and hands out copies of them",
-            "dedup 3, order 2, order_by 1, order_desc 1, sort 3, sort_by 1, sort_desc 1"),
+            "order 2, order_by 1, order_desc 1, sort_by 1, sort_desc 1"),
         ("writes each byte or entry anew, at a fixed most for each",
             "as_string 1, chars 5, get$chars 1, get_fn_metadata_list 3, keys 1, make_lower 2, \
-             make_upper 2, split 8, split_rev 4, to_array 1, to_binary 10, to_blob 1, \
-             to_chars 1, to_hex 10, to_lower 2, to_octal 10, to_upper 2, values 1"),
+             make_upper 2, to_array 1, to_binary 10, to_blob 1, to_hex 10, to_lower 2, to_octal 10, to_upper 2, values 1"),
         ("goes on step by step in a loop of the script, which counts the steps",
             "bits 5, range 32"),
         ("compares the number it was given with the bound first",
@@ -1601,11 +1599,11 @@ mod tests {
     ];
 
     /// The kinds of a guarded function that stay Rhai's own, as they take no function of the script:
-    /// they give a part of a list or a place in one. `pad` with a letter and of a blob compare the
+    /// they give a part of a list or a place in one, or keep and order its entries. `pad` with a letter and of a blob compare the
     /// length first. What compares or writes a value takes one that has no other inside.
     const LEFT: &str =
-        "!= 13, == 13, contains 6, debug 9, drain 6, index_of 4, pad 2, print 8, retain 6, \
-        to_debug 8, to_string 7";
+        "!= 13, == 13, contains 6, debug 9, dedup 2, drain 6, index_of 4, pad 2, print 8, retain 6, \
+        sort 2, split 3, to_debug 8, to_string 7";
 
     #[test]
     fn no_function_of_rhai_is_unjudged() {
@@ -1962,6 +1960,26 @@ mod tests {
         assert!(far.is_empty(), "MiB at most: {far:#?}");
     }
 
+    /// Rhai cut a megabyte into letters and then counted them: eighty times the text, whatever the bound.
+    #[test]
+    fn a_text_is_cut_within_the_memory() {
+        let text = r#"let s = "x"; s.pad(1000000, "y ");"#;
+        for cut in [
+            r#"s.split("")"#,
+            r#"s.split("", 900000)"#,
+            r#"s.split(' ')"#,
+            r#"s.split(' ', 900000)"#,
+            "s.split()",
+            r#"s.split_rev("")"#,
+            "s.to_chars()",
+        ] {
+            let script = format!("{text} try {{ {cut}.len() }} catch {{ 0 }}");
+            let run = |_: &Room| memory::tests::most(|| bounded("memory_mib = 10", &script));
+            let (said, most) = with_room(100_000, run).unwrap();
+            assert!(most < 30 << 20, "{cut}: {} MiB, {said:?}", most >> 20);
+        }
+    }
+
     /// What a script tells belongs to whoever hears it, and is not counted when that one lets it go.
     #[test]
     fn a_script_may_tell_much_in_all() {
@@ -2034,7 +2052,34 @@ mod tests {
                 "let a = 0; for i in 0..1000000 { let g = a; a = [loop { break || g; }]; } a",
                 "a function that takes `g` from around it",
             ),
-            ("let f = |x| x; call(Fn(\"curry\"), f, 1)", "curry"),
+            (
+                "let f = |x| x; call(Fn(\"curry\"), f, 1)",
+                "`Fn` is refused",
+            ),
+            // One of Rhai's own functions would put it into the map.
+            (
+                r#"let m = #{ zip: Fn("set") }; m.zip("k", |x| m); 1"#,
+                "`Fn` is refused",
+            ),
+            (r#"`${Fn("set")}`"#, "`Fn` is refused"),
+            (r#""set".Fn()"#, "`Fn` is refused"),
+            (
+                r#"fn set(a) { a } let m = #{ zip: set }; m.zip("k", |x| m); 1"#,
+                "`set` is no variable",
+            ),
+            ("fn push(a) { a } [1].map(push)", "`push` is no variable"),
+            (
+                r#"[["set"]].map("Fn")"#,
+                "a function is given itself and not its name",
+            ),
+            (
+                r#"[#{}].reduce("set", 1)"#,
+                "a function is given itself and not its name",
+            ),
+            (
+                "fn each(l, f) { for x in l { f.call(x) } } let n = 1; each([1, 2], |x| x + n)",
+                "or given to a function of the script",
+            ),
         ] {
             let why = bounded("", script).unwrap_err();
             assert!(why.contains(wanted), "{script}: {why}");
@@ -2054,9 +2099,90 @@ mod tests {
             ("let f = |x, n| x + n; let n = 1; f.call(2, n)", "3"),
             ("let a = 5 | 2; a == 7 || false", "true"),
             ("let n = 1; loop { break [1].map(|x| x + n); }", "[2]"),
+            ("fn double(x) { x * 2 } [1, 2].map(double)", "[2, 4]"),
+            (
+                "fn each(l, f, n) { l.map(|x| x + n) } each([1, 2], (), 1)",
+                "[2, 3]",
+            ),
+            (
+                "fn each(l, f, n) { let s = 0; for x in l { s += f.call(x, n) } s } each([1, 2], |x, n| x + n, 1)",
+                "5",
+            ),
         ] {
             assert_eq!(bounded("", script).unwrap(), wanted, "{script}");
         }
+    }
+
+    /// Should a script get hold of a function that holds a value all the same, no function writes it, takes
+    /// it out or measures it as if it were small.
+    #[test]
+    fn a_function_that_holds_a_value_goes_nowhere() {
+        fn chain(deep: i64) -> FnPtr {
+            (0..deep).fold(FnPtr::new("f").unwrap(), |held, _| {
+                let mut next = FnPtr::new("f").unwrap();
+                next.add_curry(vec![rhai::Dynamic::from(held)].into());
+                next
+            })
+        }
+        inside(|room| {
+            let end = End::new(ScriptLimits::default().of_a_run(), Arc::default(), room);
+            let mut engine = engine(&end, |_| ());
+            engine.register_fn("held", chain);
+            engine.register_fn("goes", |ctx: Context, value: rhai::Dynamic| {
+                leaves(ctx.engine(), &value)
+            });
+            for script in [
+                "goes(held(9))",
+                "goes([held(9)])",
+                "#{ a: [held(9)] }.to_json()",
+                "[held(9)].to_string()",
+                "#{ a: held(9) }.to_debug()",
+                "`${[held(9)]}`",
+                "print([held(9)])",
+                "[1].map(|x| held(9))",
+                "let a = []; a.pad(3, held(9))",
+            ] {
+                end.begin();
+                let read = compile(&engine, &end, script).unwrap();
+                let said = engine.eval_ast::<rhai::Dynamic>(&read);
+                let said = said.and_then(|_| end.whole());
+                assert!(said.is_err(), "{script}");
+            }
+            // One that holds nothing goes.
+            end.begin();
+            for script in ["goes([held(0)])", "[held(0)].to_string()", "debug(held(0))"] {
+                assert!(engine.run(script).is_ok(), "{script}");
+            }
+        });
+    }
+
+    /// Rhai still has an old kind of some functions that takes the name of another. A name may be one of
+    /// Rhai's own, so weapon has its own in place of each.
+    #[test]
+    fn no_function_takes_the_name_of_another() {
+        let kind =
+            |f: rhai::FuncInfo| Some((f.metadata.name.to_string(), f.metadata.param_types.clone()));
+        let (pointer, name) = (TypeId::of::<FnPtr>(), TypeId::of::<ImmutableString>());
+        let all = Engine::new().collect_fn_metadata(None, kind, true);
+        let ours = |room: &Room| {
+            let end = End::new(ScriptLimits::default().of_a_run(), Arc::default(), room);
+            engine(&end, |_| ()).collect_fn_metadata(None, kind, false)
+        };
+        let ours = with_room(100_000, ours).unwrap();
+        let mut old = BTreeMap::new();
+        for (called, mut types) in all.clone() {
+            if types.first() == Some(&TypeId::of::<Array>()) && types.contains(&pointer) {
+                for one in types.iter_mut().filter(|one| **one == pointer) {
+                    *one = name;
+                }
+                let one = (called.clone(), types);
+                if all.contains(&one) {
+                    assert!(ours.contains(&one), "{called}");
+                    *old.entry(called).or_insert(0) += 1;
+                }
+            }
+        }
+        assert_eq!(old.values().sum::<usize>(), 14, "{old:?}");
     }
 
     /// The most a script holds is its variables, times the functions that run, times one value.
@@ -2137,7 +2263,6 @@ mod tests {
             r#"{ if true { eval("{ eval(`1`) }") } }"#,
             r#"`${eval("1")}`"#,
             r#"let f = |s| eval(s); f.call("1")"#,
-            r#"call(Fn("eval"), "1")"#,
         ] {
             let why = bounded("items = 100", script).unwrap_err();
             assert!(why.contains("'eval'"), "{script}: {why}");

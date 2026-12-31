@@ -69,7 +69,8 @@ masscan's events are `masscan.state`, `masscan.progress`, `masscan.record`, `mas
 - `script.memory_mib` bounds the memory of the script from its start: loading it, one firing, and what a
   handler keeps from one event to the next in a variable from around it. When it is full, the firing ends
   with an error that names the setting, and the handlers begin anew: the top of the script runs again, and
-  what they kept is forgotten, which the error says too. What `once` and `limit` remember stays, as long as
+  what they kept is forgotten, which the error says too. That counts anew, so such a
+  firing may take twice `script.reaction_seconds`. What `once` and `limit` remember stays, as long as
   the script registers as many handlers as before. Keep a number or a short key in such a variable, not a
   banner: a scanned host chooses how long that is, and so could make the handlers forget.
 - A handler has no shell, file or network access. As in every script, there is no `import` and no `eval`.

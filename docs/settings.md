@@ -32,7 +32,7 @@ nothing more. A program that `invoke` or `sh` starts is waited for, and is stopp
 `script.text_bytes` on its output or on its error output; the call then answers with an error that says so.
 
 A script runs on a thread of its own, whose stack holds a value of `script.items` entries however deep they
-nest. With the default that thread asks for 813 MiB of address space, and takes memory only for the part it
+nest. With the default that thread asks for 797 MiB of address space, and takes memory only for the part it
 uses. The more entries you allow, the more it asks for; where the system refuses it, no script starts and the
 error names `script.items`. A value that nests more than 128 deep stays inside the
 script: `to_json`, `operate`, `invoke`, `tool` and `emit` refuse it.
@@ -40,6 +40,9 @@ script: `to_json`, `operate`, `invoke`, `tool` and `emit` refuse it.
 A function that takes a variable from around it is written where it is asked: `list.map(|x| x + n)` works,
 `let f = |x| x + n;` is refused, and so is `curry`. Kept in a variable, such functions could hold each other
 without end. A function that you keep takes the value as an argument: `let f = |x, n| x + n; f.call(2, n)`.
+So does one that you give to a function of your own, which could keep it: `each(list, |x, n| x + n, n)`, and
+`each` passes `n` on. `Fn` is refused, and so is the name of a function as a text or, where Rhai has a function
+of that name too, as a word: write `list.map(|x| f(x))` in place of `list.map("f")`.
 
 <!-- settings -->
 | Setting | Without it |

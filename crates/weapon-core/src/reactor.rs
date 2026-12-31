@@ -692,8 +692,8 @@ mod tests {
             (r#"for i in 0..3 { tool("m", "plan", #{}); }"#, "bounded"),
             (r#"for i in 0..3 { emit("x", i); }"#, "bounded"),
             (r#"on("x", |e| {})"#, "top of the script"),
-            (r#"emit("x", Fn("y"))"#, "Fn"),
-            (r#"tool("m", "plan", #{ a: Fn("y") })"#, "Fn"),
+            (r#"emit("x", |x| x)"#, "Fn"),
+            (r#"tool("m", "plan", #{ a: |x| x })"#, "Fn"),
             ("loop {}", "5000 steps (script.reaction_operations)"),
             (r#"let s = "x"; loop { s += s }"#, "script.text_bytes"),
         ];
@@ -854,6 +854,27 @@ mod tests {
         reactor.ast = as_it_was.merge(&one_more);
         assert!(told(&fire(&mut reactor, 7, 400_000)).ends_with("is forgotten"));
         assert_eq!(fire(&mut reactor, 1, 10).verdict, Verdict::Run);
+    }
+
+    /// Nothing of the round before stays, not even where it held itself.
+    #[test]
+    fn beginning_anew_leaves_nothing_behind() {
+        inside(|room| {
+            let script = r#"let all = #{};
+                on("*", |e| { all.last = all; for i in 0..40 { all[e.data.banner + i] = 1; } });"#;
+            let limits: ScriptLimits = toml::from_str("memory_mib = 10").unwrap();
+            let (reactor, _) = load(room, script, false, Limits::of(&limits));
+            let mut reactor = reactor.unwrap();
+            let mut event = open(1);
+            event.data["banner"] = json!("x".repeat(400_000));
+            let mut held = Vec::new();
+            for _ in 0..12 {
+                let error = reactor.dispatch(event.clone(), 0).remove(0).error;
+                assert!(error.unwrap().ends_with("is forgotten"));
+                held.push(crate::memory::held());
+            }
+            assert!(held[11] - held[1] < 10_000, "{held:?}");
+        });
     }
 
     #[test]

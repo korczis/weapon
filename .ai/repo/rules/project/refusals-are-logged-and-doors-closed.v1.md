@@ -37,7 +37,9 @@ route or one early return that goes around the check.
   of a script needs, and `Reactor::load` ask for a `Room`, which only `with_room` lends. Do not give `Room`
   another way to be made. The other half, that the stack is large enough, the compiler does not see. It
   rests on bounds and on tests: no value nests deeper than `script.items`, no script keeps a function that
-  holds a value, and no function runs a text as a script, neither `eval` nor Rhai's own `parse_json`. A new
+  holds a value or has a pointer to a function of Rhai, which could keep one for it, no value with such a
+  function in it is measured, written or given away, and no function runs a text as a script, neither `eval`
+  nor Rhai's own `parse_json`. A new
   function of the engine, or a new version of Rhai, that lets a script nest anything else needs a bound and
   a case in those tests.
 - A text that claims one of these controls states its limit beside it (`docs/register.md`, rule 4).
@@ -77,6 +79,9 @@ just experiments
     "crates/weapon-core/src/rhai_engine.rs::the_deepest_script_fits_its_stack",
     "crates/weapon-core/src/rhai_engine.rs::the_deepest_value_fits_the_stack_of_a_script",
     "crates/weapon-core/src/rhai_engine.rs::json_is_read_as_data",
+    "crates/weapon-core/src/rhai_engine.rs::no_function_that_holds_a_value_is_kept",
+    "crates/weapon-core/src/rhai_engine.rs::a_function_that_holds_a_value_goes_nowhere",
+    "crates/weapon/tests/script_bounds.rs::a_function_of_rhai_puts_no_function_into_a_map",
     "crates/weapon-core/src/rhai_room.rs::no_place_for_a_function_is_left_out",
     "docs/experiments/invocation-log/requests.mjs",
     "demo/tests/e2e.test.sh"
