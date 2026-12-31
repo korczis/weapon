@@ -1,4 +1,4 @@
-<!-- of: e258c66a -->
+<!-- of: 4698b2dc -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -38,7 +38,8 @@ provozovatele ([`risk.rs`](../crates/weapon-core/src/risk.rs)). Před voláním 
 **Operace** jsou deklarované jednou, v [`operations.rs`](../crates/weapon-core/src/operations.rs). Sahají na
 připojené servery a knihovny, nebo posuzují, co dostanou: `tools`, `call`, `scan`,
 `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` a
-`audit`. Dvě čtou pracovní prostor: `manifest` a `drift`
+`audit`. `providers` řekne stav jich všech a žádného se neptá
+([`providers.rs`](../crates/weapon-core/src/providers.rs)). Dvě čtou pracovní prostor: `manifest` a `drift`
 ([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Každá má jméno, jednu anglickou větu, účinek (`read`, `change` nebo `emit`), JSON Schema svého vstupu
 s příkladem a funkci, která ji provede. Operace odpoví jednou; události skenu se čtou po stránkách pomocí
 `events` a socket `/live` [je hlásí, jak přicházejí](federation.cs.md#sledování-skenu)

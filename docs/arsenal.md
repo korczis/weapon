@@ -25,7 +25,7 @@ an error, also with `--plan`.
 | Tool | Mode | What it tells | Command |
 | --- | --- | --- | --- |
 | `whois` | passive | Who registered a domain or an address, from the registry | `whois TARGET` |
-| `dig` | passive | The addresses of a name, from the configured name server | `dig +short -q NAME` |
+| `dig` | passive | The addresses of a name, from the configured name server | `dig +noall +comments +answer -q NAME` |
 | `subfinder` | passive | Subdomains that public sources know | `subfinder -silent -duc -d NAME` |
 | `gau` | passive | Addresses of pages that web archives know | `gau NAME` |
 | `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
@@ -216,6 +216,8 @@ refused there; nmap is asked as a scanner, inside the engagement.
   `weapon arsenal run`, with the caller's name.
 - The target is a host name or an address. A URL is refused, since it can hold a password.
 - No other option of the program can be given.
+- `dig` reports success also when the name server failed or refused. weapon reads the status that `dig` prints: a name
+  that does not exist is an answer, and a server that failed leaves the reason in `cut`.
 - After 60 seconds or 1 MiB the program is stopped, and `cut` in the answer says why it is not whole.
   It is also stopped when the caller goes or weapon is killed. When weapon stopped it, `arsenal.cut` in the
   log says why, unless weapon itself was killed.

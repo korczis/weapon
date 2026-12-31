@@ -255,7 +255,7 @@
   // lookup.rs of weapon-core and of weapon-flow, then target.rs and catalog.rs: the first thing that is
   // wrong ends the question. A command line has the place of a NAME, or of ANY target.
   const PROGRAMS = {
-    whois: 'whois ANY', dig: 'dig +short -q NAME', subfinder: 'subfinder -silent -duc -d NAME', gau: 'gau NAME',
+    whois: 'whois ANY', dig: 'dig +noall +comments +answer -q NAME', subfinder: 'subfinder -silent -duc -d NAME', gau: 'gau NAME',
     dnstwist: 'dnstwist --registered --format csv NAME',
   };
   function lookup({ tool, target, orchestrate, lookups }) {

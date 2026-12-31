@@ -103,6 +103,8 @@ enum Command {
     },
     /// Every capability with its danger and the hash of what defines it, as JSON. Runs nothing.
     Manifest,
+    /// The programs, libraries and joined servers behind weapon and how ready each is, as JSON. Asks nobody.
+    Providers,
     /// What was added, removed or changed since a manifest.
     Drift {
         /// A file with the output of `weapon manifest`.
@@ -487,7 +489,8 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
     let run = again.clone();
     cfg.asks = Lookups::new(Arc::new(move |question| {
         lookup::look_up(&run, question, lookup::LONGEST)
-    }));
+    }))
+    .finding(Arc::new(|| weapon_arsenal::programs(std::env::vars_os())));
     for tool in catalog::TOOLS.iter().filter(|t| t.mode == Mode::Active) {
         let (own, again) = (cfg.clone(), again.clone());
         let open = move |_: &RemoteMcp, caller: &str, audit: &Audit| {
@@ -653,6 +656,9 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
         }
         Command::Manifest => {
             operate(&cfg, "manifest", json!({}))?;
+        }
+        Command::Providers => {
+            operate(&cfg, "providers", json!({}))?;
         }
         Command::Drift { before, after } => {
             let mut input = json!({ "before": kept_manifest(&before)? });

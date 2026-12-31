@@ -1,4 +1,4 @@
-<!-- of: 70c28494 -->
+<!-- of: d83c4577 -->
 # weapon
 
 *[English](README.md)*
@@ -35,6 +35,10 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   a s otiskem SHA-256 toho, co ji určuje, a řekne, co nepokrývá. `weapon drift before.json` řekne, co od té doby
   přibylo, zmizelo nebo se změnilo a která část se změnila. `weapon invoke --expect <sha256> <id>` nespustí nic,
   když je definice jiná ([ADR 0013](docs/adr/0013-danger-follows-the-text.md)).
+- **Co za weaponem stojí, se dozvíte, aniž by se toho ptal.** `weapon providers` vypíše programy, knihovny
+  a připojené servery. Zvlášť řekne, zda je každý nainstalovaný, nastavený, připnutý na jeden obsah a povolený
+  a kdy podle auditního logu naposledy odpověděl nebo selhal
+  ([ADR 0019](docs/adr/0019-the-state-of-a-provider-is-not-one-word.md)).
 - **Recept nedostane víc argumentů, než kolik jich bere.** Slovo navíc by `just` spustil jako druhý recept; weapon
   ho odmítne.
 - **Argumenty receptu jsou prostá slova.** `just` je vpisuje do textu pro shell. weapon propustí jen písmena ASCII,
@@ -172,11 +176,11 @@ Odpověď je 200, když program běžel; jeho vlastní výsledek je v `exit`.
 <!-- derived:surfaces-cs -->
 | Rozhraní | Jak | Vstupní body |
 | --- | --- | --- |
-| Příkazová řádka | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift` |
-| HTTP a Swagger | `weapon serve` | `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/react`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; stránka je `/swagger` a dokument vypíše `weapon openapi` |
+| Příkazová řádka | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `providers`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift` |
+| HTTP a Swagger | `weapon serve` | `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/providers`, `/react`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; stránka je `/swagger` a dokument vypíše `weapon openapi` |
 | Prohlížeč | `weapon serve` | `/console` (Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live); `/editor` (Editor Rhai, stránka, která mluví s /live) |
-| WebMCP | `/console` v prohlížeči, který ho má | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift` |
+| WebMCP | `/console` v prohlížeči, který ho má | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift` |
 <!-- /derived -->
 
 ## Konzole
@@ -229,7 +233,7 @@ Skript dostane tyto funkce a žádné jiné:
 | `count() -> int` | Počet schopností; jen v režimu introspect |
 | `invoke(id, args = [], expect = none) -> string` | Spustí schopnost; výsledek vrátí jako text JSON. S `expect`, tedy s otiskem sha256, který o ní řekl manifest, se jiná definice nespustí |
 | `sh(command) -> string` | Spustí příkaz v shellu; jen v režimu exec |
-| `operate(name, input) -> value` | Provede operaci weaponu: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, manifest, drift |
+| `operate(name, input) -> value` | Provede operaci weaponu: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, providers, manifest, drift |
 | `log(value)` | Zapíše řádek do auditního logu |
 | `print(value)` | Ukáže hodnotu ve výstupu |
 <!-- /derived -->

@@ -37,6 +37,7 @@ the text, where what is not read or not understood is one as well ([`signs.rs`](
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
 reach the joined servers and the libraries, or judge what they are given: `tools`, `call`, `scan`,
 `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` and `audit`.
+`providers` tells the state of all of them and asks none ([`providers.rs`](../crates/weapon-core/src/providers.rs)).
 Two read the workspace: `manifest` and `drift` ([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Each
 has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read

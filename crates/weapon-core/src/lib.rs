@@ -35,6 +35,7 @@ pub mod program;
 #[cfg(not(unix))]
 #[path = "no_program.rs"]
 pub mod program;
+pub mod providers;
 pub mod reactor;
 pub mod registry;
 pub mod remote;

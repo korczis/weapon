@@ -24,6 +24,7 @@ use crate::library::{hash, Library};
 use crate::lookup::{Lookup, Question};
 use crate::manifest::{drift, Manifest};
 use crate::observation::{Observation, Provenance, TimeSpan};
+use crate::providers;
 use crate::reactor::{Limits, Reactor};
 use crate::remote::{Caller, Effect, Hub};
 use crate::rhai_engine::on_its_stack;
@@ -81,7 +82,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 16] = [
+pub const OPERATIONS: [Operation; 17] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -364,6 +365,19 @@ pub const OPERATIONS: [Operation; 16] = [
         run: |desk, own, input| desk.open(own, input, Desk::audit),
     },
     Operation {
+        name: "providers",
+        about: "Who does the work: the programs, libraries and joined servers, whether each is installed, configured, pinned and allowed, and when it last answered or failed; nobody is asked",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || object(&[], json!({}), json!({})),
+        run: |desk, own, input| {
+            desk.open(own, input, |desk, Nothing {}| {
+                let seen = desk.audit.seen(&|| desk.waited());
+                Ok(json!(providers::all(desk.cfg, seen, Utc::now())))
+            })
+        },
+    },
+    Operation {
         name: "manifest",
         about: "Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing",
         effect: Effect::Read,
@@ -620,6 +634,12 @@ impl Desk<'_> {
         go(self, asked?)
     }
 
+    /// Whether somebody still waits for the answer.
+    fn waited(&self) -> bool {
+        let late = self.until.is_some_and(|until| Instant::now() >= until);
+        !late && !self.gone.load(Ordering::Relaxed)
+    }
+
     fn hub(&self) -> Hub {
         let hub = Hub::new(self.cfg, self.audit.clone(), self.caller);
         hub.awaited(self.gone.clone())
@@ -852,11 +872,7 @@ impl Desk<'_> {
             (Some(_), _) => return Err("`hash` is a SHA-256 in 64 hex digits".into()),
             (None, line) => line.map(|line| crate::chain::hash_of(&line)),
         };
-        let waited = || {
-            let late = self.until.is_some_and(|until| Instant::now() >= until);
-            !late && !self.gone.load(Ordering::Relaxed)
-        };
-        let told = self.audit.check(noted.as_deref(), &waited);
+        let told = self.audit.check(noted.as_deref(), &|| self.waited());
         let told = told.map_err(|e| format!("the audit log cannot be checked: {e}"))?;
         Ok(json!(told))
     }

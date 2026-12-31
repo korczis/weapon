@@ -14,7 +14,7 @@ pub mod parse;
 pub mod surroundings;
 pub mod target;
 
-pub use catalog::{Mode, Plan, Tool, TOOLS};
+pub use catalog::{programs, Mode, Plan, Tool, TOOLS};
 pub use gate::{clear, Asked, Cleared, Limits, Run};
 pub use parse::{Finding, Parser};
 pub use target::Target;

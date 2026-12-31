@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::audit::Audit;
 use crate::config::Config;
+use crate::providers::Program;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -59,9 +60,13 @@ pub struct Question<'a> {
 pub type Ask = Arc<dyn Fn(&Question) -> Result<Value, String> + Send + Sync>;
 
 /// Who runs the programs, and how many run now. The copies of a configuration share the number.
+/// Looks for the programs of the arsenal on this machine. It starts none.
+pub type Find = Arc<dyn Fn() -> Vec<Program> + Send + Sync>;
+
 #[derive(Clone, Default)]
 pub struct Lookups {
     ask: Option<Ask>,
+    find: Option<Find>,
     running: Arc<AtomicUsize>,
 }
 
@@ -78,8 +83,20 @@ impl Lookups {
     pub fn new(ask: Ask) -> Self {
         Self {
             ask: Some(ask),
+            find: None,
             running: Arc::default(),
         }
+    }
+
+    /// The same, with who looks for the programs.
+    pub fn finding(self, find: Find) -> Self {
+        let find = Some(find);
+        Self { find, ..self }
+    }
+
+    /// Every program of the arsenal, and whether it is on this machine now.
+    pub fn programs(&self) -> Vec<Program> {
+        self.find.as_ref().map_or_else(Vec::new, |find| find())
     }
 
     fn place(&self, most: usize) -> Option<Place<'_>> {

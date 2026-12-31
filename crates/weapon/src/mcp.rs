@@ -453,6 +453,7 @@ mod tests {
                 "weapon_correlate",
                 "weapon_react",
                 "weapon_audit",
+                "weapon_providers",
                 "weapon_manifest",
                 "weapon_drift"
             ]
@@ -654,6 +655,8 @@ mod tests {
         let text = resp["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("not_covered"), "got: {text}");
         let before: Value = serde_json::from_str(text).unwrap();
+        let (text, failed) = call_tool(&s, "weapon_providers", &json!({})).await;
+        assert!(!failed && text.contains("Nobody was asked"), "got: {text}");
         let args = json!({ "before": before });
         let (text, failed) = call_tool(&s, "weapon_drift", &args).await;
         let told: Value = serde_json::from_str(&text).unwrap();

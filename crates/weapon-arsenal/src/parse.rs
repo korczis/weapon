@@ -41,6 +41,7 @@ const MOST: usize = 500;
 const OLD: &str = "this nmap does not say which ports gave no answer; nmap 7.92 and newer ones do";
 const UNREAD: &str = "a part of the program's output could not be read";
 const NO_END: &str = "the program did not say that it was done";
+const NO_ANSWER: &str = "the name server did not answer the question, so nobody knows whether the name exists; the output holds its status";
 const HOSTS: &str = "the program did not report every address it was given";
 
 /// Reads the output of one program.
@@ -94,8 +95,8 @@ impl Parser {
         self.unanswered
     }
 
-    /// Why the output is not whole. nmap says when it is done; an exit code of 0 alone does not say
-    /// that everything was written and read. The other programs have no such mark.
+    /// Why the output is not whole. nmap says when it is done, and dig whether the name server
+    /// answered; an exit code of 0 alone says neither. The other programs have no such mark.
     pub fn missing(&self) -> Option<&'static str> {
         let end = (self.tool == "nmap" && !self.done).then_some(NO_END);
         self.lost.or(end)
@@ -123,6 +124,16 @@ impl Parser {
             "subfinder" => about("subdomain", line, line.into()),
             // The registry of web archives holds pages of the host and of its subdomains.
             "gau" if line.contains("://") => about("known-url", line, line.into()),
+            // dig ends with 0 also when the name server failed or refused, and only its status tells.
+            "dig" if line.contains("->>HEADER<<-") => {
+                if !["NOERROR", "NXDOMAIN"]
+                    .iter()
+                    .any(|s| line.contains(&format!("status: {s},")))
+                {
+                    self.lose(NO_ANSWER);
+                }
+                None
+            }
             // fuzzer,domain,dns_a,...; the name itself is the row `*original`.
             "dnstwist" => {
                 let mut cells = line.split(',');
@@ -342,6 +353,25 @@ mod tests {
         }
         // The other programs do not say when they are done.
         assert_eq!(Parser::new("whois").missing(), None);
+    }
+
+    /// What dig 9.10 wrote about the five answers of a name server on this machine.
+    #[test]
+    fn a_name_server_that_fails_is_not_a_name_that_does_not_exist() {
+        let told = |status: &str| {
+            let mut parser = Parser::new("dig");
+            let head = format!(";; ->>HEADER<<- opcode: QUERY, status: {status}, id: 32560");
+            let flags = ";; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 0";
+            for line in [";; Got answer:", &head, flags, ""] {
+                assert_eq!(parser.push(line), []);
+            }
+            parser.missing()
+        };
+        assert_eq!((told("NOERROR"), told("NXDOMAIN")), (None, None));
+        assert_eq!(
+            (told("SERVFAIL"), told("REFUSED")),
+            (Some(NO_ANSWER), Some(NO_ANSWER))
+        );
     }
 
     /// The real nmap, asked for two addresses of this machine: `scripts/neighbours.sh` compares.

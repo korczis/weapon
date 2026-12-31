@@ -21,6 +21,7 @@ en = '''
 - `POST /tools`, `POST /call` and `POST /library` reach the [joined servers](topic:mcp-federation) and libraries.
 - `POST /correlate` judges whether [a radio and a network sighting](topic:weak-evidence) may be of one device.
 - `POST /react` rehearses [handlers](topic:event-reactions) on one job and changes nothing.
+- `POST /providers` says how ready each program, library and joined server is, from the configuration and the audit log, and asks none of them.
 - `POST /manifest` lists every capability with the hash of what defines it, and `POST /drift` says what changed since.
 - `GET /healthz` answers while the server runs, and `GET /summary` tells its modes and how many capabilities of each kind it found.
 - `POST /scan` plans or starts a scan inside the [engagement](topic:scoped-recon), which `POST /engagement` shows. `POST /jobs`, `POST /events`, `POST /records` and `POST /stop` list, follow, read and cancel jobs, and `POST /compare` says what changed between two.
@@ -41,6 +42,7 @@ cs = '''
 - `POST /tools`, `POST /call` a `POST /library` sahají na [připojené servery](topic:mcp-federation) a knihovny.
 - `POST /correlate` posoudí, zda může být [pozorování z rádia a pozorování ze sítě](topic:weak-evidence) od jednoho zařízení.
 - `POST /react` zkusí [obsluhy](topic:event-reactions) nad jednou úlohou a nic nezmění.
+- `POST /providers` podle konfigurace a auditního logu řekne, jak je na tom každý program, knihovna a připojený server, a žádného se neptá.
 - `POST /manifest` vypíše každou schopnost s hashem toho, co ji určuje, a `POST /drift` řekne, co se od té doby změnilo.
 - `GET /healthz` odpovídá, dokud server běží, a `GET /summary` řekne, jaké má režimy a kolik schopností kterého druhu našel.
 - `POST /scan` naplánuje nebo spustí sken v [rozsahu zakázky](topic:scoped-recon), který ukáže `POST /engagement`. `POST /jobs`, `POST /events`, `POST /records` a `POST /stop` úlohy vypíšou, sledují, přečtou a zruší a `POST /compare` řekne, co se mezi dvěma změnilo.
@@ -94,8 +96,8 @@ id = "practice"
 title = { en = "Using it with care", cs = "Jak ho používat opatrně" }
 [sections.text]
 en = '''
-Start the server for the time you need it and stop it afterwards. If you only read weapon's own registry, set `orchestrate = false`: `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift` and `/engagement` then refuse, and so do `run`, `save` and `follow` on `/live`. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption, so the token travels in the open, and reading needs none.
+Start the server for the time you need it and stop it afterwards. If you only read weapon's own registry, set `orchestrate = false`: `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/providers`, `/manifest`, `/drift` and `/engagement` then refuse, and so do `run`, `save` and `follow` on `/live`. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption, so the token travels in the open, and reading needs none.
 '''
 cs = '''
-Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud čtete jen vlastní registr weaponu, nastavte `orchestrate = false`. `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift` a `/engagement` pak odmítnou a na `/live` také `run`, `save` a `follow`. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: spojení není šifrované, takže token putuje čitelně, a čtení ho ani nepotřebuje.
+Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud čtete jen vlastní registr weaponu, nastavte `orchestrate = false`. `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/providers`, `/manifest`, `/drift` a `/engagement` pak odmítnou a na `/live` také `run`, `save` a `follow`. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: spojení není šifrované, takže token putuje čitelně, a čtení ho ani nepotřebuje.
 '''
