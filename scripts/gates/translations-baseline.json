@@ -20,24 +20,6 @@
       "issue": "https://github.com/korczis/weapon/issues/72"
     },
     {
-      "check": "docs/arsenal.md",
-      "finding": "has no Czech twin",
-      "reason": "Written in English only, before this gate.",
-      "issue": "https://github.com/korczis/weapon/issues/72"
-    },
-    {
-      "check": "docs/experiments/agent-reach/README.md",
-      "finding": "has no Czech twin",
-      "reason": "Written in English only, before this gate.",
-      "issue": "https://github.com/korczis/weapon/issues/72"
-    },
-    {
-      "check": "docs/experiments/reproduce-finding/README.md",
-      "finding": "has no Czech twin",
-      "reason": "Written in English only, before this gate.",
-      "issue": "https://github.com/korczis/weapon/issues/72"
-    },
-    {
       "check": "docs/federation.md",
       "finding": "has no Czech twin",
       "reason": "Written in English only, before this gate.",

@@ -97,7 +97,15 @@ pub fn follow_while_asked(
     })
     .map_err(|e| format!("the guard: {e}"))?;
     let stop = move || gone.load(Ordering::SeqCst) || Instant::now() >= until;
-    watch(guard, audit, caller, turn, Terminal, stop).map(code)
+    let went = watch(guard, audit, caller, turn, Terminal, stop)?;
+    // The code cannot say it when the program ended with another one than 0.
+    went.cut.iter().for_each(|why| tell_cut(why));
+    Ok(code(went))
+}
+
+/// Tell after the end that output is missing. Whoever does not read any more misses this as well.
+fn tell_cut(why: &str) {
+    let _ = pass_on(line(&json!({ "event": "cut", "why": why }).to_string()).as_bytes());
 }
 
 fn code(went: Went) -> i32 {
@@ -402,6 +410,11 @@ mod tests {
         assert_eq!(went.cut.as_deref(), Some("not all of the output was read"));
         assert_eq!(went.code, 0);
         drop(held);
+    }
+
+    #[test]
+    fn a_cut_is_an_event_of_its_own() {
+        tell_cut("it was not read");
     }
 
     #[tokio::test]

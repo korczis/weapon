@@ -1775,7 +1775,7 @@ const LABS = {
     await green(page, '[data-answer]');
     await says(page, '[data-answer]', 'whois example.com');
     await page.locator('#lab-tool').selectOption('dig');
-    await says(page, '[data-answer]', 'dig +short example.com');
+    await says(page, '[data-answer]', 'dig +short -q example.com');
     await target.fill('192.0.2.7');
     await red(page, '[data-answer]');
     await page.locator('#lab-tool').selectOption('whois');

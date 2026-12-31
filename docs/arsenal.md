@@ -1,5 +1,7 @@
 # The arsenal: programs weapon runs on this machine
 
+*[Česky](arsenal.cs.md)*
+
 `weapon scan` asks a scanner that is a server ([`federation.md`](federation.md)). `weapon arsenal`
 runs a program that is installed here, such as nmap, and tells what it does while it does it.
 
@@ -23,7 +25,7 @@ an error, also with `--plan`.
 | Tool | Mode | What it tells | Command |
 | --- | --- | --- | --- |
 | `whois` | passive | Who registered a domain or an address, from the registry | `whois TARGET` |
-| `dig` | passive | The addresses of a name, from the configured name server | `dig +short NAME` |
+| `dig` | passive | The addresses of a name, from the configured name server | `dig +short -q NAME` |
 | `subfinder` | passive | Subdomains that public sources know | `subfinder -silent -duc -d NAME` |
 | `gau` | passive | Addresses of pages that web archives know | `gau NAME` |
 | `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
@@ -215,7 +217,10 @@ refused there; nmap is asked as a scanner, inside the engagement.
 - The target is a host name or an address. A URL is refused, since it can hold a password.
 - No other option of the program can be given.
 - After 60 seconds or 1 MiB the program is stopped, and `cut` in the answer says why it is not whole.
-  It is also stopped when the caller goes or weapon is killed.
+  It is also stopped when the caller goes or weapon is killed. When weapon stopped it, `arsenal.cut` in the
+  log says why, unless weapon itself was killed.
+- When weapon cannot start again, as with a configuration that somebody has just broken, the caller learns only
+  that. The reason is on the error output of weapon, because it can hold a part of the configuration.
 - `lookups` in `weapon.toml` says how many each process of weapon runs at once, 4 programs unless set; zero
   closes the operation.
 - Whoever the program asks, a registry, a name server or an archive, learns the target and your address. weapon

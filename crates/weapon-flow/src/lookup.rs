@@ -3,7 +3,7 @@
 //! Nothing here starts the program. weapon is started again as `weapon arsenal run`, so the run has
 //! the same gate, guard, environment and lines in the log as one that a person starts.
 
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, Stdio};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{channel, Receiver};
@@ -22,7 +22,7 @@ use crate::server::{fingerprint, Again, Keeping};
 pub const LONGEST: Duration = Duration::from_secs(60);
 /// The most bytes of its events that are read. An answer is held in memory, and an archive can know very many pages.
 const LARGEST: u64 = 1 << 20;
-/// The most bytes of stderr that are told when a run ends without its last event.
+/// The most bytes of stderr that are passed on when a run ends without its last event.
 const REASON: u64 = 2048;
 /// How often it is asked whether somebody still waits.
 const LOOK: Duration = Duration::from_millis(100);
@@ -82,10 +82,10 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
         .map_err(failed)
         .and_then(|heard| gather(&heard, question, longest));
     let whole = matches!(&answer, Ok(answer) if answer["cut"].is_null());
-    let code = end(&mut child, whole);
+    let ended = end(&mut child, whole);
     let mut answer = answer?;
-    // weapon ends with another code than the program when it could not pass all of the output on.
-    if whole && answer["code"].as_i64() != code.map(i64::from) {
+    // Killed after the last event of the program, it had no time to say whether that was all.
+    if whole && !ended {
         answer["cut"] = json!("not all of the output was read");
     }
     answer["target"] = json!(target);
@@ -97,7 +97,7 @@ enum Heard {
     Event(String),
     /// There was no room for more.
     Full,
-    /// It ended without a last event. What it said on stderr tells why.
+    /// It ended, and this is what it said on stderr.
     Over(String),
 }
 
@@ -138,18 +138,28 @@ fn gather(
 ) -> Result<Value, String> {
     let until = Instant::now() + longest;
     let (mut findings, mut lines) = (Vec::new(), Vec::new());
-    let (asked, mut code) = (question.asked, Value::Null);
+    let (asked, mut code) = (question.asked, None);
+    // The log would only say that the run was told to stop.
+    let stopped = |why: String| {
+        let detail = json!({ "tool": asked.tool, "target": asked.target, "why": why });
+        question
+            .audit
+            .record("arsenal.cut", question.caller, detail);
+        why
+    };
     let cut = loop {
         if question.gone.load(Ordering::SeqCst) {
-            return Err("nobody waits for the answer any more".into());
+            return Err(stopped("nobody waits for the answer any more".into()));
         }
         if Instant::now() >= until {
-            break Some(format!("it took longer than {} seconds", longest.as_secs()));
+            let why = format!("it took longer than {} seconds", longest.as_secs());
+            break Some(stopped(why));
         }
         let line = match heard.recv_timeout(LOOK) {
             Ok(Heard::Event(line)) => line,
-            Ok(Heard::Full) => break Some("it said more than one answer holds".into()),
-            Ok(Heard::Over(why)) => return Err(format!("`{}`: {why}", asked.tool)),
+            Ok(Heard::Full) => break Some(stopped("it said more than one answer holds".into())),
+            Ok(Heard::Over(_)) if code.is_some() => break None,
+            Ok(Heard::Over(why)) => return Err(refused(&asked.tool, &why)),
             Err(_) => continue,
         };
         // The last line that fits may be a part of one.
@@ -159,10 +169,9 @@ fn gather(
             Some("line") => {
                 lines.push(json!({ "channel": event["channel"], "text": event["text"] }))
             }
-            Some("exited") => {
-                code = event["code"].take();
-                break None;
-            }
+            // Whether that was all comes after it.
+            Some("exited") => code = Some(event["code"].take()),
+            Some("cut") => break event["why"].as_str().map(String::from),
             Some("failed") => {
                 let why = event["why"].as_str().unwrap_or_default();
                 return Err(format!("`{}`: {why}", asked.tool));
@@ -176,9 +185,16 @@ fn gather(
     }))
 }
 
-/// Wait for its end and give its code. One that has not told its last event is asked to stop, which
+/// The error output of weapon can quote its configuration, and a token stands there. So it goes to whoever
+/// runs weapon and never to the caller.
+fn refused(tool: &str, why: &str) -> String {
+    let _ = writeln!(std::io::stderr(), "{why}");
+    format!("`{tool}` was not asked: weapon did not start again, and its error output says why")
+}
+
+/// Wait for its end, and tell whether it ended by itself. One that has not told its last event is asked to stop, which
 /// tells the guard. When it has to be killed, the guard sees the wire close and kills the program.
-fn end(child: &mut Child, told: bool) -> Option<i32> {
+fn end(child: &mut Child, told: bool) -> bool {
     let until = Instant::now() + TO_STOP;
     if !told {
         let _ = kill_process(Pid::from_child(child), Signal::TERM);
@@ -187,5 +203,62 @@ fn end(child: &mut Child, told: bool) -> Option<i32> {
         std::thread::sleep(Duration::from_millis(10));
     }
     let _ = child.kill();
-    child.wait().ok()?.code()
+    child.wait().is_ok_and(|status| status.code().is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicBool;
+
+    use weapon_core::audit::Audit;
+    use weapon_core::lookup::Lookup;
+    use weapon_core::Config;
+
+    use super::*;
+
+    /// What becomes of these events, when the run ends after them.
+    fn gathered(events: &[Value]) -> Result<Value, String> {
+        let (to, heard) = channel();
+        for event in events {
+            to.send(Heard::Event(event.to_string())).unwrap();
+        }
+        to.send(Heard::Over("exec_token = 'secret'".into()))
+            .unwrap();
+        let asked = Lookup {
+            tool: "whois".into(),
+            target: "example.com".into(),
+        };
+        let question = Question {
+            cfg: &Config::default(),
+            audit: &Audit::new("/nowhere/audit"),
+            caller: "test",
+            asked: &asked,
+            gone: &AtomicBool::new(false),
+        };
+        gather(&heard, &question, LONGEST)
+    }
+
+    #[test]
+    fn an_answer_that_is_not_whole_says_so_whatever_the_program_ended_with() {
+        for code in [json!(0), json!(3), Value::Null] {
+            let exited = json!({ "event": "exited", "code": code });
+            let all = gathered(&[exited.clone()]).unwrap();
+            assert_eq!((&all["code"], &all["cut"]), (&code, &Value::Null));
+            let cut = json!({ "event": "cut", "why": "some is lost" });
+            let some = gathered(&[exited, cut]).unwrap();
+            assert_eq!(
+                (&some["code"], &some["cut"]),
+                (&code, &json!("some is lost"))
+            );
+        }
+    }
+
+    #[test]
+    fn what_weapon_says_on_its_error_output_is_not_for_the_caller() {
+        let why = gathered(&[]).unwrap_err();
+        assert!(
+            why.contains("was not asked") && !why.contains("secret"),
+            "{why}"
+        );
+    }
 }

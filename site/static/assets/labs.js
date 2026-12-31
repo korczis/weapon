@@ -255,18 +255,18 @@
   // lookup.rs of weapon-core and of weapon-flow, then target.rs and catalog.rs: the first thing that is
   // wrong ends the question. A command line has the place of a NAME, or of ANY target.
   const PROGRAMS = {
-    whois: 'whois ANY', dig: 'dig +short NAME', subfinder: 'subfinder -silent -duc -d NAME', gau: 'gau NAME',
+    whois: 'whois ANY', dig: 'dig +short -q NAME', subfinder: 'subfinder -silent -duc -d NAME', gau: 'gau NAME',
     dnstwist: 'dnstwist --registered --format csv NAME',
   };
   function lookup({ tool, target, orchestrate, lookups }) {
     if (!orchestrate) return { refused: 'mode' };
-    if (/[^A-Za-z0-9._/-]/.test(target)) return { refused: 'url' };
+    if (/[^A-Za-z0-9._/-]/.test(target) || target.length > 253) return { refused: 'url' };
     if (!lookups) return { refused: 'closed' };
     const line = PROGRAMS[tool];
     if (!line) return { refused: 'active' };
     const addresses = range(target);
     const labels = target.split('.');
-    const name = target.length <= 253 && !/^\d/.test(labels.at(-1))
+    const name = !/^\d/.test(labels.at(-1))
       && labels.every((label) => label.length <= 63 && /^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(label));
     if (!addresses && !name) return { refused: 'target' };
     if (!addresses) return { runs: line.replace(/ANY|NAME/, target.toLowerCase()) };

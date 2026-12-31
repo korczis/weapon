@@ -63,6 +63,12 @@ An independent reader tried to break it on 2026-12-31, before it landed, and fou
 program, another option or another configuration. Two findings changed the code: a program that says
 nothing outlived a killed server, and a password in a URL stood on the command line.
 
+A second reader, on the same day, found no way to nmap, past the mode, the token or the log, and five things
+that were changed. A configuration broken under a running server was quoted to the caller, a token with it. dig took
+a target such as `ns` for a type of record. A program that died by a signal was called cut. A long
+target filled the log. And the log did not say why a program was stopped. A program that starts a session of its
+own still gets away, as with every run of the arsenal.
+
 ## Held by
 
 `crates/weapon/tests/lookup.rs`, and `lookup.rs::no_more_programs_run_at_once_than_the_configuration_says`

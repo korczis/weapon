@@ -463,6 +463,51 @@ fn bad_examples(file: &str, text: &str) -> Vec<String> {
 }
 
 /// The lists the program itself can print.
+/// The table of the programs with its words in Czech. A word without a translation is an error.
+fn arsenal_in_czech() -> String {
+    let words = [
+        (
+            "| Tool | Mode | What it tells | Command |",
+            "| Program | Druh | Co řekne | Příkaz |",
+        ),
+        ("| passive |", "| pasivní |"),
+        ("| active |", "| aktivní |"),
+        (
+            "Who registered a domain or an address, from the registry",
+            "Kdo si zaregistroval doménu nebo adresu, podle registru",
+        ),
+        (
+            "The addresses of a name, from the configured name server",
+            "Adresy jména od nastaveného jmenného serveru",
+        ),
+        (
+            "Subdomains that public sources know",
+            "Subdomény, které znají veřejné zdroje",
+        ),
+        (
+            "Addresses of pages that web archives know",
+            "Adresy stránek, které znají webové archivy",
+        ),
+        (
+            "Registered domains that look like a name",
+            "Registrované domény, které vypadají podobně jako dané jméno",
+        ),
+        (
+            "Open TCP ports, by connecting to them",
+            "Otevřené porty TCP tak, že se na ně připojí",
+        ),
+    ];
+    let mut table = weapon_arsenal::catalog::table();
+    for (english, czech) in words {
+        assert!(table.contains(english), "no program says: {english}");
+        table = table.replace(english, czech);
+    }
+    for tool in &weapon_arsenal::catalog::TOOLS {
+        assert!(!table.contains(tool.about), "not in Czech: {}", tool.about);
+    }
+    table.trim_end().into()
+}
+
 fn derived(name: &str) -> String {
     let marked = |names: Vec<String>| {
         let each: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
@@ -532,6 +577,7 @@ fn derived(name: &str) -> String {
             let rows: Vec<String> = FUNCTIONS.iter().map(row).collect();
             format!("{head}{}", rows.join("\n"))
         }
+        "arsenal-cs" => arsenal_in_czech(),
         "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
         other => panic!("nothing derives `{other}`"),
     }
@@ -575,6 +621,7 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
         ("docs/federation.md", marks(&["operations"])),
         ("docs/federation.md", table),
         ("docs/arsenal.md", marks(&["arsenal"])),
+        ("docs/arsenal.cs.md", marks(&["arsenal-cs"])),
     ];
     let mut faults = Vec::new();
     for (file, names) in wanted {

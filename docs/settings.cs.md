@@ -125,6 +125,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `groups.library` | musí být uvedené |
 | `groups.most_edges` | musí být uvedené |
 | `groups.most_vertices` | musí být uvedené |
+| `keep_jobs_days` | nic |
 | `library` | nic |
 | `library.alloc` | nic |
 | `library.begin` | nic |
@@ -141,6 +142,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `library.sha256` | musí být uvedené |
 | `live_origins` | nic |
 | `local_token` | nic |
+| `lookups` | `4` |
 | `max_depth` | `4` |
 | `modes.elevated` | `false` |
 | `modes.exec` | `false` |

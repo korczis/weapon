@@ -1,0 +1,236 @@
+<!-- of: 7486a4b3 -->
+# Arzenál: programy, které weapon spouští na tomto stroji
+
+*[English](arsenal.md)*
+
+`weapon scan` se obrací na skener, který běží jako server ([`federation.md`](federation.md)). `weapon arsenal`
+spouští program nainstalovaný přímo tady, třeba nmap, a průběžně hlásí, co dělá.
+
+```sh
+weapon arsenal tools                       # tabulka níže
+weapon arsenal run whois example.com       # pasivní program
+weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
+```
+
+Aktivní program je zároveň skener, a to pro všechno, co weapon se skenery dělá: viz
+[nmap jako skener](#nmap-jako-skener).
+
+S `--plan` se běh posoudí a vypíše se jeho příkaz. Bez této volby se program spustí a každá událost je
+jeden objekt JSON na řádku: `started`, `finding`, `line`, `unanswered` s počtem portů bez odpovědi, pokud
+nějaké jsou, a na konci `exited` nebo `failed`. weapon programy neinstaluje. Hledá je v `PATH`, a když
+některý chybí, je to chyba, i s `--plan`.
+
+## Programy
+
+<!-- derived:arsenal-cs -->
+| Program | Druh | Co řekne | Příkaz |
+| --- | --- | --- | --- |
+| `whois` | pasivní | Kdo si zaregistroval doménu nebo adresu, podle registru | `whois TARGET` |
+| `dig` | pasivní | Adresy jména od nastaveného jmenného serveru | `dig +short -q NAME` |
+| `subfinder` | pasivní | Subdomény, které znají veřejné zdroje | `subfinder -silent -duc -d NAME` |
+| `gau` | pasivní | Adresy stránek, které znají webové archivy | `gau NAME` |
+| `dnstwist` | pasivní | Registrované domény, které vypadají podobně jako dané jméno | `dnstwist --registered --format csv NAME` |
+| `nmap` | aktivní | Otevřené porty TCP tak, že se na ně připojí | `nmap -sT -n -Pn --disable-arp-ping -p PORTS --max-rate RATE -oX - NETWORKS` |
+<!-- /derived -->
+
+Tabulka se odvozuje z `TOOLS` v souboru
+[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs), zapisuje ji `just docs` a zastaralou odmítne test.
+
+- **Pasivní** programy se ptají registrů, webových archivů nebo jmenného serveru a ti se dozvědí, na co.
+  Ve dvou případech může otázka dojít i k cíli: jmenný server na tomto stroji, který překládá sám, se ptá
+  jmenných serverů cíle, a `whois` jde za odkazem registru na server se záznamem, který může provozovat
+  držitel adres. To druhé plyne z toho, jak whois funguje; nezkoušelo se to.
+- **Aktivní** programy posílají pakety na cíl.
+
+## Co běh potřebuje
+
+| Kontrola | Pasivní | Aktivní |
+| --- | --- | --- |
+| `modes.orchestrate` je zapnutý | ano | ano |
+| `modes.elevated` je zapnutý, protože program má stupeň `high` | ne | ano |
+| Porty, rychlost a doba jsou zadané a spolu s adresami leží v rozsahu zakázky | ne | ano |
+| Začátek lze zapsat do auditního logu | ano | ano |
+
+Zakázka je soubor, který určuje `weapon.toml`, tentýž, podle kterého se řídí `weapon scan`
+([`engagement.example.toml`](../engagement.example.toml)). Žádná volba příkazu `arsenal` neukáže na jiný.
+
+- **Adresy.** Aktivní program bere adresy IPv4, ne jména: zakázka uvádí adresy, a kam vede jméno,
+  rozhoduje jeho držitel. Zadat lze až 256 adres, sítí a rozsahů oddělených čárkou,
+  `192.0.2.4,192.0.2.6`. Každá adresa se skenuje jednou a jediná mimo zakázku znamená odmítnutí celého
+  seznamu. Vyloučené adresy se odečtou dřív, než je program uvidí; je-li některá položka seznamu, tak jak
+  byla napsaná, vyloučená celá, odmítne se celý seznam. URL aktivní program nebere: zeptal by se jen
+  hostitele, ať by v ní stálo cokoli dalšího.
+- **Porty.** Jen TCP. `U:53,80` znamená pro nmap jiné porty než pro zakázku, proto se odmítne.
+- **Rychlost.** weapon ji předá programu a sám nic nepočítá. nmap jí omezuje své sondy. Sonda je spojení
+  TCP a jádro opakuje SYN toho, na které nikdo neodpoví; o těchto paketech `--max-rate` neví. Po síti jich
+  tedy jde víc, než říká rychlost, nejvíc k mlčícím portům.
+- **Jeden běh naráz.** Každý běh smí využít celou rychlost, takže druhý aktivní program v téže zakázce
+  se odmítá, dokud první neskončí a jeho program není mrtvý. Pořadí patří souboru zakázky, i když ho
+  uvádějí dvě konfigurace, a nezmění se, když se soubor přesune, odkáže na něj odkaz nebo se na jeho místě
+  zapíše znovu. Když se během běhu, nebo dokud žije program běhu, který přišel o své hlídače, soubor
+  přesune a zároveň zapíše znovu, je to nová zakázka s vlastním pořadím. Kopii souboru, jiného uživatele
+  počítače ani sken jiným skenerem, třeba masscanem, tohle pořadí nezdrží, takže dohromady mohou rychlost
+  překročit. Zámky leží v `/tmp/weapon-UID`.
+- **Doba.** Běh skončí na svém limitu podle hodin stroje, nebo podle doby, po kterou běžel, podle toho, co
+  nastane dřív. Notebook, který se uspal, tedy neskenuje dál. Obojí se čte pětkrát za sekundu. Běh nesmí
+  přesáhnout platnost zakázky a na to se weapon ptá znovu při startu.
+- **Log.** `arsenal.run` obsahuje příkaz s úplnou cestou k programu a značku zakázky, `arsenal.end` to, jak
+  běh skončil, a `refused` to, co se odmítlo a proč.
+
+## Co program dostane
+
+Program nečte jen svůj příkaz: `NMAP_ARGS` v prostředí přidá nmapu cíle a volby a totéž umí konfigurační
+soubor. Proto se spouští
+
+- s `PATH` bez relativních položek, s `LANG`, `LC_*` a `TMPDIR` a bez jakékoli další vaší proměnné
+  (`/bin/sh`, který program zdrží, dokud nesmí začít, přidá `PWD`, `SHLVL` a `_`);
+- s prázdnou složkou místo domovské, konfigurační i pracovní; po běhu se smaže.
+
+**Vaše konfigurace ani klíče k API se nepoužijí**, a to ani u pasivních programů: subfinder a gau se ptají
+jen zdrojů, které klíč nechtějí. Proxy nastavená v prostředí se také nepoužije.
+
+weapon vezme první program toho jména v absolutní složce z `PATH`. Odmítne ten, který běží jako jiný
+uživatel (setuid nebo setgid), protože by ho nedokázal zastavit. Co je program zač, neověřuje. nmap najde
+domovskou složku účtu i bez `HOME` a může číst své tabulky jmen v `~/.nmap`; ty pojmenovávají porty ve
+výstupu. Soubor, který byl v shellu otevřený bez close-on-exec, zůstane otevřený i programu, stejně jako
+u každého jiného příkazu.
+
+## Kdo ho zastaví
+
+`weapon arsenal run` jsou dva procesy. Ten, který spustíte, jen předává výstup. Spustí weapon znovu jako
+hlídače, který běh posoudí, vlastní skupinu procesů programu a tu skupinu ukončí,
+
+- když vyprší čas, i když výstup nikdo nečte,
+- když program skončí, protože jeho potomci mohou běžet dál,
+- když skončí první proces nebo dostane HUP, INT, QUIT, USR1, USR2, PIPE nebo TERM. Zavře se s ním socket
+  mezi oběma, takže to platí i pro SIGKILL.
+
+Pozastavení prvního procesu klávesami Ctrl-Z nebo signálem SIGSTOP pro hlídače nic nemění: limit platí.
+První proces zaskakuje za hlídače: když někdo hlídače ukončí nebo hlídač do tří sekund neodpoví na signál, první
+proces ukončí jeho i program. Program začne až poté, co první proces zná jeho skupinu, takže to platí od
+první chvíle. Prázdná domovská složka po ukončeném hlídači zůstane v dočasné složce.
+
+Konec se hlásí naposled a v logu je ještě předtím. Pomalý čtenář ho dostane taky, i s veškerým výstupem
+programu, který program stihl zapsat. Jen po signálu dá weapon čtenáři jednu sekundu a pak odejde; co do té
+doby nepřečetl, je ztracené a konec je v logu.
+
+**Co unikne:**
+
+- Proces, který si založí vlastní relaci (`setsid`), skupinu opustí. Nic ho nezastaví. Jestli to některý
+  z programů výše dělá, se nezkoumalo.
+- Když někdo ukončí oba procesy weaponu signálem SIGKILL ve stejnou chvíli, třeba pomocí
+  `killall -KILL weapon`, program běží dál.
+- Hlídač zastavený signálem SIGSTOP nepočítá čas. Ctrl-C běh ukončí i tak.
+- Program, který se weaponu nepodařilo ukončit, je jmenovaný v konci běhu.
+- Když někdo hlídače ukončí přesně ve chvíli, kdy běh končí, může mít log pro něj dva konce a skupina se
+  může ukončovat dvakrát. Druhé ukončení by mohlo zasáhnout novou skupinu s týmž číslem, ale jen téhož
+  uživatele.
+
+## Kdy je sken celý
+
+Návratový kód 0 u nmapu nestačí: weapon chce i prvek `finished` s `exit="success"`, který nmap píše
+naposled. Když chybí, když se některý prvek nepodařilo přečíst nebo když nmap ohlásí méně adres, než dostal,
+je návratový kód `arsenal run` 1 a úloha selhala. To, co chybí, by se jinak četlo jako „nic se nenašlo“.
+Událost `exited` a záznam `arsenal.end` v auditním logu říkají jen, jak skončil program; log pak dostane
+ještě druhý záznam, `arsenal.cut`, s tím, co chybí.
+
+Port ve stavu `filtered` sám nic neodpověděl. To není totéž co zavřený: stroj může být pryč, nebo pakety
+něco cestou zahazuje. weapon takové porty spočítá a řekne které, jako nález `no-answer` s porty a rozsahy
+portů jednoho hostitele, `1-21,23-60/tcp`. Od verze 7.92 nmap uvádí, které to jsou, i když jich hlásí mnoho
+najednou. Se starší verzí takový sken celý není a weapon to řekne i s verzí, kterou potřebuje.
+
+Pod rootem se nmap v místní síti ptá strojů přes ARP i s `-Pn` a mlčící vynechá. `--disable-arp-ping` to
+vypíná, takže se každá adresa zkouší na každém portu.
+
+Většina testů spouští weapon se skriptem shellu místo nmapu. Mluví jako záznam skutečného běhu,
+`crates/weapon-arsenal/tests/nmap.xml`. `just neighbours` pustí proti tomuto stroji skutečný nmap a odmítne
+výstup, ve kterém chybí prvek nebo atribut, jaký weapon v běžném skenu čte; vypíše i ty, které v záznamu
+nejsou.
+
+## nmap jako skener
+
+Server `local:nmap` je součástí weaponu. S položkou níže se nmapu ptáte stejně jako masscanu: `weapon scan
+nmap`, `jobs`, `events`, `records`, `compare` a `stop`, tytéž operace přes HTTP, MCP a Rhai a na příkazové
+řádce `weapon react` ([`federation.md`](federation.md)).
+
+```toml
+[[federation]]
+name = "nmap"
+url = "local:nmap"
+allow = ["nmap_scan_start", "nmap_jobs_cancel"]
+```
+
+Pod ni patří řádky ze souboru [`federation/nmap.toml`](../federation/nmap.toml) jako `[federation.scan]`.
+
+Sken je samostatná úloha. weapon spustí sám sebe jako jejího správce ve vlastní relaci a správce spustí
+hlídače. Úloha proto pokračuje, i když skončí server nebo terminál, který o ni požádal, dokud nevyprší její
+čas nebo ji někdo nezastaví. Brána ji posuzuje čtyřikrát: pro plán, pro start, ve správci a v hlídači. Správce
+odmítne, když jeho konfigurace není ta, kterou má proces, který o sken požádal, ať už rozdíl dělá soubor,
+proměnná nebo volba. Hlídač se ptá na totéž.
+
+- **Kde.** Každá úloha je složka v `<name of the audit log>.jobs/` vedle auditního logu, čitelná jen pro vás: kdo
+  si co vyžádal, každá událost a konec. Zůstanou, dokud je nesmažete. S `keep_jobs_days` v konfiguraci smaže
+  start skenu nmapem jako úlohy, nebo start flow, ty úlohy obou, které skončily dřív, a log dostane pro
+  každou `jobs.forget`. Úloha, z níž ještě může něco běžet, zůstane, ať je jakkoli stará. Klíč vrátí tutéž
+  úlohu jen tak dlouho, dokud tu ta úloha je.
+- **Stavy.** `running`, `succeeded`, `failed`, `cancelled` a `lost`. Úloha, které chybějí události, selhala,
+  ať nmap řekl cokoli: četly by se jako „nic se nenašlo“. Ztracená úloha už nemá správce a nezanechala konec.
+  Když někdo ukončil i hlídače příkazem `kill -9`, nikdo už její program nedrží v limitu. Dokud ten program
+  žije, další běh se odmítá a `weapon stop` se ztracenou úlohou ho ukončí.
+- **Zastavení.** `weapon stop` čeká na konec tři sekundy a pak řekne stav. V logu je `arsenal.stop`, a když
+  program ukončilo samo zastavení, i `arsenal.end` se skupinou procesů. Zastavení ukončí i program, který tu
+  zůstal po úloze, jež selhala. Když skupina existuje a její záznam je pryč, zastavení neukončí nic: skupinu
+  pojmenuje a rozhodnete vy.
+- **Velikost.** Úloha uchová 64 MiB událostí. Ta, která jich má víc, se zastaví a selhala.
+- **Čím se liší od masscanu.** Nemá `offline`, protože nmap neumí skenovat bez vysílání. Úloha neuvádí
+  zavřené porty ani bannery, takže `compare` seskupuje hostitele podle portů. `unanswered` v odpovědi úlohy
+  počítá porty bez odpovědi: nikdo neví, jestli jsou otevřené. Když je takový port ve druhém skenu otevřený,
+  `compare` ho uvede pod `unanswered`, ne mezi otevřenými ani zavřenými. Průběh v procentech tu není.
+- **Rychlost.** Druhá úloha nmapu se odmítá, dokud jedna běží. Úloha masscanu vedle ní ne: dohromady mohou
+  vysílat dvojnásobkem rychlosti ze zakázky.
+
+Plán počítá sám weapon: nmapu se neptá, co by udělal. Posuzuje se příkaz, který nmap dostane.
+
+## Jak je to postavené
+
+- `weapon-arsenal` rozhoduje. `clear` vydá `Cleared`, který nejde jinde sestavit ani zkopírovat; drží
+  `Permit` z `weapon-core`, jehož rozhodnutí je dokázané na modelu v
+  [`Egress.lean`](../lean/Weapon/Egress.lean). Tento crate nic nespouští.
+- `weapon-flow` spouští. `server.rs` odpovídá jako skener, `keep.rs` se stará o úlohu, `store.rs` je její
+  složka. `guard` bere `Cleared` a nic jiného a spotřebuje ho; `follow` je proces před ním. Hlídač se spouští
+  se stejnými argumenty a posuzuje je sám, takže ani ruční spuštění zakázku neobejde.
+
+## Dotaz přes HTTP, MCP a Rhai
+
+`lookup` se zeptá jednoho pasivního programu na jeden cíl a počká na odpověď: `weapon lookup whois example.com`,
+`POST /lookup`, nástroj MCP `weapon_lookup` a `operate("lookup", …)` ve skriptu. Aktivní program se tu
+odmítá; nmap se používá jako skener v rozsahu zakázky.
+
+- Potřebuje `orchestrate` a přes HTTP i místní token. Běh se posuzuje a loguje jako u
+  `weapon arsenal run`, i s tím, kdo se ptal.
+- Cíl je název hostitele nebo adresa. URL se odmítne, protože může obsahovat heslo.
+- Žádnou další volbu programu zadat nejde.
+- Po 60 sekundách nebo 1 MiB se program zastaví a `cut` v odpovědi řekne, proč není celá. Zastaví se i tehdy,
+  když volající odejde nebo někdo ukončí weapon. Když ho zastavil weapon, stojí důvod v logu jako
+  `arsenal.cut`, pokud někdo neukončil sám weapon.
+- Když se weapon nedokáže spustit znovu, třeba proto, že někdo právě rozbil konfiguraci, dozví se volající
+  jen to. Důvod je na chybovém výstupu weaponu, protože může obsahovat část konfigurace.
+- `lookups` ve `weapon.toml` říká, kolik jich každý proces weaponu spustí naráz, bez nastavení 4 programy;
+  nula operaci zavře.
+- Koho se program zeptá, ať je to registr, jmenný server nebo archiv, ten se dozví cíl i vaši adresu. weapon
+  to nemůže vzít zpět a zakázka se k tomu nežádá.
+- Odpověď napsal někdo třetí. Berte ji jako data, i když ji čte agent.
+
+Proč jsou otevřené jen tyto programy, vysvětluje [ADR 0017](adr/0017-a-caller-may-ask-passive-programs.md).
+
+## Co tu není
+
+- **naabu.** Bylo tu a zmizelo. Do svých voleb přidává konfigurační soubor z domovské složky uživatele, i když
+  `-config` ukazuje na jiný, takže odtud přicházely další porty, hostitelé i příkaz ke spuštění. A vysílá
+  v dávkách: při rychlosti 20 otevřelo 39 spojení za sekundu.
+- **httpx, nuclei, katana, nikto.** Jejich limity počítají požadavky, ne pakety, nebo otevírají spojení na
+  porty a hostitele, které nikdo nezadal. Zakázka je dnes omezit neumí.
+- **Názvy hostitelů v zakázce**, které webové nástroje potřebují.
+- **masscan** jako místní program: `weapon scan` ho používá přes jeho server.
+- **amass** 5 pracuje přes samostatný proces, který by weapon nedokázal zastavit.
+- Všechno, co [ADR 0002](adr/0002-composable-streaming-box-engine.md) uvádí jako plánované.

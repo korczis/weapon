@@ -201,7 +201,7 @@ fn a_run_with_another_configuration_is_refused_and_says_so() {
     let desk = Desk::new("other", "touch \"$D/started\"", "");
     let other = desk.0.join("home").into_os_string();
     let why = desk.ask_at(other, "whois", LONGEST, false).unwrap_err();
-    assert!(why.contains("another configuration"), "{why}");
+    assert!(why.contains("its error output says why"), "{why}");
     assert!(!desk.0.join("started").exists());
 }
 
@@ -234,6 +234,65 @@ fn over_http_it_takes_the_token_and_no_url() {
         !log.contains("secret") && !why.contains("secret"),
         "{why} {log}"
     );
+}
+
+/// The operator breaks the configuration under a running server. weapon is started again to ask, reads
+/// that file and fails, and the caller learns nothing of what stands there.
+#[test]
+fn a_broken_configuration_is_not_told_to_the_caller() {
+    let desk = Desk::new("broken", "echo asked", "");
+    let server = desk.serve();
+    let file = desk.0.join("weapon.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("exec_token = 'topsecret\n{text}")).unwrap();
+    let (_, why) = post(&server, "local", "example.com").unwrap_err();
+    assert!(
+        why.contains("was not asked") && !why.contains("topsecret"),
+        "{why}"
+    );
+}
+
+/// A program that died by a signal has no code, and its answer is whole all the same.
+#[test]
+fn a_program_that_was_killed_has_told_all_it_said() {
+    let desk = Desk::new("signal", "echo all of it; kill -KILL $$", "");
+    let told = desk.ask("whois", LONGEST, false).unwrap();
+    assert_eq!(told["lines"][0]["text"], "all of it");
+    assert_eq!((&told["code"], &told["cut"]), (&Value::Null, &Value::Null));
+}
+
+/// The caller goes while the program runs. It ends, and the log says why.
+#[test]
+fn a_caller_who_leaves_ends_the_program() {
+    let desk = Desk::new("leaves", "echo $$ > \"$D/pid\"\nexec sleep 600", "");
+    let server = desk.serve();
+    let ask = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(3))
+        .build();
+    let ask = ask
+        .post(&format!("{}/lookup", server.url))
+        .set("authorization", "Bearer local");
+    let asked = json!({ "tool": "whois", "target": "example.com" });
+    assert!(ask.send_json(asked).is_err());
+    desk.program_is_gone();
+    let log = json!(desk.log()).to_string();
+    assert!(log.contains("nobody waits for the answer"), "{log}");
+}
+
+#[test]
+fn a_program_that_sends_packets_is_refused_over_http() {
+    let desk = Desk::new("active-http", "touch \"$D/started\"", "");
+    let server = desk.serve();
+    let ask = ureq::post(&format!("{}/lookup", server.url)).set("authorization", "Bearer local");
+    let told = ask.send_json(json!({ "tool": "nmap", "target": "192.0.2.7" }));
+    let why = told
+        .unwrap_err()
+        .into_response()
+        .unwrap()
+        .into_string()
+        .unwrap();
+    assert!(why.contains("a scan runs it"), "{why}");
+    assert!(!desk.0.join("started").exists());
 }
 
 /// The program says nothing, so no closed pipe tells it, and the server has no time to stop it.
@@ -325,6 +384,11 @@ fn every_door_asks_and_the_setting_closes_them() {
     std::fs::write(&script, ask).unwrap();
     let script = script.display().to_string();
     let doors: [&[&str]; 2] = [&["lookup", "whois", "example.com"], &["rhai", &script]];
+    let active = desk.0.join("active.rhai");
+    let ask = r#"operate("lookup", #{ tool: "nmap", target: "192.0.2.7" })"#;
+    std::fs::write(&active, ask).unwrap();
+    let (told, why) = run(&["rhai", &active.display().to_string()]);
+    assert!(why.contains("a scan runs it"), "{told} {why}");
     for door in doors {
         let (told, why) = run(door);
         assert!(told.contains("for example.com"), "{told} {why}");

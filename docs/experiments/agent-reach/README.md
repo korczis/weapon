@@ -1,5 +1,7 @@
 # Agent reach: probes over MCP
 
+*[Česky](README.cs.md)*
+
 Measures what MCP calls do on a [generated workspace](../../../demo/gen-lab.sh) and how many
 lines each adds to the audit log. Orchestrate mode is on, exec mode is off, no
 engagement is configured, and the introspect flag is false for the last probe only. Used by the paper

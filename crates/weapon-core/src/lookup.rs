@@ -15,17 +15,30 @@ use crate::config::Config;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lookup {
+    /// Only a short word, since it stands in the log also when it is refused.
+    #[serde(deserialize_with = "word")]
     pub tool: String,
     /// It ends up on a command line, which others on this machine can read, and in the log.
     #[serde(deserialize_with = "bare")]
     pub target: String,
 }
 
+fn word<'de, D: Deserializer<'de>>(from: D) -> Result<String, D::Error> {
+    let text = String::deserialize(from)?;
+    match text.len() <= 32 && text.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        true => Ok(text),
+        false => Err(D::Error::custom("`tool` is not the name of a program")),
+    }
+}
+
+/// The most characters of a host name. Two addresses with a dash are shorter.
+const LONGEST: usize = 253;
+
 /// A host name or an address. A URL can hold a password, so it is refused without being repeated.
 fn bare<'de, D: Deserializer<'de>>(from: D) -> Result<String, D::Error> {
     let text = String::deserialize(from)?;
     let known = |b: u8| b.is_ascii_alphanumeric() || b"._-/".contains(&b);
-    match text.bytes().all(known) {
+    match text.len() <= LONGEST && text.bytes().all(known) {
         true => Ok(text),
         false => Err(D::Error::custom(
             "`target` is a host name or an IPv4 address, not a URL",
@@ -125,6 +138,19 @@ mod tests {
                 why.contains("not a URL") && !why.contains("secret"),
                 "{why}"
             );
+        }
+    }
+
+    #[test]
+    fn a_request_cannot_fill_the_log() {
+        let read = |tool: &str, target: &str| {
+            serde_json::from_value::<Lookup>(json!({ "tool": tool, "target": target }))
+        };
+        assert!(read("whois", &"a".repeat(253)).is_ok());
+        assert!(read("whois", &"a".repeat(254)).is_err());
+        for tool in ["a".repeat(33), "https://me:secret@example.com".into()] {
+            let why = read(&tool, "example.com").unwrap_err().to_string();
+            assert!(why.contains("`tool`") && !why.contains("secret"), "{why}");
         }
     }
 

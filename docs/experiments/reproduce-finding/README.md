@@ -1,5 +1,7 @@
 # Reproduce a finding: twenty labs and four seeded changes
 
+*[Česky](README.cs.md)*
+
 Measures whether twenty [generated labs](../../../demo/gen-lab.sh) give equal artifacts once the lab
 folder is renamed and time stamps and durations are removed, and which artifacts reveal a change
 made on purpose. Used by the paper
