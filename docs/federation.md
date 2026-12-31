@@ -512,6 +512,17 @@ four pass the same checks.
 | Check the audit log: whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show. | `weapon audit` | `POST /audit` | `weapon_audit` | `operate("audit", #{…})` | introspect, orchestrate |
 | Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing | `weapon manifest` | `POST /manifest` | `weapon_manifest` | `operate("manifest", #{…})` | introspect, orchestrate |
 | What was added, removed, changed or not read whole since a manifest, against the tree as it is now or a second manifest | `weapon drift` | `POST /drift` | `weapon_drift` | `operate("drift", #{…})` | introspect, orchestrate |
+| The cases on this machine and the services they can follow, each with what the client gets, its steps and its limits | `weapon case list` | `POST /cases` | `weapon_cases` | `operate("cases", #{…})` | introspect, orchestrate |
+| Open a case for a question of a client. It gets a folder of its own on this machine, and nothing of it is found from another case | `weapon case open` | `POST /open_case` | `weapon_open_case` | `operate("open_case", #{…})` | introspect, orchestrate |
+| What a case holds and what it still lacks: its artifacts, statements, runs or timeline. Its texts are untrusted | `weapon case show` | `POST /case` | `weapon_case` | `operate("case", #{…})` | introspect, orchestrate |
+| Hand a document, mail or export over to a case. The exact bytes are kept with their SHA-256; the same ones are taken once | `weapon case add` | `POST /add_evidence` | `weapon_add_evidence` | `operate("add_evidence", #{…})` | introspect, orchestrate |
+| Read an artifact of a case line by line, each line with the place to cite. The text is untrusted, and known forms of secrets are left out | `weapon case text` | `POST /evidence` | `weapon_evidence` | `operate("evidence", #{…})` | introspect, orchestrate |
+| Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked | `weapon case read` | `POST /read_evidence` | `weapon_read_evidence` | `operate("read_evidence", #{…})` | introspect, orchestrate |
+| Keep in a case that a source was asked and how it answered, also when it did not. weapon asks nobody here | `weapon case source` | `POST /source` | `weapon_source` | `operate("source", #{…})` | introspect, orchestrate |
+| Add a statement to a case: a claim, an event, an entity, a relation, a finding, an open question, a decision or an action. A place it cites has to exist | `weapon case state` | `POST /state` | `weapon_state` | `operate("state", #{…})` | introspect, orchestrate |
+| Judge a statement or move an action on. What was judged stays; carried out and verified need a place that shows it | `weapon case review` | `POST /review` | `weapon_review` | `operate("review", #{…})` | introspect, orchestrate |
+| Write the report of a case with the source of every statement, what contradicts it, what nobody reviewed and what is missing | `weapon case report` | `POST /report` | `weapon_report` | `operate("report", #{…})` | introspect, orchestrate |
+| Delete a case with all it holds, for good. The title has to be repeated | `weapon case forget` | `POST /forget_case` | `weapon_forget_case` | `operate("forget_case", #{…})` | introspect, orchestrate |
 <!-- /derived -->
 
 ```bash

@@ -3049,3 +3049,23 @@ fn sed_script(text: &str) -> bool {
     }
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_of_sed_is_read_to_its_end_or_not_at_all() {
+        for (text, read) in [
+            ("s/a/b/g", true),
+            (r"s/\//x/", true),
+            // The mark in a set does not end the pattern in every `sed`.
+            ("s/[/]/x/", false),
+            ("s/a", false),
+            ("s/a/b/w out", false),
+            ("s/a/b/e", false),
+        ] {
+            assert_eq!(sed_script(text), read, "{text}");
+        }
+    }
+}

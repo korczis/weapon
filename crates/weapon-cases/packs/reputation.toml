@@ -1,0 +1,36 @@
+id = "reputation"
+version = 1
+title = { en = "Reputation", cs = "Pověst" }
+question = { en = "What is said in public about the client, where does it come from, and is it true?", cs = "Co se o klientovi veřejně říká, odkud to pochází a je to pravda?" }
+output = { en = "A timeline of statements with their first source and an assessment", cs = "Časová osa tvrzení s prvním zdrojem a posouzením" }
+limits = { en = "A copy of a text is no second source. A search never finds everything that was published.", cs = "Převzatý text není druhý zdroj. Hledání nikdy nenajde vše, co vyšlo." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "state", "review", "report"]
+helps = ["call"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The material that was handed over, as it was", cs = "Předané podklady v původní podobě" }
+
+[[step]]
+id = "event"
+holds = "event"
+about = { en = "The events with their times, for the timeline", cs = "Události s časy pro časovou osu" }
+
+[[step]]
+id = "claim"
+holds = "claim"
+judged = true
+about = { en = "The statements, each judged", cs = "Jednotlivá posouzená tvrzení" }
+
+[[step]]
+id = "recommendation"
+holds = "recommendation"
+judged = true
+about = { en = "What to do about it", cs = "Co s tím dělat" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }

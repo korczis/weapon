@@ -2134,10 +2134,9 @@ const RUNNERS: [&str; 10] = [
 
 /// Whether what a command starts lies elsewhere: by its folder, or by a path that it is given.
 fn astray(run: &Run, all: &Known) -> bool {
-    let (options, operands) = match grammar::own(&run.name, &run.words) {
-        Some((_, said)) => (said.options, said.operands),
-        None => (Vec::new(), run.words.clone()),
-    };
+    // A call that the table does not understand is judged by all its words.
+    let said = grammar::own(&run.name, &run.words).map(|(_, said)| (said.options, said.operands));
+    let (options, operands) = said.unwrap_or((Vec::new(), run.words.clone()));
     let own = RUNNERS.contains(&run.name.as_str());
     let named = operands.iter().filter(|_| own);
     let values = options.iter().filter_map(|(_, value)| value.as_ref());
@@ -2376,21 +2375,18 @@ mod tests {
             zero: Some("./x.sh"),
             ..Ground::default()
         };
-        let mut wrong = Vec::new();
         for sign in &SIGNS {
             assert!(sign.has.len() > 3 && sign.has_not.len() > 3);
             for text in sign.has {
                 let found = look(text, 1, &ground);
                 let seen = does(&found).contains(&sign.does);
-                wrong.extend((!seen).then(|| format!("{text}: {found:?}")));
+                assert!(seen, "{text}: {found:?}");
             }
             for text in sign.has_not {
                 let found = look(text, 1, &ground);
-                let clean = found.is_empty();
-                wrong.extend((!clean).then(|| format!("{text}: {found:?}")));
+                assert!(found.is_empty(), "{text}: {found:?}");
             }
         }
-        assert_eq!(wrong, [""; 0]);
     }
 
     /// Every program of the list makes its sign, alone or with each of its verbs, and with a verb

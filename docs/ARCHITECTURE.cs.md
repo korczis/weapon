@@ -1,4 +1,4 @@
-<!-- of: e258c66a -->
+<!-- of: d4facca9 -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -38,7 +38,8 @@ provozovatele ([`risk.rs`](../crates/weapon-core/src/risk.rs)). Před voláním 
 **Operace** jsou deklarované jednou, v [`operations.rs`](../crates/weapon-core/src/operations.rs). Sahají na
 připojené servery a knihovny, nebo posuzují, co dostanou: `tools`, `call`, `scan`,
 `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` a
-`audit`. Dvě čtou pracovní prostor: `manifest` a `drift`
+`audit`; nebo vedou případ: `cases`, `open_case`, `case`, `add_evidence`, `evidence`, `read_evidence`, `source`, `state`, `review`,
+`report` a `forget_case`. Dvě čtou pracovní prostor: `manifest` a `drift`
 ([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Každá má jméno, jednu anglickou větu, účinek (`read`, `change` nebo `emit`), JSON Schema svého vstupu
 s příkladem a funkci, která ji provede. Operace odpoví jednou; události skenu se čtou po stránkách pomocí
 `events` a socket `/live` [je hlásí, jak přicházejí](federation.cs.md#sledování-skenu)
@@ -49,6 +50,10 @@ s příkladem a funkci, která ji provede. Operace odpoví jednou; události ske
 program běží ([`arsenal.md`](arsenal.cs.md)); operace `lookup` se zeptá pasivního programu na každém rozhraní.
 Aktivní je zároveň skener, `local:nmap`, také na každém rozhraní, a `local:flow` řadí skenery za sebe
 ([`flows.md`](flows.cs.md)).
+
+**Případy** drží, co klient předal a co se o tom tvrdí. `weapon-cases` posuzuje, co smí přibýt, a zapisuje jednu
+složku na případ vedle auditního logu. Operace nad ním jsou v
+[`cases.rs`](../crates/weapon-core/src/cases.rs), který si nejdřív ověří režim a zapíše log ([`cases.md`](cases.cs.md)).
 
 | Rozhraní | Z operací | Psané ručně |
 | --- | --- | --- |
@@ -129,7 +134,7 @@ Lean dokazuje modely těchto rozhodnutí, v [`lean/Weapon/`](../lean/Weapon): re
 (`Exclusion`), stroje, které jeden skener předá dalšímu (`Flow`), meze reakcí (`Guard`), původ webových
 stránek (`Live`), účinek nástroje připojeného serveru a režimy, které operace potřebuje (`Tools`), strop skóre
 korelace (`Correlation`), rozdíl dvou skenů (`Findings`), sledování, které pokračuje po přerušeném spojení
-(`Follow`), to, jak se z nalezených znaků určí nebezpečí schopnosti (`Danger`), a řetěz auditního logu (`Log`). Důkazy jsou o modelech. Případy v
+(`Follow`), to, jak se z nalezených znaků určí nebezpečí schopnosti (`Danger`), řetěz auditního logu (`Log`) a revize případu s tím, co říká několik běhů dohromady (`Cases`). Důkazy jsou o modelech. Případy v
 [`tests/proof-cases.json`](../tests/proof-cases.json) píší modely, každý z nich, a předkládají se jejich kódu
 v Rustu, takže konstanta nebo porovnání, které se změní jen na jedné straně, neprojde. Model, který žádný
 případ nesdílí, se odmítne. U `Egress` navíc [vyčerpávající porovnání](experiments/scope-gate/README.cs.md) pouští

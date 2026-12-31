@@ -377,7 +377,7 @@ title = { en = "How each part works, and where it ends", cs = "Jak jednotlivé �
 lead = { en = "Each paper names its sources, its limits and the code it describes. Most have a lab.", cs = "Každý výklad uvádí zdroje, meze a kód, který popisuje. Většina má laboratoř." }
 [[papers.groups]]
 title = { en = "Reach", cs = "Dosah" }
-tiles = [{ topic = "scoped-recon" }, { topic = "scan-console" }, { topic = "scan-flows" }, { topic = "local-arsenal" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "weak-evidence" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
+tiles = [{ topic = "scoped-recon" }, { topic = "scan-console" }, { topic = "scan-flows" }, { topic = "local-arsenal" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "weak-evidence" }, { topic = "cases" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
 [[papers.groups]]
 title = { en = "Control", cs = "Kontrola" }
 tiles = [{ topic = "exec-gate" }, { topic = "audit-log" }, { topic = "bounded-automation" }, { topic = "proofs-and-measurements" }]
@@ -656,8 +656,9 @@ weapon-core = { label = { en = "Core library", cs = "Jádro" }, about = { en = "
 weapon = { label = { en = "Program and servers", cs = "Program a servery" }, about = { en = "The command line, the HTTP and MCP servers and the live console, and whether the documents follow the code.", cs = "Příkazový řádek, servery HTTP a MCP, živá konzole a to, zda dokumentace odpovídá kódu." } }
 weapon-arsenal = { label = { en = "Arsenal: the gate", cs = "Arzenál: brána" }, about = { en = "Which programs on your own machine may run, on what target and within which limits.", cs = "Které programy na vašem stroji smějí běžet, na jaký cíl a v jakých mezích." } }
 weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about = { en = "Starting such a program, passing on what it says and ending it in time, and handing what one scanner found to the next.", cs = "Spuštění takového programu, předávání toho, co vypisuje, včasné ukončení a předání nálezů jednoho skeneru dalšímu." } }
+weapon-cases = { label = { en = "Cases", cs = "Případy" }, about = { en = "What a case may hold, where a review may lead, what a mail or an audit export says, and what the report leaves open.", cs = "Co smí případ obsahovat, kam může vést revize, co říká e-mail nebo auditní export a co nechává zpráva otevřené." } }
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
-proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti a skóre, které spojuje pozorování z rádia a ze sítě." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, the review of a case and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, revizi případu a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 benchmarks = { label = { en = "Benchmarks", cs = "Benchmarky" }, about = { en = "How long the parts that run on every call take: a line of the audit log, the gate before a scan, the comparison of two scans. Each is timed in the run that builds this site.", cs = "Jak dlouho trvá to, co běží při každém volání: zápis do auditního logu, kontrola před skenem, porovnání dvou skenů. Každý se měří při běhu, který sestavuje tento web." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
@@ -849,6 +850,7 @@ doors = { en = "The two doors are opened and closed by a script, so the switches
 plugin = { en = "The manifest is checked by a script, so it cannot be edited here. What a plugin must hand over is listed in the sections below.", cs = "Manifest kontroluje skript, takže ho tu neupravíte. Co musí plugin předat, vypisují oddíly níže." }
 correlate = { en = "The score is worked out by a script, so the two sightings cannot be changed here. How it is made and what is refused stands in the sections below; `weapon correlate` answers the same in a terminal.", cs = "Skóre počítá skript, takže tu pozorování nezměníte. Jak vzniká a co se odmítne, popisují oddíly níže; v terminálu totéž odpoví `weapon correlate`." }
 
+cases = { en = "The answer is worked out by a script, so nothing can be tried here. Which outcomes are whole stands in the sections below; `weapon case show` tells the same of a real case.", cs = "Odpověď počítá skript, takže tu nic nevyzkoušíte. Které výsledky jsou úplné, popisují oddíly níže; o skutečném případu totéž řekne `weapon case show`." }
 library = { en = "The answer is worked out by a script, so nothing can be tried here. The order in which weapon checks a library stands in the sections below.", cs = "Odpověď počítá skript, takže tu nic nevyzkoušíte. Pořadí, v jakém weapon knihovnu kontroluje, je v oddílech níže." }
 
 [status]
@@ -1124,6 +1126,17 @@ react = { cs = "Zkusí obsluhy na tom, co úloha zatím oznámila: které by se 
 audit = { cs = "Zkontroluje auditní log: zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná.", of = "a984ce3e" }
 manifest = { cs = "Každá schopnost s její nebezpečností, kódem, který weapon nečte, a hashem toho, co ji určuje, a jeden hash přes všechny; jen čte a nic nespustí", of = "9fe1ae40" }
 drift = { cs = "Co od uloženého manifestu přibylo, zmizelo, změnilo se nebo nebylo celé přečteno, proti současnému stromu nebo druhému manifestu", of = "b28f847d" }
+cases = { cs = "Případy na tomto stroji a služby, podle kterých mohou postupovat; u každé je výstup pro klienta, kroky a meze", of = "ce80b3ed" }
+open_case = { cs = "Založí případ k otázce klienta. Dostane na tomto stroji vlastní složku a z jiného případu se z něj nic nenajde", of = "db7e7ea5" }
+case = { cs = "Co případ obsahuje a co mu ještě chybí: podklady, tvrzení, běhy nebo časová osa. Jeho textům nevěřte", of = "64401a20" }
+add_evidence = { cs = "Předá do případu dokument, e-mail nebo export. Uloží se přesně tak, jak je, i se svým SHA-256; tentýž podklad jen jednou", of = "d520d53f" }
+evidence = { cs = "Přečte podklad řádek po řádku, u každého s místem pro citaci. Textu nevěřte; známé podoby tajných údajů se vynechají", of = "fb702178" }
+read_evidence = { cs = "Přečte e-mail, tabulku nebo auditní export služby do nových podkladů případu; originál zůstane, jak byl, a žádné služby se neptá", of = "61df8e24" }
+source = { cs = "Uloží do případu, že se někdo ptal zdroje a jak zdroj odpověděl, i když neodpověděl. weapon se tu nikoho neptá", of = "6b827b87" }
+state = { cs = "Přidá do případu výrok: tvrzení, událost, entitu, vztah, nález, otevřenou otázku, rozhodnutí nebo opatření. Místo, které cituje, musí existovat", of = "60d1bf3d" }
+review = { cs = "Posoudí výrok nebo posune opatření dál. Co už bylo posouzeno, zůstává; provedení a ověření potřebuje místo, které je dokládá", of = "f017f5ef" }
+report = { cs = "Napíše zprávu o případu: u každého výroku zdroj, co je s ním v rozporu, co nikdo neposoudil a co chybí", of = "7c316279" }
+forget_case = { cs = "Nadobro smaže případ se vším, co obsahuje. Musíte zopakovat jeho název", of = "dcb58c3d" }
 [labs.console.labels]
 remote = { same = "Server" }
 tool = { en = "Tool", cs = "Nástroj" }
@@ -1159,6 +1172,76 @@ lookup_tool = { same = "Program" }
 lookup_target = { en = "Name or address", cs = "Jméno nebo adresa" }
 hash = { en = "Noted hash", cs = "Poznamenaný otisk" }
 line = { en = "Noted line", cs = "Poznamenaný řádek" }
+client = { en = "Client", cs = "Klient" }
+keep_days = { en = "Keep for days", cs = "Uchovat dní" }
+question = { en = "Question", cs = "Otázka" }
+scope = { en = "Scope", cs = "Rozsah" }
+service = { en = "Service", cs = "Služba" }
+open_case_synthetic = { en = "Constructed", cs = "Vymyšlený" }
+title = { en = "Title", cs = "Název" }
+case = { en = "Case", cs = "Případ" }
+case_offset = { en = "Skip", cs = "Přeskočit" }
+view = { en = "View", cs = "Pohled" }
+acquired = { en = "Acquired", cs = "Získáno" }
+base64 = { en = "Bytes in base64", cs = "Bajty v base64" }
+media = { en = "Media type", cs = "Typ média" }
+add_evidence_name = { en = "File name", cs = "Název souboru" }
+add_evidence_source = { en = "Comes from", cs = "Pochází od" }
+add_evidence_text = { same = "Text" }
+artifact = { en = "Artifact", cs = "Podklad" }
+evidence_offset = { en = "Skip lines", cs = "Přeskočit řádky" }
+events = { en = "Events to state", cs = "Událostí na osu" }
+reader = { en = "Reader", cs = "Čtečka" }
+answers = { en = "Answer", cs = "Odpověď" }
+source_asked = { en = "Asked for", cs = "Na co" }
+source_at = { en = "When", cs = "Kdy" }
+source_by = { en = "Asked by", cs = "Kdo se ptal" }
+limits = { en = "Limits", cs = "Meze" }
+outcome = { en = "How it answered", cs = "Jak odpověděl" }
+source_source = { en = "Source", cs = "Zdroj" }
+state_by = { en = "Stated by", cs = "Kdo to říká" }
+contradicts = { en = "Contradicted by", cs = "Odporuje" }
+facts = { en = "Facts", cs = "Údaje" }
+about = { en = "About", cs = "Týká se" }
+actor = { en = "Actor", cs = "Aktér" }
+ask = { en = "Who can answer", cs = "Kdo odpoví" }
+state_at = { en = "When", cs = "Kdy" }
+basis = { en = "Rests on", cs = "Opírá se o" }
+because = { en = "Answers", cs = "Reaguje na" }
+catalogue = { en = "Catalogue", cs = "Katalog" }
+code = { en = "Code", cs = "Číslo" }
+does = { en = "Action", cs = "Co udělal" }
+due = { en = "Due", cs = "Termín" }
+state_from = { en = "From entity", cs = "Od entity" }
+identifier = { en = "Identifier", cs = "Identifikátor" }
+impact = { en = "Impact", cs = "Dopad" }
+instead_of = { en = "Competes with", cs = "Konkuruje" }
+jurisdiction = { en = "Jurisdiction", cs = "Jurisdikce" }
+object = { en = "Object", cs = "S čím" }
+of = { en = "Requirement", cs = "Požadavek" }
+owner = { en = "Owner", cs = "Odpovídá" }
+reach = { en = "Reach of data", cs = "Dosah k datům" }
+relation = { en = "Relation", cs = "Vztah" }
+result = { en = "Result", cs = "Výsledek" }
+scheme = { en = "Issued by", cs = "Kdo ho přiděluje" }
+source_id = { en = "Id at the source", cs = "Id ve zdroji" }
+standing = { en = "Standing", cs = "Povaha" }
+state_to = { en = "To entity", cs = "K entitě" }
+type = { en = "Type", cs = "Typ" }
+valid_from = { en = "Valid from", cs = "Platí od" }
+valid_to = { en = "Valid until", cs = "Platí do" }
+kind = { en = "Kind", cs = "Druh" }
+replaces = { en = "Corrects", cs = "Opravuje" }
+supports = { en = "Supported by", cs = "Dokládá" }
+state_text = { en = "Statement", cs = "Výrok" }
+review_by = { en = "Reviewed by", cs = "Kdo posuzuje" }
+item = { en = "Statement or action", cs = "Výrok nebo opatření" }
+review_supports = { en = "Shown by", cs = "Prokazuje" }
+review_to = { en = "New state", cs = "Nový stav" }
+review_why = { en = "Reason", cs = "Důvod" }
+keep = { en = "Keep in the case", cs = "Uložit do případu" }
+language = { en = "Language", cs = "Jazyk" }
+forget_case_title = { en = "Title, repeated", cs = "Název znovu" }
 [labs.console.fields]
 lookup_tool = { en = "whois, dig, subfinder, gau or dnstwist; it has to be installed", cs = "whois, dig, subfinder, gau nebo dnstwist; musí být nainstalovaný" }
 lookup_target = { en = "A host name, or for whois also an address; no URL", cs = "Název hostitele, u whois i adresa; ne URL" }
@@ -1191,7 +1274,75 @@ window = { en = "The most seconds that may lie between the two", cs = "Kolik vte
 script = { en = "A Rhai script of `on(name, handler)`", cs = "Skript v Rhai z volání `on(name, handler)`" }
 hash = { en = "The hash of a line that you noted, such as `last.hash` of an earlier answer", cs = "Otisk řádku, který jste si poznamenali, třeba `last.hash` z dřívější odpovědi" }
 line = { en = "Instead of the hash, the noted line itself, exactly as it stood in the log", cs = "Místo otisku samotný poznamenaný řádek, přesně jak stál v logu" }
-
+client = { en = "Whose case it is", cs = "Čí případ to je" }
+keep_days = { en = "After how many days the client wants it deleted. weapon says when it is due and deletes nothing by itself", cs = "Po kolika dnech chce klient případ smazat. weapon řekne, že nastal čas, a sám nic nesmaže" }
+question = { en = "The question that the client wants answered", cs = "Otázka, na kterou chce klient odpověď" }
+scope = { en = "What may be looked at. It is shown in the report and limits nothing by itself", cs = "Do čeho se smí nahlížet. Stojí ve zprávě a samo nic neomezuje" }
+service = { en = "The service whose steps the case follows", cs = "Služba, podle jejíchž kroků případ postupuje" }
+open_case_synthetic = { en = "A constructed example; every report says so", cs = "Vymyšlený příklad; stojí to v každé zprávě" }
+title = { en = "A short name of the case", cs = "Krátký název případu" }
+case = { en = "The id of the case, from `open_case` or `cases`", cs = "Id případu z odpovědi `open_case` nebo `cases`" }
+case_offset = { en = "How many entries to leave out, from `next` of the answer before", cs = "Kolik položek vynechat, podle `next` z předchozí odpovědi" }
+view = { en = "What to list; the overview says what the case still lacks", cs = "Co vypsat; přehled říká, co případu ještě chybí" }
+acquired = { en = "When it was taken there, as a date or a time with its zone", cs = "Kdy tam byl získán, jako datum nebo čas s pásmem" }
+base64 = { en = "Instead of the text, the exact bytes in base64", cs = "Místo textu přesné bajty v base64" }
+media = { en = "Its media type, such as text/plain or message/rfc822", cs = "Typ média, třeba text/plain nebo message/rfc822" }
+add_evidence_name = { en = "The name of the file", cs = "Název souboru" }
+add_evidence_source = { en = "Who or what it comes from", cs = "Od koho nebo odkud pochází" }
+add_evidence_text = { en = "The content, for a text", cs = "Obsah, je-li to text" }
+artifact = { en = "The id of the artifact, such as a1", cs = "Id podkladu, třeba a1" }
+evidence_offset = { en = "How many lines to leave out, from `next` of the answer before", cs = "Kolik řádků vynechat, podle `next` z předchozí odpovědi" }
+events = { en = "How many of the events it finds also become statements for the timeline, the earliest first", cs = "Kolik nalezených událostí se má zapsat i na časovou osu, od nejstarší" }
+reader = { en = "How to read it: a mail, a table with a line of names, or the audit export of a service", cs = "Jak ho číst: jako e-mail, jako tabulku s řádkem názvů, nebo jako auditní export služby" }
+answers = { en = "The artifacts that hold the answer, such as a2", cs = "Podklady, které odpověď obsahují, třeba a2" }
+source_asked = { en = "What it was asked for, such as the number of a company", cs = "Na co se ptal, třeba číslo firmy" }
+source_at = { en = "When it was asked, as a date or a time with its zone", cs = "Kdy se ptal, jako datum nebo čas s pásmem" }
+source_by = { en = "Who asked. weapon does not verify the name", cs = "Kdo se ptal. weapon jméno neověřuje" }
+limits = { en = "What the answer leaves out", cs = "Co odpověď vynechává" }
+outcome = { en = "How it answered. Only `found` and `nothing_found` say that the answer was whole, and they need `answers`", cs = "Jak odpověděl. Jen `found` a `nothing_found` říkají, že odpověď byla úplná, a potřebují `answers`" }
+source_source = { en = "Who or what was asked, such as a register", cs = "Koho nebo čeho se ptal, třeba rejstříku" }
+state_by = { en = "Who states it. weapon does not verify the name", cs = "Kdo to říká. weapon jméno neověřuje" }
+contradicts = { en = "Places that speak against it", cs = "Místa, která mluví proti němu" }
+about = { en = "The entity it concerns (finding)", cs = "Entita, které se nález týká (finding)" }
+actor = { en = "The account, device or person the source names (event)", cs = "Účet, zařízení nebo člověk, kterého zdroj uvádí (event)" }
+ask = { en = "Who can answer it (question)", cs = "Kdo na otázku umí odpovědět (question)" }
+state_at = { en = "When it happened (observation, event, claim)", cs = "Kdy se to stalo (observation, event, claim)" }
+basis = { en = "What it rests on (relation)", cs = "O co se vztah opírá (relation)" }
+because = { en = "The finding or recommendation it answers (recommendation, action)", cs = "Nález nebo doporučení, na které reaguje (recommendation, action)" }
+catalogue = { en = "The catalogue and its version (requirement)", cs = "Katalog a jeho verze (requirement)" }
+code = { en = "Its number in the catalogue (requirement)", cs = "Číslo v katalogu (requirement)" }
+does = { en = "What was done, in the words of the source (event)", cs = "Co se stalo, slovy zdroje (event)" }
+due = { en = "By when (action)", cs = "Do kdy (action)" }
+state_from = { en = "The entity it starts at (relation)", cs = "Entita, u které vztah začíná (relation)" }
+identifier = { en = "Its identifier, such as a company number (entity)", cs = "Identifikátor, třeba číslo firmy (entity)" }
+impact = { en = "What it means for the client (relation, finding)", cs = "Co se zastaví, když to selže, nebo co to pro klienta znamená (relation, finding)" }
+instead_of = { en = "The explanation it competes with (hypothesis)", cs = "Vysvětlení, kterému konkuruje (hypothesis)" }
+jurisdiction = { en = "The country of the identifier (entity)", cs = "Země identifikátoru (entity)" }
+object = { en = "What it was done to (event)", cs = "S čím se to stalo (event)" }
+of = { en = "The requirement (assessment)", cs = "Posuzovaný požadavek (assessment)" }
+owner = { en = "Who answers for it (entity, action)", cs = "Kdo za to u klienta odpovídá (entity, action)" }
+reach = { en = "Whether data could be reached, were opened, or left (event)", cs = "Zda data byla dostupná, otevřená, nebo odešla (event)" }
+relation = { en = "What it says (relation)", cs = "Co vztah říká (relation)" }
+result = { en = "Whether the material allows an answer (assessment, decision)", cs = "Co podklady ukazují, nebo zda dovolují odpovědět (assessment, decision)" }
+scheme = { en = "Who gives the identifier, such as a register (entity)", cs = "Kdo identifikátor přiděluje, třeba rejstřík (entity)" }
+source_id = { en = "The id that the source gives the event (event)", cs = "Id, které události dal zdroj (event)" }
+standing = { en = "Whether a source says it, somebody estimates it, or a person decided it (relation, claim)", cs = "Zda to uvádí zdroj, někdo to odvodil nebo odhadl, je to jen kandidát, nebo o tom rozhodl člověk (relation, claim)" }
+state_to = { en = "The entity it leads to (relation)", cs = "Entita, ke které vztah vede (relation)" }
+type = { en = "What it is (entity)", cs = "Co to je (entity)" }
+valid_from = { en = "From when it holds (observation, entity, relation, claim)", cs = "Od kdy to platí (observation, entity, relation, claim)" }
+valid_to = { en = "Until when it holds (observation, entity, relation, claim)", cs = "Do kdy to platí (observation, entity, relation, claim)" }
+kind = { en = "What is stated", cs = "Co se říká" }
+replaces = { en = "The id of a statement of the same kind that this one corrects", cs = "Id výroku stejného druhu, který tenhle opravuje" }
+supports = { en = "Places that support it, such as a1, a1#L4-7 or a1#P2; each has to exist", cs = "Místa, která ho dokládají, třeba a1, a1#L4-7 nebo a1#P2; každé musí existovat" }
+state_text = { en = "The statement in one sentence", cs = "Výrok jednou větou" }
+review_by = { en = "Who reviews. weapon does not verify the name", cs = "Kdo posuzuje. weapon jméno neověřuje" }
+item = { en = "The id of the statement or action, such as c1 or m1", cs = "Id výroku nebo opatření, třeba c1 nebo m1" }
+review_supports = { en = "Places that show it; `performed` and `verified` need one", cs = "Místa, která to ukazují; provedení a ověření potřebují aspoň jedno" }
+review_to = { en = "The new state. An action goes from reviewed over authorized and performed to verified", cs = "Nový stav. Opatření jde od revize přes autorizaci a provedení k ověření" }
+review_why = { en = "The reason", cs = "Proč tak rozhodl" }
+keep = { en = "Keep the report and its manifest in the case, so that it can be found later as it was", cs = "Uložit zprávu s manifestem do případu, aby se dala později najít, jak byla" }
+language = { en = "The language of the text around the statements", cs = "Jazyk textu kolem výroků" }
+forget_case_title = { en = "The title of the case, so that no wrong one is deleted", cs = "Název případu, aby se nesmazal jiný" }
 [labs.recorded]
 title = { en = "The console over a recorded scan", cs = "Konzole nad zaznamenaným skenem" }
 note = { en = "This is the console's own script, and its answers were recorded from the real masscan. Nothing leaves your browser: plan the scan, start it, follow it and stop it. It takes 13 seconds and starts over each time. A target or a port outside the engagement, 198.51.100.0/28 or 80,8080, shows a refusal.", cs = "Běží tu skript samotné konzole a odpovědi jsou zaznamenané ze skutečného masscanu. Z prohlížeče se nic neodesílá: sken naplánujte, spusťte, sledujte a zastavte. Trvá 13 sekund a pokaždé začne znovu. Odmítnutí uvidíte, když zadáte cíl nebo porty mimo zakázku: 198.51.100.0/28 nebo 80,8080." }
@@ -1200,6 +1351,21 @@ missing = { en = "The console could not be loaded.", cs = "Konzoli se nepodařil
 bringing = { en = "Loading the console…", cs = "Načítám konzoli…" }
 cut_about = { en = "Try it while the scan runs: the page dials again and goes on from the last event it had.", cs = "Zkuste to, když sken běží: stránka se připojí znovu a naváže za poslední událostí, kterou měla." }
 refusal = { en = "this is a recording and holds no answer to that; the scan it holds is {targets}, ports {ports}, offline", cs = "toto je záznam a odpověď na tohle v něm není; je v něm sken {targets}, porty {ports}, offline" }
+[labs.cases]
+title = { en = "Three sources, one answer", cs = "Tři zdroje, jedna odpověď" }
+first = { en = "The company register", cs = "Obchodní rejstřík" }
+second = { en = "The insolvency register", cs = "Insolvenční rejstřík" }
+third = { en = "The document of the client", cs = "Dokument od klienta" }
+found = { en = "The report may say: found. Every source was read whole.", cs = "Zpráva smí říct: nalezeno. Každý zdroj se přečetl celý." }
+nothing_found = { en = "The report may say: no matching record in these three sources.", cs = "Zpráva smí říct: v těchto třech zdrojích není odpovídající záznam." }
+partial = { en = "The report may only say: a part. At least one source was not read whole, so what is missing there is not known.", cs = "Zpráva smí říct jen: část. Aspoň jeden zdroj se nepřečetl celý, takže co v něm chybí, se neví." }
+[labs.cases.outcomes]
+found = { en = "answered, with a record", cs = "odpověděl, záznam má" }
+nothing_found = { en = "answered, without a record", cs = "odpověděl, záznam nemá" }
+unavailable = { en = "did not answer", cs = "neodpověděl" }
+denied = { en = "refused access", cs = "odmítl přístup" }
+partial = { en = "answered in part", cs = "odpověděl jen zčásti" }
+
 [labs.recipes]
 title = { en = "What discovery reads in a justfile", cs = "Co zjišťování vyčte z justfile" }
 input = { en = "A justfile", cs = "Soubor justfile" }

@@ -1,11 +1,13 @@
 //! What weapon says of a few hundred texts, each with the mark and the reason that it should get. They are
 //! written to a folder and read there. None of them is run.
+//!
+//! It stands among the tests of the library, so that one measured copy of the code runs it and them.
 
 use std::fs;
 use std::path::Path;
 
-use weapon_core::config::Config;
-use weapon_core::manifest::Manifest;
+use crate::config::Config;
+use crate::manifest::Manifest;
 
 struct Case<'a> {
     just: bool,
@@ -60,6 +62,9 @@ fn folder(at: &Path) {
         ("x.mjs", "a()\n"),
         ("main.py", "print(1)\n"),
         ("src/main.rs", "fn main(){}\n"),
+        ("odd.sh", "test -v 'a[$(git push)]'\n"),
+        ("bare", "#!\necho x\n"),
+        ("flag.mjs", "#!/usr/bin/env -S node --no-warnings\n1\n"),
     ] {
         fs::write(at.join(name), text).unwrap();
     }
@@ -69,7 +74,7 @@ fn folder(at: &Path) {
 fn every_text_of_the_table_has_its_mark_and_its_reason() {
     let root = std::env::temp_dir().join(format!("weapon-danger-{}", std::process::id()));
     folder(&root.join("scripts"));
-    let all = cases(include_str!("danger-cases.txt"));
+    let all = cases(include_str!("../tests/danger-cases.txt"));
     assert!(all.len() > 280);
     for (n, case) in all.iter().enumerate() {
         if !case.just {
@@ -103,19 +108,13 @@ fn every_text_of_the_table_has_its_mark_and_its_reason() {
             false => source == format!("scripts/c{n}.sh"),
         };
         let found = made.capabilities.iter().find(|c| of(&c.source, &c.id));
-        let one = found.unwrap_or_else(|| panic!("{} is not listed", case.name));
+        let one = found.expect(case.name);
         let high = format!("{:?}", one.danger) == "High";
         let why = one.why.join("; ");
-        if high != (case.mark != "medium") || case.why != "?" && !why.contains(case.why) {
-            let code = one.unread_code.join(", ");
-            wrong.push(format!("{} {}: {why} [{code}]\n", case.mark, case.name));
-        }
+        let right = high == (case.mark != "medium") && (case.why == "?" || why.contains(case.why));
+        let told = format!("{} {}: {why} {:?}\n", case.mark, case.name, one.unread_code);
+        wrong.extend((!right).then_some(told));
     }
     fs::remove_dir_all(root).unwrap();
-    assert!(
-        wrong.is_empty(),
-        "{} are wrong\n{}",
-        wrong.len(),
-        wrong.concat()
-    );
+    assert!(wrong.is_empty(), "wrong:\n{}", wrong.concat());
 }

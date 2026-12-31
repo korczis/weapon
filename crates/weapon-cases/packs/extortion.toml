@@ -1,0 +1,34 @@
+id = "extortion"
+version = 1
+title = { en = "Extortion", cs = "Vydírání" }
+question = { en = "What exactly was sent, when and from where, and what goes to the police?", cs = "Co přesně přišlo, kdy a odkud, a co se předá policii?" }
+output = { en = "A package with the originals, a timeline and exact identifiers, for review", cs = "Balíček s originály, časovou osou a přesnými identifikátory k revizi" }
+limits = { en = "A sender can be forged. The package says what was received, not who wrote it.", cs = "Odesílatele lze zfalšovat. Balíček říká, co přišlo, ne kdo to napsal." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "state", "review", "report"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The material that was handed over, as it was", cs = "Předané podklady v původní podobě" }
+
+[[step]]
+id = "event"
+holds = "event"
+about = { en = "The events with their times, for the timeline", cs = "Události s časy pro časovou osu" }
+
+[[step]]
+id = "identifiers"
+holds = "entity"
+about = { en = "The identifiers that the messages hold", cs = "Identifikátory obsažené ve zprávách" }
+
+[[step]]
+id = "recommendation"
+holds = "recommendation"
+optional = true
+about = { en = "What to do and what not to do", cs = "Co dělat a co nedělat" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }

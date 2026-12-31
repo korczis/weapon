@@ -1,0 +1,36 @@
+id = "own-exposure"
+version = 1
+title = { en = "Own exposure", cs = "Vlastní expozice" }
+question = { en = "Which of the client's own things can be reached from the internet, and who answers for them?", cs = "Které klientovy věci jsou dostupné z internetu a kdo za ně odpovídá?" }
+output = { en = "An inventory with owners, findings and measures", cs = "Soupis s odpovědnými lidmi, nálezy a opatřeními" }
+limits = { en = "It covers the inventory that was handed over. What is missing there is missing here.", cs = "Pokrývá předaný soupis. Co v něm chybí, chybí i tady." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "state", "review", "report"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The material that was handed over, as it was", cs = "Předané podklady v původní podobě" }
+
+[[step]]
+id = "assets"
+holds = "entity"
+judged = true
+about = { en = "The assets, each with the one who answers for it", cs = "Aktiva, každé s tím, kdo za něj odpovídá" }
+
+[[step]]
+id = "finding"
+holds = "finding"
+judged = true
+about = { en = "What the client has to know, each with its place in the material", cs = "Co klient potřebuje vědět, vždy s místem v podkladech" }
+
+[[step]]
+id = "action"
+holds = "action"
+judged = true
+about = { en = "A measure for the findings", cs = "Opatření k nálezům" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }

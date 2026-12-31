@@ -104,6 +104,10 @@ For your **own** systems, or ones you are contracted to test.
 - **Scanners in a line.** A flow hands the hosts masscan finds to nmap while masscan still runs. A finding
   opens nothing: it picks a host among those that were asked for (`lean/Weapon/Flow.lean`), and every job
   spends a permit of its own: [`docs/flows.md`](docs/flows.md).
+- **A case from the material to the report.** `weapon case` keeps what a client handed over under its SHA-256, and
+  every statement about it cites a place that exists. It says who reviewed what, tells a source that did not answer from
+  one that has no record, and writes a report with what is still open. Nine services of the cell are
+  its templates; weapon knows no users, so a reviewer's name is only what the caller wrote: [`docs/cases.md`](docs/cases.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
@@ -125,8 +129,8 @@ For your **own** systems, or ones you are contracted to test.
 
 ## Architecture
 
-One binary (`weapon`), with a command line, HTTP, MCP and Rhai, over three libraries: `weapon-core`,
-`weapon-arsenal` and `weapon-flow`. How the parts join, and what stands between a request and its effect:
+One binary (`weapon`), with a command line, HTTP, MCP and Rhai, over four libraries: `weapon-core`,
+`weapon-arsenal`, `weapon-flow` and `weapon-cases`. How the parts join, and what stands between a request and its effect:
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Quick start
@@ -175,11 +179,11 @@ The answer is 200 when the program ran; its own result stands in `exit`.
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift` |
-| HTTP + Swagger | `weapon serve` | `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/react`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
+| HTTP + Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/forget_case`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Browser | `weapon serve` | `/console` (Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live); `/editor` (The Rhai editor, a page that talks to /live) |
-| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift` |
+| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
 <!-- /derived -->
 
 ## Console
@@ -233,7 +237,7 @@ A script gets these functions and no others:
 | `count() -> int` | The number of capabilities; introspect mode only |
 | `invoke(id, args = [], expect = none) -> string` | Run a capability; answers its result as JSON text. With `expect`, the sha256 that manifest told of it, another definition is not run |
 | `sh(command) -> string` | Run a shell command; exec mode only |
-| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, manifest, drift |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, manifest, drift, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, forget_case |
 | `log(value)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->
@@ -354,7 +358,7 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the audit log, the engagement, the
-  reading, difference and grouping of scans, and the arsenal). The benchmark of the library needs
+  reading, difference and grouping of scans, a case with its report, and the arsenal). The benchmark of the library needs
   `WEAPON_WAVEGLASS_SURVEY` and says so when it is skipped, as in CI.
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
@@ -366,7 +370,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (`lean/Weapon/Findings.lean`) loses nothing of the records that were read, before a long list is cut, and from a
   server that gives them in order the reading returns all of them or an error. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
-  at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
+  at a low confidence and that a wider temporal gap never raises it. `Cases.lean` proves that no measure of a case is verified that nobody authorized and carried out, and that one
+  run that was not whole makes the whole answer a part. `Guard.lean` bounds how deep and
   how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
   event once while the scanner's log keeps its numbers, `Tools.lean` that no hint
   opens a tool which says it reaches outside its server, `Log.lean` what the chain of the audit log
@@ -411,6 +416,7 @@ with the logs of every CI job (`weapon-site passed`), and a gate compares it wit
 ```
 crates/weapon-core/   discovery, capability registry, audit, Rhai engine
 crates/weapon-arsenal/ the programs of this machine as data, and the gate before them
+crates/weapon-cases/  the case of a client: originals, statements, reviews, services as data, the report
 crates/weapon-flow/   runs one of them, keeps its job, stops it, and joins scanners into a flow
 crates/weapon/        CLI + MCP (stdio) + HTTP (OpenAPI/Swagger)
 lean/                 Lean4 specification and proofs

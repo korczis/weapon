@@ -22,14 +22,7 @@
     {{<ContentsAhead parts={t.parts} d={d} />}}
     {{<Abstract t={t} d={d} />}}
     {% if service %}<div class="mt-8 grid gap-4 md:grid-cols-2">{% for b in ["supplies", "deliverable"] %}<section id="{{ b }}" class="panel scroll-mt-24 p-6"><h2 class="display text-2xl">{{ d.services[b] }}</h2>{{<Body parts={t[b]} look="prose mt-2" d={d} />}}</section>{% endfor %}</div>{% endif %}
-    <section id="question" class="mt-8 scroll-mt-24 border-s-4 border-brand ps-5" aria-labelledby="question-t">
-      <h2 id="question-t" class="text-lg font-bold text-heading">{{ d.paper.question }}</h2>
-      {{<Body parts={t.question} look="prose prose-lg mt-1 max-w-none" d={d} />}}
-      <h3 class="mt-4 font-bold text-heading">{{ d.paper.contributions }}</h3>
-      <div class="prose max-w-none"><ol>{% for c in t.contributions %}<li>{{ c | markdown(inline=true) | safe }}</li>{% endfor %}</ol></div>
-      <h3 class="mt-4 font-bold text-heading">{{ d.paper.evidence }}</h3>
-      {{<Body parts={t.evidence} look="prose mt-1 max-w-none" d={d} />}}
-    </section>
+    {{<PaperQuestion t={t} d={d} />}}
     {% if service %}{{<PaperPart id="context" title={d.services.context} text={t.context} t={t} d={d} />}}{% else %}{{<PaperPart id="situation" title={d.paper.introduction} text={t.situation} t={t} d={d} />}}{% endif %}
     {% for s in t.sections %}{{<PaperSection s={s} t={t} d={d} />}}{% endfor %}
     {% if service %}{{<PaperPart id="basis" title={d.services.basis} text={t.basis} t={t} d={d} />}}
@@ -37,7 +30,7 @@
     {{<PaperPart id="outcome" title={d.paper.conclusion} text={t.outcome} t={t} d={d} />}}
     {{<Connections t={t} d={d} />}}
     {{<References refs={t.refs} d={d} />}}
-    <section id="cite" class="no-print mt-12 scroll-mt-24"><h2 class="display mb-3 text-2xl md:text-3xl">{{ d.paper.cite }}</h2>{{<Code b={t.bibtex} d={d} />}}</section>
+    {{<Cite t={t} d={d} />}}
     {% if service %}{{<Contact c={d.services.contact} subject={t.title} />}}{% endif %}
   </article>
   {{<Beside t={t} d={d} />}}

@@ -1166,7 +1166,7 @@ mod tests {
             (r#"invoke("saved")"#, "no script runs another"),
             (r#"invoke("nobody")"#, "unknown capability"),
             (
-                r#"invoke("recipe", ["x"], "0a")"#,
+                r#"invoke("recipe", ["x"], "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")"#,
                 "has no definition to compare",
             ),
         ] {

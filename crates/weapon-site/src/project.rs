@@ -640,9 +640,7 @@ impl Lang<'_> {
             json!([]),
         )];
         for (i, topic) in topics.iter().enumerate() {
-            let mut told = topic.clone();
-            self.parted(&mut told, &["abstract"]);
-            let mut model = json!({ "topic": told });
+            let mut model = json!({ "topic": self.whole("topics", topic) });
             for (key, at) in [("prev", i.checked_sub(1)), ("next", Some(i + 1))] {
                 if let Some(near) = at.and_then(|at| topics.get(at)) {
                     model[key] = json!({ "title": near["title"], "url": near["url"] });

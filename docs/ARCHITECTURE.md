@@ -36,7 +36,8 @@ the text, where what is not read or not understood is one as well ([`signs.rs`](
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
 reach the joined servers and the libraries, or judge what they are given: `tools`, `call`, `scan`,
-`jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` and `audit`.
+`jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` and `audit`; or they keep a case: `cases`, `open_case`, `case`,
+`add_evidence`, `evidence`, `read_evidence`, `source`, `state`, `review`, `report` and `forget_case`.
 Two read the workspace: `manifest` and `drift` ([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Each
 has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read
@@ -48,6 +49,10 @@ page by page with `events`, and the socket `/live` [tells them as they come](fed
 tells the events while the program runs ([`arsenal.md`](arsenal.md)); the operation `lookup` asks a
 passive one on every surface. An active one is also a scanner, `local:nmap`, on every surface, and
 `local:flow` joins scanners in a line ([`flows.md`](flows.md)).
+
+**The cases** hold what a client handed over and what is said about it. `weapon-cases` judges what may be added and
+writes one folder per case beside the audit log; the operations on it live in
+[`cases.rs`](../crates/weapon-core/src/cases.rs), which asks for the mode and writes the log first ([`cases.md`](cases.md)).
 
 | Surface | From the operations | Written by hand |
 | --- | --- | --- |
@@ -131,8 +136,8 @@ addresses are cut out (`Exclusion`), the hosts one scanner hands to the next (`F
 reactions (`Guard`), the origins of web pages (`Live`), the effect of a joined server's tool and the modes
 an operation needs (`Tools`), the cap on a correlation's score
 (`Correlation`), the difference of two scans (`Findings`), a follow that goes on after a lost
-connection (`Follow`), how the danger of a capability is settled once its signs are given (`Danger`) and the
-chain of the audit log (`Log`). The proofs are about the models. The cases of
+connection (`Follow`), how the danger of a capability is settled once its signs are given (`Danger`), the
+chain of the audit log (`Log`), and the review of a case with what several runs say together (`Cases`). The proofs are about the models. The cases of
 [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of them, and
 put to their Rust code, so a constant or a comparison that changes on one side fails. A model that
 shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)

@@ -220,9 +220,9 @@ fn pipeline(path: &Path) -> Option<(Capability, String)> {
         true => text_of(path),
         false => Err("is no plain file".into()),
     };
-    let text = read()
-        .inspect_err(|why| tracing::warn!("{} {why}", path.display()))
-        .ok()?;
+    let place = path.display();
+    let warn = |why: &String| tracing::warn!("{place} {why}");
+    let text = read().inspect_err(warn).ok()?;
     let stem = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -377,7 +377,8 @@ fn discover_just(
     judge: bool,
     out: &mut Vec<Capability>,
 ) -> bool {
-    let warn = |why: &String| tracing::warn!("{} {why}", path.display());
+    let place = path.display();
+    let warn = |why: &String| tracing::warn!("{place} {why}");
     let read = match judge {
         true => crate::justfile::read(path, root),
         false => crate::justfile::names(path),
@@ -1156,6 +1157,44 @@ mod tests {
         assert_eq!(caps.len(), 1);
         assert_eq!(caps[0].name, "mytool");
         assert_eq!(caps[0].kind, CapabilityKind::CargoBin);
+        let unread = |cap: &Capability| cap.definition.as_ref().unwrap().unread.len();
+        let whole = unread(&caps[0]);
+        // A folder that cannot be opened is told, or two different trees would have one hash.
+        let shut = crate_dir.join("src/shut");
+        fs::create_dir(&shut).unwrap();
+        let mode = |bits| std::os::unix::fs::PermissionsExt::from_mode(bits);
+        fs::set_permissions(&shut, mode(0)).unwrap();
+        discover_cargo(&crate_dir.join("Cargo.toml"), None, &dir, true, &mut caps);
+        fs::set_permissions(&shut, mode(0o755)).unwrap();
+        assert_eq!(unread(&caps[1]), whole + 1);
+    }
+
+    #[test]
+    fn a_file_that_is_gone_gives_nothing_and_the_shell_of_weapon_has_no_file() {
+        let (dir, mut caps) = (scratch(), Vec::new());
+        assert!(pipeline(&dir.join("none.rhai")).is_none());
+        assert!(!discover_just(
+            &dir.join("justfile"),
+            None,
+            &dir,
+            true,
+            &mut caps
+        ));
+        assert!(caps.is_empty());
+        fs::write(dir.join("justfile"), "a:\n    echo x\n").unwrap();
+        assert!(discover_just(
+            &dir.join("justfile"),
+            None,
+            &dir,
+            true,
+            &mut caps
+        ));
+        let own = Capability {
+            kind: CapabilityKind::Exec,
+            ..caps.remove(0)
+        };
+        let (same, text) = again(&Config::default(), &own).unwrap();
+        assert_eq!((same.id, text), (own.id, None));
     }
 
     #[test]

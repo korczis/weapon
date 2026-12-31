@@ -713,8 +713,9 @@ pub(crate) mod tests {
         // Without any patience the first list is mostly that of the names, and the judged one follows.
         let s = AppState::within(cfg, Duration::ZERO);
         let until = Instant::now() + Duration::from_secs(20);
+        let mut tick = tokio::time::interval(Duration::from_millis(5));
         while danger(s.registry().await) == Danger::High && Instant::now() < until {
-            tokio::time::sleep(Duration::from_millis(5)).await;
+            tick.tick().await;
         }
         assert_eq!(danger(s.registry().await), Danger::Medium);
     }

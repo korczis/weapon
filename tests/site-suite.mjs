@@ -110,6 +110,11 @@ async function sigils(page, what) {
 }
 
 export async function accessible(page, what) {
+  // A font that arrives can cut a block of code, and the page then makes that block reachable by the
+  // keyboard. One that stays out of reach is named by axe below.
+  const settled = () => document.fonts.status === 'loaded' && [...document.querySelectorAll('.code pre:not(.wrapped)')]
+    .every((box) => box.scrollWidth <= box.clientWidth || box.tabIndex === 0);
+  await page.waitForFunction(settled, null, { timeout: 5000 }).catch(() => {});
   await page.evaluate(readFileSync(AXE, 'utf8')); // not a script tag: a page's own policy may forbid one
   const found = await page.evaluate(async () => (await window.axe.run(document, {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
@@ -766,6 +771,7 @@ async function models(page) {
       lookup: labs.lookup,
       plugin: labs.plugin,
       library: labs.library,
+      cases: labs.together,
     };
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const out = [];
@@ -1795,6 +1801,17 @@ const LABS = {
     await target.fill('https://me:secret@example.com');
     await red(page, '[data-answer]');
     assert.ok(!(await page.locator('[data-answer]').innerText()).includes('secret'));
+  },
+  async cases(page) {
+    await red(page, '[data-answer]');
+    await page.locator('#lab-second').selectOption('nothing_found');
+    await green(page, '[data-answer]');
+    const found = await page.locator('[data-answer]').innerText();
+    for (const id of ['first', 'third']) await page.locator(`#lab-${id}`).selectOption('nothing_found');
+    await green(page, '[data-answer]');
+    assert.notEqual(await page.locator('[data-answer]').innerText(), found);
+    await page.locator('#lab-third').selectOption('denied');
+    await red(page, '[data-answer]');
   },
   async plugin(page) {
     await green(page, '[data-answer]');
