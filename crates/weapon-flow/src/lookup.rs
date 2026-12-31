@@ -85,12 +85,16 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
     let whole = matches!(&answer, Ok(answer) if answer["cut"].is_null());
     let ended = end(&mut child, &own, whole);
     let mut answer = answer?;
-    // Killed after the last event of the program, it had no time to say whether that was all.
-    if whole && !ended {
-        answer["cut"] = json!("not all of the output was read");
-    }
+    doubted(&mut answer, ended);
     answer["target"] = json!(target);
     Ok(answer)
+}
+
+/// Killed after the last event of the program, the run had no time to say whether that was all.
+fn doubted(answer: &mut Value, ended: bool) {
+    if !ended && answer["cut"].is_null() {
+        answer["cut"] = json!("not all of the output was read");
+    }
 }
 
 /// What the run says.
@@ -219,7 +223,7 @@ mod tests {
     use super::*;
 
     /// What becomes of these events, when the run ends after them.
-    fn gathered(events: &[Value]) -> Result<Value, String> {
+    fn gathered(events: &[Value], gone: bool) -> Result<Value, String> {
         let (to, heard) = channel();
         for event in events {
             to.send(Heard::Event(event.to_string())).unwrap();
@@ -235,7 +239,7 @@ mod tests {
             audit: &Audit::new("/nowhere/audit"),
             caller: "test",
             asked: &asked,
-            gone: &AtomicBool::new(false),
+            gone: &AtomicBool::new(gone),
         };
         gather(&heard, &question, LONGEST)
     }
@@ -244,10 +248,10 @@ mod tests {
     fn an_answer_that_is_not_whole_says_so_whatever_the_program_ended_with() {
         for code in [json!(0), json!(3), Value::Null] {
             let exited = json!({ "event": "exited", "code": code });
-            let all = gathered(std::slice::from_ref(&exited)).unwrap();
+            let all = gathered(std::slice::from_ref(&exited), false).unwrap();
             assert_eq!((&all["code"], &all["cut"]), (&code, &Value::Null));
             let cut = json!({ "event": "cut", "why": "some is lost" });
-            let some = gathered(&[exited, cut]).unwrap();
+            let some = gathered(&[exited, cut], false).unwrap();
             assert_eq!(
                 (&some["code"], &some["cut"]),
                 (&code, &json!("some is lost"))
@@ -257,10 +261,26 @@ mod tests {
 
     #[test]
     fn what_weapon_says_on_its_error_output_is_not_for_the_caller() {
-        let why = gathered(&[]).unwrap_err();
-        assert!(
-            why.contains("was not asked") && !why.contains("secret"),
-            "{why}"
-        );
+        let why = gathered(&[], false).unwrap_err();
+        let kept = why.contains("was not asked") && !why.contains("secret");
+        assert!(kept, "{why}");
+    }
+
+    #[test]
+    fn a_caller_who_went_while_it_ran_gets_no_answer() {
+        let why = gathered(&[], true).unwrap_err();
+        assert!(why.contains("nobody waits"), "{why}");
+    }
+
+    #[test]
+    fn a_run_that_had_to_be_killed_leaves_the_answer_in_doubt() {
+        let cut = |before: Value, ended: bool| {
+            let mut answer = json!({ "cut": before });
+            doubted(&mut answer, ended);
+            answer["cut"].take()
+        };
+        assert_eq!(cut(Value::Null, true), Value::Null);
+        assert_eq!(cut(Value::Null, false), "not all of the output was read");
+        assert_eq!(cut(json!("too long"), false), "too long");
     }
 }
