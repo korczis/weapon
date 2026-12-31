@@ -120,7 +120,7 @@ The first scan, step by step: [`docs/federation.md`](docs/federation.md#the-firs
 
 weapon needs a Unix system, such as Linux or macOS: the arsenal guards its programs by process groups and signals.
 
-Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, the bounds of a script,
+In the clone, copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, the bounds of a script,
 federation and the audit log ([every setting with its default](docs/settings.md)), and name it with
 `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
 itself, and stops when the file you name cannot be read or holds a key it does not know. A relative

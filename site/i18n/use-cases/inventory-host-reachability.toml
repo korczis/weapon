@@ -109,7 +109,7 @@ caption = { en = "What is recognised, by which rule, and what the rule loses", c
 en = '''
 | Kind | Rule | Known loss |
 |---|---|---|
-| Recipe | a header line in a `justfile` | recipes of an imported file or a module, unless that file is itself named `justfile` |
+| Recipe | a header line in a `justfile` (also `Justfile` and `.justfile`) | recipes of an imported file or a module, unless that file is itself named `justfile` |
 | Cargo binary | a `[[bin]]` entry, or `src/main.rs` | targets that Cargo infers from `src/bin`, and `src/main.rs` beside a `[[bin]]` |
 | Script | `.sh`, `.bash`, `.mjs` or `.js` under `scripts`, `bin` or `tools` | other languages, other folders, files without a suffix |
 | Pipeline | a `.rhai` file in the configured folder | files stored elsewhere |
@@ -118,7 +118,7 @@ en = '''
 cs = '''
 | Druh | Pravidlo | Známá ztráta |
 |---|---|---|
-| Recept | řádek hlavičky v souboru `justfile` | recepty z importovaného souboru nebo modulu, pokud se ten soubor sám nejmenuje `justfile` |
+| Recept | řádek hlavičky v souboru `justfile` (také `Justfile` a `.justfile`) | recepty z importovaného souboru nebo modulu, pokud se ten soubor sám nejmenuje `justfile` |
 | Binárka Cargo | položka `[[bin]]`, nebo `src/main.rs` | cíle, které Cargo odvodí ze `src/bin`, a `src/main.rs` vedle položky `[[bin]]` |
 | Skript | `.sh`, `.bash`, `.mjs` nebo `.js` pod `scripts`, `bin` nebo `tools` | jiné jazyky, jiné složky, soubory bez přípony |
 | Uložená pipeline | soubor `.rhai` v nastavené složce | soubory uložené jinde |
@@ -260,7 +260,7 @@ en = '''
 
 **The list has a date.** Recipes change with every commit. An inventory describes the tree at the moment of the walk, and an intruder may have edited that tree. Comparing the inventory with one made from the last trusted commit shows entries that were added, which is often more telling than the full list.
 
-**The list is sensitive.** Combined with the analyst's marks it is a plan of movement through the organisation. It should be stored and shared as such, and the hosts it names should be told apart from the credentials that open them.
+**The list is sensitive.** Combined with the analyst's marks it is a plan of movement through the organisation. It should be stored and shared as such, and the hosts it names should be kept separate from the credentials that open them.
 
 **Threats to validity.** The same person wrote the tree and the list of its entry points. The matching was exact because names were short and unique within a file; on a real host it takes judgement. Whether an entry is dangerous depends on the credentials present, and the experiment did not model them. Neither recall, 54 % or 63 %, may be quoted as a property of weapon.
 '''

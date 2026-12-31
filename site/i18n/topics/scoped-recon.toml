@@ -5,22 +5,22 @@ title = { en = "Reconnaissance inside a declared scope", cs = "Průzkum v deklar
 about = { en = "Why finding a scanner must not mean being allowed to scan: the scope grant, the order of its checks and the proof behind weapon's egress gate.", cs = "Proč nalezený skener ještě neznamená povolení skenovat: povolený rozsah, pořadí jeho kontrol a důkaz za odchozí bránou weapon." }
 [abstract]
 en = '''
-A port scan is the first act in a test that touches someone else's machine, so its limits must hold before the first packet leaves. weapon leaves scanning to a separate masscan server and puts one gate between the two. A scan passes only inside an engagement: the file in which the operator writes what the client agreed to. The scanner’s own plan is then compared with it before the start and once more after it. The page explains the decision, its proof and its limits.
+A port scan is the first act in a test that touches someone else's machine, so its limits must hold before the first packet leaves. weapon leaves scanning to other programs, a separate masscan server or nmap, and puts one gate in front of them. A scan passes only inside an engagement: the file in which the operator writes what the client agreed to. The scanner’s own plan is then compared with it before the start and once more after it. The page explains the decision, its proof and its limits.
 '''
 cs = '''
-Sken portů je první krok testu, který se dotkne cizího stroje, takže jeho meze musí platit dřív, než odejde první paket. weapon skenování přenechává samostatnému serveru masscan a mezi oba staví jednu bránu. Sken projde jen v rámci zakázky: souboru, do kterého správce zapíše, na čem se s klientem dohodl. Vlastní plán skeneru se s ním pak porovná před spuštěním a ještě jednou po něm. Stránka vysvětluje rozhodnutí, jeho důkaz a meze.
+Sken portů je první krok testu, který se dotkne cizího stroje, takže jeho meze musí platit dřív, než odejde první paket. weapon skenování přenechává jiným programům, samostatnému serveru masscan nebo nmapu, a staví před ně jednu bránu. Sken projde jen v rámci zakázky: souboru, do kterého správce zapíše, na čem se s klientem dohodl. Vlastní plán skeneru se s ním pak porovná před spuštěním a ještě jednou po něm. Stránka vysvětluje rozhodnutí, jeho důkaz a meze.
 '''
 [[sections]]
 id = "why"
 title = { en = "Speed is the hazard", cs = "Nebezpečná je rychlost" }
 [sections.text]
 en = '''
-Network service discovery asks which ports of which addresses answer [@t1046]. masscan does it without keeping a connection for each probe, and can therefore reach rates at which the limit is the network and not the program [@masscan]. The same property turns a typing error into an incident: one digit in a prefix length doubles or halves the range, and two digits can change it a thousandfold.
+Network service discovery asks which ports of which addresses answer [@t1046]. masscan does it without keeping a connection for each probe, and can therefore reach rates at which the limit is the network and not the program [@masscan]. The same property turns a typing error into an incident: a prefix length that is off by one doubles or halves the range, and one wrong digit can change it a thousandfold.
 
 Guides to security testing ask for written rules of engagement, with targets and times agreed in advance [@nist-testing]. The gate below is such an agreement in a form that a program can check.
 '''
 cs = '''
-Zjišťování síťových služeb se ptá, které porty na kterých adresách odpovídají [@t1046]. masscan to dělá, aniž by pro každou sondu držel spojení, a dosáhne tak rychlostí, kde je mezí síť, a ne program [@masscan]. Tatáž vlastnost udělá z překlepu incident: změna délky prefixu o jedničku rozsah zdvojnásobí nebo zmenší na polovinu a záměna číslic ho může změnit tisíckrát.
+Zjišťování síťových služeb se ptá, které porty na kterých adresách odpovídají [@t1046]. masscan to dělá, aniž by pro každou sondu držel spojení, a dosáhne tak rychlostí, kde je mezí síť, a ne program [@masscan]. Tatáž vlastnost udělá z překlepu incident: změna délky prefixu o jedničku rozsah zdvojnásobí nebo zmenší na polovinu a jediná chybná číslice ho může změnit tisíckrát.
 
 Příručky k bezpečnostnímu testování žádají písemná pravidla, v nichž jsou cíle a časy domluvené předem [@nist-testing]. Brána popsaná níže je taková dohoda v podobě, kterou dokáže zkontrolovat program.
 '''

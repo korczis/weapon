@@ -33,12 +33,12 @@ id = "failures"
 title = { en = "Two ways to fail", cs = "Dva způsoby selhání" }
 [sections.text]
 en = '''
-The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON [has the code -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [an unknown method -32601](test:weapon/mcp::tests::unknown_method_errors). A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command, an argument that is missing or misspelt and [an unknown tool end this way](test:weapon/mcp::tests::unknown_tool_errors).
+The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON [has the code -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [an unknown method -32601](test:weapon/mcp::tests::unknown_method_errors). A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command, a missing argument and [an unknown tool end this way](test:weapon/mcp::tests::unknown_tool_errors). So does a misspelt argument, except in the tools that read the registry, which ignore it: `weapon_list` with a misspelt filter returns the whole list.
 
 The difference decides who learns of it. A protocol error is handled by the client program. A tool error is text that the model reads and can act on, for example by listing the capabilities and choosing an existing one.
 '''
 cs = '''
-Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON [má kód -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [neznámá metoda -32601](test:weapon/mcp::tests::unknown_method_errors). **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz, chybějící nebo překlepnutý argument i [neznámý nástroj](test:weapon/mcp::tests::unknown_tool_errors).
+Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON [má kód -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [neznámá metoda -32601](test:weapon/mcp::tests::unknown_method_errors). **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz, chybějící argument i [neznámý nástroj](test:weapon/mcp::tests::unknown_tool_errors). Překlep v názvu argumentu také, jen nástroje, které čtou registr, ho přehlédnou: `weapon_list` s překlepem ve filtru vrátí celý seznam.
 
 Na rozdílu záleží, kdo se o selhání dozví. Chybu protokolu zpracuje klientský program. Chyba nástroje je text, který čte model a může podle něj jednat, například vypsat schopnosti a vybrat existující.
 '''

@@ -37,10 +37,10 @@ cs = "Pokus s pěti druhy odchylek, který porovnává čtyři způsoby, jak je 
 
 [evidence]
 en = '''
-The source of weapon at the revision named above and an experiment run for this paper with a build of that revision on workspaces made by the lab generator of the repository. The recipes in the lab only print text. The [experiment](src:docs/experiments/pipeline-drift/README.md) is in the repository and can be repeated. No network was scanned and no engagement is described.
+The source of weapon at the revision named above and an experiment run for this paper with a build of that revision on workspaces made by the lab generator of the repository. The recipes in the lab only print text and note their start in a file of the lab. The [experiment](src:docs/experiments/pipeline-drift/README.md) is in the repository and can be repeated. No network was scanned and no engagement is described.
 '''
 cs = '''
-Text stojí na zdrojovém kódu weaponu v revizi uvedené výše a na pokusu, který jsme pro něj provedli se sestavením této revize nad pracovními prostory z generátoru laboratoře v repozitáři. Recepty v laboratoři jen vypisují text. [Pokus](src:docs/experiments/pipeline-drift/README.md) je v repozitáři a dá se zopakovat. Žádná síť se neskenovala a žádná zakázka se tu nepopisuje.
+Text stojí na zdrojovém kódu weaponu v revizi uvedené výše a na pokusu, který jsme pro něj provedli se sestavením této revize nad pracovními prostory z generátoru laboratoře v repozitáři. Recepty v laboratoři jen vypisují text a své spuštění zapíší do jejího souboru. [Pokus](src:docs/experiments/pipeline-drift/README.md) je v repozitáři a dá se zopakovat. Žádná síť se neskenovala a žádná zakázka se tu nepopisuje.
 '''
 
 [situation]
@@ -282,7 +282,7 @@ en = '''
 
 **Frequent change.** In a workspace that changes daily the check will fail daily, and people learn to ignore it. The remedy is to move the capabilities used in an engagement into a folder of their own with a slower rhythm.
 
-**Threats to validity.** The five kinds of drift were chosen by the author, so the counts in [tab:drift] describe this selection and not how often each kind occurs. The workspace has six capabilities and recipes of one line. Changes of tool versions were not tested. No signal in the table would notice them, because a recipe that calls a scanner keeps its text when the scanner is updated.
+**Threats to validity.** The five kinds of drift were chosen by the author, so the counts in [tab:drift] describe this selection and not how often each kind occurs. The workspace has six capabilities and recipes of two lines. Changes of tool versions were not tested. No signal in the table would notice them, because a recipe that calls a scanner keeps its text when the scanner is updated.
 '''
 cs = '''
 **Jakou cenu má omezení.** Pipeline složená z pojmenovaných volání dosáhne jen na to, co našlo objevování. To je myšlenka [omezené automatizace](topic:bounded-automation). Omezují se ale jména. Spouští-li tělo receptu interpret s volným argumentem, zdědí pipeline i tuto volnost [@t1059] a s ní každý, kdo smí volání předat argumenty. Kdo posoudí jen skript, získá falešný pocit úplnosti.
@@ -291,7 +291,7 @@ cs = '''
 
 **Časté změny.** V pracovním prostoru, který se mění denně, bude kontrola denně selhávat a lidé si zvyknou ji přehlížet. Pomůže přesunout schopnosti používané v zakázce do vlastní složky, která se mění pomaleji.
 
-**Co ohrožuje platnost.** Pět druhů odchylek vybral autor, takže počty v [tab:drift] popisují tento výběr, a ne to, jak často který druh nastává. Pracovní prostor má šest schopností a recepty o jednom řádku. Změny verzí nástrojů jsme nezkoušeli. Žádný signál z tabulky by je nezachytil, protože recept, který volá skener, má po aktualizaci skeneru stále stejný text.
+**Co ohrožuje platnost.** Pět druhů odchylek vybral autor, takže počty v [tab:drift] popisují tento výběr, a ne to, jak často který druh nastává. Pracovní prostor má šest schopností a recepty o dvou řádcích. Změny verzí nástrojů jsme nezkoušeli. Žádný signál z tabulky by je nezachytil, protože recept, který volá skener, má po aktualizaci skeneru stále stejný text.
 '''
 
 [boundary]

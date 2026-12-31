@@ -45,12 +45,12 @@ id = "work"
 title = { en = "Work per firing", cs = "Práce na jedno spuštění" }
 [sections.text]
 en = '''
-A single firing can also last too long. It may make 20 tool calls, emit 20 events, take a million script steps and run for 120 seconds. The engine checks the time as it executes, so [an empty loop ends as well, and so does a handler that sleeps](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline); the scripting language is built for such limits [@rhai-safety]. A value that grows without end [ends the handler too](test:weapon-core/reactor::tests::a_failing_handler_is_reported_and_the_next_one_runs). The operator sets these bounds under `[script]` in the [configuration](src:weapon.example.toml).
+A single firing can also last too long. It may make 20 tool calls, emit 20 events, take a million script steps and run for 120 seconds. The engine checks the time as it executes, so [an empty loop ends as well, and so does a handler that sleeps](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline); the scripting language is built for such limits [@rhai-safety]. A value that grows without end [ends the handler too](test:weapon-core/reactor::tests::a_failing_handler_is_reported_and_the_next_one_runs). The operator sets the bounds on time, steps and size under `[script]` in the [configuration](src:weapon.example.toml); the twenty calls and twenty events are fixed.
 
 One thing the time limit does not interrupt is a remote call already under way. That ends by the time limit of its own [federation entry](topic:mcp-federation).
 '''
 cs = '''
-I jediné spuštění může trvat příliš dlouho. Smí provést 20 volání nástrojů, vyvolat 20 událostí, udělat milion kroků skriptu a běžet 120 sekund. Engine kontroluje čas průběžně, takže [skončí i prázdná smyčka a obsluha, která spí](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline). Skriptovací jazyk je na taková omezení stavěný [@rhai-safety]. Hodnota, která roste bez konce, [ukončí obsluhu také](test:weapon-core/reactor::tests::a_failing_handler_is_reported_and_the_next_one_runs). Tyto meze nastavuje provozovatel v oddílu `[script]` [konfigurace](src:weapon.example.toml).
+I jediné spuštění může trvat příliš dlouho. Smí provést 20 volání nástrojů, vyvolat 20 událostí, udělat milion kroků skriptu a běžet 120 sekund. Engine kontroluje čas průběžně, takže [skončí i prázdná smyčka a obsluha, která spí](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline). Skriptovací jazyk je na taková omezení stavěný [@rhai-safety]. Hodnota, která roste bez konce, [ukončí obsluhu také](test:weapon-core/reactor::tests::a_failing_handler_is_reported_and_the_next_one_runs). Meze času, kroků a velikosti nastavuje provozovatel v oddílu `[script]` [konfigurace](src:weapon.example.toml); dvacet volání a dvacet událostí je pevných.
 
 Časový limit nepřeruší vzdálené volání, které už probíhá. To ukončí až limit příslušného [záznamu federace](topic:mcp-federation).
 '''

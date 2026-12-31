@@ -147,7 +147,7 @@ seconds = { en = "seconds at most", cs = "sekund nejdéle" }
 probes = { en = "probes", cs = "sond" }
 of = { en = "of", cs = "z" }
 dry = { en = "none left the machine", cs = "žádná neopustila počítač" }
-source = { en = "Recorded from the real masscan server with `offline`, which switches sending off. CI repeats the runs on every change and compares.", cs = "Zaznamenáno na skutečném serveru masscan s volbou `offline`, která vypíná odesílání. CI běhy při každé změně opakuje a porovnává." }
+source = { en = "Recorded from the real masscan server with `offline`, which switches sending off; the last request was only planned. CI repeats the runs on every change and compares.", cs = "Zaznamenáno na skutečném serveru masscan s volbou `offline`, která vypíná odesílání; poslední požadavek se jen naplánoval. CI běhy při každé změně opakuje a porovnává." }
 more = { en = "How the limits are checked", cs = "Jak se meze kontrolují" }
 link = { topic = "scoped-recon" }
 [[run.cases]]
@@ -462,7 +462,7 @@ text = { en = "Start the server with `weapon serve`. It listens on your own comp
 [[api.steps]]
 text = { en = "A `GET` needs no token. Everything else sends it in the header `authorization: Bearer …`; without it the answer is 401. [Why the server asks](topic:http-openapi#browser).", cs = "`GET` token nepotřebuje. Všechno ostatní ho posílá v hlavičce `authorization: Bearer …`; bez něj přijde odpověď 401. [Proč se server ptá](topic:http-openapi#browser)." }
 [[api.steps]]
-text = { en = "The input is one JSON object. A field the operation does not know is refused, and `error` says which.", cs = "Vstupem je jeden objekt JSON. Pole, které operace nezná, odmítne a v `error` ho pojmenuje." }
+text = { en = "The input is one JSON object. A field the operation does not know is refused, and `error` says which.", cs = "Vstupem je jeden objekt JSON. Pole, které operace nezná, server odmítne a v `error` ho pojmenuje." }
 [[api.steps]]
 text = { en = "The examples below run as they stand from the folder where the server runs. The names in them, such as `masscan` or `j-1`, are yours to replace.", cs = "Příklady níže fungují tak, jak jsou, ze složky, kde server běží. Jména v nich, třeba `masscan` nebo `j-1`, nahraďte svými." }
 # The inputs of the paths that are no operation of the table; the operations have theirs in
@@ -684,15 +684,15 @@ bands_lead = { en = "The craft is one; the mandate is everything. We read, we mo
 [[usecases.bands]]
 code = "white"
 label = { en = "White — authorized operations", cs = "Bílá — pověřené operace" }
-text = { en = "Work you hired us for, on scope you can prove, recorded as dated evidence: continuous purple-team of your own pipeline, an exposure audit before a deal, ransomware rehearsed against a synthetic twin.", cs = "Práce, na kterou jste si nás najali, na rozsahu, jejž umíte doložit, zaznamenaná jako datovaný důkaz: nepřetržitý purple-team vaší vlastní pipeline, audit expozice před transakcí, ransomware zkoušený proti syntetickému dvojčeti." }
+text = { en = "Work you hired us for, on scope you can prove, recorded as dated evidence: continuous purple-team of your own pipeline, an exposure audit before a deal, ransomware rehearsed against a synthetic twin.", cs = "Práce, na kterou jste si nás najali, v rozsahu, který umíte doložit, a s důkazy opatřenými datem: průběžný purple team nad vaší vlastní pipeline, audit expozice před transakcí, ransomware nacvičený na syntetickém dvojčeti." }
 [[usecases.bands]]
 code = "grey"
 label = { en = "Grey — at the victim’s side", cs = "Šedá — na straně oběti" }
-text = { en = "The day it is already your problem — a hijacked account, an extortion thread, an insider moving data. We work from your side, under mandate, to attribute it and shut it down. Quietly, and we never talk about it.", cs = "Den, kdy už je to váš problém — unesený účet, vlákno vydírání, insider přesouvající data. Pracujeme z vaší strany, pod mandátem, abychom to atribuovali a zastavili. Potichu, a nikdy o tom nemluvíme." }
+text = { en = "The day it is already your problem — a hijacked account, an extortion thread, an insider moving data. We work from your side, under mandate, to attribute it and shut it down. Quietly, and we never talk about it.", cs = "Den, kdy už je to váš problém: unesený účet, vyděračské zprávy, člověk zevnitř, který vynáší data. Pracujeme z vaší strany a pod mandátem, abychom zjistili, kdo za tím stojí, a zastavili to. Potichu, a nikdy o tom nemluvíme." }
 [[usecases.bands]]
 code = "dark"
 label = { en = "Dark — the adversary we model", cs = "Temná — protivník, kterého modelujeme" }
-text = { en = "Identity-theft factories, ransomware affiliates, coercion-as-a-service — taken apart to the component, with the one link that is cheapest to break marked. We model these; we never run them.", cs = "Továrny na krádež identity, ransomwaroví afiliáti, vydírání jako služba — rozebrané až na součástku, s vyznačeným článkem, který je nejlevnější zlomit. Tyto modelujeme; nikdy je nespouštíme." }
+text = { en = "Identity-theft factories, ransomware affiliates, coercion-as-a-service — taken apart to the component, with the one link that is cheapest to break marked. We model these; we never run them.", cs = "Továrny na krádež identity, partneři ransomwarových gangů, vydírání jako služba. Rozebíráme je až na součástky a označíme článek, který jde přerušit nejlevněji. Modelujeme je, nikdy je neprovozujeme." }
 
 [services]
 title = { en = "Services", cs = "Služby" }
@@ -996,7 +996,7 @@ graph_instead = { en = "The table holds the same.", cs = "Totéž je v tabulce."
 graph_about = { en = "Hosts and what they share, drawn; the table beside it says the same", cs = "Stroje a to, co mají společné, nakreslené; tabulka vedle říká totéž" }
 too_many = { en = "{n} cards would be too many to read in a drawing; the table has them all.", cs = "{n} karet by se v kresbě nedalo přečíst; tabulka je má všechny." }
 operations_every = { en = "Every call of the server", cs = "Všechna volání serveru" }
-operations_about = { en = "These {n} operations work with the scanners, servers and libraries in this server's configuration; it answers other calls as well. Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Operací pro práci se skenery, servery a knihovnami z konfigurace tohoto serveru: {n}. Server odpovídá i na další volání. Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
+operations_about = { en = "This server offers {n} operations, most of them on the scanners, servers and libraries in its configuration; it answers other calls as well. Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Operací tohoto serveru: {n}. Většina pracuje se skenery, servery a knihovnami z jeho konfigurace. Server odpovídá i na další volání. Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
 agent_none = { en = "This browser has no WebMCP, so no agent in it is offered these operations; the forms work the same without it.", cs = "Tento prohlížeč nemá WebMCP, takže se tyto operace žádnému agentovi v něm nenabízejí; formuláře fungují stejně i bez něj." }
 agent_missing = { en = "The script for WebMCP could not be loaded, so no agent of this browser is offered these operations. Everything else on this page works without it.", cs = "Skript pro WebMCP se nepodařilo načíst, takže se tyto operace žádnému agentovi v prohlížeči nenabízejí. Všechno ostatní na této stránce funguje i bez něj." }
 agent_bringing = { en = "Loading the script for WebMCP…", cs = "Načítám skript pro WebMCP…" }
@@ -1032,6 +1032,7 @@ succeeded = { en = "ended", cs = "skončila" }
 failed = { en = "failed", cs = "selhala" }
 cancelled = { en = "cancelled", cs = "zrušená" }
 interrupted = { en = "interrupted", cs = "přerušená" }
+lost = { en = "lost: nothing keeps it any more", cs = "ztracená: nic ji už nehlídá" }
 [labs.console.ends]
 succeeded = { en = "The scan ran to its end.", cs = "Sken doběhl do konce." }
 failed = { en = "The scan failed.", cs = "Sken selhal." }

@@ -135,7 +135,7 @@
     },
     {
       "check": "site/i18n/use-cases/derive-detections-from-recon.toml",
-      "finding": "10,000 tool; 64 %; 4 %; 10 000 spuštěními; 25 ms; 8 capabilities; 4 simulated; 8 schopností; 4 simulované; 90 %; 2 %; 80 %; 1 %; 2.2 %; 2.4 %; 0.045 %; 0.02 %; 40 %; 0.8 %; 5 řídí; 2,2 %; 2,4 %; 0,9 ohlásit; 0,045 %; 0,02 %; 0,8 %; 10,000 starts; 10 000 spuštění; 3.8 %; 64.3 %; 4.3 %; 0.001 %; 93.8 %; 3,8 %; 64,3 %; 4,3 %; 0,001 %; 93,8 %",
+      "finding": "10,000 tool; 64 %; 4 %; 10 000 spuštěními; 8 capabilities; 4 simulated; 8 schopností; 4 simulované; 90 %; 2 %; 80 %; 1 %; 2.2 %; 2.4 %; 0.045 %; 0.02 %; 40 %; 0.8 %; 5 řídí; 2,2 %; 2,4 %; 0,9 ohlásit; 0,045 %; 0,02 %; 0,8 %; 10,000 starts; 10 000 spuštění; 3.8 %; 64.3 %; 4.3 %; 0.001 %; 93.8 %; 3,8 %; 64,3 %; 4,3 %; 0,001 %; 93,8 %",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
       "issue": "https://github.com/korczis/weapon/issues/59"
     },
@@ -159,7 +159,7 @@
     },
     {
       "check": "site/i18n/use-cases/operation-clean-room.toml",
-      "finding": "36 %; 91 %; 20 weeks; 0.05 per; 7 %; 74 %; 38 points; 82 %; 20 týdnů; 38 bodů; 7 bodů; 52 weeks; 13 weeks; 4 weeks; 1 week; 52 týdnů; 13 týdnů; 4 týdny; 1 týden; 11 assertions; 11 kontrol",
+      "finding": "36 %; 91 %; 20 weeks; 0.05 per; 7 %; 74 %; 38 points; 82 %; 20 týdnů; 38 bodů; 7 bodů; 52 weeks; 13 weeks; 4 weeks; 1 week; 52 týdnů; 13 týdnů; 4 týdny; 1 týden",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
       "issue": "https://github.com/korczis/weapon/issues/59"
     },
@@ -171,7 +171,7 @@
     },
     {
       "check": "site/i18n/use-cases/operation-faraday.toml",
-      "finding": "99.8 %; 85.8 %; 99,8 %; 85,8 %; 1,359 samples; 15 families; 1 359 vzorků; 15 rodin; 26 útocích; 500 goes; 1 moves; 0.04 points; 0.7 gives; 91.8 %; 89.8 %; 94.1 %; 1 posune; 0,04 bodu; 0,7 dá; 91,8 %; 89,8 %; 94,1 %; 11 assertions; 11 kontrol",
+      "finding": "99.8 %; 85.8 %; 99,8 %; 85,8 %; 1,359 samples; 15 families; 1 359 vzorků; 15 rodin; 26 útocích; 500 goes; 1 moves; 0.04 points; 0.7 gives; 91.8 %; 89.8 %; 94.1 %; 1 posune; 0,04 bodu; 0,7 dá; 91,8 %; 89,8 %; 94,1 %",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
       "issue": "https://github.com/korczis/weapon/issues/59"
     },

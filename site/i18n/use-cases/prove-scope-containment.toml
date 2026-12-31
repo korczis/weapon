@@ -37,7 +37,7 @@ cs = "Měření toho, jak dobře dodávané testy hlídají rozhodovací kód, v
 
 [evidence]
 en = '''
-The Lean files, the source and the tests of weapon at the revision named above, together with an exhaustive comparison and a fault-planting experiment run on unmodified copies of two of its source files. Both experiments [can be repeated with one command](src:docs/experiments/scope-gate/README.md). No engagement is reported.
+The Lean files, the source and the tests of weapon at the revision named above, together with an exhaustive comparison and a fault-planting experiment run on copies of two of its source files. Both experiments [can be repeated with one command](src:docs/experiments/scope-gate/README.md). No engagement is reported.
 '''
 cs = '''
 Text stojí na souborech v Leanu, zdrojovém kódu a testech weaponu v revizi uvedené výše a na dvou pokusech s kopiemi dvou jeho zdrojových souborů: úplném porovnání a zanášení chyb. Oba pokusy [lze zopakovat jedním příkazem](src:docs/experiments/scope-gate/README.md). O žádné zakázce nepíšeme.
@@ -242,7 +242,7 @@ The distance between model and code was examined in two ways, on copies of [`egr
 
 *Exhaustive comparison.* Over five consecutive addresses there are 15 ranges. We formed every engagement with two granted ranges and at most one exclusion, and every request for one range: 15² × 16 × 15 = 54,000 requests. For each of the 29,792 that were granted we formed all 225 plans of two ranges, which gives 6,703,200 comparisons. Every decision was compared with one made on plain sets of addresses. There was [no disagreement in 6,757,200 decisions](test:experiments/scope-gate). This covers the merging step that the model omits, for small cases.
 
-*Planted faults.* We then made 25 single changes, such as dropping a condition or moving a boundary by one, and ran the ten unit tests of the two files and the exhaustive comparison against each. [tab:mutants] gives the counts. The unit tests missed three. One removed the lower bound of the containment check, so that a range starting below the grant would pass. One merged ranges across a gap of one address, so that the address between two grants would be admitted. Both widen the scope, and [the exhaustive comparison caught both](test:experiments/scope-gate). The third refused a run that ends exactly at the end of the engagement and is harmless.
+*Planted faults.* We then made 25 single changes, such as dropping a condition or moving a boundary by one, and ran the eleven unit tests of the two files and the exhaustive comparison against each. [tab:mutants] gives the counts. The unit tests missed three. One removed the lower bound of the containment check, so that a range starting below the grant would pass. One merged ranges across a gap of one address, so that the address between two grants would be admitted. Both widen the scope, and [the exhaustive comparison caught both](test:experiments/scope-gate). The third refused a run that ends exactly at the end of the engagement and is harmless.
 
 The shipped code does not contain these faults. The finding is about the tests. The unit tests alone would let either of the first two pass. [A shipped test](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model) that puts the cases of the Lean model to the code now catches the first, a target just below a grant. The second still needs a test with two grants a single address apart.
 '''
@@ -251,7 +251,7 @@ Vzdálenost mezi modelem a kódem jsme zkoumali dvěma způsoby na kopiích soub
 
 *Úplné porovnání.* Nad pěti po sobě jdoucími adresami existuje 15 rozsahů. Sestavili jsme každou zakázku se dvěma povolenými rozsahy a nejvýš jednou výjimkou a každou žádost o jeden rozsah: 15² × 16 × 15 = 54 000 žádostí. Pro každou z 29 792 povolených jsme sestavili všech 225 plánů o dvou rozsazích, celkem 6 703 200 porovnání. Každé rozhodnutí jsme srovnali s rozhodnutím nad obyčejnými množinami adres. V 6 757 200 rozhodnutích se [neobjevila žádná neshoda](test:experiments/scope-gate). Pro malé případy to pokrývá i slučování, které model vynechává.
 
-*Zanesené chyby.* Potom jsme provedli 25 jednotlivých změn, třeba vypuštění podmínky nebo posun meze o jednu, a proti každé spustili deset jednotkových testů obou souborů i úplné porovnání. Počty uvádí [tab:mutants]. Jednotkovým testům unikly tři. Jedna odstranila dolní mez kontroly, takže by prošel rozsah začínající pod povoleným. Jedna slučovala rozsahy i přes mezeru jedné adresy, takže by se pustila adresa mezi dvěma povolenými rozsahy. Obě rozsah rozšiřují a [obě zachytilo úplné porovnání](test:experiments/scope-gate). Třetí odmítala běh, který končí přesně s koncem zakázky, a je neškodná.
+*Zanesené chyby.* Potom jsme provedli 25 jednotlivých změn, třeba vypuštění podmínky nebo posun meze o jednu, a proti každé spustili jedenáct jednotkových testů obou souborů i úplné porovnání. Počty uvádí [tab:mutants]. Jednotkovým testům unikly tři. Jedna odstranila dolní mez kontroly, takže by prošel rozsah začínající pod povoleným. Jedna slučovala rozsahy i přes mezeru jedné adresy, takže by se pustila adresa mezi dvěma povolenými rozsahy. Obě rozsah rozšiřují a [obě zachytilo úplné porovnání](test:experiments/scope-gate). Třetí odmítala běh, který končí přesně s koncem zakázky, a je neškodná.
 
 Dodávaný kód tyto chyby neobsahuje. Zjištění se týká testů. Samotné jednotkové testy by první dvě chyby propustily. První z nich, cíl těsně pod povoleným rozsahem, dnes zachytí [dodávaný test](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model), který kódu klade případy modelu v Leanu. Na druhou stále chybí test se dvěma povolenými rozsahy, které dělí jediná adresa.
 '''
@@ -306,6 +306,7 @@ en = '''
 |---|---|---|
 | Plan requested from the scanner | arguments | the plan is not requested |
 | Permitted scan about to start | arguments, plan, reference of the letter | the scan does not start |
+| Scan started, the job is as planned | job, key, reference of the letter | a warning only |
 | Job cancelled because it differs | job, reason, result | a warning only |
 | Answer to the start lost, the job found by its label | jobs, reason | a warning only |
 | Answer to the start lost, no job found | key, reason, what the search showed | a warning only |
@@ -318,6 +319,7 @@ cs = '''
 |---|---|---|
 | Dotaz na plán skeneru | argumenty | o plán se nežádá |
 | Povolený sken těsně před spuštěním | argumenty, plán, odkaz na dopis | sken se nespustí |
+| Sken spuštěn, úloha odpovídá plánu | úloha, klíč, odkaz na dopis | jen varování |
 | Úloha zrušená kvůli odchylce | úloha, důvod, výsledek | jen varování |
 | Odpověď na spuštění se ztratila, úloha se našla podle štítku | úlohy, důvod | jen varování |
 | Odpověď na spuštění se ztratila, úloha se nenašla | klíč, důvod, co ukázalo hledání | jen varování |

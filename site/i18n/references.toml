@@ -1,5 +1,5 @@
-# The works the topics cite with `[@key]`. Names of works stay in their own language. The build
-# refuses a key that no topic cites, and a citation without its work here.
+# The works the pages cite with `[@key]`. Names of works stay in their own language. The build
+# refuses a key that nothing cites, and a citation without its work here.
 
 [saltzer]
 by = "J. H. Saltzer, M. D. Schroeder, 1975"

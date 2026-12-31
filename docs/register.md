@@ -77,7 +77,8 @@ not a service.
   own `invoke` surface.
 - Authorization of reads, `danger` triage of recipes (they are all `medium`), a confirmation of each
   risky call, a tamper-evident audit, a kill switch — none of these exists. The self-audit findings
-  F1–F5 are closed by tests, not by proof; claim each only with its limit from `PAPER.md` §6.
+  F1–F5 are closed by tests; only the origin rule of F1 is also proven, on a model. Claim each only
+  with its limit from `PAPER.md` §6.
 - Invented clients, incidents, quotes, figures, certificates, or any response time or saving that
   nothing in the repository measures.
 

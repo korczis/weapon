@@ -21,7 +21,7 @@ Each line is [one JSON object](test:weapon-core/audit::tests::records_jsonl_line
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
-The line is written [**before** the process starts](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log). A crash in the middle of a call thus still leaves its beginning, which is what an investigator needs most. The other side of the choice is that the outcome of most calls is not recorded: neither the exit code nor the duration is in the log. Some calls get a further line that says what became of them. A run of the [arsenal](topic:local-arsenal) says how it ended (`arsenal.end`), that not all of its output was read (`arsenal.cut`), and that somebody asked to stop its job (`arsenal.stop`). A [flow](topic:scan-flows) says how it ended (`flow.end`), that its process was lost or left a job open (`flow.left`), and that a scanner told of something it was not asked for (`flow.outside`); a request to stop it is written as `arsenal.stop` too. A [follow of a scan](topic:scan-console) says how the following ended (`follow.end`). A handler of [`weapon react`](topic:bounded-automation) leaves a `reaction` line after each run, with its error. A [scan](topic:scoped-recon) [names its job](test:weapon/app::tests::a_scan_whose_caller_waits_is_started_and_its_job_is_in_the_log) in `remote.emit.started`, also when its caller went away meanwhile, or says what went wrong: `remote.emit.differs` when the job was not what was planned, `remote.emit.found` when the answer was lost and the job was found by its label, `remote.emit.lost` when it was not found.
+The line is written [**before** the process starts](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log). A crash in the middle of a call thus still leaves its beginning, which is what an investigator needs most. The other side of the choice is that the outcome of most calls is not recorded: neither the exit code nor the duration is in the log. Some calls get a further line that says what became of them. A run of the [arsenal](topic:local-arsenal) says how it ended (`arsenal.end`), that not all of its output was read (`arsenal.cut`), and that somebody asked to stop its job (`arsenal.stop`). A [flow](topic:scan-flows) says how it ended (`flow.end`), that its process was lost or left a job open (`flow.left`), and that a scanner told of something it was not asked for (`flow.outside`); a request to stop it is written as `arsenal.stop` too. A [follow of a scan](topic:scan-console) says how the following ended (`follow.end`). Every firing of a handler of [`weapon react`](topic:bounded-automation) leaves a `reaction` line with its error, also one that was refused and one that was only rehearsed. A [scan](topic:scoped-recon) [names its job](test:weapon/app::tests::a_scan_whose_caller_waits_is_started_and_its_job_is_in_the_log) in `remote.emit.started`, also when its caller went away meanwhile, or says what went wrong: `remote.emit.differs` when the job was not what was planned, `remote.emit.found` when the answer was lost and the job was found by its label, `remote.emit.lost` when it was not found.
 
 A request that weapon turns down leaves a line with the action `refused`. Its detail says [what was asked, why it was refused](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) and what the request held:
 
@@ -35,7 +35,7 @@ A token that was shown [is never written](test:weapon/http::tests::anything_but_
 
 A script adds a line of its own with `log(message)`.
 
-The caller is the surface, `mcp`, `http`, `webmcp`, `live` or `cli`, not a person. [`webmcp`](topic:mcp-server) is what the console says of a call by the agent of a browser; another client could say it too. Several agents behind one server look alike.
+The caller is the surface, `mcp`, `http`, `webmcp`, `live` or `cli`, not a person; the lines of an event handler carry `reactor`. [`webmcp`](topic:mcp-server) is what the console says of a call by the agent of a browser; another client could say it too. Several agents behind one server look alike.
 '''
 cs = '''
 Každý řádek je [jeden objekt JSON](test:weapon-core/audit::tests::records_jsonl_lines) [@jsonl] s časem, akcí, volajícím a podrobnostmi:
@@ -44,7 +44,7 @@ Každý řádek je [jeden objekt JSON](test:weapon-core/audit::tests::records_js
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
-Řádek se zapíše [**dřív**, než se proces spustí](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log). I pád uprostřed volání tak zanechá jeho začátek, a ten vyšetřovatel potřebuje nejvíc. Rubem této volby je, že se u většiny volání nezaznamená výsledek: v logu není návratový kód ani doba běhu. Některá volání mají další řádek, který říká, jak dopadla. Běh [arzenálu](topic:local-arsenal) říká, jak skončil (`arsenal.end`), že se jeho výstup nepřečetl celý (`arsenal.cut`) a že někdo chtěl jeho úlohu zastavit (`arsenal.stop`). [Flow](topic:scan-flows) říká, jak skončil (`flow.end`), že jeho proces zanikl nebo nechal některou úlohu otevřenou (`flow.left`) a že některý skener ohlásil něco, na co se ho nikdo neptal (`flow.outside`); žádost o jeho zastavení se zapíše také jako `arsenal.stop`. U [sledování skenu](topic:scan-console) zůstane, jak skončilo (`follow.end`). Obsluha události ve [`weapon react`](topic:bounded-automation) po každém běhu zanechá řádek `reaction` i s chybou. [Sken](topic:scoped-recon) v `remote.emit.started` [uvede svou úlohu](test:weapon/app::tests::a_scan_whose_caller_waits_is_started_and_its_job_is_in_the_log), i když volající mezitím odešel, nebo řekne, co se nepovedlo: `remote.emit.differs`, když úloha neodpovídala plánu, `remote.emit.found`, když se odpověď ztratila a úloha se našla podle štítku, `remote.emit.lost`, když se nenašla.
+Řádek se zapíše [**dřív**, než se proces spustí](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log). I pád uprostřed volání tak zanechá jeho začátek, a ten vyšetřovatel potřebuje nejvíc. Rubem této volby je, že se u většiny volání nezaznamená výsledek: v logu není návratový kód ani doba běhu. Některá volání mají další řádek, který říká, jak dopadla. Běh [arzenálu](topic:local-arsenal) říká, jak skončil (`arsenal.end`), že se jeho výstup nepřečetl celý (`arsenal.cut`) a že někdo chtěl jeho úlohu zastavit (`arsenal.stop`). [Flow](topic:scan-flows) říká, jak skončil (`flow.end`), že jeho proces zanikl nebo nechal některou úlohu otevřenou (`flow.left`) a že některý skener ohlásil něco, na co se ho nikdo neptal (`flow.outside`); žádost o jeho zastavení se zapíše také jako `arsenal.stop`. U [sledování skenu](topic:scan-console) zůstane, jak skončilo (`follow.end`). Každé vyvolání obsluhy události ve [`weapon react`](topic:bounded-automation) zanechá řádek `reaction` i s chybou, také to, které bylo odmítnuto nebo se jen zkoušelo. [Sken](topic:scoped-recon) v `remote.emit.started` [uvede svou úlohu](test:weapon/app::tests::a_scan_whose_caller_waits_is_started_and_its_job_is_in_the_log), i když volající mezitím odešel, nebo řekne, co se nepovedlo: `remote.emit.differs`, když úloha neodpovídala plánu, `remote.emit.found`, když se odpověď ztratila a úloha se našla podle štítku, `remote.emit.lost`, když se nenašla.
 
 Požadavek, který weapon odmítne, zanechá řádek s akcí `refused`. Podrobnosti říkají, [oč se žádalo, proč to neprošlo](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) a co požadavek obsahoval:
 
@@ -58,7 +58,7 @@ Předložený token [se nikdy nezapíše](test:weapon/http::tests::anything_but_
 
 Skript přidá vlastní řádek voláním `log(message)`.
 
-Volajícím je rozhraní, `mcp`, `http`, `webmcp`, `live` nebo `cli`, ne člověk. [`webmcp`](topic:mcp-server) říká konzole o volání agenta v prohlížeči; mohl by to o sobě říct i jiný klient. Několik agentů za jedním serverem vypadá stejně.
+Volajícím je rozhraní, `mcp`, `http`, `webmcp`, `live` nebo `cli`, ne člověk; řádky obsluhy událostí mají volajícího `reactor`. [`webmcp`](topic:mcp-server) říká konzole o volání agenta v prohlížeči; mohl by to o sobě říct i jiný klient. Několik agentů za jedním serverem vypadá stejně.
 '''
 [[sections]]
 id = "silence"
@@ -68,6 +68,7 @@ en = '''
 Some actions stay silent. The lab above shows the first of them:
 
 - reading weapon's own registry: listing, describing and [discovering](topic:read-only-discovery). A call to a [joined server](topic:mcp-federation) or a library is recorded, even when it only reads;
+- reading the engagement, checking a script and listing the functions of Rhai;
 - the text of a [script](topic:rhai-pipelines). Its calls are recorded one by one, the script is not;
 - most requests that make no sense: a script that does not parse, a command or an operation with a missing field, a [remote server](topic:mcp-federation) the configuration does not name. A mistyped `invoke` is the exception: it [leaves a `refused` line](test:weapon/http::tests::an_invocation_that_is_mistyped_runs_nothing) that says only that the input cannot be read. An operation whose mode is off leaves one too, mistyped or not;
 - how a call ended, but for the kinds named above.
@@ -78,6 +79,7 @@ cs = '''
 Některé akce zůstávají tiché. První z nich ukazuje laboratoř výše:
 
 - čtení vlastního registru weaponu: výpis, popis a [zjišťování](topic:read-only-discovery). Volání [připojeného serveru](topic:mcp-federation) nebo knihovny se zaznamená, i když jen čte;
+- zobrazení zakázky, kontrola skriptu a výpis funkcí Rhai;
 - text [skriptu](topic:rhai-pipelines). Jeho volání se zaznamenají jedno po druhém, skript samotný ne;
 - většina požadavků, které nedávají smysl: skript, který nejde přečíst, příkaz nebo operace, kterým chybí pole, [cizí server](topic:mcp-federation), který v konfiguraci není. Výjimkou je `invoke` s chybou v zápisu: [zanechá řádek `refused`](test:weapon/http::tests::an_invocation_that_is_mistyped_runs_nothing), který říká jen to, že vstup nejde přečíst. Řádek zanechá i operace, jejíž režim je vypnutý, ať je zapsaná správně, nebo ne;
 - jak volání skončilo, kromě druhů uvedených výše.

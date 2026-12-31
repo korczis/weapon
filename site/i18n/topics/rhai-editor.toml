@@ -69,7 +69,7 @@ After a lost connection a new `follow` goes on from the last cursor, so [no even
 
 The parser stops at the first fault, so there is never more than one mark. A misspelt function is no fault of syntax and shows up only in a run. A saved script becomes a [capability](topic:capability-contract), so an agent can call it by name.
 
-Programs without a socket have the same parts: `POST /rhai/check` and `GET /rhai/functions` over [HTTP](topic:http-openapi), `weapon_rhai_check` and `weapon_rhai_functions` over [MCP](topic:mcp-server).
+Programs without a socket can check a script and list the functions too: `POST /rhai/check` and `GET /rhai/functions` over [HTTP](topic:http-openapi), `weapon_rhai_check` and `weapon_rhai_functions` over [MCP](topic:mcp-server).
 '''
 cs = '''
 WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kterákoli strana [@websocket]. Každý textový rámec nese jeden objekt JSON. Požadavek má číslo a [každá odpověď na něj nese stejné](test:weapon/live::tests::a_script_is_checked_run_saved_and_opened):
@@ -86,7 +86,7 @@ Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže [ž�
 
 Parser se zastaví u první chyby, takže značka není nikdy víc než jedna. Překlep v názvu funkce není syntaktická chyba a ukáže se až při běhu. Uložený skript se stane [schopností](topic:capability-contract), takže ho agent může zavolat jménem.
 
-Programy bez socketu mají k dispozici totéž: `POST /rhai/check` a `GET /rhai/functions` přes [HTTP](topic:http-openapi), `weapon_rhai_check` a `weapon_rhai_functions` přes [MCP](topic:mcp-server).
+Zkontrolovat skript a vypsat funkce mohou i programy bez socketu: `POST /rhai/check` a `GET /rhai/functions` přes [HTTP](topic:http-openapi), `weapon_rhai_check` a `weapon_rhai_functions` přes [MCP](topic:mcp-server).
 '''
 [[sections]]
 id = "origin"

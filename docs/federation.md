@@ -419,7 +419,9 @@ other descriptions or other annotations is refused until you look at it again an
 ## The proof that it works
 
 `just neighbours` starts the real masscan, waveglass and majordomus servers, loads the libraries of
-waveglass and algoglyph, and runs the paths above against them. CI does it on each change, from the pinned submodules.
+waveglass and algoglyph, and runs the paths above against them. CI does it on each change:
+masscan, waveglass and algoglyph come from the pinned submodules, majordomus is a pinned release and nmap
+is the package of the system.
 nmap is asked for the machine itself, and on Linux masscan and nmap also scan as one flow in a closed
 network inside it. No packet of a scan leaves the machine. The results of masscan's scans are kept in [`site/runs.json`](../site/runs.json) and
 compared on every run. One of the tests runs the built `weapon` itself and

@@ -16,10 +16,10 @@ title = { en = "Flows: one scanner finds, the next one looks closer", cs = "Flow
 about = { en = "How weapon hands the machines masscan finds to nmap while masscan still runs, and why a finding never widens what was permitted.", cs = "Jak weapon předává stroje nalezené masscanem programu nmap ještě za běhu masscanu a proč nález nikdy nerozšíří to, co bylo povoleno." }
 [abstract]
 en = '''
-masscan is fast and learns little: which ports answer. nmap learns more and is slow. A flow joins the two. masscan searches a wide range, and nmap looks at the machines found so far whenever it is free, not when the whole range is done. What the first scanner says is untrusted, so it can only pick a machine from the range a person asked for. The page shows how a machine passes from one step to the next, what stops it, and what a flow does not know.
+masscan is fast and learns little: which ports answer. nmap learns more and is slow. A flow joins the two. masscan searches a wide range, and nmap looks at the machines found so far whenever it is free, not when the whole range is done. What the first scanner says is untrusted, so it can only pick a machine from the range that was asked for, inside what a person wrote into the engagement. The page shows how a machine passes from one step to the next, what stops it, and what a flow does not know.
 '''
 cs = '''
-masscan je rychlý a zjistí málo: které porty odpovídají. nmap zjistí víc a je pomalý. Flow oba spojí. masscan prohledává široký rozsah a nmap se na dosud nalezené stroje podívá, kdykoli má volno, ne až po projití celého rozsahu. Co řekne první skener, je nedůvěryhodné, proto smí jen vybrat stroj z rozsahu, o který požádal člověk. Stránka ukazuje, jak stroj přechází z kroku do kroku, co ho zastaví a co flow neví.
+masscan je rychlý a zjistí málo: které porty odpovídají. nmap zjistí víc a je pomalý. Flow oba spojí. masscan prohledává široký rozsah a nmap se na dosud nalezené stroje podívá, kdykoli má volno, ne až po projití celého rozsahu. Co řekne první skener, je nedůvěryhodné, proto smí jen vybrat stroj z rozsahu, o který se žádalo, a ten leží v tom, co člověk zapsal do zakázky. Stránka ukazuje, jak stroj přechází z kroku do kroku, co ho zastaví a co flow neví.
 '''
 [[sections]]
 id = "chain"
@@ -126,6 +126,7 @@ title = { en = "What a flow does not know", cs = "Co flow neví" }
 en = '''
 - masscan finds open ports, not machines. A machine with none of the asked ports open is not found, so nmap never sees it.
 - A [port without an answer](test:weapon/flow::ports_without_an_answer_are_counted_in_every_step) does not make a machine found. It may be filtered, or the answer was lost. nmap tells such ports and the flow counts them; masscan does not, so its step shows no number.
+- weapon's nmap only connects to TCP ports. It asks for no versions of services and runs no scripts, so what the second step adds is more ports of each machine and those that gave no answer.
 - nmap may not get to every machine. The rate and the time decide how many it can look at, and the flow reports the rest as left over.
 - A flow is a line: no conditions, no branches, and no flow inside a flow.
 - It has no rehearsal. nmap cannot scan without sending, so `offline` is refused and `--plan` is what starts nothing.
@@ -134,6 +135,7 @@ en = '''
 cs = '''
 - masscan hledá otevřené porty, ne stroje. Stroj, který nemá otevřený žádný z požadovaných portů, se nenajde a nmap ho neuvidí.
 - [Port bez odpovědi](test:weapon/flow::ports_without_an_answer_are_counted_in_every_step) ještě neznamená, že se stroj našel. Port může blokovat filtr, nebo se odpověď ztratila. nmap takové porty hlásí a flow je počítá; masscan je nehlásí, takže u jeho kroku žádné číslo není.
+- nmap se tu jen připojuje k portům TCP. Na verze služeb se neptá a skripty nespouští, takže druhý krok přidá další porty každého stroje a ty, které neodpověděly.
 - Na některé stroje se nmap dostat nemusí. Kolik jich stihne, určuje rychlost a čas, a zbytek flow ohlásí jako nezpracovaný.
 - Flow je řada: bez podmínek, bez větví a bez dalšího flow uvnitř.
 - Nejde zkusit nanečisto. nmap neumí skenovat bez odesílání, takže se `offline` odmítne a bez spuštění skenu funguje jen `--plan`.

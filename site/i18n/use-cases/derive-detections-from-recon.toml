@@ -206,14 +206,14 @@ role = "evaluation"
 title = { en = "What the lab run left behind", cs = "Co zanechal laboratorní běh" }
 [sections.text]
 en = '''
-We ran the demonstration script at this revision and read the [audit log](topic:audit-log) it produced. [tab:record] gives the result. The log holds seven lines, all from the pipelines, of which four are invocations. Those four span 25 ms from first to last, a pace that no person types.
+We ran the demonstration script at this revision and read the [audit log](topic:audit-log) it produced. [tab:record] gives the result. The log holds seven lines, all from the pipelines, of which four are invocations. Those four span less than half a second from first to last, a pace that no person types.
 
 The gap is in the first two rows. Discovery and listing wrote nothing. weapon records calls and refusals and [does not record successful reading](test:experiments/invocation-log-requests), and the repository's own test vectors [state the same](test:weapon/app::tests::the_audit_and_doors_labs_agree): the case `list` expects an empty log. An alert on bursts of discovery in this log could therefore never fire, and the [working paper](src:PAPER.md) says so beside its list of signals. Such an alert needs host telemetry to supply the event, for instance as reads of many recipe files by one process.
 
 The single trace of the reconnaissance itself is a line that the recon script wrote voluntarily through `log`. An intruder would leave that call out.
 '''
 cs = '''
-V této revizi jsme spustili ukázkový skript a přečetli [auditní log](topic:audit-log), který vznikl. Výsledek je v [tab:record]. Log má sedm řádků, všechny z pipeline, a čtyři z nich jsou volání. Od prvního k poslednímu uplynulo 25 ms, a tak rychle nikdo nepíše.
+V této revizi jsme spustili ukázkový skript a přečetli [auditní log](topic:audit-log), který vznikl. Výsledek je v [tab:record]. Log má sedm řádků, všechny z pipeline, a čtyři z nich jsou volání. Od prvního k poslednímu uplynulo méně než půl sekundy, a tak rychle nikdo nepíše.
 
 Mezera je v prvních dvou řádcích tabulky. Zjišťování ani výpis nezapsaly nic. weapon zaznamenává volání a odmítnutí, [úspěšné čtení ne](test:experiments/invocation-log-requests), a [říkají to i zkušební vektory](test:weapon/app::tests::the_audit_and_doors_labs_agree) v repozitáři: případ `list` očekává prázdný log. Poplach na dávky zjišťování nad tímto logem by se tedy nikdy neozval a [pracovní článek](src:PAPER.md) to u svého výčtu signálů uvádí. Takový poplach potřebuje, aby událost dodala telemetrie stroje, třeba jako čtení mnoha souborů s recepty jedním procesem.
 
@@ -306,12 +306,12 @@ cs = '''
 en = '''
 weapon performs the run, bounds it and writes the log. It does not collect process telemetry, measure a baseline or watch a machine with rules; host sensors and an analyst do. The repository contains [example probes](src:demo/detect/README.md) for Linux and Windows, which are starting points to adapt. They are not a maintained rule pack. Two of them are rules that the demonstration [evaluates over a recorded run](test:experiments/detection-rules), and it lists what each saw, missed and reported without need.
 
-The log now holds [refused calls](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) (finding F5 of the working paper, since closed), and [one rule of the demonstration](src:demo/detect/refused-calls.rhai) reports a caller whose requests are refused repeatedly. In the lab it [raised a false alarm](test:experiments/detection-rules) on a script that kept retrying a missing recipe, and its threshold says nothing about a real log. The log is also writable by the account under observation. The lab is synthetic, belongs to the authors and only prints messages. The procedure is meant for systems whose owner has agreed to the run.
+The log now holds [refused calls](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) (finding F5 of the working paper, since closed), and [one rule of the demonstration](src:demo/detect/refused-calls.rhai) reports a caller whose requests are refused repeatedly. In the lab it [raised a false alarm](test:experiments/detection-rules) on a script that kept retrying a missing recipe, and its threshold says nothing about a real log. The log is also writable by the account under observation. The lab is synthetic, belongs to the authors, and only prints messages and records its own starts. The procedure is meant for systems whose owner has agreed to the run.
 '''
 cs = '''
 weapon provede běh, drží ho v mezích a píše log. Nesbírá telemetrii procesů, neměří běžný provoz a nehlídá stroj pravidly, to dělají senzory stroje a analytik. Repozitář obsahuje [ukázkové sondy](src:demo/detect/README.md) pro Linux a Windows, které jsou výchozím bodem k úpravám. Udržovaný balík pravidel to není. Dvě z nich jsou pravidla, která ukázka [vyhodnotí nad zaznamenaným během](test:experiments/detection-rules) a vypíše, co každé vidělo, co mu uniklo a co ohlásilo zbytečně.
 
-V logu dnes jsou i [odmítnutá volání](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) (nález F5 pracovního článku je uzavřený), a [jedno pravidlo ukázky](src:demo/detect/refused-calls.rhai) ohlásí volajícího, jehož žádosti se odmítají opakovaně. V laboratoři [vyvolalo falešný poplach](test:experiments/detection-rules) u skriptu, který stále dokola zkoušel chybějící recept, a jeho práh o skutečném logu nic neříká. Zapisovat do něj může i sledovaný účet. Laboratoř je syntetická, patří autorům a jen vypisuje zprávy. Postup je určen pro systémy, jejichž majitel s během souhlasil.
+V logu dnes jsou i [odmítnutá volání](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) (nález F5 pracovního článku je uzavřený), a [jedno pravidlo ukázky](src:demo/detect/refused-calls.rhai) ohlásí volajícího, jehož žádosti se odmítají opakovaně. V laboratoři [vyvolalo falešný poplach](test:experiments/detection-rules) u skriptu, který stále dokola zkoušel chybějící recept, a jeho práh o skutečném logu nic neříká. Zapisovat do něj může i sledovaný účet. Laboratoř je syntetická, patří autorům a jen vypisuje zprávy a zaznamenává vlastní spuštění. Postup je určen pro systémy, jejichž majitel s během souhlasil.
 '''
 
 [outcome]

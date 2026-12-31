@@ -366,7 +366,7 @@
    "one_at_a_time": "A scan is still running. Two at the same time can lose answers.",
    "opened": "Opened",
    "operations": "Operations",
-   "operations_about": "These {n} operations work with the scanners, servers and libraries in this server's configuration; it answers other calls as well. Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.",
+   "operations_about": "This server offers {n} operations, most of them on the scanners, servers and libraries in its configuration; it answers other calls as well. Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.",
    "operations_every": "Every call of the server",
    "operations_title": "Operations with joined programs",
    "over": "The job is over.",
@@ -396,6 +396,7 @@
     "cancelled": "cancelled",
     "failed": "failed",
     "interrupted": "interrupted",
+    "lost": "lost: nothing keeps it any more",
     "queued": "waiting for its turn",
     "running": "running",
     "succeeded": "ended"
@@ -667,7 +668,7 @@
    "one_at_a_time": "Jeden sken ještě běží. Dva současně mohou ztrácet odpovědi.",
    "opened": "Otevřené",
    "operations": "Operace",
-   "operations_about": "Operací pro práci se skenery, servery a knihovnami z konfigurace tohoto serveru: {n}. Server odpovídá i na další volání. Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné.",
+   "operations_about": "Operací tohoto serveru: {n}. Většina pracuje se skenery, servery a knihovnami z jeho konfigurace. Server odpovídá i na další volání. Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné.",
    "operations_every": "Všechna volání serveru",
    "operations_title": "Operace s připojenými programy",
    "over": "Úloha skončila.",
@@ -697,6 +698,7 @@
     "cancelled": "zrušená",
     "failed": "selhala",
     "interrupted": "přerušená",
+    "lost": "ztracená: nic ji už nehlídá",
     "queued": "čeká, až přijde na řadu",
     "running": "běží",
     "succeeded": "skončila"

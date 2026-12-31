@@ -100,7 +100,7 @@ Dvojče je model a model se posuzuje podle účelu. Účelem je tu procvičit li
 
 Nejvíc záleží na podobnosti tam, kam se obránci dívají. Posílá-li dvojče záznamy do téhož systému dohledu a ve stejném formátu, je chybějící upozornění zjištěním o skutečném pravidle. Má-li dvojče vlastní zjednodušený dohled, zkouší se jen to zjednodušení. Data se naopak shodovat nemají. Vymyšlený obsah odstraní celou třídu rizik a stojí málo, protože žádná detekce v tomto postupu nezávisí na tom, co je v dokumentu napsáno.
 
-Dvojče je oddělené sítí i přihlašovacími údaji. Na druhé oddělení se snáz zapomene: zkopírovaná konfigurace může obsahovat platné heslo do produkce. Dvojče má proto vlastní účty a klíče a před cvičením se z něj někdo pokusí dostat do produkce a musí neuspět.
+Dvojče je oddělené sítí i přihlašovacími údaji. Na druhé oddělení se snáz zapomene: zkopírovaná konfigurace může obsahovat platné heslo do produkce. Dvojče má proto vlastní účty a klíče a před cvičením se z něj někdo pokusí dostat do produkce. Nesmí se mu to podařit.
 '''
 [sections.table]
 caption = { en = "What the twin reproduces and what the rehearsal cannot show", cs = "Co dvojče napodobuje a co nácvik ukázat nemůže" }
@@ -141,7 +141,7 @@ The rehearsal follows [fig:rehearsal].
 5. **Restoration.** The affected machines are rebuilt from the backup. The clock stops when a person who uses the service confirms that it works, and not when the copying ends.
 6. **Review.** The times of markers, alerts and decisions are placed side by side. Each gap gets an owner, a repair and a date on which the same marker is run again.
 
-weapon can supply the second and third steps. The repository includes a [generator of a synthetic workspace](src:demo/gen-lab.sh) whose recipes only print what a real deployment or database command would do, together with an inert decoy secret. A [Rhai pipeline](topic:rhai-pipelines) runs markers in a fixed order, and the [audit log](topic:audit-log) notes the time at which each was started. [Listing recipes is not logged](test:experiments/invocation-log-requests), so the script has to note that marker itself with `log()`. This log is the reference against which the alerts are compared. The [purple-team page](topic:purple-team-detection) explains which signals such steps can leave.
+weapon can supply the second and third steps. The repository includes a [generator of a synthetic workspace](src:demo/gen-lab.sh) whose recipes only print what a real deployment or database command would do and note in the lab that they ran, together with an inert decoy secret. A [Rhai pipeline](topic:rhai-pipelines) runs markers in a fixed order, and the [audit log](topic:audit-log) notes the time at which each was started. [Listing recipes is not logged](test:experiments/invocation-log-requests), so the script has to note that marker itself with `log()`. This log is the reference against which the alerts are compared. The [purple-team page](topic:purple-team-detection) explains which signals such steps can leave.
 '''
 cs = '''
 Nácvik probíhá podle [fig:rehearsal].
@@ -153,7 +153,7 @@ Nácvik probíhá podle [fig:rehearsal].
 5. **Obnova.** Zasažené stroje se znovu postaví ze zálohy. Hodiny se zastaví, až když člověk, který službu používá, potvrdí, že funguje, a ne když skončí kopírování.
 6. **Vyhodnocení.** Časy značek, upozornění a rozhodnutí se položí vedle sebe. Každá mezera dostane odpovědného člověka, nápravu a datum, kdy se táž značka spustí znovu.
 
-Druhý a třetí krok může zajistit weapon. Repozitář obsahuje [generátor syntetického pracovního prostoru](src:demo/gen-lab.sh), jehož recepty jen vypíšou, co by udělal skutečný příkaz k nasazení nebo práci s databází, a k tomu neškodné tajemství jako návnadu. [Pipeline v Rhai](topic:rhai-pipelines) spouští značky v pevném pořadí a [auditní log](topic:audit-log) poznamená, kdy která začala. [Výpis receptů se nezaznamenává](test:experiments/invocation-log-requests), takže tuto značku musí skript zapsat sám voláním `log()`. S tímto logem se porovnávají upozornění. Jaké signály takové kroky zanechávají, vysvětluje [stránka o purple teamu](topic:purple-team-detection).
+Druhý a třetí krok může zajistit weapon. Repozitář obsahuje [generátor syntetického pracovního prostoru](src:demo/gen-lab.sh), jehož recepty jen vypíšou, co by udělal skutečný příkaz k nasazení nebo práci s databází, a poznamenají si, že běžely, a k tomu neškodné tajemství jako návnadu. [Pipeline v Rhai](topic:rhai-pipelines) spouští značky v pevném pořadí a [auditní log](topic:audit-log) poznamená, kdy která začala. [Výpis receptů se nezaznamenává](test:experiments/invocation-log-requests), takže tuto značku musí skript zapsat sám voláním `log()`. S tímto logem se porovnávají upozornění. Jaké signály takové kroky zanechávají, vysvětluje [stránka o purple teamu](topic:purple-team-detection).
 '''
 [sections.figure]
 caption = { en = "The rehearsal: markers and response meet in the review, and each repair is run again", cs = "Nácvik: značky a reakce se setkají ve vyhodnocení a každá náprava se zkouší znovu" }
@@ -249,12 +249,12 @@ title = { en = "Measures and the state of the tool", cs = "Míry a stav nástroj
 en = '''
 [tab:measures] fixes what is measured and what counts as failure. The limits for time are set by the owner before the run, from the hours the business can work without the system.
 
-The part played by weapon was checked separately. The [test of the demonstration](test:scripts/demo) generates the synthetic workspace, lists its capabilities, runs two scripts over it and reads the log. In our run all 11 assertions passed, among them that the simulated production step appears in the log. This shows that markers can be run and timed. It shows nothing about anyone's detection, because the test contains no defender.
+The part played by weapon was checked separately. The [test of the demonstration](test:scripts/demo) generates the synthetic workspace, lists its capabilities, runs two scripts over it and reads the log. It checks, among other things, that the simulated production step appears in the log, and CI runs it on every change. This shows that markers can be run and timed. It shows nothing about your detection: the test evaluates two sample rules over a recorded run and contains no defender.
 '''
 cs = '''
 [tab:measures] určuje, co se měří a co se počítá jako selhání. Časové meze stanoví majitel před během podle toho, kolik hodin se provoz bez systému obejde.
 
-Úloha weaponu se ověřila zvlášť. [Test ukázky](test:scripts/demo) vytvoří syntetický pracovní prostor, vypíše jeho schopnosti, spustí nad ním dva skripty a přečte log. V našem běhu prošlo všech 11 kontrol, mimo jiné ta, že se v logu objeví předstíraný produkční krok. Dokládá to, že značky lze spouštět a měřit jejich čas. O ničí detekci to neříká nic, protože v testu žádný obránce není.
+Úloha weaponu se ověřila zvlášť. [Test ukázky](test:scripts/demo) vytvoří syntetický pracovní prostor, vypíše jeho schopnosti, spustí nad ním dva skripty a přečte log. Ověřuje mimo jiné, že se v logu objeví předstíraný produkční krok, a CI ho spouští při každé změně. Dokládá to, že značky lze spouštět a měřit jejich čas. O vaší detekci to neříká nic: test vyhodnotí dvě ukázková pravidla nad zaznamenaným během a žádný obránce v něm není.
 '''
 [sections.table]
 caption = { en = "Measures of the rehearsal and their failure conditions", cs = "Míry nácviku a jejich podmínky selhání" }
@@ -299,7 +299,7 @@ cs = '''
 
 **Platba do cvičení nepatří, rozhodování o ní ano.** Lidé, kteří by před touto otázkou stáli, mají předem vědět, kdo rozhoduje, kterému právníkovi a kterému útvaru policie volat a jaké zákonné oznamovací povinnosti se jich týkají. Vyjasnit se to má při nácviku. Při útoku to soupeří se vším ostatním.
 
-**Co ohrožuje platnost.** Vzorec předpokládá, že stupně jsou nezávislé. Porucha logování však oslepí několik stupňů najednou, takže skutečné *V* i *Z* jsou nižší, než naznačují součiny. Obránci, kteří cvičení čekají, jsou pozornější než za běžné noci, což *d* nadhodnocuje. Neškodné značky naopak nemusejí spustit pravidlo, které reaguje na skutečný škodlivý kód, což ho podhodnocuje. Takové pravidlo je třeba zkoušet testovacími soubory od výrobce. Dvojče je menší než produkce, takže jeho čas obnovy je dolní mez.
+**Co ohrožuje platnost.** Vzorec předpokládá, že stupně jsou nezávislé. Porucha logování však oslepí několik stupňů najednou, takže skutečné *V* i *Z* jsou nižší, než naznačují součiny. Obránci, kteří cvičení čekají, jsou pozornější než za běžné noci, což *d* nadhodnocuje. Neškodné značky naopak nemusejí spustit pravidlo, které reaguje na skutečný škodlivý kód, což *d* podhodnocuje. Takové pravidlo je třeba zkoušet testovacími soubory od výrobce. Dvojče je menší než produkce, takže jeho čas obnovy je dolní mez.
 '''
 
 [boundary]

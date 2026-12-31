@@ -573,9 +573,9 @@ macOS, because one experiment does. Criterion benchmarks
 (`just bench`) cover discovery, slugs, filtering, the script engine, the engagement check, the
 library, the comparison of scans and the arsenal. The demo adds
 `just demo` (end to end) and `just demo-test` (assertions on the demo's
-behavior, 11 of them). The published engine embeds no workspace data.
+behavior). The published engine embeds no workspace data.
 
-*Honest status at the time of writing.* The core library and both surfaces
+*Honest status at the time of writing.* The core library and all three front-ends
 build and pass their tests, clippy is clean, `cargo fmt` is enforced, and the
 demo suite is green, in CI too. The line-coverage gate is enforced at 100% in CI, with two
 documented exemptions: `main.rs` (argument parsing and the stdin/stdout + socket
@@ -634,8 +634,8 @@ jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon c
 the hosts, `weapon library` asks a WebAssembly module, `weapon correlate` judges whether a radio sighting and a
 network one may be of one device, and `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
-bounds are proven in `lean/Weapon/Guard.lean`). All of these except `react` are served over HTTP and
-MCP too. `weapon arsenal` runs an installed program: nmap inside the engagement, and passive ones such as
+bounds are proven in `lean/Weapon/Guard.lean`). All of these are served over HTTP and MCP too;
+there `react` only rehearses the handlers on what a job has told so far. `weapon arsenal` runs an installed program: nmap inside the engagement, and passive ones such as
 `whois` and `dig`. nmap is a scanner as well, `local:nmap`, so `weapon scan` starts it and the commands for
 jobs reach it on every surface. A flow, `local:flow`, joins scanners in a line and hands the hosts one
 finds to the next while the first still runs. What v0.1

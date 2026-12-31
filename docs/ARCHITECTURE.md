@@ -78,7 +78,7 @@ This holds an agent that uses the tools. It does not hold one that also moves th
 can press **Allow** as it can press **Start**. What bounds that one is what bounds you: the engagement and
 `allow`.
 
-The specification names `window.toolManager`. Chrome 153 to 161 have `document.modelContext` instead, behind a
+The specification names `window.toolManager`. The Chrome that CI runs (153) has `document.modelContext` instead, behind a
 flag or an origin trial. The page knows both, and says so when the browser has neither. The tests
 call the second in a real browser, and the call shown on the page is the one for Chrome 155 and newer; the first has only a stand-in that takes what the specification says.
 

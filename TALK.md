@@ -208,7 +208,7 @@ Two VMs you own, one binary. Everything scoped, nothing external.
 3. **The bypass.** On a build of 6ee5b8b, the commit before the fix, with `exec` on and a token set, show
    `/rhai` + `sh()` defeating the exec token
    (§6, row 2).
-4. **Blue flip.** Tail the audit log. Show the parent-process rule only after it has been tried on the
+4. **Blue flip.** Tail the audit log. Show the bpftrace probe only after it has been tried on the
    lab VM: it has not been run yet and may miss calls made through the servers.
 5. **Responsible disclosure, live.** Switch to the fixed build (foreign origins refused, local token on
    `/invoke` + `/rhai`, exec token checked in `sh()`), re-run step 3, show it now fails and that
@@ -256,7 +256,7 @@ each risky call are not built yet.
 
 ## 10. Backlog for the talk repo
 
-- [ ] Run the detection rules in `demo/detect/` on Linux, and the Sysmon fragment with another
+- [ ] Run the bpftrace probe and the auditd rules in `demo/detect/` on Linux, and the Sysmon fragment with another
       broker on Windows, since weapon needs a Unix system.
 - [ ] Two disposable VMs for the stage; `demo/gen-lab.sh` makes the lab folder.
 - [ ] Slides from this outline.

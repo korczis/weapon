@@ -5,7 +5,7 @@
 use_cases = ["derive-detections-from-recon", "map-activity-to-attack", "reproduce-a-finding", "operation-faraday"]
 
 title = { en = "Detection-engineering lab for living-off-the-land", cs = "Detekční laboratoř pro útoky vašimi vlastními nástroji" }
-about = { en = "A detection team builds signature-independent coverage for an adversary who abuses the team's own just, cargo and scripts, where there is no foreign binary to hash. weapon indexes exactly those capabilities and models their use — and it ships three sample rules as starting points, not a rule pack; it shows the method.", cs = "Detekční tým chce odhalit protivníka, který zneužívá just, cargo a skripty samotného týmu. Není tu cizí binárka, ze které by šel spočítat hash, takže signatury nepomohou. weapon vypíše, co se dá těmito nástroji spustit, a předvede, jak by se to dalo použít. Dodává tři ukázková pravidla jako výchozí bod, ne balík pravidel; ukazuje metodu." }
+about = { en = "A detection team builds signature-independent coverage for an adversary who abuses the team's own just, cargo and scripts, where there is no foreign binary to hash. weapon indexes exactly those capabilities and models their use — and it ships a few sample rules as starting points, not a rule pack; it shows the method.", cs = "Detekční tým chce odhalit protivníka, který zneužívá just, cargo a skripty samotného týmu. Není tu cizí binárka, ze které by šel spočítat hash, takže signatury nepomohou. weapon vypíše, co se dá těmito nástroji spustit, a předvede, jak by se to dalo použít. Dodává několik ukázkových pravidel jako výchozí bod, ne balík pravidel; ukazuje metodu." }
 
 [context]
 en = '''

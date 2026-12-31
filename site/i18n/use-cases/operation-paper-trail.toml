@@ -417,14 +417,14 @@ cs = '''
 en = '''
 The review reads what is open to everyone or lawfully accessible to the client. It does not log in under a false name, buy leaked data, call former employees under a pretext or examine the private life of an owner. The company can obtain a full extract about itself from the register of beneficial owners, including deleted entries, so ask the other side for it. Some professions have access of their own, but only for the purpose the law names, such as checking a client. An extract obtained lawfully enters the file as one more document.
 
-The status is *research*. The method is described and the example can be recalculated from [fig:ownership] and [tab:claims]; [a script does so and compares every number with this text](test:experiments/ownership-ring). weapon does not carry it out: it reads no registers and does not calculate shares, and [its log](topic:audit-log) records calls, not findings.
+The status is *research*. The method is described and the example can be recalculated from [fig:ownership] and [tab:claims]; [a script does so and compares the numbers with this text](test:experiments/ownership-ring). weapon does not carry it out: it reads no registers and does not calculate shares, and [its log](topic:audit-log) records calls, not findings.
 
 A clean file means that the named sources held nothing on the named days. It does not mean that the company is sound. The paper describes Czech registers; other countries publish more or less. It is not legal, tax or accounting advice, and whether to sign remains your decision.
 '''
 cs = '''
 Prověrka čte to, co je otevřené každému nebo k čemu má klient zákonný přístup. Nepřihlašuje se pod cizím jménem, nekupuje uniklá data, nevolá pod záminkou bývalým zaměstnancům a nezkoumá soukromí majitele. Úplný výpis z evidence skutečných majitelů, i s vymazanými údaji, může o sobě získat sama firma, proto o něj požádejte druhou stranu. Některé profese mají vlastní přístup, ale jen k účelu, který jmenuje zákon, třeba ke kontrole klienta. Zákonně získaný výpis přijde do spisu jako další dokument.
 
-Stav je *výzkum*. Metoda je popsaná a příklad se dá přepočítat z [fig:ownership] a [tab:claims]. [Dělá to i skript a každé číslo porovná s tímto textem](test:experiments/ownership-ring). weapon ji neprovádí: rejstříky nečte, podíly nepočítá a [jeho log](topic:audit-log) zaznamenává volání, ne zjištění.
+Stav je *výzkum*. Metoda je popsaná a příklad se dá přepočítat z [fig:ownership] a [tab:claims]. [Dělá to i skript a čísla porovná s tímto textem](test:experiments/ownership-ring). weapon ji neprovádí: rejstříky nečte, podíly nepočítá a [jeho log](topic:audit-log) zaznamenává volání, ne zjištění.
 
 Čistý spis znamená, že v uvedených zdrojích v uvedené dny nic nebylo. Neznamená, že je firma zdravá. Text popisuje české rejstříky, jiné země zveřejňují víc nebo míň. Není to právní, daňové ani účetní poradenství a rozhodnutí, zda podepsat, zůstává na vás.
 '''

@@ -180,7 +180,7 @@ role = "evaluation"
 title = { en = "Recounting our own map", cs = "Přepočet naší vlastní mapy" }
 [sections.text]
 en = '''
-Section 7.1 of the [working paper](src:PAPER.md) maps weapon to ATT&CK. Its table has seven rows and names eight techniques. We ran the [demonstration](src:demo/e2e.sh) at this revision and placed each technique in the highest state its evidence allows. The only sensor was weapon's audit log.
+Section 7.1 of the [working paper](src:PAPER.md) maps weapon to ATT&CK. Its table has seven rows and names eight techniques. We ran the [demonstration](src:demo/e2e.sh) at this revision and placed each technique in the highest state its evidence allows. The only sensor counted here was weapon's audit log.
 
 [tab:recount] gives the result. Reading the workspace matches file and directory discovery [@t1083], and invoking recipes matches execution through an interpreter [@t1059]. These two are performed. Software discovery is described as listing the software installed on a system [@t1518]; the run listed recipes and scripts in one folder. We consider that pair disputed.
 
@@ -189,7 +189,7 @@ The remaining five fall out for different reasons. The lab's remote access scrip
 Counting the disputed technique as named only, ρ₁ is 2/8, ρ₂ is 1/2 and ρ₃ is 0/2. The zero reported a missing test, because that run had no step that evaluates a rule. The demonstration now has one, and we [measured](test:experiments/detection-rules) it over recorded runs of the lab: both of its rules report T1059, neither covers T1083, and ρ₃ becomes 1/2. One of the rules reads process starts recorded by the lab, which are not in weapon's log. Both rules also raise false alarms on ordinary work.
 '''
 cs = '''
-Kapitola 7.1 [pracovního článku](src:PAPER.md) mapuje weapon na ATT&CK. Její tabulka má sedm řádků a jmenuje osm technik. Spustili jsme [ukázku](src:demo/e2e.sh) v této revizi a každou techniku zařadili do nejvyššího stavu, který její důkazy dovolují. Jediným senzorem byl auditní log weaponu.
+Kapitola 7.1 [pracovního článku](src:PAPER.md) mapuje weapon na ATT&CK. Její tabulka má sedm řádků a jmenuje osm technik. Spustili jsme [ukázku](src:demo/e2e.sh) v této revizi a každou techniku zařadili do nejvyššího stavu, který její důkazy dovolují. Jako senzor tu počítáme jen auditní log weaponu.
 
 Výsledek je v [tab:recount]. Čtení pracovního prostoru odpovídá zjišťování souborů a adresářů [@t1083] a spouštění receptů odpovídá vykonávání přes interpret [@t1059]. Tyto dvě techniky jsou provedené. Zjišťování softwaru je popsáno jako výpis softwaru nainstalovaného v systému [@t1518], kdežto běh vypsal recepty a skripty z jedné složky. Tuto dvojici považujeme za spornou.
 
@@ -268,7 +268,7 @@ title = { en = "Discussion", cs = "Diskuse" }
 en = '''
 **A smaller map is easier to act on.** Our recount leaves two performed techniques and points at one concrete gap: discovery is performed and absent from the log. The original seven rows did not show it. The table in the working paper remains valid as a threat model, which is a statement about what could happen. It should not be read as the result of an exercise.
 
-**Named techniques keep a purpose.** They are the plan for the next exercise. Network discovery [@t1046] is an example: weapon can start a [scoped scan](topic:scoped-recon) through a neighbouring scanner and [starts nothing whose intent is not in the log](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing), so that technique could reach the recorded state in a lab that includes a scanner.
+**Named techniques keep a purpose.** They are the plan for the next exercise. Network service discovery [@t1046] is an example: weapon can start a [scoped scan](topic:scoped-recon) through a neighbouring scanner and [starts nothing whose intent is not in the log](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing), so that technique could reach the recorded state in a lab that includes a scanner.
 
 **Threats to validity.** We rated our own map, once, without a second person, so the recount breaks the second step of its own procedure. A reader can repeat it from [tab:recount] and may disagree about T1518. The log is only one sensor; host telemetry would probably record more of the run, and ρ₂ would rise. The technique level hides differences between procedures: recording four recipe calls says little about other ways of running a command. Lastly, ATT&CK changes between versions, so a report should name the version it used.
 '''
