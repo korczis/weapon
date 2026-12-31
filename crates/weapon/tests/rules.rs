@@ -463,6 +463,12 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
             has("verify", "    name: Verify production") && has("verify", "    needs: deploy"),
             "production is not verified after the deploy",
         ),
+        (
+            place("rust", "uses: taiki-e/install-action@just").is_some()
+                && place("rust", "uses: taiki-e/install-action@just")
+                    < place("rust", "run: bash scripts/coverage.sh"),
+            "the tests rely on a cache for just, which they start",
+        ),
         (!loose_step(workflow), "a step may be skipped or may fail"),
     ];
     let broken = rules.iter().filter(|(holds, _)| !holds);
@@ -692,6 +698,11 @@ fn only_what_passed_the_tests_is_published() {
             "      - uses: ./.github/actions/site\n",
             "      - uses: ./.github/actions/site\n        continue-on-error: true\n",
             "a step may be skipped",
+        ),
+        (
+            "      - uses: taiki-e/install-action@just\n",
+            "",
+            "rely on a cache",
         ),
         ("name: Verify production", "name: check", "not verified"),
         ("    needs: deploy\n", "", "not verified"),
