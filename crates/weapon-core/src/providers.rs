@@ -503,7 +503,7 @@ mod tests {
         let text = format!("half a li\n{end}\n{{\"action\":\"note\"}}\ncut");
         let dir = dir("broken");
         std::fs::write(dir.join("audit.jsonl"), text).unwrap();
-        let seen = Audit::new(&dir.join("audit.jsonl")).seen(&|| true);
+        let seen = Audit::new(dir.join("audit.jsonl")).seen(&|| true);
         assert_eq!(seen.unwrap(), AllSeen::new());
         std::fs::remove_dir_all(dir).unwrap();
     }
