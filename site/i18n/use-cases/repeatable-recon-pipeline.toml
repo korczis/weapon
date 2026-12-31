@@ -296,12 +296,12 @@ cs = '''
 
 [boundary]
 en = '''
-weapon discovers the capabilities, runs the pipeline, refuses a scan outside the engagement and writes the log. It does not compute the manifest, does not compare hashes before a run and does not store the results of the calls in the log. The author and the receiver do that with ordinary tools. weapon also does not judge whether a capability is safe: the danger marking closes only native plugins and the active program of the arsenal until elevated mode is on, and every recipe and script is marked medium, whatever it does (the rest of finding F4), so step 4 cannot be delegated to it.
+weapon discovers the capabilities, runs the pipeline, refuses a scan outside the engagement and writes the log. It hashes what defines each capability ([`weapon manifest`](topic:command-line)), tells what changed since (`weapon drift`), and `invoke` can refuse a definition other than the expected one. It does not record the engagement, the versions of external tools or the results of the calls; the author and the receiver do that with ordinary tools. weapon also does not judge whether a capability is safe: the danger marking is read from the text and can miss a harmful recipe (the rest of finding F4), so step 4 cannot be delegated to it.
 
 The procedure is for authorized work. A manifest carries no permission: the receiver needs a valid engagement of their own, and a pipeline received from a colleague is no reason to touch a target. A pipeline started by name [gets no shell function](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments), whether on the command line, over HTTP or over MCP. A script run from a file with `weapon rhai` gets it when the operator's configuration opens exec mode. A script sent to a server as text gets it [when the caller also shows the exec token](test:weapon/app::tests::the_audit_and_doors_labs_agree).
 '''
 cs = '''
-weapon objeví schopnosti, spustí pipeline, odmítne sken mimo zakázku a zapíše log. Průvodní list nepočítá, otisky před během neporovnává a výsledky volání do logu neukládá. To dělají autor a příjemce běžnými nástroji. weapon také neposuzuje, zda je schopnost bezpečná: označení nebezpečnosti zavírá bez režimu elevated jen nativní pluginy a aktivní program arzenálu. Všechny recepty a skripty nesou medium, ať dělají cokoli (zbytek nálezu F4), takže čtvrtý krok na něj přenést nelze.
+weapon objeví schopnosti, spustí pipeline, odmítne sken mimo zakázku a zapíše log. Spočítá otisk toho, co každou schopnost určuje ([`weapon manifest`](topic:command-line)), řekne, co se od té doby změnilo (`weapon drift`), a `invoke` umí odmítnout jinou než očekávanou definici. Zakázku, verze vnějších nástrojů ani výsledky volání do manifestu nezapisuje, to dělají autor a příjemce běžnými nástroji. weapon také neposuzuje, zda je schopnost bezpečná: označení nebezpečnosti vychází z textu a škodlivý recept může minout (zbytek nálezu F4), takže čtvrtý krok na něj přenést nelze.
 
 Postup je určen pro povolenou práci. Průvodní list žádné svolení nenese. Příjemce potřebuje vlastní platnou zakázku a pipeline od kolegy není důvodem sahat na cíl. Pipeline spuštěná jménem [funkci shellu nedostane](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments), ať na příkazové řádce, přes HTTP, nebo přes MCP. Skript spuštěný ze souboru příkazem `weapon rhai` ji dostane, když režim exec otevírá konfigurace operátora. Skript poslaný serveru jako text ji dostane, [když volající navíc předloží token exec](test:weapon/app::tests::the_audit_and_doors_labs_agree).
 '''
@@ -310,10 +310,10 @@ Postup je určen pro povolenou práci. Průvodní list žádné svolení nenese.
 en = '''
 A committed script preserves the order of a reconnaissance and leaves its content open. In the experiment a pipeline announced completion in four of five changed workspaces, among them one in which a step had failed. A handover becomes repeatable when the bodies behind the names are fixed by hash, the results are read, and the permission comes from the receiver.
 
-One addition to weapon has taken over part of the work since: the exit code of a call stands in the log, so a reviewer sees from the log alone that a step has failed. Another would help as well: with a hash of the source file in each entry, the catalog would notice an edited recipe.
+One addition to weapon has taken over part of the work since: the exit code of a call stands in the log, so a reviewer sees from the log alone that a step has failed. A second followed: `weapon manifest` gives each capability the hash of what defines it, so `weapon drift` notices an edited recipe.
 '''
 cs = '''
 Uložený skript zachová pořadí průzkumu a jeho obsah nechává otevřený. V pokusu ohlásila pipeline dokončení ve čtyřech z pěti změněných pracovních prostorů, i v tom, kde jeden krok selhal. Předání je opakovatelné, když jsou těla za jmény upevněná otiskem, výsledky se čtou a svolení má příjemce vlastní.
 
-Část práce mezitím převzalo jedno rozšíření weaponu: návratový kód volání je v logu, takže posuzovatel vidí selhání kroku přímo tam. Pomohlo by i druhé: s otiskem zdrojového souboru u každé položky by katalog zachytil i upravený recept.
+Část práce mezitím převzalo jedno rozšíření weaponu: návratový kód volání je v logu, takže posuzovatel vidí selhání kroku přímo tam. Přibylo i druhé: `weapon manifest` dává každé schopnosti otisk toho, co ji určuje, takže `weapon drift` upravený recept zachytí.
 '''

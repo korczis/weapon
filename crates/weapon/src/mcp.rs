@@ -453,6 +453,8 @@ mod tests {
                 "weapon_correlate",
                 "weapon_react",
                 "weapon_audit",
+                "weapon_manifest",
+                "weapon_drift",
                 "weapon_cases",
                 "weapon_case",
                 "weapon_evidence"
@@ -643,6 +645,22 @@ mod tests {
         let resp = handle(&s, &req).await.unwrap();
         let text = resp["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("said x"), "got: {text}");
+        let wrong = "0".repeat(64);
+        let args = json!({"id":"local-say-sh","args":["x"],"expect":wrong});
+        let resp = handle(&s, &call("weapon_invoke", args)).await.unwrap();
+        assert_eq!(resp["result"]["isError"], true);
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("not the one you expect"), "got: {text}");
+        let resp = handle(&s, &call("weapon_manifest", json!({})))
+            .await
+            .unwrap();
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("not_covered"), "got: {text}");
+        let before: Value = serde_json::from_str(text).unwrap();
+        let args = json!({ "before": before });
+        let (text, failed) = call_tool(&s, "weapon_drift", &args).await;
+        let told: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!((failed, &told["drifted"]), (false, &json!(false)), "{told}");
         let req = call("weapon_invoke", json!({"id":"nope"}));
         let resp = handle(&s, &req).await.unwrap();
         assert_eq!(resp["result"]["isError"], true);
@@ -703,7 +721,8 @@ mod tests {
         let (said, failed) = call_tool(&state, "weapon_rhai_check", &bad).await;
         assert!(!failed && said.contains("\"ok\":false"), "{said}");
         let (said, _) = call_tool(&state, "weapon_rhai_functions", &json!({})).await;
-        assert!(said.contains("invoke(id, args = []) -> string"), "{said}");
+        let invoke = "invoke(id, args = [], expect = none) -> string";
+        assert!(said.contains(invoke), "{said}");
     }
 
     /// The same state, with a log of its own.

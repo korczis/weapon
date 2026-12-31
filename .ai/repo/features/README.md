@@ -79,7 +79,7 @@ surfaces: the reviewer reads the line in the list and the new file. After a chan
 | [Audit log](audit-log.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Cases](cases.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Correlation](correlation.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| [Discovery](discovery.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
+| [Discovery](discovery.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Exec gate](exec-gate.md) | n/a | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Federation](federation.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Flows](flows.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |

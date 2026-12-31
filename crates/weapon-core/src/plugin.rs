@@ -8,17 +8,22 @@
 //! const char* weapon_plugin_manifest(void);     // a JSON manifest (NUL-terminated)
 //! ```
 //!
-//! The manifest declares capabilities weapon merges into its registry. This
-//! module parses and validates manifests; the actual `dlopen` lives in
-//! `plugin_ffi.rs`, which is isolated so the unsafe boundary is small and the
-//! parsing logic here is fully testable.
+//! The manifest declares capabilities weapon merges into its registry. Opening a library runs its
+//! code, so a list never does: it reads the same JSON from the file beside the library, named after
+//! it with `.json` at the end (`libscan.so.json`). A library without that file is listed as one
+//! capability, whose call answers the text to save there. The library itself is opened only by a call
+//! ([`opened`]), and only in elevated mode, because each of its capabilities is `high`.
+//!
+//! This module parses and validates manifests; the actual `dlopen` lives in `plugin_ffi.rs`, which
+//! is isolated so the unsafe boundary is small and the logic here is fully testable.
 
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::capability::{slug, Capability, CapabilityKind, Danger, Invocation};
+use crate::capability::{slug, Capability, CapabilityKind, Danger, Invocation, InvokeResult};
 use crate::config::{expand_tilde, Config};
+use crate::definition::{bytes_of, text_of, Definition, MOST_LIBRARY};
 
 /// The ABI version weapon speaks. A plugin reporting anything else is rejected.
 pub const ABI_VERSION: u32 = 1;
@@ -26,7 +31,7 @@ pub const ABI_VERSION: u32 = 1;
 /// Shared-library extensions weapon will try to load as plugins.
 pub const PLUGIN_EXTENSIONS: &[&str] = &["so", "dll", "dylib"];
 
-/// The libraries that may be loaded, none unless the operator names a folder.
+/// The libraries that may be opened by a call, none unless the operator names a folder.
 ///
 /// Opening a library runs its code, before weapon can ask it anything. A library from the tree
 /// under examination could belong to whoever wrote that tree, so only a folder outside it
@@ -145,6 +150,10 @@ pub fn parse_manifest(json: &str, source: &Path) -> anyhow::Result<Vec<Capabilit
                 module: Some(format!("plugin:{}", manifest.name)),
                 tags,
                 danger: Danger::High,
+                why: vec!["it is a native plugin".into()],
+                definition: None,
+                unread_code: vec![],
+                ruled: None,
                 invocation: Some(Invocation {
                     program: c.program,
                     args: c.args,
@@ -157,9 +166,158 @@ pub fn parse_manifest(json: &str, source: &Path) -> anyhow::Result<Vec<Capabilit
     Ok(caps)
 }
 
+/// The file beside a library that describes it.
+fn beside(library: &Path) -> PathBuf {
+    let mut name = library.as_os_str().to_os_string();
+    name.push(".json");
+    name.into()
+}
+
+/// What a library contributes, by the description beside it. The library is hashed and not opened.
+pub fn described(library: &Path) -> Vec<Capability> {
+    let text = text_of(&beside(library));
+    let read = text.as_ref().map_err(|why| anyhow::anyhow!("{why}"));
+    let read = read.and_then(|text| parse_manifest(text, library));
+    // One that names nothing would be in no list, and its library still lies in the folder.
+    let read = read.and_then(|caps| match caps.is_empty() {
+        true => Err(anyhow::anyhow!("it names no capability")),
+        false => Ok(caps),
+    });
+    let mut caps = read.unwrap_or_else(|why| vec![undescribed(library, &why.to_string())]);
+    // A file that is there and was not read is a part that nothing is known of.
+    let missed = text.is_err() && beside(library).symlink_metadata().is_ok();
+    let description = text.unwrap_or_default();
+    let bytes = bytes_of(library, MOST_LIBRARY);
+    for cap in &mut caps {
+        let of = |library| {
+            Definition::of([
+                ("description", description.as_bytes()),
+                ("library", library),
+            ])
+        };
+        cap.definition = bytes.as_deref().ok().map(of);
+        if let Some(made) = cap.definition.as_mut().filter(|_| missed) {
+            made.unread
+                .push("the description beside its library".into());
+        }
+        cap.why
+            .extend(bytes.as_ref().err().map(|why| format!("its library {why}")));
+    }
+    caps
+}
+
+/// A library that is not described. A call of it opens the library and answers its description.
+fn undescribed(library: &Path, why: &str) -> Capability {
+    let name = library.file_name().unwrap_or_default().to_string_lossy();
+    let file = beside(library);
+    let file = file.file_name().unwrap_or_default().to_string_lossy();
+    Capability {
+        id: slug(&["plugin", &name, "describe"]),
+        kind: CapabilityKind::Plugin,
+        name: format!("describe {name}"),
+        description: format!("Open the library and answer its description, to be saved as {file}"),
+        source: library.to_path_buf(),
+        module: None,
+        tags: vec!["plugin".into()],
+        danger: Danger::High,
+        why: vec![format!(
+            "it is a native plugin, and {file} beside it was not read: {why}"
+        )],
+        definition: None,
+        unread_code: vec![],
+        ruled: None,
+        invocation: Some(Invocation {
+            program: String::new(),
+            args: vec![],
+            cwd: library.parent().unwrap_or(Path::new(".")).to_path_buf(),
+            max_extra: Some(0),
+        }),
+    }
+}
+
+/// Open the library of a capability that is called. One without a program answers its description. For
+/// any other the library has to tell the same as the file that the list was made from.
+pub fn opened(
+    library: &Path,
+    program: &str,
+    load: impl Fn(&Path) -> anyhow::Result<String>,
+) -> anyhow::Result<Option<InvokeResult>> {
+    let told = load(library)?;
+    if program.is_empty() {
+        return Ok(Some(InvokeResult {
+            exit: Some(0),
+            stdout: told,
+            stderr: String::new(),
+            duration_ms: 0,
+        }));
+    }
+    let file = beside(library);
+    let listed = text_of(&file).map_err(|why| anyhow::anyhow!("{} {why}", file.display()))?;
+    let value = |text: &str| serde_json::from_str::<serde_json::Value>(text);
+    anyhow::ensure!(
+        value(&told)? == value(&listed)?,
+        "the library tells another description than {}, so nothing was run",
+        file.display()
+    );
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_library_is_described_by_the_file_beside_it_and_is_not_opened() {
+        let dir = std::env::temp_dir().join(format!("weapon-beside-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let library = dir.join("libx.so");
+        let _ = std::fs::remove_file(beside(&library));
+        std::fs::write(&library, "no library").unwrap();
+        let bare = described(&library).remove(0);
+        assert_eq!(
+            (bare.id.as_str(), bare.danger),
+            ("plugin-libx-so-describe", Danger::High)
+        );
+        let why = &bare.why[0];
+        assert!(why.contains("libx.so.json beside it was not read"), "{why}");
+        let text = r#"{"name":"x","capabilities":[{"id":"a","name":"a","program":"true"}]}"#;
+        assert_eq!(bare.definition.unwrap().unread, [""; 0]);
+        std::fs::write(beside(&library), [0xff]).unwrap();
+        let odd = described(&library).remove(0).definition.unwrap();
+        assert_eq!(odd.unread, ["the description beside its library"]);
+        std::fs::write(beside(&library), r#"{"name":"z"}"#).unwrap();
+        let empty = described(&library).remove(0);
+        assert_eq!(empty.id, "plugin-libx-so-describe");
+        let why = &empty.why[0];
+        assert!(why.contains("names no capability"), "{why}");
+        std::fs::write(beside(&library), text).unwrap();
+        let told = described(&library).remove(0);
+        assert_eq!(told.id, "plugin-x-a");
+        let first = told.definition.unwrap();
+        assert_eq!(
+            first.parts.keys().collect::<Vec<_>>(),
+            ["description", "library"]
+        );
+        std::fs::write(&library, "another").unwrap();
+        assert_ne!(described(&library)[0].definition.as_ref(), Some(&first));
+        std::fs::remove_file(&library).unwrap();
+        let gone = described(&library).remove(0);
+        assert_eq!(gone.definition, None);
+        assert!(gone.why[1].starts_with("its library "), "{:?}", gone.why);
+
+        // A call: the same description in other words is the same, and another one stops it.
+        let load = |told: &'static str| move |_: &Path| Ok(told.to_string());
+        let same = r#"{ "capabilities": [{"program":"true","name":"a","id":"a"}], "name": "x" }"#;
+        assert!(opened(&library, "true", load(same)).unwrap().is_none());
+        let why = opened(&library, "true", load(r#"{"name":"y"}"#)).unwrap_err();
+        assert!(why.to_string().contains("another description"), "{why}");
+        assert!(opened(&library, "true", load("no json")).is_err());
+        let told = opened(&library, "", load("text")).unwrap().unwrap();
+        assert_eq!((told.exit, told.stdout.as_str()), (Some(0), "text"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(opened(&library, "true", load(same)).is_err());
+        assert!(opened(&library, "true", |_| anyhow::bail!("no")).is_err());
+    }
 
     #[test]
     fn abi_and_extension_checks() {

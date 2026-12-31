@@ -261,7 +261,7 @@ cli = { same = "CLI" }
 mcp = { same = "MCP" }
 http = { same = "HTTP" }
 open = { en = "Open its record", cs = "Otevřít záznam" }
-risk = { en = "Risk is what the call may do here: a script or recipe can change files, so it starts at medium. It says nothing about a flaw in the script. A tool marked high, such as one from a native plugin, is refused until you turn on elevated mode.", cs = "Riziko říká, co volání smí provést: skript nebo recept může měnit soubory, proto začíná na střední úrovni. O chybě ve skriptu nevypovídá. Nástroj s vysokým rizikem, třeba z nativního pluginu, se odmítne, dokud nezapnete režim elevated." }
+risk = { en = "Risk is what the call may do here: a script or recipe can change files, so it starts at medium. It is high when its text shows a sign of more, such as a push to another machine or `sudo`, or when weapon does not understand all of it. Medium means: no listed sign in a text that weapon could follow. That is no proof that it does no harm. A program that weapon does not know or cannot read is medium too, and its name is shown. The mark helps you choose; it does not stop whoever can write a program into the workspace. A tool marked high is refused until you turn on elevated mode or, where weapon has read all of it and it is no native plugin, lower its risk yourself.", cs = "Riziko říká, co tu volání může udělat: skript nebo recept může měnit soubory, proto začíná na středním. Vysoké je, když je v jeho textu znak něčeho dalšího, třeba odeslání na jiný stroj nebo `sudo`, nebo když mu weapon celému nerozumí. Střední znamená: v textu, který weapon dokázal sledovat, není žádný podezřelý příkaz ze seznamu. Není to důkaz, že nic nepokazí. Střední je i program, který weapon nezná nebo neumí přečíst, a jeho jméno je vidět. Stupeň vám pomáhá s výběrem. Kdo může do workspace zapsat vlastní program, toho nezastaví. Nástroj s vysokým rizikem weapon odmítne, dokud nezapnete režim elevated nebo mu riziko sami nesnížíte. Snížit ho nejde nativnímu pluginu a tomu, co weapon nepřečetl celé." }
 [[registry.ways]]
 topic = "rhai-pipelines"
 title = { en = "Join steps in Rhai", cs = "Spojte kroky v Rhai" }
@@ -477,6 +477,7 @@ tag = { en = "One tag", cs = "Jeden štítek" }
 lang = { en = "The language of the page", cs = "Jazyk stránky" }
 X-Weapon-Token = { en = "The exec token, which the operator chose", cs = "Token pro exec, který zvolil správce" }
 invoke_args = { en = "Its arguments, one text each", cs = "Její argumenty, každý jako jeden text" }
+expect = { en = "The sha256 that `manifest` told of it; another definition is not run", cs = "Hash sha256, který o ní řekl `manifest`; jiná definice se nespustí" }
 # The paths that are no operation of the table; those have their words in labs.console.asks. The
 # English is the summary in crates/weapon/src/routes.rs.
 # `of` marks the English a Czech text was made from. The build refuses the text when that English
@@ -517,6 +518,7 @@ next = { en = "Next", cs = "Další" }
 [capability]
 identifier = { en = "Identifier", cs = "Identifikátor" }
 source = { en = "Defined in", cs = "Definováno v" }
+unread_code = { en = "Starts code that weapon does not read", cs = "Spouští kód, který weapon nečte" }
 endpoint = { en = "Federated over MCP; its address is set in the configuration.", cs = "Propojeno přes MCP, adresu určuje konfigurace." }
 call = { en = "Call it through weapon", cs = "Zavolat přes weapon" }
 runs = { en = "What it runs", cs = "Co spustí" }
@@ -575,7 +577,7 @@ q = { en = "Does it ship exploits?", cs = "Obsahuje exploity?" }
 a = { en = "No. It runs the tools you already have and carries no exploitation payloads of its own.", cs = "Ne. Spouští nástroje, které už máte, a vlastní útočný kód neobsahuje." }
 [[faq.items]]
 q = { en = "Can discovery change my files?", cs = "Může zjišťování změnit moje soubory?" }
-a = { en = "No. It reads the justfile, `Cargo.toml` and scripts. They run only when you invoke them. A native plugin does run code when it loads, so weapon takes one only from a folder you name outside the workspace.", cs = "Ne. Čte justfile, `Cargo.toml` a skripty a spustí je, až když je zavoláte. Nativní plugin při načtení kód spustí, proto ho weapon vezme jen ze složky mimo workspace, kterou sami uvedete." }
+a = { en = "No. It reads the justfile, `Cargo.toml` and scripts. They run only when you invoke them. A native plugin is read from the description beside its library. Only a call in elevated mode opens the library, from a folder you name outside the workspace.", cs = "Ne. Čte justfile, `Cargo.toml` a skripty a spustí je, až když je zavoláte. Nativní plugin zná z popisu vedle jeho knihovny. Samotnou knihovnu otevře až volání v režimu elevated, a to jen ze složky mimo workspace, kterou sami uvedete." }
 [[faq.items]]
 q = { en = "Where do I read about the risks?", cs = "Kde se dočtu o rizicích?" }
 a = { en = "The [paper](https://github.com/korczis/weapon/blob/main/PAPER.md) carries the threat model, detections and an audit of the tool against its own claims.", cs = "[Článek](https://github.com/korczis/weapon/blob/main/PAPER.md) (anglicky) obsahuje model hrozeb, detekce a audit nástroje podle jeho vlastních tvrzení." }
@@ -686,7 +688,7 @@ weapon-arsenal = { label = { en = "Arsenal: the gate", cs = "Arzenál: brána" }
 weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about = { en = "Starting such a program, passing on what it says and ending it in time, and handing what one scanner found to the next.", cs = "Spuštění takového programu, předávání toho, co vypisuje, včasné ukončení a předání nálezů jednoho skeneru dalšímu." } }
 weapon-cases = { label = { en = "Cases", cs = "Případy" }, about = { en = "What a case may hold, where a review may lead, what a mail or an audit export says, and what the report leaves open.", cs = "Co smí případ obsahovat, kam může vést revize, co říká e-mail nebo auditní export a co nechává zpráva otevřené." } }
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
-proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, the review of a case and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, revizi případu a skóre, které spojuje pozorování z rádia a ze sítě." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, the review of a case and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, revizi případu a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 benchmarks = { label = { en = "Benchmarks", cs = "Benchmarky" }, about = { en = "How long the parts that run on every call take: a line of the audit log, the gate before a scan, the comparison of two scans. Each is timed in the run that builds this site.", cs = "Jak dlouho trvá to, co běží při každém volání: zápis do auditního logu, kontrola před skenem, porovnání dvou skenů. Každý se měří při běhu, který sestavuje tento web." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
@@ -938,7 +940,7 @@ keep = { en = "Keep my text", cs = "Nechat můj text" }
 [labs.editor.functions]
 list = { en = "The ids of all capabilities", cs = "Identifikátory všech schopností" }
 count = { en = "The number of capabilities", cs = "Počet schopností" }
-invoke = { en = "Runs a capability; answers its result as JSON text", cs = "Spustí schopnost a vrátí výsledek jako text JSON" }
+invoke = { en = "Runs a capability; answers its result as JSON text. With `expect`, the hash from the manifest, another definition is not run", cs = "Spustí schopnost a vrátí výsledek jako text JSON. S `expect`, tedy otiskem z manifestu, se jiná definice nespustí" }
 sh = { en = "Runs a shell command; exec mode and the token only", cs = "Spustí příkaz shellu, jen s režimem exec a tokenem" }
 operate = { en = "Runs an operation of weapon, such as scan, jobs, events or compare", cs = "Provede operaci weaponu, například scan, jobs, events nebo compare" }
 log = { en = "Writes a line to the audit log", cs = "Zapíše řádek do auditního logu" }
@@ -1257,6 +1259,8 @@ lookup = { cs = "Zeptá se na jméno pasivního programu na tomto stroji, třeba
 correlate = { cs = "Zda může jít o jedno zařízení, když jedno pozorování je z rádia a druhé ze sítě; skóre nikdy nepřekročí 25 ze 100 a nic se neodesílá", of = "249be6d9" }
 react = { cs = "Zkusí obsluhy na tom, co úloha zatím oznámila: které by se spustily a co by zavolaly. Nástroje, které jen čtou, opravdu zavolá, a nic nezmění", of = "c619fc44" }
 audit = { cs = "Zkontroluje auditní log: zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná.", of = "a984ce3e" }
+manifest = { cs = "Každá schopnost s její nebezpečností, kódem, který weapon nečte, a hashem toho, co ji určuje, a jeden hash přes všechny; jen čte a nic nespustí", of = "9fe1ae40" }
+drift = { cs = "Co od uloženého manifestu přibylo, zmizelo, změnilo se nebo nebylo celé přečteno, proti současnému stromu nebo druhému manifestu", of = "b28f847d" }
 cases = { cs = "Případy na tomto stroji a služby, podle kterých mohou postupovat; u každé je výstup pro klienta, kroky a meze", of = "ce80b3ed" }
 open_case = { cs = "Založí případ k otázce klienta. Dostane na tomto stroji vlastní složku a z jiného případu se z něj nic nenajde", of = "db7e7ea5" }
 case = { cs = "Co případ obsahuje a co mu ještě chybí: podklady, tvrzení, běhy nebo časová osa. Jeho textům nevěřte", of = "64401a20" }
@@ -1285,6 +1289,8 @@ offset = { en = "Skip", cs = "Přeskočit" }
 after = { en = "Cursor", cs = "Kurzor" }
 before = { en = "Earlier job", cs = "Dřívější úloha" }
 compare_after = { en = "Later job", cs = "Pozdější úloha" }
+drift_before = { en = "Earlier manifest", cs = "Dřívější manifest" }
+drift_after = { en = "Later manifest", cs = "Pozdější manifest" }
 name = { en = "Library", cs = "Knihovna" }
 questions = { en = "Questions", cs = "Otázky" }
 radio = { en = "Heard on the radio", cs = "Zachyceno v rádiu" }
@@ -1389,6 +1395,8 @@ offset = { en = "How many records to skip", cs = "Kolik záznamů přeskočit" }
 after = { en = "The cursor of the page before", cs = "Kurzor předchozí stránky" }
 before = { en = "The id of the earlier job", cs = "Id dřívější úlohy" }
 compare_after = { en = "The id of the later job", cs = "Id pozdější úlohy" }
+drift_before = { en = "The answer of `manifest` kept from before, as JSON", cs = "Dříve uložená odpověď `manifest` jako JSON" }
+drift_after = { en = "A later one; left out, the tree is read now", cs = "Pozdější odpověď; bez ní se přečte současný strom" }
 name = { en = "The library's name in the configuration", cs = "Jméno knihovny v konfiguraci" }
 questions = { en = "The questions, as a JSON array", cs = "Otázky jako pole JSON" }
 source = { en = "Such as waveglass or masscan", cs = "Třeba waveglass nebo masscan" }

@@ -20,10 +20,10 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::audit::{Audit, Begun, Ending, Programs, Start};
-use crate::capability::{execute_raw, Capability, InvokeResult};
+use crate::capability::{execute_raw, InvokeResult};
 use crate::config::{Config, Modes, ScriptLimits};
 use crate::operations::{Desk, OPERATIONS};
-use crate::registry::{Call, Registry};
+use crate::registry::{Call, Registry, Saved};
 use crate::request::{Invoke, Request, UNREAD};
 use crate::rhai_guards;
 use crate::secret::Shell;
@@ -84,8 +84,8 @@ pub const FUNCTIONS: [Function; 7] = [
     },
     Function {
         name: "invoke",
-        signature: "invoke(id, args = []) -> string",
-        about: "Run a capability; answers its result as JSON text",
+        signature: "invoke(id, args = [], expect = none) -> string",
+        about: "Run a capability; answers its result as JSON text. With `expect`, the sha256 that manifest told of it, another definition is not run",
     },
     Function {
         name: "sh",
@@ -417,42 +417,24 @@ pub fn run_script(
 }
 
 /// Run a script of the workspace by its place in the registry. It gets no shell, whoever calls,
-/// and no arguments, because a script has no way to read them. `begun` is its line in the audit log.
+/// and the text runs that was judged. `begun` is its line in the audit log.
 pub fn run_saved(
     cfg: &Config,
     reg: Arc<Registry>,
     audit: Audit,
-    saved: &Capability,
-    args: &[String],
+    saved: &Saved,
     by: By,
     begun: Begun,
 ) -> anyhow::Result<serde_json::Value> {
-    let said = saved_said(cfg, reg, audit, saved, args, by);
+    let by = By { shell: None, ..by };
+    let said = run_script(cfg, reg, audit, &saved.text, by);
     begun.end(match &said {
         Ok(said) => Ending::done().cut(said.left_out > 0),
         Err(_) => Ending::failed("the script failed or was stopped"),
     });
     let mut told = json!(said?);
-    told["kind"] = json!(saved.kind);
+    told["kind"] = json!(saved.cap.kind);
     Ok(told)
-}
-
-fn saved_said(
-    cfg: &Config,
-    reg: Arc<Registry>,
-    audit: Audit,
-    saved: &Capability,
-    args: &[String],
-    by: By,
-) -> anyhow::Result<Said> {
-    anyhow::ensure!(
-        args.is_empty(),
-        "`{}` is a script and takes no arguments",
-        saved.id
-    );
-    let script = crate::scripts::text(&saved.source)?;
-    let by = By { shell: None, ..by };
-    run_script(cfg, reg, audit, &script, by)
 }
 
 /// Why a script may not go on.
@@ -591,18 +573,24 @@ impl Host {
         self.audit.refuse(asked, &self.caller, detail, why).into()
     }
 
-    fn invoke(&self, modes: &Modes, id: &str, args: &[String]) -> Answer {
+    fn invoke(&self, modes: &Modes, asked: &Invoke) -> Answer {
         self.end.goes_on()?;
-        let detail = json!({ "id": id, "args": args });
+        let Invoke { id, args, .. } = asked;
+        let detail = json!(asked);
         let open = modes.orchestrate.then_some(());
         let judged = open
             .ok_or_else(|| "orchestrate mode is disabled".to_string())
-            .and_then(|()| self.reg.judge(modes, id, args, self.shell.as_ref()))
-            .and_then(|call| match call {
-                Call::Program(program) => Ok(program),
-                Call::Script(_) => Err(format!("`{id}` is a script and no script runs another")),
+            .and_then(|()| self.reg.judge(modes, asked, self.shell.as_ref()))
+            .and_then(|call| {
+                let logged = call.logged(detail.clone());
+                match call {
+                    Call::Program(program) => Ok((program, logged)),
+                    Call::Script(_) => {
+                        Err(format!("`{id}` is a script and no script runs another"))
+                    }
+                }
             });
-        let program = judged.map_err(|why| self.refuse("rhai.invoke", detail.clone(), why))?;
+        let (program, detail) = judged.map_err(|why| self.refuse("rhai.invoke", detail, why))?;
         self.call(Start::ScriptInvoke, detail, id, args, |with| {
             program.run(with)
         })
@@ -678,17 +666,29 @@ fn run_here(
     let modes = Rc::new(cfg.modes.clone());
     let (h, m) = (host.clone(), modes.clone());
     engine.register_fn("invoke", move |id: &str| -> Answer {
-        h.invoke(&m, id, &[])
+        let id = id.into();
+        h.invoke(
+            &m,
+            &Invoke {
+                id,
+                ..Invoke::default()
+            },
+        )
     });
 
     let h = host.clone();
-    engine.register_fn("invoke", move |id: &str, args: Array| -> Answer {
+    let given = move |id: &str, args: Array, expect: Option<&str>| -> Answer {
         let args: serde_json::Value = rhai::serde::from_dynamic(&args.into())?;
-        let input = json!({ "id": id, "args": args });
+        let input = json!({ "id": id, "args": args, "expect": expect });
         let asked = Invoke::read(&input).inspect_err(|_| {
             drop(h.refuse("rhai.invoke", json!({ "id": id }), UNREAD.into()));
         })?;
-        h.invoke(&modes, &asked.id, &asked.args)
+        h.invoke(&modes, &asked)
+    };
+    let g = given.clone();
+    engine.register_fn("invoke", move |id: &str, args: Array| g(id, args, None));
+    engine.register_fn("invoke", move |id: &str, args: Array, expect: &str| {
+        given(id, args, Some(expect))
     });
 
     let (root, hidden) = (cfg.root.clone(), cfg.secrets());
@@ -776,6 +776,10 @@ mod tests {
             module: None,
             tags: vec![],
             danger: Danger::Low,
+            why: vec![],
+            definition: None,
+            unread_code: vec![],
+            ruled: None,
             invocation: Some(Invocation {
                 program: "/bin/echo".into(),
                 args: vec!["hi".into()],
@@ -827,26 +831,22 @@ mod tests {
 
     #[test]
     fn a_saved_script_gets_no_shell_and_no_arguments() {
-        let source = std::env::temp_dir().join(format!("weapon-saved-{}.rhai", std::process::id()));
-        std::fs::write(
-            &source,
-            r#"print("hello"); let end = "ran"; try { sh("true"); } catch(why) { end = why; } end"#,
-        )
-        .unwrap();
-        let saved = Capability {
+        let text =
+            r#"print("hello"); let end = "ran"; try { sh("true"); } catch(why) { end = why; } end"#;
+        let cap = Capability {
             kind: CapabilityKind::RhaiPipeline,
-            source: source.clone(),
             ..echo_registry().all()[0].clone()
         };
         let cfg = with_shell();
         let path = std::env::temp_dir().join(format!("weapon-saved-{}", std::process::id()));
         let _ = std::fs::remove_file(&path);
-        let ask = |args: &[String]| {
+        let ask = |text: &str| {
             let log = Audit::new(&path);
             let begun = log.begin(Start::Invoke, "test", json!({})).unwrap();
             let (shell, by) = (cfg.operators_shell(), By::new("test"));
             let by = By { shell, ..by };
-            run_saved(&cfg, echo_registry(), log, &saved, args, by, begun)
+            let (cap, text) = (cap.clone(), text.into());
+            run_saved(&cfg, echo_registry(), log, &Saved { cap, text }, by, begun)
         };
         // How the last one ended, without how long it took.
         let ended = || {
@@ -856,7 +856,7 @@ mod tests {
             (end["detail"]["error"].clone(), end["detail"]["cut"].clone())
         };
         let failed = json!("the script failed or was stopped");
-        let told = ask(&[]).unwrap();
+        let told = ask(text).unwrap();
         assert_eq!(
             (&told["kind"], &told["printed"]),
             (&json!("rhai_pipeline"), &json!(["hello"]))
@@ -864,21 +864,22 @@ mod tests {
         let refused = told["result"].as_str().unwrap();
         assert!(refused.contains("exec mode is disabled"), "{told}");
         assert_eq!(ended(), (json!(null), json!(false)));
-        assert!(ask(&["x".into()])
-            .unwrap_err()
-            .to_string()
-            .contains("no arguments"));
-        assert_eq!(ended(), (failed, json!(null)));
-        std::fs::write(
-            &source,
-            r#"let t = "0123456789"; for i in 0..11 { t += t; } for i in 0..100 { print(t); }"#,
-        )
-        .unwrap();
-        assert!(ask(&[]).unwrap()["left_out"].as_u64().unwrap() > 0);
+        let long =
+            r#"let t = "0123456789"; for i in 0..11 { t += t; } for i in 0..100 { print(t); }"#;
+        assert!(ask(long).unwrap()["left_out"].as_u64().unwrap() > 0);
         assert_eq!(ended(), (json!(null), json!(true)));
-        std::fs::remove_file(source).unwrap();
-        assert!(ask(&[]).is_err());
+        assert!(ask("throw 1").is_err());
+        assert_eq!(ended(), (failed, json!(null)));
         std::fs::remove_file(path).unwrap();
+        let args = vec!["x".into()];
+        let asked = Invoke {
+            id: "echo".into(),
+            args,
+            ..Invoke::default()
+        };
+        let judged = Registry::new(vec![cap]);
+        let why = judged.judge(&cfg.modes, &asked, None).err().unwrap();
+        assert!(why.contains("takes no arguments"), "{why}");
     }
 
     #[test]
@@ -1066,7 +1067,11 @@ mod tests {
             tell: Box::new(|_| {}),
         };
         (host.tell)(Event::Print { text: "".into() });
-        assert!(host.invoke(&Modes::default(), "echo", &[]).is_err());
+        let asked = Invoke {
+            id: "echo".into(),
+            ..Invoke::default()
+        };
+        assert!(host.invoke(&Modes::default(), &asked).is_err());
     }
 
     #[test]
@@ -1143,6 +1148,7 @@ mod tests {
         let saved = Capability {
             id: "saved".into(),
             kind: CapabilityKind::RhaiPipeline,
+            source: concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml").into(),
             ..recipe.clone()
         };
         let reg = Arc::new(Registry::new(vec![recipe, saved]));
@@ -1159,6 +1165,10 @@ mod tests {
             (r#"invoke("recipe", ["x; id"])"#, "puts it into a shell"),
             (r#"invoke("saved")"#, "no script runs another"),
             (r#"invoke("nobody")"#, "unknown capability"),
+            (
+                r#"invoke("recipe", ["x"], "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")"#,
+                "has no definition to compare",
+            ),
         ] {
             let (end, action) = ask(&shut, script);
             assert!(end.unwrap_err().contains(wanted), "{script}");

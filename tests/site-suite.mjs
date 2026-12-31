@@ -110,11 +110,11 @@ async function sigils(page, what) {
 }
 
 export async function accessible(page, what) {
-  // A font that arrives makes a block of code wider, and the page gives it to the keyboard one frame later.
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-  });
+  // A font that arrives can cut a block of code, and the page then makes that block reachable by the
+  // keyboard. One that stays out of reach is named by axe below.
+  const settled = () => document.fonts.status === 'loaded' && [...document.querySelectorAll('.code pre:not(.wrapped)')]
+    .every((box) => box.scrollWidth <= box.clientWidth || box.tabIndex === 0);
+  await page.waitForFunction(settled, null, { timeout: 5000 }).catch(() => {});
   await page.evaluate(readFileSync(AXE, 'utf8')); // not a script tag: a page's own policy may forbid one
   const found = await page.evaluate(async () => (await window.axe.run(document, {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],

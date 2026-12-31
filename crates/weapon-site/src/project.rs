@@ -260,6 +260,7 @@ impl Lang<'_> {
             "kind_url": self.url(&kind_path(kind)),
             "about": s(&self.about["about"], id),
             "danger": s(cap, "danger"),
+            "unread_code": cap["unread_code"].as_array().cloned().unwrap_or_default(),
             "danger_label": self.word("danger", s(cap, "danger")),
             "file": file,
             "file_url": self.source(file),

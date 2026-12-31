@@ -27,8 +27,13 @@ For your **own** systems, or ones you are contracted to test.
 - **Talk:** [`TALK.md`](TALK.md)
 - **Demo:** [`demo/`](demo/): a run against a synthetic lab without credentials, `just demo`
 
-- **Discovery only reads** the `justfile`, `Cargo.toml` and scripts. A native plugin runs code when
-  it is loaded, so none is loaded unless `plugins_dir` names a folder outside the workspace.
+- **Discovery only reads** the `justfile`, `Cargo.toml` and scripts. A native plugin is known from the
+  JSON file beside its library. The library is opened only by a call, in elevated mode, and only from a
+  folder outside the workspace that `plugins_dir` names.
+- **What a workspace offers can be compared.** `weapon manifest` lists every capability with its danger
+  and the SHA-256 of what defines it, and says what it does not cover. `weapon drift before.json` tells
+  what was added, removed or changed since, and which part changed. `weapon invoke --expect <sha256> <id>`
+  runs nothing when the definition is another one ([ADR 0013](docs/adr/0013-danger-follows-the-text.md)).
 - **A recipe gets no more arguments than it takes.** `just` would run a word too many as a second
   recipe; weapon refuses it.
 - **A recipe's arguments are plain words.** `just` writes them into the text of a shell. weapon
@@ -50,9 +55,22 @@ For your **own** systems, or ones you are contracted to test.
   is refused, and anything but a GET or HEAD needs the local token that `weapon serve` makes at each
   start. A request without `Origin` is let in: a program sends none, and neither does a browser that
   only loads a picture. Reads need no token, and a program that runs as you can read the file it is in.
-- **High danger is refused by default.** A capability marked `high`, today those of native plugins
-  and the active programs of the arsenal, runs only with `modes.elevated`. Recipes and scripts are
-  all marked `medium`, whatever they do.
+- **High danger is refused by default.** A capability marked `high` runs only with `modes.elevated`:
+  native plugins, the active programs of the arsenal, and every recipe and script whose text or whose
+  files show a sign: `git push`, `sudo`, `rm` outside a build folder, a download that is run, or a call
+  that weapon does not understand. The refusal names the line, and the file that a text runs. A `deploy`
+  recipe of your own, as it is now, is opened by `[danger."<id>"]` with a `level`, a `why` and its
+  `sha256` in the configuration, or for one start by `WEAPON_ELEVATED=1`. One that was not read
+  whole, for example because it starts `make` or `npm`, is opened by elevated mode only.
+- **The mark is help for you and no boundary.** weapon reads it from the text and can miss a script that
+  does harm. `medium` means: no listed sign in a text that weapon could follow, which is no proof that it
+  does no harm. The boundaries are the exec token, elevated mode and the engagement. A saved Rhai
+  script is always `medium`: it gets no shell, and each call it makes is judged on its own.
+- **Code that weapon does not read is named, not judged.** A program that weapon does not know, a `.mjs`,
+  a Cargo binary, and what `cargo test`, `make` or `npm test` start is `medium` and stands in
+  `unread_code` of the list, the manifest and the log. Whoever can write a program into the workspace is
+  not stopped by this. Commands in quotes are still looked for there, so a `.mjs` with `exec('git push')` is
+  `high`. `unread_code = "high"` under `[danger]` closes all of it.
 - **A scan asked of weapon only inside an engagement (ADR 0003).** weapon drives the real masscan server:
   `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
   It needs a running masscan server and a configuration, see [docs/federation.md](docs/federation.md).
@@ -161,11 +179,11 @@ The answer is 200 when the program ran; its own result stands in `exit`.
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
-| HTTP + Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/forget_case`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/open_case`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
+| HTTP + Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/forget_case`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Browser | `weapon serve` | `/console` (Operations as forms, scans planned and followed, two scans compared, cases with their evidence and report; a page over the operations and /live); `/editor` (The Rhai editor, a page that talks to /live) |
-| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
+| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_forget_case` |
 <!-- /derived -->
 
 ## Console
@@ -220,9 +238,9 @@ A script gets these functions and no others:
 | --- | --- |
 | `list() -> array` | The ids of all capabilities; introspect mode only |
 | `count() -> int` | The number of capabilities; introspect mode only |
-| `invoke(id, args = []) -> string` | Run a capability; answers its result as JSON text |
+| `invoke(id, args = [], expect = none) -> string` | Run a capability; answers its result as JSON text. With `expect`, the sha256 that manifest told of it, another definition is not run |
 | `sh(command) -> string` | Run a shell command; exec mode only |
-| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, forget_case |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, manifest, drift, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, forget_case |
 | `log(value)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->
@@ -361,7 +379,7 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
   event once while the scanner's log keeps its numbers, `Tools.lean` that no hint
   opens a tool which says it reaches outside its server, `Log.lean` what the chain of the audit log
-  shows and what it cannot, and `Live.lean` proves that a request which names
+  shows and what it cannot, `Danger.lean` how the danger of a capability is settled once its signs are given, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.

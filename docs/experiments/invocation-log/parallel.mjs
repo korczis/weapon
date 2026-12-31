@@ -52,7 +52,7 @@ try {
     const answer = await fetch(`http://${address}/invoke`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer local' },
-      body: JSON.stringify({ id: 'local-ws-just-ok' }),
+      body: JSON.stringify({ id: 'local-root-just-ok' }),
     });
     await answer.text();
     if (!answer.ok) throw new Error(`a call was answered ${answer.status}`);

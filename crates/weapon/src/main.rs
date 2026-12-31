@@ -32,6 +32,7 @@ use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::registry::Call;
 use weapon_core::remote::Hub;
+use weapon_core::request::Invoke;
 use weapon_core::rhai_engine;
 use weapon_core::transport::Transport;
 use weapon_core::{Config, Registry};
@@ -94,9 +95,21 @@ enum Command {
     Functions,
     /// Invoke a capability by id.
     Invoke {
+        /// Run it only if its definition still has this sha256, as `weapon manifest` told it.
+        #[arg(long, value_name = "SHA256")]
+        expect: Option<String>,
         id: String,
         /// Extra arguments passed through to the capability.
         args: Vec<String>,
+    },
+    /// Every capability with its danger and the hash of what defines it, as JSON. Runs nothing.
+    Manifest,
+    /// What was added, removed or changed since a manifest.
+    Drift {
+        /// A file with the output of `weapon manifest`.
+        before: PathBuf,
+        /// A later one. Without it the tree is read now.
+        after: Option<PathBuf>,
     },
     /// Run a Rhai pipeline script from a file.
     Rhai {
@@ -349,6 +362,18 @@ fn say(json: &str) {
     print!("{}", weapon_flow::line(json));
 }
 
+fn asked(id: &str, args: &[String], expect: &Option<String>) -> Invoke {
+    let (id, args, expect) = (id.into(), args.to_vec(), expect.clone());
+    Invoke { id, args, expect }
+}
+
+/// A manifest from a file, of a size that no real one reaches.
+fn kept_manifest(file: &Path) -> anyhow::Result<serde_json::Value> {
+    let named = |why: String| anyhow::anyhow!("{}: {why}", file.display());
+    let bytes = weapon_core::definition::bytes_of(file, 64 << 20).map_err(named)?;
+    serde_json::from_slice(&bytes).map_err(|e| named(e.to_string()))
+}
+
 /// Run an operation of weapon and print its answer.
 fn operate(
     cfg: &Config,
@@ -579,7 +604,7 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
     }
 
     let runs = match &cli.command {
-        Command::Invoke { id, args } => Some(("invoke", json!({ "id": id, "args": args }))),
+        Command::Invoke { id, args, expect } => Some(("invoke", json!(asked(id, args, expect)))),
         Command::Rhai { file, check: false } => Some(("rhai", json!({ "file": file }))),
         _ => None,
     };
@@ -625,31 +650,39 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             println!("{}", serde_json::to_string_pretty(&rhai_engine::FUNCTIONS)?);
         }
         Command::List { query, kind, tag } => {
-            let reg = Registry::discover(&cfg);
+            // The list shows no danger, so none is judged for it.
+            let reg = Registry::names(&cfg);
             let filter = weapon_core::registry::Filter { kind, tag, query };
             for c in reg.list(&filter) {
                 println!("{:<40}  {:<13}  {}", c.id, c.kind.word(), c.name);
             }
         }
-        Command::Invoke { id, args } => {
+        Command::Manifest => {
+            operate(&cfg, "manifest", json!({}))?;
+        }
+        Command::Drift { before, after } => {
+            let mut input = json!({ "before": kept_manifest(&before)? });
+            if let Some(after) = after {
+                input["after"] = kept_manifest(&after)?;
+            }
+            operate(&cfg, "drift", input)?;
+        }
+        Command::Invoke { id, args, expect } => {
             let reg = Registry::discover(&cfg);
-            let (audit, detail) = (
-                Audit::new(&cfg.audit_log),
-                json!({ "id": id, "args": args }),
-            );
+            let (audit, asked) = (Audit::new(&cfg.audit_log), asked(&id, &args, &expect));
+            let detail = json!(asked);
             // Whoever types the command has a shell already; exec mode still has to be on.
             let (reg, shell) = (Arc::new(reg), cfg.operators_shell());
-            let call = match reg.judge(&cfg.modes, &id, &args, shell.as_ref()) {
+            let call = match reg.judge(&cfg.modes, &asked, shell.as_ref()) {
                 Ok(call) => call,
                 Err(why) => anyhow::bail!(audit.refuse("invoke", "cli", detail, why)),
             };
-            let begun = audit.begin(Start::Invoke, "cli", detail)?;
+            let begun = audit.begin(Start::Invoke, "cli", call.logged(detail))?;
             let result = match call {
                 Call::Program(program) => begun.around(|with| program.run(with))?,
                 Call::Script(saved) => {
                     let by = rhai_engine::By::new("cli");
-                    let told =
-                        rhai_engine::run_saved(&cfg, reg.clone(), audit, saved, &args, by, begun)?;
+                    let told = rhai_engine::run_saved(&cfg, reg.clone(), audit, &saved, by, begun)?;
                     say(&serde_json::to_string_pretty(&told)?);
                     return Ok(());
                 }

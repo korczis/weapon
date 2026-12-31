@@ -16,7 +16,7 @@ title = { en = "What a script can do", cs = "Co skript umí" }
 [sections.text]
 en = '''
 - `list()` returns the identifiers in the [registry](topic:capability-contract), `count()` their number;
-- `invoke(id)` and `invoke(id, args)` run a capability and return its result as JSON text;
+- `invoke(id)` and `invoke(id, args)` run a capability and return its result as JSON text; with a third argument, the hash from the manifest, another definition is not run;
 - `operate(name, input)` runs an operation of weapon: it asks [joined servers and libraries](topic:mcp-federation), lists jobs, compares scans, and `operate("scan", …)` starts a scan, which can send packets, but only [inside the engagement](topic:scoped-recon);
 - `print(value)` shows a value: on the command line at once on standard error, over HTTP and MCP in the field `printed` of the answer;
 - `log(value)` writes to the [audit log](topic:audit-log);
@@ -29,7 +29,7 @@ The value of the last expression is the result. A `.rhai` file in `.weapon/scrip
 '''
 cs = '''
 - `list()` vrací identifikátory v [registru](topic:capability-contract), `count()` jejich počet;
-- `invoke(id)` a `invoke(id, args)` spustí schopnost a výsledek vrátí jako text JSON;
+- `invoke(id)` a `invoke(id, args)` spustí schopnost a výsledek vrátí jako text JSON; s třetím argumentem, otiskem z manifestu, se jiná definice nespustí;
 - `operate(name, input)` provede operaci weaponu: ptá se [propojených serverů a knihoven](topic:mcp-federation), vypisuje úlohy, porovnává skeny a `operate("scan", …)` spustí sken, který může vysílat pakety, ale jen [v rozsahu zakázky](topic:scoped-recon);
 - `print(value)` ukáže hodnotu: na příkazové řádce hned na chybovém výstupu, přes HTTP a MCP v poli `printed` odpovědi;
 - `log(value)` zapíše do [auditního logu](topic:audit-log);

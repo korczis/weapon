@@ -1,4 +1,4 @@
-<!-- of: 49a998ce -->
+<!-- of: d4facca9 -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -27,15 +27,20 @@ flowchart TB
 ## Dva registry a seznam programů
 
 **Schopnosti** se nacházejí, nedeklarují. Zjišťování přečte strom a vypíše recepty, binárky Cargo, skripty
-a pipeline v Rhai; nativní plugin se načte jen ze složky, kterou provozovatel určí mimo strom
+a pipeline v Rhai a nic nespustí. Nativní plugin se pozná ze souboru vedle jeho knihovny ve složce, kterou
+provozovatel určí mimo strom; knihovnu otevře jen volání
 ([`discovery.rs`](../crates/weapon-core/src/discovery.rs),
-[`plugin.rs`](../crates/weapon-core/src/plugin.rs)).
+[`plugin.rs`](../crates/weapon-core/src/plugin.rs)). Každá schopnost má otisk toho, co ji určuje
+([`justfile.rs`](../crates/weapon-core/src/justfile.rs) rozebírá recepty), a nebezpečí s důvody: nejdřív znaky v textu,
+k nimž patří i to, co se nečte nebo čemu weapon nerozumí ([`signs.rs`](../crates/weapon-core/src/signs.rs)), pak slovo
+provozovatele ([`risk.rs`](../crates/weapon-core/src/risk.rs)). Před voláním se její soubory přečtou znovu.
 
 **Operace** jsou deklarované jednou, v [`operations.rs`](../crates/weapon-core/src/operations.rs). Sahají na
 připojené servery a knihovny, nebo posuzují, co dostanou: `tools`, `call`, `scan`,
 `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` a
 `audit`; nebo vedou případ: `cases`, `open_case`, `case`, `add_evidence`, `evidence`, `read_evidence`, `source`, `state`, `review`,
-`report` a `forget_case`. Každá má jméno, jednu anglickou větu, účinek (`read`, `change` nebo `emit`), JSON Schema svého vstupu
+`report` a `forget_case`. Dvě čtou pracovní prostor: `manifest` a `drift`
+([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Každá má jméno, jednu anglickou větu, účinek (`read`, `change` nebo `emit`), JSON Schema svého vstupu
 s příkladem a funkci, která ji provede. Operace odpoví jednou; události skenu se čtou po stránkách pomocí
 `events` a socket `/live` [je hlásí, jak přicházejí](federation.cs.md#sledování-skenu)
 ([`follow.rs`](../crates/weapon/src/follow.rs)).
@@ -112,7 +117,7 @@ ho](federation.cs.md) je věc konfigurace: adresa jeho serveru, nebo příkaz, k
    Operace, která běží a ukazuje souseda nebo zakázku, potřebuje první dva. Skript, který smí běžet, skončí na
    mezích z `[script]`, a také když odejde ten, kdo ho volal; sken, jehož volající je pryč, se nespustí. Recept,
    jehož argumenty `just` vkládá do shellu, dostane jen prostá slova, pokud není zapnutý režim exec a předložený
-   jeho token.
+   jeho token. Schopnost označená `high` čeká na `elevated` a ta, jejíž volající čeká jiný otisk, se odmítne.
 3. **Účinek.** `call` spustí nástroj, který něco mění, jen když to konfigurace dovolí, a nikdy ne ten, který
    může sáhnout na síť.
 4. **Zakázka.** `scan` a aktivní programy arzenálu běží jen v rozsahu zakázky provozovatele: cíle, porty,
@@ -129,7 +134,7 @@ Lean dokazuje modely těchto rozhodnutí, v [`lean/Weapon/`](../lean/Weapon): re
 (`Exclusion`), stroje, které jeden skener předá dalšímu (`Flow`), meze reakcí (`Guard`), původ webových
 stránek (`Live`), účinek nástroje připojeného serveru a režimy, které operace potřebuje (`Tools`), strop skóre
 korelace (`Correlation`), rozdíl dvou skenů (`Findings`), sledování, které pokračuje po přerušeném spojení
-(`Follow`), řetěz auditního logu (`Log`) a revize případu s tím, co říká několik běhů dohromady (`Cases`). Důkazy jsou o modelech. Případy v
+(`Follow`), to, jak se z nalezených znaků určí nebezpečí schopnosti (`Danger`), řetěz auditního logu (`Log`) a revize případu s tím, co říká několik běhů dohromady (`Cases`). Důkazy jsou o modelech. Případy v
 [`tests/proof-cases.json`](../tests/proof-cases.json) píší modely, každý z nich, a předkládají se jejich kódu
 v Rustu, takže konstanta nebo porovnání, které se změní jen na jedné straně, neprojde. Model, který žádný
 případ nesdílí, se odmítne. U `Egress` navíc [vyčerpávající porovnání](experiments/scope-gate/README.cs.md) pouští
