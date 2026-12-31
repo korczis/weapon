@@ -1,5 +1,7 @@
 # Quiet reading: the footprint of discovery and a planted library
 
+*[Česky](README.cs.md)*
+
 Evidence for the paper [Reading a live host before touching it](../../../site/i18n/use-cases/quiet-preassessment.toml).
 
 **What it measures.** On the tree of [host-inventory](../host-inventory/README.md), `run.mjs` compares

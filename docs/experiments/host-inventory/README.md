@@ -1,5 +1,7 @@
 # Host inventory: recall on a constructed host
 
+*[Česky](README.cs.md)*
+
 Evidence for the paper [What a host offers an intruder](../../../site/i18n/use-cases/inventory-host-reachability.toml).
 
 **What it measures.** `tree.shared.mjs` builds 18 files with 24 entry points that were listed by hand.

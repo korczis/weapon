@@ -6,4 +6,5 @@ command -v majordomus >/dev/null 2>&1 || { echo "pre-commit: majordomus is requi
 git diff --cached --check || exit $?
 node scripts/gates/generated.mjs --staged || exit $?
 bash scripts/docs.sh --check || exit $?
+node scripts/gates/translations.mjs || exit $?
 MAJORDOMUS_DOCTOR_CONTEXT=commit majordomus doctor || exit $?
