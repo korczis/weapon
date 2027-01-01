@@ -764,6 +764,31 @@ terms_title = { en = "Whom we work for, and whom we do not", cs = "Pro koho prac
 steps_title = { en = "How a job goes", cs = "Jak zakázka probíhá" }
 questions_title = { en = "What each service asks, and where you can check it", cs = "Na co se která služba ptá a kde si ji ověříte" }
 questions_lead = { en = "Each service has a paper of its own: a question, a method, an example with calculated numbers, the works it rests on and the limits of the answer. Below are the questions, and how much of each paper you can read, run or call yourself.", cs = "Každá služba má svůj odborný text: otázku, metodu, příklad se spočítanými čísly, práce, o které se opírá, a meze odpovědi. Níže jsou ty otázky a u každé to, co si z textu můžete sami přečíst, spustit nebo zavolat." }
+# The registers of a service, which its page takes from the pack of its cases (crates/weapon-cases/packs).
+[services.registers]
+title = { en = "What we go through, register by register", cs = "Co všechno procházíme, registr po registru" }
+about = { en = "These are all the sources of this service. Each entry says who gets an answer, what it shows and what it leaves out. The same list stands in weapon, and a case stays open until each required source was asked about both people.", cs = "To jsou všechny zdroje této služby. U každého stojí, kdo dostane odpověď, co ukazuje a co vynechává. Stejný seznam je ve weaponu a případ zůstane otevřený, dokud se na oba lidi nezeptáme každého povinného zdroje." }
+filter = { en = "Who gets an answer", cs = "Kdo dostane odpověď" }
+all = { en = "All sources", cs = "Všechny zdroje" }
+asked_by = { en = "Asked with", cs = "Podle čeho se ptáme" }
+shows = { en = "Shows", cs = "Ukazuje" }
+hides = { en = "Does not show", cs = "Neukazuje" }
+after = { en = "Follows from", cs = "Navazuje na" }
+optional = { en = "only when it applies", cs = "jen když se vás týká" }
+open = { en = "Open the source", cs = "Otevřít zdroj" }
+graph = { en = "Which answer says what to ask next", cs = "Která odpověď říká, na co se ptát dál" }
+try = { en = "What if one stays silent?", cs = "Co když některý neodpoví?" }
+try_about = { en = "Choose a source that did not answer.", cs = "Vyberte zdroj, který neodpověděl." }
+none = { en = "every source answered", cs = "všechny zdroje odpověděly" }
+whole = { en = "“Nothing found” may be said of these sources. It still does not cover what none of them shows.", cs = "O těchto zdrojích lze říct „nic jsme nenašli“. Neplatí to pro to, co žádný z nich neukazuje." }
+broken = { en = "“Nothing found” may not be said. The report names the silence, and these sources lose at least a part of what they are asked by:", cs = "„Nic jsme nenašli“ říct nelze. Zpráva mlčení uvede a tyto zdroje přijdou aspoň o část toho, podle čeho se jich ptáme:" }
+alone = { en = "no other source", cs = "žádný další zdroj" }
+[services.registers.access]
+anyone = { en = "anyone", cs = "kdokoli" }
+person = { en = "only the person", cs = "jen dotyčný" }
+shown = { en = "shown to each other, never to us", cs = "ukážete si navzájem, nám ne" }
+[services.registers.legend]
+default = { en = "its answer says what to ask there", cs = "podle odpovědi se ptáme tam" }
 # The one place the address is written: every page, link and JSON-LD record reads it from here.
 [services.contact]
 title = { en = "Write to us", cs = "Napište nám" }
@@ -1110,6 +1135,10 @@ tools_unanswered = { en = "{remote} does not answer.", cs = "{remote} neodpovíd
 yes = { en = "yes", cs = "ano" }
 no = { en = "no", cs = "ne" }
 # The cases (crates/weapon/assets/desk.js). Kinds, states and outcomes have the words of weapon-cases.
+[labs.console.desk.access]
+anyone = { en = "answers anyone", cs = "odpoví komukoli" }
+person = { en = "answers only the person", cs = "odpoví jen dotyčnému" }
+shown = { en = "shown to each other, never kept", cs = "ukážou si navzájem, neukládá se" }
 [labs.console.desk]
 about = { en = "A case holds what a client handed over, what is said about it and who reviewed that. Every statement leads to its place in the material.", cs = "Případ drží, co klient předal, co se o tom tvrdí a kdo to posoudil. Každé tvrzení vede na své místo v podkladech." }
 unbrought = { en = "The script of the cases could not be loaded.", cs = "Skript případů se nepodařilo načíst." }
@@ -1144,6 +1173,12 @@ step_done = { en = "done", cs = "hotovo" }
 step_open = { en = "missing", cs = "chybí" }
 step_optional = { en = "optional", cs = "nepovinné" }
 no_service = { en = "This case follows no service, so it has no steps of its own.", cs = "Případ se neřídí žádnou službou, takže nemá vlastní kroky." }
+registers = { en = "Registers and other sources", cs = "Registry a další zdroje" }
+register_asked = { en = "asked", cs = "dotázáno" }
+asked_with = { en = "Asked with", cs = "Podle čeho se ptáme" }
+shows = { en = "Shows", cs = "Ukazuje" }
+hides = { en = "Does not show", cs = "Neukazuje" }
+after = { en = "Follows from", cs = "Navazuje na" }
 lacks = { en = "Also missing", cs = "Chybí také" }
 sources = { en = "Sources asked", cs = "Dotázané zdroje" }
 head = { en = "Lines and last hash", cs = "Řádků a poslední hash" }

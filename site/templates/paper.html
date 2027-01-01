@@ -22,6 +22,7 @@
     {{<ContentsAhead parts={t.parts} d={d} />}}
     {{<Abstract t={t} d={d} />}}
     {% if service %}<div class="mt-8 grid gap-4 md:grid-cols-2">{% for b in ["supplies", "deliverable"] %}<section id="{{ b }}" class="panel scroll-mt-24 p-6"><h2 class="display text-2xl">{{ d.services[b] }}</h2>{{<Body parts={t[b]} look="prose mt-2" d={d} />}}</section>{% endfor %}</div>{% endif %}
+    {% if t?.registers %}{{<Registers t={t} d={d} />}}{% endif %}
     {{<PaperQuestion t={t} d={d} />}}
     {% if service or application %}{{<PaperPart id="context" title={words.context} text={t.context} t={t} d={d} />}}{% else %}{{<PaperPart id="situation" title={d.paper.introduction} text={t.situation} t={t} d={d} />}}{% endif %}
     {% if application %}{{<PaperPart id="fits" title={words.fits} text={t.fits} t={t} d={d} />}}{% endif %}
