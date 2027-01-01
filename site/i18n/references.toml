@@ -1528,3 +1528,17 @@ href = "https://cwe.mitre.org/data/definitions/426.html"
 by = "L. Daigle, 2004"
 work = "RFC 3912: WHOIS Protocol Specification"
 href = "https://www.rfc-editor.org/rfc/rfc3912"
+[nooks]
+by = "M. M. Swift, B. N. Bershad, H. M. Levy, 2003"
+work = "Improving the Reliability of Commodity Operating Systems"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/945445.945466"
+[sfi]
+by = "R. Wahbe, S. Lucco, T. E. Anderson, S. L. Graham, 1993"
+work = "Efficient Software-Based Fault Isolation"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/168619.168635"
+[rust-layout]
+by = "The Rust Reference"
+work = "Type layout"
+href = "https://doc.rust-lang.org/reference/type-layout.html"
