@@ -1,4 +1,4 @@
-<!-- of: 6a5095ce -->
+<!-- of: 4e963092 -->
 # Jak k weaponu připojit další nástroj
 
 *[English](federation.md)*
@@ -357,17 +357,22 @@ Přes WebSocket `/live` pošle program místní token serveru a dostává událo
 | Odpověď | Co říká |
 | --- | --- |
 | `event` {name, data} | jedna událost; `masscan.missed` počítá ty, které už skener nemá |
-| `at` {cursor} | všechno před tímto kurzorem už zaznělo; přichází po každé stránce, i po prázdné |
-| `followed` {job, cursor, state, records, partial, missed, lost, stopped} | konec; na `state` se weapon ptá samotné úlohy a `lost` je true, když jsou pryč události, které `missed` nepočítá |
-| `error` {message, cursor} | skener se ztratil nebo odpověděl něco neúplného |
+| `at` {cursor, held} | všechno před tímto kurzorem už zaznělo a `held` z toho byly záznamy; přichází po každé stránce, i po prázdné |
+| `followed` {job, cursor, held, state, records, partial, missed, lost, unsure, stopped} | konec; na `state` se weapon ptá samotné úlohy, `lost` je true, když jsou pryč události, které `missed` nepočítá, a `unsure`, když se to zjistit nedá |
+| `error` {message, cursor, held} | skener se ztratil nebo odpověděl něco neúplného |
 | `refused` {message} | sledování vůbec nezačalo |
 
 Každé `id` končí právě jednou z posledních tří. Po ztraceném spojení zahoďte události, které přišly po
-posledním `at`, a sledujte znovu s `after` nastaveným na jeho kurzor: žádná událost nechybí a žádná nepřijde dvakrát,
-dokud si log skeneru drží svá čísla. masscan čísluje události úlohy od začátku, když se
-spustí znovu. Konec pak říká `lost`: weapon se dozvěděl o méně záznamech, než kolik jich úloha počítá, nebo log končí
-před kurzorem. Logu, který mezitím znovu přerostl kurzor, si weapon všimne jen podle toho počtu. `weapon events --follow`
-říká totéž na stderr a uvede příkaz, který přečte záznamy.
+posledním `at`, a sledujte znovu s `after` nastaveným na jeho kurzor a s `held` nastaveným na jeho počet záznamů: žádná
+událost nechybí a žádná nepřijde dvakrát, dokud si log skeneru drží svá čísla. masscan čísluje události úlohy od
+začátku, když se spustí znovu. Konec pak říká `lost`: dozvěděli jste se o méně záznamech, než kolik jich úloha počítá,
+nebo log končí před kurzorem. Logu, který mezitím znovu přerostl kurzor, si weapon všimne jen podle toho počtu. Bez
+`held` musí každou událost před kurzorem pokládat za záznam, takže ztráta může zůstat skrytá, a konec říká `unsure`.
+Žádný skener, který známe, nesděluje, že byl mezitím spuštěn znovu. Skener, který by začal znovu počítat i záznamy
+úlohy, by ztrátu před tímto pravidlem skryl.
+
+`weapon events --follow` říká totéž na stderr a uvede příkaz, který přečte záznamy. Když se přeruší, uvede i hodnoty
+`--after` a `--held`, se kterými pokračovat.
 Živé sledování nikdy nemlčí dlouho: `hello`, první rámec socketu, uvádí v `scanners` u každého skeneru
 počet milisekund jako `silence_ms`, podle jeho `timeout_seconds`. Po delším tichu je spojení mrtvé. To
 číslo platí i pro skener, který svůj seznam nástrojů rozdělí do mnoha stránek: všechny stránky dohromady mají čas

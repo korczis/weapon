@@ -1351,6 +1351,7 @@ impl Flow<'_> {
             partial: Value::Null,
             missed: 0,
             lost: false,
+            unsure: false,
         });
         let done = self.asked.cfg.job_records(&part.scanner);
         let done = done.is_ok_and(|(_, at)| at.done == end.state);

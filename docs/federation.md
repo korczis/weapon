@@ -355,17 +355,22 @@ Over the WebSocket `/live` a program sends the server's local token and gets the
 | Answer | Says |
 | --- | --- |
 | `event` {name, data} | one event; `masscan.missed` counts those the scanner no longer has |
-| `at` {cursor} | everything before this cursor was told; it comes after every page, also an empty one |
-| `followed` {job, cursor, state, records, partial, missed, lost, stopped} | the end; `state` is asked from the job itself, and `lost` is true when events are gone that `missed` does not count |
-| `error` {message, cursor} | the scanner was lost or answered something incomplete |
+| `at` {cursor, held} | everything before this cursor was told, and `held` of it were records; it comes after every page, also an empty one |
+| `followed` {job, cursor, held, state, records, partial, missed, lost, unsure, stopped} | the end; `state` is asked from the job itself, `lost` is true when events are gone that `missed` does not count, and `unsure` when that cannot be known |
+| `error` {message, cursor, held} | the scanner was lost or answered something incomplete |
 | `refused` {message} | the follow never began |
 
 Exactly one of the last three ends an `id`. After a lost connection, drop the events that came after the
-last `at`, and follow again with `after` set to its cursor: no event is missing and none comes twice, as
-long as the scanner's log keeps its numbers. masscan numbers the events of a job anew when it is started
-again. The end then says `lost`: weapon was told fewer records than the job counts, or the log ends
-before the cursor. A log that has grown past the cursor again is noticed only by that count. `weapon
-events --follow` says the same on stderr and names the command that reads the records.
+last `at`, and follow again with `after` set to its cursor and `held` to its number of records: no event is
+missing and none comes twice, as long as the scanner's log keeps its numbers. masscan numbers the events
+of a job anew when it is started again. The end then says `lost`: you were told fewer records than the job
+counts, or the log ends before the cursor. A log that has grown past the cursor again is noticed only by
+that count. Without `held` weapon has to take every event before the cursor for a record, so a loss can stay
+unseen, and the end says `unsure`. No scanner that we know tells whether it was started again in between.
+One that also counted the records of the job anew would hide a loss from this rule.
+
+`weapon events --follow` says the same on stderr and names the command that reads the records. When it breaks
+off, it names the `--after` and the `--held` to go on with.
 A living follow is never silent for long: `hello`, the first frame of the socket, names for each scanner in
 `scanners` the milliseconds as `silence_ms`, from its `timeout_seconds`. After that the link is dead. The
 number holds for a scanner that cuts its list of tools into many pages: the pages together have the time

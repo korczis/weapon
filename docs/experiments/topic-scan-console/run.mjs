@@ -61,7 +61,7 @@ const words = (most) => {
   return all;
 };
 const count = (text) => [...text].filter((c) => c === 'r').length;
-const tally = { fresh: { missed: 0, silent: 0 }, resumed: { missed: 0, silent: 0 } };
+const tally = { fresh: { missed: 0, silent: 0 }, resumed: { missed: 0, silent: 0 }, counted: { missed: 0, silent: 0 } };
 let shorter = 0;
 for (const old of words(4)) {
   for (const anew of words(5)) {
@@ -70,19 +70,25 @@ for (const old of words(4)) {
       const missed = count(anew.slice(0, cursor)); // Numbered below the cursor, so never asked for.
       if (!missed) continue;
       const after = anew.slice(cursor);
-      const few = from + count(old.slice(from)) + count(after) < count(old) + count(anew);
+      // What stands before `from`: the reader's own count, or every event where it says nothing.
+      const few = (before) => before + count(old.slice(from)) + count(after) < count(old) + count(anew);
       const gone = !after && anew.length < cursor;
-      const told = few || gone;
+      const told = few(from) || gone;
       const kind = tally[from ? 'resumed' : 'fresh'];
       kind.missed += 1;
       kind.silent += Number(!told);
+      if (from) {
+        tally.counted.missed += 1;
+        tally.counted.silent += Number(!few(count(old.slice(0, from))) && !gone);
+      }
       shorter += Number(!told && anew.length < cursor);
     }
   }
 }
-const { fresh, resumed } = tally;
+const { fresh, resumed, counted } = tally;
 both('followed in one piece, then a restart', `| ${grouped(fresh.missed)} | ${grouped(fresh.silent)} |`, `| ${spaced(grouped(fresh.missed))} | ${grouped(fresh.silent)} |`);
-both('followed again from a cursor, then a restart', `| ${grouped(resumed.missed)} | ${grouped(resumed.silent)} |`, `| ${spaced(grouped(resumed.missed))} | ${spaced(grouped(resumed.silent))} |`);
+both('followed again from a cursor, then a restart', `alone | ${grouped(resumed.missed)} | ${grouped(resumed.silent)} |`, `kurzorem | ${spaced(grouped(resumed.missed))} | ${spaced(grouped(resumed.silent))} |`);
+both('the same with the count of the reader', `its count | ${grouped(counted.missed)} | ${grouped(counted.silent)} |`, `svým počtem | ${spaced(grouped(counted.missed))} | ${grouped(counted.silent)} |`);
 same('a new log that ends before the cursor is always told', shorter === 0, `${shorter} silent`);
 
 // 3. How much a scanner that keeps 10,000 events has forgotten after a while without a reader.

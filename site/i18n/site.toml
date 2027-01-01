@@ -1043,6 +1043,7 @@ end_offline = { en = "It ran offline and sent nothing, so it found nothing.", cs
 end_nothing = { en = "Nothing was found.", cs = "Nic se nenašlo." }
 end_found = { en = "Records: {n}.", cs = "Záznamů: {n}." }
 end_partial = { en = "It covered only a part of what was asked.", cs = "Pokryl jen část toho, co se chtělo." }
+end_unsure = { en = "Whether events were lost on the way cannot be known, so the table was read from the scanner's records.", cs = "Zda se cestou nějaké události ztratily, se zjistit nedá, a tabulka se proto načetla ze záznamů skeneru." }
 end_lost = { en = "Events were lost on the way, for example because the scanner started anew, so the table was read from its records.", cs = "Část událostí se cestou ztratila, například proto, že skener začal znovu, a tabulka se proto načetla z jeho záznamů." }
 no_word = { en = "The scanner has not answered for more than {n} s. The scan may still be running; this page keeps asking.", cs = "Skener neodpovídá déle než {n} s. Sken možná pořád běží; stránka se ptá dál." }
 stop_no_word = { en = "The scanner has not answered the request to stop for more than {n} s. The scan may still be running.", cs = "Skener na žádost o zastavení neodpovídá déle než {n} s. Sken možná pořád běží." }

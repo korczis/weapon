@@ -1532,7 +1532,7 @@ async function strange(r, l, { scan, server }) {
   const { page, it, act, said } = r;
   let ws;
   let asked;
-  let lost = false;
+  let end = {};
   let other = () => {};
   const odd = { type: 'object', required: ['x'], properties: { x: { type: 'string' }, y: { type: 'integer', description: 'A number' }, z: { type: 'object' } }, examples: [{ z: { deep: 1 } }] };
   const extra = [{ name: 'mystery', about: 'Nobody described it', effect: 'odd', needs: [], input: odd }, { name: 'bare', about: 'It asks for nothing', effect: 'read', needs: [], input: { type: 'object' } }];
@@ -1547,7 +1547,7 @@ async function strange(r, l, { scan, server }) {
         frame.scanners[0].places.progress.percent = null;
         other(frame);
       }
-      if (lost && frame.type === 'followed') frame.lost = true;
+      if (frame.type === 'followed') Object.assign(frame, end);
       route.send(JSON.stringify(frame));
     });
   });
@@ -1620,13 +1620,22 @@ async function strange(r, l, { scan, server }) {
   await act('refresh').click();
   await it('job', torn.view.id).locator('[data-act=follow]').click();
   await found(r, 1);
-  lost = true;
-  const all = scan.calls.length;
-  scan.end(torn);
-  await ended(r, w.end_lost);
-  await found(r, 1);
-  assert.ok(scan.calls.slice(all).includes('masscan_jobs_results'), 'the records are read');
-  lost = false;
+  // The same where nobody can know it. And each cursor goes back with the number that came with it.
+  for (const [flag, words] of [['lost', w.end_lost], ['unsure', w.end_unsure]]) {
+    const one = flag === 'lost' ? torn : scan.add({}, [open('192.0.2.1', 1)]);
+    if (one !== torn) {
+      await act('refresh').click();
+      await it('job', one.view.id).locator('[data-act=follow]').click();
+      await found(r, 1);
+    }
+    end = { [flag]: true };
+    const all = scan.calls.length;
+    scan.end(one);
+    await ended(r, words);
+    await found(r, 1);
+    assert.ok(scan.calls.slice(all).includes('masscan_jobs_results'), 'the records are read');
+  }
+  end = {};
 
   // The server came back with another configuration: what it allows now counts, for the job and the form.
   const again = scan.add({}, [open('192.0.2.1', 1)]);
