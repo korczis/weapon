@@ -53,6 +53,8 @@ says = [
 file = "docs/flows.md"
 says = [
   "A step after the first takes at most {flows/hosts} hosts at once",
+  "at least {flows/slice} seconds of work at its rate",
+  "gets at most {flows/ranges} ranges at once",
   "cannot be asked** for {flows/patience} seconds ends the flow",
 ]
 

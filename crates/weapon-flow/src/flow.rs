@@ -37,7 +37,7 @@ use crate::front::Sink;
 use crate::keep::{hold, Go};
 use crate::line;
 use crate::server::{fingerprint, hash, jobs as store, Keeping};
-use crate::steps::{allowed, share, Line};
+use crate::steps::{allowed, lent, share, slice, Ahead, Line};
 use crate::store::{Job, Request, State, Store};
 use crate::turn::{touch, Turn};
 
@@ -65,18 +65,20 @@ const OVER: &str = "over";
 /// The pages of records that are read in one round.
 const PAGES: usize = 20;
 
-/// What the plan of a flow says beside its numbers.
-const ALONE: &str = "a scan that is started beside this flow is not counted in its rate";
+/// Why an idle step is given no host that waits.
+const TOO_SHORT: &str = "the time that is left is too short for one more host";
 
-/// What each step is asked, before a host is found: the ports it looks at and its share of the rate.
-fn shares(steps: &[Step], action: &Action) -> Result<Vec<Action>, String> {
-    let rate = share(action.rate, steps.len())?;
+/// What the plan of a flow says beside its numbers.
+const ALONE: &str = "a job of a step gets at least its `share` and at most its `rate`, what no other step needs when it starts; the jobs that run at the same time never get more than the rate of the flow together; a scan that is started beside this flow is not counted in its rate";
+
+/// What each step is asked, before a host is found: the ports it looks at, and the whole rate, which is
+/// the most that it may get.
+fn asks(steps: &[Step], action: &Action) -> Vec<Action> {
     let one = |step: &Step| Action {
         ports: step.ports.clone().unwrap_or_else(|| action.ports.clone()),
-        rate,
         ..action.clone()
     };
-    Ok(steps.iter().map(one).collect())
+    steps.iter().map(one).collect()
 }
 
 /// Ask every scanner what it would do with all of the targets, and judge the answers. Nothing is
@@ -92,8 +94,8 @@ pub(crate) fn plan(
     let mut hub = Hub::new(cfg, audit.clone(), caller);
     let engagement = Engagement::load(&cfg.engagement)?;
     let (mut ranges, mut ports, mut told) = (Vec::new(), Vec::new(), Vec::new());
-    let mut rate = 0;
-    for (n, (step, action)) in steps.iter().zip(shares(steps, action)?).enumerate() {
+    let share = share(action.rate, steps.len())?;
+    for (n, (step, action)) in steps.iter().zip(asks(steps, action)).enumerate() {
         let scanner = &step.scanner;
         let (scan, list) = cfg.job_list(scanner)?;
         if list.label.is_empty() || scan.arguments.label.is_empty() {
@@ -107,10 +109,10 @@ pub(crate) fn plan(
         cfg.may_change(scanner, &scan.cancel)?;
         let permit = engagement.permit(action.clone(), Utc::now())?;
         let (one, seconds) = (permit.ports_of_a_host(), action.seconds);
-        if n > 0 && action.rate.saturating_mul(seconds) < one {
+        // With its share, since nobody knows yet whether it gets more.
+        if n > 0 && share.saturating_mul(seconds) < one {
             return Err(format!(
-                "the step {scanner} could not look at one host: {one} ports, a rate of {} and {seconds} s; give it fewer `ports`, or the flow more time",
-                action.rate
+                "the step {scanner} could not look at one host: {one} ports, a rate of {share} and {seconds} s; give it fewer `ports`, or the flow more time"
             ));
         }
         let plan = hub.takes_label(scanner);
@@ -122,18 +124,18 @@ pub(crate) fn plan(
         if !ports.contains(&action.ports) {
             ports.push(action.ports.clone());
         }
-        rate += action.rate;
         told.push(PlannedStep {
             scanner: scanner.clone(),
             ports: action.ports,
             rate: action.rate as f64,
+            share: Some(share as f64),
         });
     }
     // A step may look at no more than the flow was asked for.
     let whole = Planned {
         ranges: ranges.clone(),
         ports: ports.join(","),
-        rate: rate as f64,
+        rate: action.rate as f64,
         transmits: true,
         fingerprint: String::new(),
         steps: vec![],
@@ -144,7 +146,7 @@ pub(crate) fn plan(
     Ok(json!({
         "ranges": ranges,
         "ports": ports.join(","),
-        "rate": rate,
+        "rate": action.rate,
         "seconds": action.seconds,
         "transmits": true,
         "steps": told,
@@ -672,6 +674,8 @@ struct Open {
 struct Part {
     place: usize,
     action: Action,
+    /// The rate of its open job, from before the start until its end was read. 0 without one.
+    uses: u64,
     scanner: String,
     server: String,
     events: JobEvents,
@@ -682,8 +686,9 @@ struct Part {
     looks: Looks,
     /// Whether its scanner is a program of weapon, of which one runs at a time.
     program: bool,
-    /// The hosts it is given. The first step has the targets instead.
+    /// The hosts it is given. The first step has the targets instead, and what is left of them.
     line: Option<Line>,
+    ahead: Ahead,
     open: Option<Open>,
     state: String,
     /// Hosts it reported as open, hosts whose job ended well, and hosts whose job did not.
@@ -700,9 +705,23 @@ struct Part {
 }
 
 impl Part {
+    /// How many addresses wait for it.
+    fn waiting(&self) -> u64 {
+        let hosts = self.line.as_ref().map_or(0, Line::waiting);
+        self.ahead.waiting() + hosts as u64
+    }
+
+    /// The addresses of its next job.
+    fn take(&mut self, most: u64) -> Vec<Ipv4Range> {
+        match &mut self.line {
+            Some(line) => line.next(most as usize),
+            None => self.ahead.next(most),
+        }
+    }
+
     /// Its numbers, each the whole count. `stopped`: nothing more is started.
     fn count(&self, stopped: bool) -> Value {
-        let waiting = self.line.as_ref().map_or(0, Line::waiting);
+        let waiting = self.waiting();
         json!({
             "event": "step", "place": self.place, "scanner": self.scanner,
             "scan": self.open.as_ref().map(|open| &open.id), "state": self.state,
@@ -781,6 +800,8 @@ struct Asked<'a> {
     cfg: &'a Config,
     audit: &'a Audit,
     caller: &'a str,
+    /// What all open jobs may have together.
+    rate: u64,
     /// The hash of the engagement at the start.
     engagement: String,
     until: Until,
@@ -814,15 +835,19 @@ impl Asked<'_> {
         read_engagement(self.cfg).map_or_else(Some, |now| (now != self.engagement).then(changed))
     }
 
+    /// Give the reason to stop, if there is one now.
+    fn look(&self) {
+        let reason = self.reason().into_iter();
+        reason.for_each(|why| self.shared.give(why));
+    }
+
     /// Look for a reason to stop until the flow is over. Once there is one, every open job is told, each
     /// by a thread of its own, and again when that failed or did not help.
     fn watch(&self) {
         thread::scope(|threads| loop {
             let over = self.shared.over.load(Ordering::SeqCst);
             if self.shared.why().is_none() && !over {
-                self.reason()
-                    .into_iter()
-                    .for_each(|why| self.shared.give(why));
+                self.look();
             }
             if self.shared.why().is_some() {
                 for job in held(&self.shared.open).iter_mut() {
@@ -882,6 +907,7 @@ pub(crate) fn run(
             cfg,
             audit,
             caller,
+            rate: action.rate,
             engagement,
             until: Until::after(action.seconds),
             stop,
@@ -919,11 +945,19 @@ pub(crate) fn run(
 
 fn parts(cfg: &Config, steps: &[Step], action: &Action) -> Result<Vec<Part>, String> {
     let judge = Engagement::load(&cfg.engagement)?;
+    share(action.rate, steps.len())?;
     let mut parts = Vec::new();
-    for (n, (step, action)) in steps.iter().zip(shares(steps, action)?).enumerate() {
+    for (n, (step, action)) in steps.iter().zip(asks(steps, action)).enumerate() {
         let permit = judge.permit(action.clone(), Utc::now())?;
         let (targets, excluded) = permit.addresses();
         let scope = (targets.to_vec(), excluded.to_vec());
+        let ahead = match n {
+            0 => Ahead::new(targets, excluded),
+            _ => Ahead::default(),
+        };
+        if n == 0 && ahead.waiting() == 0 {
+            return Err("every address that was asked for is excluded".into());
+        }
         let entry = cfg.federation.iter().find(|r| r.name == step.scanner);
         parts.push(Part {
             place: n + 1,
@@ -931,6 +965,7 @@ fn parts(cfg: &Config, steps: &[Step], action: &Action) -> Result<Vec<Part>, Str
             server: entry.map(server).unwrap_or_default(),
             events: cfg.job_events(&step.scanner)?.clone(),
             line: (n > 0).then(|| Line::new(scope.0.clone(), scope.1.clone())),
+            ahead,
             scope,
             ports: permit.ports_of_a_host(),
             looks: permit.looks(),
@@ -945,6 +980,7 @@ fn parts(cfg: &Config, steps: &[Step], action: &Action) -> Result<Vec<Part>, Str
             why: None,
             told: Value::Null,
             action,
+            uses: 0,
         });
     }
     Ok(parts)
@@ -959,27 +995,32 @@ impl Flow<'_> {
 
     fn go(&mut self) {
         let _ = self.say(&json!({ "event": "started" }));
-        let targets = self.parts[0].action.targets.clone();
-        let given = self.parts[0].scope.0.clone();
-        self.start(0, targets, given, 0);
-        let mut waits = false;
+        let mut waits = self.starts();
         while waits || self.parts.iter().any(|part| part.open.is_some()) {
             let mut news = false;
             for n in 0..self.parts.len() {
                 news |= self.look(n);
                 self.count(n);
             }
-            waits = false;
-            for n in 1..self.parts.len() {
-                waits |= self.next(n);
-                self.count(n);
-            }
+            waits = self.starts();
             if !news {
                 thread::sleep(PAUSE);
             }
         }
         // What is left out is known only now.
         (0..self.parts.len()).for_each(|n| self.tell(n, true));
+    }
+
+    /// Start what can be started, a later step before an earlier one, since the hosts it looks at are
+    /// what somebody waits for. True when a step waits for another run of its program.
+    fn starts(&mut self) -> bool {
+        let steps = 0..self.parts.len();
+        let waits = steps
+            .clone()
+            .rev()
+            .fold(false, |waits, n| self.next(n) | waits);
+        steps.for_each(|n| self.count(n));
+        waits
     }
 
     /// Tell the numbers of a step when they are new.
@@ -995,34 +1036,54 @@ impl Flow<'_> {
         }
     }
 
-    /// Give an idle step the hosts that wait for it, as many as can end in the time that is left. True
-    /// when it could take some and another run of its program is not over yet.
+    /// Give an idle step a part of what waits for it, and the rate that no other step needs now. A later
+    /// step gets no more hosts than can end in the time that is left. True when it could take some and
+    /// another run of its program is not over yet.
     fn next(&mut self, n: usize) -> bool {
-        let left = self.asked.left();
-        let part = &mut self.parts[n];
-        let Some(line) = part.line.as_mut().filter(|line| line.waiting() > 0) else {
+        let (asked, waiting) = (self.asked, self.parts[n].waiting());
+        if self.parts[n].uses > 0 || waiting == 0 {
+            return false;
+        }
+        let all = self.parts.iter().map(|p| (p.uses, p.waiting() > 0));
+        let Some(rate) = lent(asked.rate, &all.collect::<Vec<_>>()) else {
             return false;
         };
-        if part.open.is_some() || self.asked.shared.why().is_some() {
+        // Between two slices nothing runs that could be stopped.
+        asked.look();
+        if asked.shared.why().is_some() {
             return false;
         }
-        let most = (part.action.rate.saturating_mul(left) / part.ports.max(1)).min(MOST_HOSTS);
+        // While another step may still need the rate, no job has it for long.
+        let (before, after) = self.parts.split_at(n);
+        let last = after.len() == 1 && before.iter().all(|p| p.uses == 0 && p.waiting() == 0);
+        let part = &mut self.parts[n];
+        let mut most = match last {
+            true => waiting,
+            false => slice(waiting, part.ports, rate),
+        };
+        if part.line.is_some() {
+            let in_time = rate.saturating_mul(asked.left()) / part.ports.max(1);
+            most = most.min(in_time).min(MOST_HOSTS);
+        }
         if most == 0 {
             // What runs may find more, and is not stopped for this.
-            part.why = Some("the time that is left is too short for one more host".into());
+            part.why = Some(TOO_SHORT.into());
             return false;
         }
-        if part.program && Turn::first(&self.asked.cfg.engagement).is_err() {
+        if part.program && Turn::first(&asked.cfg.engagement).is_err() {
             return true;
         }
-        let batch = line.next(most as usize);
-        let hosts = batch.iter().map(|r| (r.end - r.start) as usize + 1).sum();
-        self.start(n, batch.iter().map(written).collect(), batch, hosts);
+        // It was too short for the rate of then.
+        part.why = part.why.take().filter(|why| why != TOO_SHORT);
+        part.uses = rate;
+        let batch = part.take(most);
+        let hosts = part.line.as_ref().map_or(0, |_| most as usize);
+        self.start(n, batch, hosts);
         false
     }
 
-    fn start(&mut self, n: usize, targets: Vec<String>, given: Vec<Ipv4Range>, hosts: usize) {
-        if let Err(why) = self.started(n, targets, given, hosts) {
+    fn start(&mut self, n: usize, given: Vec<Ipv4Range>, hosts: usize) {
+        if let Err(why) = self.started(n, given, hosts) {
             let part = &mut self.parts[n];
             part.failed += hosts;
             part.state = "failed".into();
@@ -1032,18 +1093,13 @@ impl Flow<'_> {
         }
     }
 
-    fn started(
-        &mut self,
-        n: usize,
-        targets: Vec<String>,
-        given: Vec<Ipv4Range>,
-        hosts: usize,
-    ) -> Result<(), String> {
+    fn started(&mut self, n: usize, given: Vec<Ipv4Range>, hosts: usize) -> Result<(), String> {
         let (asked, part) = (self.asked, &self.parts[n]);
         let (place, scanner) = (part.place, part.scanner.clone());
         let server = part.server.clone();
         let action = Action {
-            targets,
+            targets: given.iter().map(written).collect(),
+            rate: part.uses,
             seconds: asked.left(),
             ..part.action.clone()
         };
@@ -1345,6 +1401,7 @@ impl Flow<'_> {
     /// A job is over and all its records are read.
     fn ended(&mut self, n: usize, open: Open) {
         let part = &mut self.parts[n];
+        part.uses = 0;
         let end = open.over.unwrap_or(jobs::End {
             state: String::new(),
             records: Value::Null,
@@ -1380,8 +1437,9 @@ impl Flow<'_> {
 
     /// The end, with what became of every host. It is a good one only when nothing was left out.
     fn end(&self, left: usize) -> Value {
-        let waiting = |part: &Part| part.line.as_ref().map_or(0, Line::waiting);
-        let waiting: usize = self.parts.iter().map(waiting).sum();
+        // The first step has addresses, of which nobody knows yet whether a host stands there.
+        let ahead = self.parts[0].waiting();
+        let waiting: u64 = self.parts[1..].iter().map(Part::waiting).sum();
         let failed: usize = self.parts.iter().map(|part| part.failed).sum();
         let steps: Vec<_> = self.parts.iter().map(|part| part.count(true)).collect();
         let why = self.asked.shared.why();
@@ -1396,13 +1454,17 @@ impl Flow<'_> {
             None => json!({ "event": "exited", "code": 0 }),
             Some(why) => {
                 // The numbers of the last `step`, in its words.
-                let rest = match failed + waiting {
-                    0 => String::new(),
+                let rest = match (failed, waiting) {
+                    (0, 0) => String::new(),
                     _ => format!(
                         "; hosts in a job that did not end well: {failed}, given to no job: {waiting}"
                     ),
                 };
-                json!({ "event": "failed", "why": format!("{why}{rest}") })
+                let range = match ahead {
+                    0 => String::new(),
+                    _ => format!("; addresses of the range given to no job: {ahead}"),
+                };
+                json!({ "event": "failed", "why": format!("{why}{rest}{range}") })
             }
         };
         let mut end = end;
@@ -1497,6 +1559,33 @@ mod tests {
     }
 
     #[test]
+    fn a_flow_of_excluded_addresses_alone_starts_nothing() {
+        let dir = std::env::temp_dir().join(format!("weapon-excluded-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+        let example = Path::new(root).join("weapon.example.toml");
+        let mut cfg = Config::load(Some(&example)).unwrap();
+        (cfg.engagement, cfg.audit_log) = (dir.join("engagement.toml"), dir.join("audit.jsonl"));
+        let engagement =
+            "reference = 'r'\ntargets = ['192.0.2.0/24']\nexclude = ['192.0.2.8/29']\n\
+            ports = '80'\nrate = 100\nseconds = 60\nexpires = '2999-01-01T00:00:00Z'";
+        std::fs::write(&cfg.engagement, engagement).unwrap();
+        let step = || Step {
+            scanner: "masscan".into(),
+            ports: None,
+        };
+        let action = json!({ "targets": ["192.0.2.9"], "ports": "80", "rate": 10, "seconds": 9 });
+        let action = serde_json::from_value(action).unwrap();
+        let audit = Audit::new(&cfg.audit_log);
+        let steps = [step(), step()];
+        let mut quiet = |_: &Value| Ok(());
+        let end = run(&cfg, &audit, "test", &steps, &action, &|| None, &mut quiet);
+        assert_eq!(end["why"], "every address that was asked for is excluded");
+        assert!(quiet(&end).is_ok() && !cfg.audit_log.exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn a_flow_that_cannot_write_its_events_starts_nothing() {
         let dir = std::env::temp_dir().join(format!("weapon-unwritten-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1524,7 +1613,8 @@ mod tests {
             &|| None,
             &mut full,
         );
-        let why = "events are missing: the disk is full";
+        let why =
+            "events are missing: the disk is full; addresses of the range given to no job: 16";
         assert_eq!(end["why"], why);
         // Nobody was asked for anything.
         assert!(!cfg.audit_log.exists());

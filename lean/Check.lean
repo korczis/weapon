@@ -657,6 +657,50 @@ def questions : List Question := [
       let begun := line.begun.map (·.mergeSort)
       return json% { "begun": $(begun), "waiting": $(line.waiting.length),
         "known": $(line.known.length) } },
+  -- The rates of the open jobs after each thing that happens. Every step begins without work.
+  { name := "lent"
+    cases :=
+      let all (steps : List (String × Nat)) : List Json := steps.map fun (what, n) => json% [$(what), $(n)]
+      ([(100, 2, [("start", 0), ("work", 0), ("start", 0), ("work", 1), ("start", 1), ("end", 0), ("start", 1),
+            ("start", 0), ("start", 0), ("rest", 1), ("end", 1), ("start", 1), ("end", 0), ("start", 0)]),
+        (100, 2, [("work", 0), ("work", 1), ("start", 0), ("start", 1), ("rest", 0), ("end", 0), ("end", 1), ("start", 1)]),
+        (100, 3, [("work", 0), ("start", 0), ("work", 1), ("work", 2), ("start", 2), ("end", 0), ("start", 2),
+            ("start", 1), ("start", 0), ("end", 1), ("start", 1), ("start", 0)]),
+        (100, 3, [("work", 1), ("work", 0), ("start", 0), ("work", 2), ("start", 2), ("start", 1), ("end", 0),
+            ("start", 1), ("start", 9), ("end", 9), ("start", 0)]),
+        (3, 2, [("work", 0), ("work", 1), ("start", 1), ("start", 0), ("end", 1), ("start", 1)]),
+        (1, 2, [("work", 0), ("start", 0)])] : List (Nat × Nat × List (String × Nat))).map
+        fun (rate, steps, happens) =>
+          -- A step that is not there is none of the code's.
+          let here := happens.filter (·.2 < steps)
+          json% { "rate": $(rate), "steps": $(steps), "all": $(all here) }
+    answer := fun case => do
+      let (rate, steps) := (← field Nat case "rate", ← field Nat case "steps")
+      let all ← (← field (List Json) case "all").mapM fun one => do
+        let (what, n) ← fromJson? (α := String × Nat) one
+        match what with
+        | "work" => return Turns.work n true
+        | "rest" => return Turns.work n false
+        | "start" => return Turns.starts n
+        | _ => return Turns.ends n
+      let after := (List.range all.length).map fun n => turns rate steps (all.take (n + 1))
+      unless after.all (inUse · ≤ rate) do throw "more than the rate"
+      return toJson (after.map fun steps => steps.map (·.rate)) },
+  -- The jobs of a first step that gets these rates one after another.
+  { name := "slices"
+    cases := ([([(10, 20), (30, 30)], [(15, 16)], 2, [1, 1]), ([(0, 255)], [(9, 9)], 2, [4, 2, 2, 4]),
+        ([(0, 255)], [(9, 9)], 2, [100, 100]), ([(0, 99)], [], 1000, [50, 100, 1]),
+        ([(5, 9), (20, 29)], [(0, 7), (22, 22)], 60, [3, 1, 0, 2, 1]), ([(1, 3)], [(0, 9)], 1, [1]),
+        ([(0, 239)], [], 1, [2, 2]), ([(0, 238)], [], 1, [2]),
+        -- More ranges than one program takes.
+        ([(0, 599)], (List.range 300).map fun n => (2 * n + 1, 2 * n + 1), 1, [100, 100])] :
+        List (Ranges × Ranges × Nat × List Nat)).map fun (of, without, ports, rates) =>
+      json% { "of": $(pairs of), "without": $(pairs without), "ports": $(ports), "rates": $(rates) }
+    answer := fun case => do
+      let rs := without (← ranges case "of") (← ranges case "without")
+      let (jobs, left) := slices (← field Nat case "ports") (← field (List Nat) case "rates") rs
+      let jobs := Json.arr (jobs.map pairs).toArray
+      return json% { "jobs": $(jobs), "waiting": $((addresses left).length) } },
   { name := "sealed"
     cases :=
       let edits := ["none", "change", "number", "prev", "twice", "remove", "repeat", "insert", "begin", "swap", "cut", "rewrite"]

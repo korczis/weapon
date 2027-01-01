@@ -2,8 +2,8 @@
 
 *[Česky](flows.cs.md)*
 
-A flow hands the hosts one scanner finds to the next one, while the first still runs. masscan looks for
-open ports in a wide range, and nmap looks closer at each host that has one.
+A flow hands the hosts one scanner finds to the next one, before the first is through with its range. masscan
+looks for open ports in a wide range, and nmap looks closer at each host that has one.
 
 ```toml
 [[federation]]
@@ -29,8 +29,8 @@ weapon records look-closer JOB
 weapon stop look-closer JOB
 ```
 
-The answer to `--plan`, or to `"plan": true`, names the `steps`: for each its `scanner`, its `ports` and its
-share of the `rate`.
+The answer to `--plan`, or to `"plan": true`, names the `steps`: for each its `scanner`, its `ports`, the `rate`
+that a job of it gets at most and the `share` that it gets at least. Its `note` says what holds for all of them.
 
 ## What it may do
 
@@ -38,12 +38,23 @@ share of the `rate`.
   crosses a step, and only one that lies in the targets that were asked for and in no exclusion.
 - **Every job is judged.** For each one the engagement is read anew and a permit is spent. When the file
   is not the one the flow began with, nothing more is started and what runs is stopped.
-- **The rate is divided.** Each step gets an even share and has one job at a time. One flow runs at a time
-  in an engagement. A scan that somebody starts beside a flow is not counted in its rate. A step that uses
-  a program of the [arsenal](arsenal.md) waits until another run of one is over.
+- **The steps share the rate.** The jobs that run at the same time never have more than the rate of the flow
+  together. The rate of a job is decided when it starts: it is what the open jobs leave free, without an even
+  share for each other step that has work and no open job, and never less than a share. So a step without work
+  lends its share, and a step that is alone has the whole rate. When less than a share is free, the step
+  waits. A job counts until its end was read, also one that is slow to stop or was lost sight of.
+- **Each step has one job at a time**, and a job takes a slice: at least 60 seconds of work at its rate, and what would
+  leave less than that is taken whole. So no job keeps the rate for long, and a host that was found gets its
+  turn between two slices of the range. A range that needs less than two slices is one job, and the next step
+  begins after it. One host is never divided, however many ports it has. The last step takes all that waits once
+  the steps before it are through. A scanner gets at most 256 ranges at once. masscan waits some
+  ten seconds at the end of each job for late answers, so a flow with many slices takes longer than one scan of
+  the range. An [example](experiments/topic-scan-flows/README.md) does the sum.
+- **One flow runs at a time** in an engagement. A scan that somebody starts beside a flow is not counted in its
+  rate. A step that uses a program of the [arsenal](arsenal.md) waits until another run of one is over.
 - **`seconds` is the time of the whole flow.** A step after the first takes at most 256 hosts at once, and no more than its
   rate can probe in the time that is left. A flow whose later step could not look at even one host in that
-  time is refused at the plan. When the time gets too short for one more host, what runs goes on to its end,
+  time with its share of the rate is refused at the plan. When the time gets too short for one more host, what runs goes on to its end,
   and the flow says how many hosts were left over. The plan counts each step for itself: with little time a
   flow can still end before its last step had its turn.
 - **What a step was not asked for is told.** A record of another address, of an excluded host or of a port
@@ -54,7 +65,9 @@ share of the `rate`.
   permitted address or of another port it goes on, also with new jobs, and has failed at its end.
 
 [`Flow.lean`](../lean/Weapon/Flow.lean) proves the first point for every history of findings, and also that
-no host is taken twice, that none is forgotten once nothing waits, and that the shares fit into the rate.
+no host is taken twice and that none is forgotten once nothing waits. For every history of starts and ends it proves that
+the open jobs together never have more than the rate and that none starts with a rate of 0, and that the
+slices of the first step hold every address that was asked for once and no excluded one.
 
 ## What it tells
 
@@ -70,16 +83,18 @@ The records of a flow are those of its last step, and from every step the ports 
 
 `place` counts the steps from 1. The numbers of a `step` are whole counts, never differences: of hosts, but for
 `unanswered`, which counts ports, and `outside`, which counts records.
-`hosts` is null for the first step, which has the targets instead. `not_scanned` is 0 while the flow goes
+`hosts` is null for the first step, which has the targets instead; its `waiting` and `not_scanned` count the addresses
+that no job was given yet. `not_scanned` is 0 while the flow goes
 on. `why` is null while nothing went wrong in that step. `state` is
-`waiting` before the first job, `running` while one is open, and then the scanner's own word for how it
+`waiting` before the first job, `running` while one is open, and then the scanner's own word for how the last one
 ended; it is `failed` when a job could not be started, and `unknown` when the
 scanner no longer tells what became of it. [`tests/flow-events.json`](../tests/flow-events.json) holds all
 events of a flow with a failed step, of one that was stopped and of one that succeeded.
 
 A flow has succeeded only when its first step ended well and every host it found is in a job that ended
 well. Otherwise, and when a scanner told of what it was not asked for, it has failed, and says how many hosts
-are in a job that did not end well and how many were given to no job.
+are in a job that did not end well and how many were given to no job. When a part of the range was given to no
+job, it says of how many addresses.
 
 A port without an answer does not make its host a found one. Each step counts such ports as `unanswered`
 and passes them on as records with the status `filtered`. The count is null when the scanner does not tell

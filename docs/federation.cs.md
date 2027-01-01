@@ -1,4 +1,4 @@
-<!-- of: 6a5095ce -->
+<!-- of: fabb939d -->
 # Jak k weaponu připojit další nástroj
 
 *[English](federation.md)*
@@ -236,7 +236,8 @@ pro nmap v [`federation/nmap.toml`](../federation/nmap.toml), pro flow ve
   Potřebují ji `weapon compare`, `weapon records` a každé sledování.
 - `[federation.scan.answer]`: kde v plánu stojí rozsahy, porty, rychlost, `transmits`, otisk
   a odmítnutí, jako ukazatele JSON. `steps` je pro skener, který práci předává jiným, jako to dělá
-  flow: místo seznamu, který u každého z nich uvádí `scanner`, `ports` a `rate`.
+  flow: místo seznamu, který u každého z nich uvádí `scanner`, `ports` a `rate`, a také `share`, když je `rate` jen nejvyšší rychlost,
+  kterou dostane.
 
 Sken potřebuje zakázku: zkopírujte [`engagement.example.toml`](../engagement.example.toml), napište do ní,
 s čím klient souhlasil, uveďte soubor ve `weapon.toml` a do `allow` dejte nástroj, který spouští, i ten, který

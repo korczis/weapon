@@ -22,6 +22,8 @@ sends next. [ADR 0009](../../../../docs/adr/0009-a-flow-is-a-scanner.md) records
 - `Line` in `crates/weapon-flow/src/steps.rs` is the only way from one step to the next. Its model in
   `lean/Weapon/Flow.lean` answers the same cases.
 - A step is a scanner of the configuration, asked through `Hub`, so the checks of a single scan hold.
+- The rate of a job is decided at its start by `lent` in the same file, so that all open jobs together stay
+  within the rate. A job counts until its end was read.
 - Ports come from the table and the request, never from a finding.
 - A flow that did not look at everything it found says how much is left and has not succeeded.
 
@@ -45,6 +47,8 @@ The test with the real programs needs a closed Linux network; `scripts/neighbour
   "gates": ["coverage", "lean", "proofs", "neighbours"],
   "tests": [
     "crates/weapon-flow/src/steps.rs::a_history_ends_as_in_the_model",
+    "crates/weapon-flow/src/steps.rs::rates_and_slices_are_those_of_the_model",
+    "crates/weapon/tests/flow.rs::the_jobs_of_a_flow_never_have_more_than_its_rate_and_hold_every_address_once",
     "crates/weapon/tests/flow.rs::an_engagement_that_was_changed_ends_the_flow",
     "crates/weapon/tests/flow.rs::a_flow_whose_scanner_goes_beyond_what_it_was_asked_for_has_failed",
     "crates/weapon/tests/flow.rs::a_flow_whose_scanner_leaves_the_permitted_addresses_is_stopped",

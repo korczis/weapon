@@ -234,7 +234,8 @@ for nmap in [`federation/nmap.toml`](../federation/nmap.toml), for a flow in
   `weapon compare`, `weapon records` and every follow need it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers. `steps` is for a scanner that hands the work to others, as a flow
-  does: the place of a list with the `scanner`, `ports` and `rate` of each.
+  does: the place of a list with the `scanner`, `ports` and `rate` of each, and with its `share` when `rate` is only the most
+  that it gets.
 
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
 what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool
