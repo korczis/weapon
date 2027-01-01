@@ -657,8 +657,8 @@ network one may be of one device, `weapon audit` checks the chain of the log and
 the state of each program, library and server behind weapon without asking it, `weapon manifest` lists
 every capability with its danger and the hash of what defines it, `weapon drift` says what changed since such a list, and
 `weapon react` follows masscan's jobs
-and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
-bounds are proven in `lean/Weapon/Guard.lean`). `weapon case` keeps the case of a client: `open_case`, `cases` and `case` open, list and show it, `add_evidence`,
+and runs bounded, audited Rhai handlers that call them (the bounds on
+depth, on rate and on all firings of one event are proven in `lean/Weapon/Guard.lean`). `weapon case` keeps the case of a client: `open_case`, `cases` and `case` open, list and show it, `add_evidence`,
 `evidence` and `read_evidence` take, show and read a document, `source` keeps how a source that somebody asked answered, `state` and `review` add a statement and judge it,
 `report` writes the report, `gather` keeps the whole answer of a call or a lookup, `handle` enters a handover, `witness` has somebody elsewhere sign
 how far the case stands, `export_case` writes a folder that its recipient verifies without weapon, and `forget_case` deletes the case. Whoever shows a token of

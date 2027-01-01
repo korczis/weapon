@@ -542,6 +542,16 @@ def questions : List Question := [
     answer := fun case => do
       let g : Guard := ⟨← field Nat case "most", 1, 1⟩
       return toJson (grow g (← field Nat case "tries")).1.2 },
+  { name := "cascade"
+    cases := [0, 1, 2, 7, 30].flatMap fun most => [0, 1, 2, 3].flatMap fun each => [0, 1, 2].map fun deep =>
+      json% { "most": $(most), "each": $(each), "deep": $(deep) }
+    answer := fun case => do
+      let each ← field Nat case "each"
+      let deep ← field Nat case "deep"
+      -- What is due is the depth of an event. One that is not too deep causes `each` more.
+      let causes := fun (_ depth : Nat) => if depth < deep then List.replicate each (depth + 1) else []
+      let (firings, left) := cascade causes (← field Nat case "most") [0]
+      return json% { "firings": $(firings.length), "left": $(left) } },
   { name := "door"
     cases := [
         ("", "x", false, false),

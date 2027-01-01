@@ -1,11 +1,14 @@
 /-
   The reaction guard, modelled after `crates/weapon-core/src/guard.rs`.
 
-  Reactions can cause events that cause reactions. Two facts keep that finite:
-  a chain of admitted events is no longer than the depth bound allows, and a
+  Reactions can cause events that cause reactions. Three facts keep that small:
+  a chain of admitted events is no longer than the depth bound allows, a
   handler never fires more often within its window than its limit, at the times
-  the guard is told. The reactor tells it the time of each firing, not of the event.
-  Keys, which only refuse more, are not modelled.
+  the guard is told, and everything one event causes has a bound of its own. The
+  reactor tells the guard the time of each firing, not of the event.
+  Keys, which only refuse more, are not modelled. Nor is the time of a rehearsal,
+  which ends a cascade earlier, and the events of a job that a handler started are
+  events of their own.
 -/
 
 namespace Weapon
@@ -118,5 +121,51 @@ theorem chain_bounded (g : Guard) {depth length : Nat} (h : Chain g depth length
     | first => exact ⟨rfl, Nat.zero_le _⟩
     | next _ bound ih => exact ⟨by omega, bound⟩
   omega
+
+/-! ## Everything one event causes
+
+  Depth bounds a chain and not a tree, and the rate bounds a minute and not a slow handler. So
+  `Reactor::cascade` counts. What is due is a handler with the event it wants; a firing that the guard
+  refuses counts like one that runs, because it leaves a line as well. -/
+
+/-- The firings, each with what it caused, and how many that were due are left out. `causes` is told
+the room that is left, so it may answer otherwise each time: it stands for any script, guard and hour. -/
+def cascade {Due : Type} (causes : Nat → Due → List Due) :
+    Nat → List Due → List (Due × List Due) × Nat
+  | _, [] => ([], 0)
+  | 0, due :: rest => ([], (due :: rest).length)
+  | room + 1, due :: rest =>
+    let next := cascade causes room (rest ++ causes room due)
+    ((due, causes room due) :: next.1, next.2)
+
+/-- Whatever the handlers do, one event leads to no more firings than the bound. -/
+theorem cascade_bounded {Due : Type} (causes : Nat → Due → List Due) (most : Nat)
+    (queue : List Due) : (cascade causes most queue).1.length ≤ most := by
+  induction most generalizing queue with
+  | zero => cases queue <;> simp [cascade]
+  | succ room ih =>
+    cases queue with
+    | nil => simp [cascade]
+    | cons due rest =>
+      simp only [cascade, List.length_cons]
+      have := ih (rest ++ causes room due)
+      omega
+
+/-- Nothing is left out in silence: what was due at first and what was caused are the firings and the
+number that is told. -/
+theorem cascade_counted {Due : Type} (causes : Nat → Due → List Due) (most : Nat)
+    (queue : List Due) :
+    queue.length + ((cascade causes most queue).1.map (·.2.length)).sum =
+      (cascade causes most queue).1.length + (cascade causes most queue).2 := by
+  induction most generalizing queue with
+  | zero => cases queue <;> simp [cascade]
+  | succ room ih =>
+    cases queue with
+    | nil => simp [cascade]
+    | cons due rest =>
+      have := ih (rest ++ causes room due)
+      simp only [cascade, List.length_cons, List.map_cons, List.sum_cons]
+      rw [List.length_append] at this
+      omega
 
 end Weapon

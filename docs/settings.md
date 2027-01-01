@@ -165,6 +165,7 @@ change, so to fill a very long list entry by entry takes long.
 | `root` | `"~/dev"` |
 | `script.items` | `100000` |
 | `script.operations` | `100000000` |
+| `script.reaction_firings` | `500` |
 | `script.reaction_operations` | `1000000` |
 | `script.reaction_seconds` | `120` |
 | `script.seconds` | `3600` |

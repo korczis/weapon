@@ -1691,6 +1691,7 @@ run = { en = "runs", cs = "spustí se" }
 duplicate = { en = "duplicate", cs = "duplicita" }
 rate_limited = { en = "over the rate", cs = "nad limit četnosti" }
 ignored = { en = "another event", cs = "jiná událost" }
+without = { en = "No duplicate of anything, because the event does not have:", cs = "Ničeho duplicitou není, protože v události chybí:" }
 invalid = { en = "not JSON", cs = "není JSON" }
 
 [labs.correlate]
@@ -1738,6 +1739,7 @@ depth = { en = "Depth bound", cs = "Mez hloubky" }
 ran = { en = "ran", cs = "spuštěno" }
 held = { en = "refused", cs = "odmítnuto" }
 cascade = { en = "Firings one event can cause by depth alone", cs = "Spuštění, která jedna událost vyvolá při omezení jen hloubkou" }
+counted = { en = "With one count for the whole event, which ends at 500", cs = "S jedním počtem na celou událost, který končí na 500" }
 
 [labs.audit]
 title = { en = "What leaves a record?", cs = "Co po sobě zanechá záznam?" }

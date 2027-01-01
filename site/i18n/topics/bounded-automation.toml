@@ -7,15 +7,15 @@ requires = ["event-reactions"]
 sources = ["crates/weapon-core/src/guard.rs", "crates/weapon-core/src/reactor.rs", "crates/weapon-core/src/jobs.rs", "docs/reactions.md", "lean/Weapon/Guard.lean"]
 
 title = { en = "Bounded automation: why reactions stop", cs = "Automatizace s mezemi: proč se reakce zastaví" }
-about = { en = "Events that cause events can grow without end. A depth bound, a sliding window and a budget per firing keep them finite, and Lean proves two of them.", cs = "Události, které vyvolávají události, mohou růst bez konce. Drží je mez hloubky, klouzavé okno a rozpočet na spuštění. Dvě z mezí dokazuje Lean." }
+about = { en = "Events that cause events can grow without end. A depth bound, a sliding window and one count per event keep them small, and Lean proves all three.", cs = "Události, které vyvolávají události, mohou růst bez konce. Drží je mez hloubky, klouzavé okno a jeden počet na událost. Všechny tři meze dokazuje Lean." }
 keywords = { en = "event-driven automation, termination, rate limiting, sliding window, feedback loops, formal verification", cs = "automatizace řízená událostmi, ukončení výpočtu, omezení četnosti, klouzavé okno, zpětné vazby, formální verifikace" }
 
 [abstract]
 en = '''
-Automation fails differently from a person: not by stopping, but by going on. A reaction that emits an event which triggers a reaction is a loop, and no one is there to notice. weapon limits such chains in depth, in rate and in work per step, and for depth and rate Lean proves that the limits hold. This paper asks whether limits that hold are also enough. It states what each of them guarantees, then lets a handler that feeds itself run against all of them on paper. If a firing takes no time, the rate stops the cascade after a minute's worth of firings. If it takes a second or more, the rate refuses nothing, and a single event can keep weapon busy for almost two days. Everything stays finite, as proven. Finite and small are two different promises, and only the first is made.
+Automation fails differently from a person: not by stopping, but by going on. A reaction that emits an event which triggers a reaction is a loop, and no one is there to notice. weapon limits such chains in depth and in rate, and Lean proves that both limits hold. This paper asks whether limits that hold are also enough. It lets a handler that feeds itself run against them on paper. If a firing takes no time, the rate stops the cascade after a minute's worth of firings. If it takes a second or more, the rate refuses nothing, and a single event could keep weapon busy for almost two days. Everything stays finite, as proven, and finite is not small. The calculation led to a third limit: one count of everything that an event causes, whichever handler it is and however long it takes. That limit is proven too, and it costs one number beside the queue.
 '''
 cs = '''
-Automatizace selhává jinak než člověk: ne tím, že přestane, ale tím, že pokračuje. Reakce, která vyvolá událost, jež spustí reakci, je smyčka a nikdo u ní nesedí. weapon takové řetězce omezuje v hloubce, v četnosti a v práci na jeden krok a u hloubky a četnosti Lean dokazuje, že meze drží. Článek se ptá, zda meze, které drží, také stačí. Říká, co která z nich zaručuje, a pak proti všem na papíře pustí obsluhu, která krmí sama sebe. Když spuštění netrvá nic, četnost kaskádu zastaví po jediné minutové dávce. Když trvá vteřinu nebo déle, četnost neodmítne nic a jediná událost dokáže weapon zaměstnat skoro dva dny. Všechno je konečné, jak je dokázáno. Konečné a malé jsou ale dva různé sliby a platí jen ten první.
+Automatizace selhává jinak než člověk: ne tím, že přestane, ale tím, že pokračuje. Reakce, která vyvolá událost, jež spustí reakci, je smyčka a nikdo u ní nesedí. weapon takové řetězce omezuje v hloubce a v četnosti a Lean dokazuje, že obě meze platí. Článek se ptá, zda meze, které platí, také stačí. Nechá proti nim na papíře běžet obsluhu, která krmí sama sebe. Když spuštění netrvá nic, zastaví kaskádu četnost po minutové dávce. Když trvá vteřinu a víc, neodmítne četnost nic a jediná událost by weapon zaměstnala skoro na dva dny. Všechno zůstává konečné, jak je dokázáno, a konečné není malé. Z výpočtu vzešla třetí mez: jediný počet všeho, co událost způsobí, ať jde o kteroukoli obsluhu a trvá to jakkoli dlouho. I ta je dokázaná a stojí jedno číslo vedle fronty.
 '''
 
 [question]
@@ -35,8 +35,8 @@ en = "The condition under which a limit on the rate refuses nothing at all, what
 cs = "Podmínka, za které mez četnosti neodmítne vůbec nic, ať přijde cokoli ([eq:edge])."
 
 [[contributions]]
-en = "A calculated worst case of one event against all limits together, by how long a firing takes ([tab:cascade])."
-cs = "Spočítaný nejhorší případ jedné události proti všem mezím najednou, podle délky jednoho spuštění ([tab:cascade])."
+en = "A calculated worst case of one event, without and with a count of its own, by how long a firing takes ([eq:count], [tab:cascade])."
+cs = "Spočítaný nejhorší případ jedné události, bez vlastního počtu i s ním, podle délky jednoho spuštění ([eq:count], [tab:cascade])."
 
 [evidence]
 en = '''
@@ -52,14 +52,14 @@ A scan runs overnight. For each open port a short script asks for a plan, notes 
 
 On one night a handler takes its own event for a new one. A typing mistake in a name is enough, or a final asterisk that matches more than was meant. Every answer now brings new questions. Nothing crashes, and that is the trouble: no error ends it, and no person sits beside it.
 
-The usual answer is a limit. weapon has several, and [running handlers](op:react) is not possible without them. Each is simple, and for two there is a proof. This paper follows one event through all of them and asks what remains possible.
+The usual answer is a limit. weapon has several, and [running handlers](op:react) is not possible without them. Each is simple, and for three there is a proof. This paper follows one event through all of them and asks what remains possible.
 '''
 cs = '''
 Sken běží přes noc. Ke každému otevřenému portu si krátký skript vyžádá plán, poznamená si odpověď a vyvolá vlastní událost, aby druhá obsluha mohla vytřídit, na co se podívat. Ráno je z toho seznam. To je slib automatizace a většinu nocí platí.
 
 Jednou v noci vezme obsluha vlastní událost za novou. Stačí překlep v názvu nebo hvězdička na konci, která zachytí víc, než měla. Každá odpověď teď přináší nové otázky. Nic nespadne, a to je právě potíž: žádná chyba to neukončí a nikdo u toho nesedí.
 
-Obvyklá odpověď zní omezit to. weapon má mezí několik a bez nich se [obsluhy spustit](op:react) nedají. Každá je jednoduchá a dvě mají důkaz. Článek projde s jednou událostí všemi a ptá se, co zůstává možné.
+Obvyklá odpověď zní omezit to. weapon má mezí několik a bez nich se [obsluhy spustit](op:react) nedají. Každá je jednoduchá a tři mají důkaz. Článek projde s jednou událostí všemi a ptá se, co zůstává možné.
 '''
 
 [[sections]]
@@ -99,12 +99,12 @@ formula = "length(chain) ≤ maxDepth + 1,     firings(one event) ≤ Σ kᵈ  f
 en = '''
 An event from outside has depth 0, and an event emitted by a handler is one deeper than its cause. The events of a job that a reaction started count as one deeper as well, as far as weapon knows that it started it. Events deeper than the bound, 4 by default, [are refused](test:weapon-core/guard::tests::depth_is_bounded). [A handler that answers its own event](test:weapon-core/reactor::tests::a_loop_of_events_ends) is the shortest loop there is, and it stops there. Every chain whose links weapon knows therefore [ends after five events](test:proofs/chain_bounded); the theorem is called `chain_bounded`.
 
-A chain is not a tree. If each firing emits `k` events, the number of firings grows with the powers of `k`. [tab:depth] gives the sum of [eq:depth] for a few numbers: at the permitted 20 events per firing and one handler for each event, depth 4 alone would allow 168,421 firings from one event. More handlers multiply it. The depth bound makes the process finite, and something else has to make it small.
+A chain is not a tree. If each firing emits `k` events, the number of firings grows with the powers of `k`. [tab:depth] gives the sum of [eq:depth] for a few numbers: at the permitted 20 events per firing and one handler for each event, depth 4 alone would allow 168,421 firings from one event. More handlers multiply it. The depth bound makes the process finite, and [something else](test:weapon-core/reactor::tests::one_event_causes_a_bounded_number_of_firings) has to make it small.
 '''
 cs = '''
 Událost zvenčí má hloubku 0 a událost, kterou vyvolá obsluha, je o jedna hlubší než její příčina. O jedna hlouběji se počítají i události úlohy, kterou spustila reakce, pokud weapon ví, že ji spustila. Události hlubší než mez, ve výchozím stavu 4, [se odmítnou](test:weapon-core/guard::tests::depth_is_bounded). [Obsluha, která odpovídá na vlastní událost](test:weapon-core/reactor::tests::a_loop_of_events_ends), je nejkratší možná smyčka a tady končí. Každý řetězec, jehož články weapon zná, proto [skončí po pěti událostech](test:proofs/chain_bounded), věta se jmenuje `chain_bounded`.
 
-Řetězec ale není strom. Když každé spuštění vyvolá `k` událostí, počet spuštění roste s mocninami `k`. Součet z rovnice [eq:depth] uvádí pro několik čísel [tab:depth]: při povolených 20 událostech na spuštění a jediné obsluze pro každou událost by samotná hloubka 4 dovolila 168 421 spuštění z jediné události. Víc obsluh počet znásobí. Mez hloubky dělá proces konečným, malým ho musí udělat něco jiného.
+Řetězec ale není strom. Když každé spuštění vyvolá `k` událostí, počet spuštění roste s mocninami `k`. Součet z rovnice [eq:depth] uvádí pro několik čísel [tab:depth]: při povolených 20 událostech na spuštění a jediné obsluze pro každou událost by samotná hloubka 4 dovolila 168 421 spuštění z jediné události. Víc obsluh počet znásobí. Mez hloubky dělá proces konečným, malým ho musí udělat [něco jiného](test:weapon-core/reactor::tests::one_event_causes_a_bounded_number_of_firings).
 '''
 [sections.table]
 caption = { en = "Firings that the depth alone allows from one event, by how many events each firing emits", cs = "Kolik spuštění z jediné události dovolí samotná hloubka, podle počtu událostí vyvolaných jedním spuštěním" }
@@ -154,14 +154,35 @@ A handler works on one event at a time. If a firing takes the time *s*, then wit
 
 With the default of 60 a minute the edge lies at one second. A handler that asks a joined server and waits a second for the answer never meets the limit, however many events are waiting. For such a handler the rate is no bound on a cascade. It is only a speed, and the handler is already slower than that.
 
-This is not a fault of the rule. It was made against floods, and a flood is fast. But it means that the two limits with a proof do not add up to a third one, on the whole work of an event.
+This is not a fault of the rule. It was made against floods, and a flood is fast. But it means that these two limits do not add up to a third one, on the whole work of an event. That one has to be made.
 '''
 cs = '''
 Obsluha pracuje vždy na jedné události. Trvá-li spuštění čas *s*, začne jich v okně délky *W* nejvýš asi *W*/*s*. Jakmile to není víc než mez *L*, nemá pravidlo co odmítnout. Podmínku udává [eq:edge].
 
 Při výchozích 60 za minutu leží hranice na jedné vteřině. Obsluha, která se ptá připojeného serveru a vteřinu čeká na odpověď, na mez nikdy nenarazí, ať čeká událostí kolik chce. Pro ni četnost kaskádu neomezuje. Je to jen rychlost a obsluha je i tak pomalejší.
 
-Chyba pravidla to není. Vzniklo proti záplavám a záplava je rychlá. Znamená to ale, že dvě meze s důkazem nedají dohromady třetí, která by platila pro celou práci jedné události.
+Chyba pravidla to není. Vzniklo proti záplavám a záplava je rychlá. Znamená to ale, že tyto dvě meze nedají dohromady třetí, která by platila pro celou práci jedné události. Tu je potřeba zavést.
+'''
+
+[[sections]]
+id = "count"
+role = "model"
+title = { en = "One count for everything", cs = "Jeden počet na všechno" }
+formula = "firings(one event) ≤ most,     firings + left out = due at first + caused"
+[sections.text]
+en = '''
+So weapon counts. Whatever one event of a scanner leads to is counted together, over all handlers, and after 500 firings [nothing more is made](test:weapon-core/reactor::tests::one_event_causes_a_bounded_number_of_firings). [eq:count] is the whole rule. A firing that a guard refuses counts like one that runs, because it leaves a line as well.
+
+The count needs no clock. That is its use: a slow handler gets no more firings than a quick one. And it does not end in silence. One last line with the verdict `too_many` stands for everything that was still due, and `dropped` is the number.
+
+Why 500? A limit should not hurt a script that is right. The handlers that this project describes lead to one or two firings for an event. Two full rounds of the permitted 20 events make 1 + 20 + 400 = 421 firings, and they still fit. Whoever needs more [sets `script.reaction_firings`](src:docs/settings.md).
+'''
+cs = '''
+weapon proto počítá. Všechno, k čemu vede jedna událost skeneru, se počítá dohromady přes všechny obsluhy a po 500 spuštěních [se už nespustí nic](test:weapon-core/reactor::tests::one_event_causes_a_bounded_number_of_firings). Celé pravidlo je [eq:count]. Spuštění, které hlídač odmítne, se počítá stejně jako to, které proběhne, protože také zanechá řádek.
+
+Počet nepotřebuje hodiny a právě k tomu je: pomalá obsluha nedostane víc spuštění než rychlá. A nekončí potichu. Všechno, co ještě zbývalo, zastoupí jeden poslední řádek s verdiktem `too_many` a v `dropped` stojí, kolik toho bylo.
+
+Proč 500? Mez nemá ublížit skriptu, který je správně. Obsluhy, které popisuje tento projekt, vedou u jedné události k jednomu nebo dvěma spuštěním. Dvě plná kola povolených 20 událostí dají 1 + 20 + 400 = 421 spuštění a pořád se vejdou. Kdo potřebuje víc, [nastaví `script.reaction_firings`](src:docs/settings.md).
 '''
 
 [[sections]]
@@ -186,7 +207,7 @@ role = "method"
 title = { en = "One event against all limits", cs = "Jedna událost proti všem mezím" }
 [sections.text]
 en = '''
-[fig:limits] shows the way of an event. It waits in a queue, and each handler whose pattern fits asks its guard, which looks at the depth first, then at the [key](topic:event-reactions), then at the rate. What a firing emits goes to the end of the same queue, one deeper. [tab:limits] says what each limit is good for.
+[fig:limits] shows the way of an event. It waits in a queue once for each handler whose pattern fits. When its turn comes, the count of [eq:count] is asked first. Then the guard of the handler looks at the depth, at the [key](topic:event-reactions) and at the rate. What a firing emits goes to the end of the same queue, one deeper. [tab:limits] says what each limit is good for.
 
 To find the worst case we take the handler that uses every limit to the full. It matches every name, its own events included, names no key, and emits the permitted number each time. Then we vary the one thing that no default decides, how long a firing takes, and count what runs, what is refused and how long it all lasts.
 
@@ -196,10 +217,10 @@ Anybody can repeat the small version. Write a handler that emits one event under
 weapon react my-handlers.rhai --job <id>
 ```
 
-The fifth event still runs and the sixth is told as `too_deep`. Do not try the large version, for a reason that the next section shows.
+The fifth event still runs and the sixth is told as `too_deep`. The large version is safe to try as well, and its last line says `too_many`.
 '''
 cs = '''
-Cestu události ukazuje [fig:limits]. Čeká ve frontě a každá obsluha, jejíž vzor sedí, se zeptá svého hlídače. Ten se dívá nejdřív na hloubku, pak na [klíč](topic:event-reactions) a nakonec na četnost. Co spuštění vyvolá, jde na konec téže fronty, o jedna hlouběji. K čemu která mez je, říká [tab:limits].
+Cestu události ukazuje [fig:limits]. Čeká ve frontě jednou za každou obsluhu, jejíž vzor sedí. Když na ni přijde řada, rozhoduje nejdřív počet, který udává [eq:count]. Pak se hlídač té obsluhy podívá na hloubku, na [klíč](topic:event-reactions) a na četnost. Co spuštění vyvolá, jde na konec téže fronty, o jedna hlouběji. K čemu která mez je, říká [tab:limits].
 
 Nejhorší případ hledáme s obsluhou, která každou mez využije naplno. Sedí jí každý název, i její vlastní události, neuvádí klíč a pokaždé vyvolá tolik událostí, kolik smí. Pak měníme to jediné, o čem žádná výchozí hodnota nerozhoduje, totiž jak dlouho spuštění trvá, a počítáme, co proběhne, co se odmítne a jak dlouho to celé trvá.
 
@@ -209,7 +230,7 @@ Malou podobu si může zopakovat každý. Napište obsluhu, která vyvolá jednu
 weapon react my-handlers.rhai --job <id>
 ```
 
-Pátá událost ještě proběhne a šestá se vypíše jako `too_deep`. Velkou podobu nezkoušejte, důvod ukazuje další oddíl.
+Pátá událost ještě proběhne a šestá se vypíše jako `too_deep`. Bez obav jde zkusit i velká podoba, její poslední řádek říká `too_many`.
 '''
 [sections.table]
 caption = { en = "What each limit holds, and what it leaves open", cs = "Co která mez drží a co nechává otevřené" }
@@ -221,7 +242,7 @@ en = '''
 | firings of a handler in a minute | 60 | theorem and tests | handlers that take a second or longer |
 | events and calls of a firing | 20 each | tests | how many firings there are |
 | time of a firing | 120 seconds | tests | a remote call under way |
-| firings caused by one event | none | | the product of all the others |
+| firings caused by one event | 500 | theorem and tests | how long each of them takes |
 '''
 cs = '''
 | Mez | Výchozí hodnota | Čím je doložená | Co nechává otevřené |
@@ -230,13 +251,14 @@ cs = '''
 | spuštění obsluhy za minutu | 60 | věta a testy | obsluhy, které trvají vteřinu a déle |
 | událostí a volání na spuštění | po 20 | testy | kolik spuštění bude |
 | čas jednoho spuštění | 120 sekund | testy | vzdálené volání, které už probíhá |
-| spuštění způsobená jednou událostí | žádná | | součin všech ostatních |
+| spuštění způsobená jednou událostí | 500 | věta a testy | jak dlouho každé z nich trvá |
 '''
 [sections.figure]
 caption = { en = "The way of an event through the limits. What a firing emits joins the same queue, one deeper", cs = "Cesta události mezemi. Co spuštění vyvolá, jde do téže fronty, o jedna hlouběji" }
 nodes = [
   { id = "outside", kind = "surface", label = { en = "Event of a scan", cs = "Událost skenu" } },
   { id = "queue", kind = "core", label = { en = "Queue", cs = "Fronta" } },
+  { id = "count", kind = "defense", label = { en = "Count of this event", cs = "Počet této události" } },
   { id = "depth", kind = "defense", label = { en = "Depth", cs = "Hloubka" } },
   { id = "key", kind = "defense", label = { en = "Key seen before?", cs = "Byl klíč už tady?" } },
   { id = "rate", kind = "defense", label = { en = "Rate", cs = "Četnost" } },
@@ -246,7 +268,8 @@ nodes = [
 ]
 edges = [
   ["outside", "queue", "default"],
-  ["queue", "depth", "default"],
+  ["queue", "count", "default"],
+  ["count", "depth", "defense"],
   ["depth", "key", "defense"],
   ["key", "rate", "defense"],
   ["rate", "firing", "defense"],
@@ -263,24 +286,28 @@ role = "evaluation"
 title = { en = "Constructed example: a handler that feeds itself", cs = "Sestavený příklad: obsluha, která krmí sama sebe" }
 [sections.text]
 en = '''
-[tab:cascade] shows two different worlds. In the upper rows a firing is over within half a second. The sixty firings of a minute are soon used up, and everything that still waits is refused at once. One event has caused one burst, and it is over within half a minute.
+[tab:cascade] shows two different worlds. In the upper rows a firing is over within half a second. The sixty firings of a minute are soon used up, and what comes next is refused until the count is full. One event has caused one burst, and it is over within half a minute.
 
-From one second on nothing is refused for its rate. The depth is then the only thing that ends the cascade, and it ends it where [tab:depth] said, after 168,421 firings. At one second each that is almost two days, at the full 120 seconds most of a year. Each firing may make twenty calls, together 3,368,420 calls. Every event that is turned down leaves a line as well, so the log would grow by 3,368,421 lines. [Writing one](test:benchmarks/audit_line) is timed in every build; the disk is the earlier problem.
+From one second on nothing is refused for its rate. The last column shows what the depth alone would then allow, the 168,421 firings of [tab:depth]: at one second each almost two days, at the full 120 seconds most of a year. weapon worked like that until this calculation was made. [A test that let such a handler go](test:weapon-core/reactor::tests::one_event_causes_a_bounded_number_of_firings) failed then and passes now.
+
+With the count the cascade ends after 500 firings. Each may make twenty calls, together 10,000 calls, and the firings leave 501 lines in the log. [A cascade at the limit](test:benchmarks/operation_react_cascade_of_500) is timed in every build. The largest number in the table is the last of its column: 500 firings that each use their full 120 seconds still take 16.7 hours.
 
 Meanwhile no other event gets its turn, since the queue of one event is emptied before the next one is read. A scanner keeps its newest events only, so a watch that is stuck also [loses what it was started for](topic:scan-console).
 
-**A smaller limit helps in a way one would not expect.** It makes the burst smaller, and it also moves the edge of [eq:edge]: a limit of 5 a minute moves that edge to 12 seconds. The example that comes with weapon [asks for five](test:weapon-core/reactor::tests::the_example_runs_as_it_stands).
+**A smaller rate helps in a way one would not expect.** It makes the burst smaller, and it also moves the edge of [eq:edge]: a limit of 5 a minute moves that edge to 12 seconds. The example that comes with weapon [asks for five](test:weapon-core/reactor::tests::the_example_runs_as_it_stands).
 
 **What helps more is the script.** One that emits a single event per firing ends after five, as the first row of [tab:depth] says, whatever the time. A handler that names exact events, and not every ending, does not meet its own. And a key stops a second firing for the same thing.
 '''
 cs = '''
-[tab:cascade] ukazuje dva různé světy. V horních řádcích je spuštění do půl vteřiny hotové. Šedesát spuštění za minutu se brzy vyčerpá a všechno, co ještě čeká, se naráz odmítne. Jedna událost způsobila jednu dávku a do půl minuty je po ní.
+[tab:cascade] ukazuje dva různé světy. V horních řádcích je spuštění do půl vteřiny hotové. Šedesát spuštění za minutu se brzy vyčerpá a co přijde potom, se odmítá, dokud se nenaplní počet. Jedna událost způsobila jednu dávku a do půl minuty je po ní.
 
-Od jedné vteřiny výš se kvůli četnosti neodmítne nic. Kaskádu pak ukončí jen hloubka, a to tam, kde uvádí [tab:depth], po 168 421 spuštěních. Při jedné vteřině na každé jsou to skoro dva dny, při plných 120 sekundách větší část roku. Každé spuštění smí provést dvacet volání, dohromady 3 368 420 volání. Řádek zanechá i každá odmítnutá událost, takže by log narostl o 3 368 421 řádků. [Zápis jednoho](test:benchmarks/audit_line) se měří při každém sestavení, dřív ale dojde disk.
+Od jedné vteřiny výš se kvůli četnosti neodmítne nic. Poslední sloupec ukazuje, co by pak dovolila samotná hloubka, totiž 168 421 spuštění, která uvádí [tab:depth]: při jedné vteřině na každé skoro dva dny, při plných 120 sekundách větší část roku. Takhle weapon fungoval, než vznikl tento výpočet. [Test, který takovou obsluhu pustí](test:weapon-core/reactor::tests::one_event_causes_a_bounded_number_of_firings), tehdy selhal a teď prochází.
+
+S počtem skončí kaskáda po 500 spuštěních. Každé smí provést dvacet volání, dohromady 10 000 volání, a spuštění zanechají v logu 501 řádků. [Kaskáda na mezi](test:benchmarks/operation_react_cascade_of_500) se měří při každém sestavení. Největší číslo v tabulce je poslední ve svém sloupci: 500 spuštění, z nichž každé vyčerpá svých 120 sekund, trvá pořád 16,7 hodiny.
 
 Jiná událost se mezitím na řadu nedostane, protože fronta jedné události se vyprázdní, než se přečte další. Skener si drží jen nejnovější události, takže sledování, které uvázlo, také [přijde o to, kvůli čemu běželo](topic:scan-console).
 
-**Menší mez pomůže způsobem, který by člověk nečekal.** Zmenší dávku a zároveň posune hranici, kterou udává [eq:edge]: s mezí 5 za minutu se ta hranice posune na 12 sekund. Příklad dodávaný s weaponem [si říká o pět](test:weapon-core/reactor::tests::the_example_runs_as_it_stands).
+**Menší četnost pomůže způsobem, který by člověk nečekal.** Zmenší dávku a zároveň posune hranici, kterou udává [eq:edge]: s mezí 5 za minutu se ta hranice posune na 12 sekund. Příklad dodávaný s weaponem [si říká o pět](test:weapon-core/reactor::tests::the_example_runs_as_it_stands).
 
 **Víc pomůže skript.** Takový, který na spuštění vyvolá jedinou událost, skončí po pěti, jak říká první řádek, který má [tab:depth], ať trvá jakkoli dlouho. Obsluha, která jmenuje přesné události, a ne jakékoli zakončení, na vlastní nenarazí. A klíč zastaví druhé spuštění pro tutéž věc.
 '''
@@ -288,22 +315,22 @@ Jiná událost se mezitím na řadu nedostane, protože fronta jedné události 
 caption = { en = "One event, one handler that emits twenty events each time, all limits at their defaults", cs = "Jedna událost, jedna obsluha, která pokaždé vyvolá dvacet událostí, všechny meze ve výchozím stavu" }
 [sections.table.body]
 en = '''
-| A firing takes | Firings | Refused for the rate | Refused for the depth | All of it lasts |
-|---|---:|---:|---:|---:|
-| no time | 60 | 1,141 | 0 | 0 s |
-| 0.5 s | 60 | 1,141 | 0 | 30 s |
-| 1 s | 168,421 | 0 | 3,200,000 | 46.8 h |
-| 10 s | 168,421 | 0 | 3,200,000 | 19 days |
-| 120 s | 168,421 | 0 | 3,200,000 | 234 days |
+| A firing takes | Ran | Refused for the rate | Left out | All of it lasts | Without the count |
+|---|---:|---:|---:|---:|---:|
+| no time | 60 | 440 | 701 | 0 s | 0 s |
+| 0.5 s | 60 | 440 | 701 | 30 s | 30 s |
+| 1 s | 500 | 0 | 9,501 | 8.3 min | 46.8 h |
+| 10 s | 500 | 0 | 9,501 | 1.4 h | 19 days |
+| 120 s | 500 | 0 | 9,501 | 16.7 h | 234 days |
 '''
 cs = '''
-| Spuštění trvá | Spuštění | Odmítnuto kvůli četnosti | Odmítnuto kvůli hloubce | Celé to trvá |
-|---|---:|---:|---:|---:|
-| nic | 60 | 1 141 | 0 | 0 s |
-| 0,5 s | 60 | 1 141 | 0 | 30 s |
-| 1 s | 168 421 | 0 | 3 200 000 | 46,8 h |
-| 10 s | 168 421 | 0 | 3 200 000 | 19 dní |
-| 120 s | 168 421 | 0 | 3 200 000 | 234 dní |
+| Spuštění trvá | Proběhlo | Odmítnuto kvůli četnosti | Vynecháno | Celé to trvá | Bez počtu |
+|---|---:|---:|---:|---:|---:|
+| nic | 60 | 440 | 701 | 0 s | 0 s |
+| 0,5 s | 60 | 440 | 701 | 30 s | 30 s |
+| 1 s | 500 | 0 | 9 501 | 8,3 min | 46,8 h |
+| 10 s | 500 | 0 | 9 501 | 1,4 h | 19 dní |
+| 120 s | 500 | 0 | 9 501 | 16,7 h | 234 dní |
 '''
 
 [[sections]]
@@ -312,14 +339,18 @@ role = "evaluation"
 title = { en = "What the proof covers", cs = "Co důkaz pokrývá" }
 [sections.text]
 en = '''
-The [Lean file](src:lean/Weapon/Guard.lean) models depth and rate, and proves both for every sequence of events [@lean4]. Of the clock it assumes only that it does not go back. It does not model the [memory of keys](topic:event-reactions) or the script engine; those are covered by tests. The model is written by hand after the Rust code. The [same cases](src:tests/proof-cases.json) [are put to both](test:weapon-core/guard::tests::the_guard_answers_as_its_model), which catches a changed number and proves nothing about the rest. [Proven and measured](topic:proofs-and-measurements) explains this gap.
+The [Lean file](src:lean/Weapon/Guard.lean) models depth, rate and count, and proves the first two for every sequence of events [@lean4]. Of the clock it assumes only that it does not go back. It does not model the [memory of keys](topic:event-reactions) or the script engine; those are covered by tests. The model is written by hand after the Rust code. The [same cases](src:tests/proof-cases.json) [are put to both](test:weapon-core/guard::tests::the_guard_answers_as_its_model), which catches a changed number and proves nothing about the rest. [Proven and measured](topic:proofs-and-measurements) explains this gap.
 
-The cascade does not contradict any theorem. In each of its rows no chain is longer than five and no minute holds more than sixty firings. What a reader may miss is a statement about the sum, and there is none.
+For the count there are two theorems. `cascade_bounded` says that no event leads to more firings than the limit, whatever the handlers do. [`cascade_counted`](test:proofs/cascade_counted) says that what was due at first and what was caused are together the firings and the number that is told as left out. So the last line cannot leave anything unsaid. Both hold for any script and any guard, because the model lets every firing cause whatever it likes. Again [the same cases](test:weapon-core/proof_cases::one_event_leads_to_as_many_firings_as_in_the_model) are put to the code.
+
+Even the cascade without the count contradicts no theorem. No chain in it is longer than five, and no minute holds more than sixty firings. Two true statements were not the one that was needed.
 '''
 cs = '''
-[Soubor v Leanu](src:lean/Weapon/Guard.lean) modeluje hloubku a četnost a obojí dokazuje pro každou posloupnost událostí [@lean4]. O hodinách předpokládá jen to, že nejdou zpátky. Nemodeluje [paměť klíčů](topic:event-reactions) ani skriptovací engine, ty pokrývají testy. Model je napsaný ručně podle kódu v Rustu. [Oběma se zadávají](test:weapon-core/guard::tests::the_guard_answers_as_its_model) [stejné případy](src:tests/proof-cases.json), což odhalí změněné číslo a o zbytku nedokazuje nic. Tuto mezeru vysvětluje stránka [Dokázáno a změřeno](topic:proofs-and-measurements).
+[Soubor v Leanu](src:lean/Weapon/Guard.lean) modeluje hloubku, četnost a počet a první dvě dokazuje pro každou posloupnost událostí [@lean4]. O hodinách předpokládá jen to, že nejdou zpátky. Nemodeluje [paměť klíčů](topic:event-reactions) ani skriptovací engine, ty pokrývají testy. Model je napsaný ručně podle kódu v Rustu. [Oběma se zadávají](test:weapon-core/guard::tests::the_guard_answers_as_its_model) [stejné případy](src:tests/proof-cases.json), což odhalí změněné číslo a o zbytku nedokazuje nic. Tuto mezeru vysvětluje stránka [Dokázáno a změřeno](topic:proofs-and-measurements).
 
-Kaskáda žádné větě neodporuje. V žádném jejím řádku není řetězec delší než pět událostí ani minuta s víc než šedesáti spuštěními. Čtenáři může chybět výrok o součtu a ten tu není.
+Pro počet jsou tu dvě věty. Podle `cascade_bounded` nevede žádná událost k více spuštěním, než kolik dovoluje mez, ať obsluhy dělají cokoli. Podle [`cascade_counted`](test:proofs/cascade_counted) dá to, co se mělo spustit na začátku, spolu s tím, co se způsobilo, dohromady spuštění a číslo, které se ohlásí jako vynechané. Poslední řádek tedy nemůže nic zamlčet. Obojí platí pro každý skript a každého hlídače, protože v modelu smí spuštění způsobit cokoli. I tady se [stejné případy](test:weapon-core/proof_cases::one_event_leads_to_as_many_firings_as_in_the_model) zadávají kódu.
+
+Ani kaskáda bez tohoto počtu žádné větě neodporuje. Není v ní řetězec delší než pět událostí ani minuta s víc než šedesáti spuštěními. Dva pravdivé výroky nebyly ten, který byl potřeba.
 '''
 
 [[sections]]
@@ -328,56 +359,56 @@ role = "discussion"
 title = { en = "Finite is not small", cs = "Konečné není malé" }
 [sections.text]
 en = '''
-**The answer.** No. The limits make the work of one event finite, and for quick handlers small as well. For a handler that waits a second or longer they leave a number that is finite only on paper.
+**The answer.** Not by the depth and the rate. They make the work of one event finite, and for quick handlers small as well. For a handler that waits a second or longer they leave a number that is finite only on paper. With a count of its own the number of firings is small for every handler. The time is small only if a firing is short.
 
 **The best objection.** The handler of the example is absurd: it listens to everything and emits all it can. Scripts of real people emit an event or two. That is right, and for them [tab:depth] gives five or thirty-one firings. But limits are made for the script that is wrong. If one could rely on scripts to be sensible, one would not need any.
 
-**What is missing and would be simple.** A limit on all firings that one event may cause would close the gap. It would need no new idea, only a counter beside the queue. weapon does not have it today, and we say so here and not in a footnote.
+**The price.** A limit that ends a cascade can also end one that was meant. A handler that emits twenty events, each of them wanted by thirty others, passes 500 and is cut off. It is told, with the number that was left out, and the setting is one line. We prefer that to a script that runs for days because nobody had thought of it.
 
-**What the proofs are still good for.** They settle two questions for good: a loop ends, and no minute holds more than the limit. Without them the table above could not be calculated, because each of its rows uses both.
+**Why the proofs did not warn us.** Nothing was wrong with them. They answered whether a loop ends and whether a minute is bounded, and nobody had asked about the sum. A proof does not say that the question was the right one; a calculated worst case does [more for that](topic:proofs-and-measurements).
 
-**What would refute this paper.** A chain of more than five events whose links weapon knew, a minute with more firings of one handler than its limit, or a slow cascade that something other than the depth or a person brings to an end.
+**What would refute this paper.** A chain of more than five events whose links weapon knew, a minute with more firings of one handler than its limit, or one event of a scanner with more than 500 firings and no line that says so.
 '''
 cs = '''
-**Odpověď.** Ne. Meze dělají práci jedné události konečnou a u rychlých obsluh i malou. U obsluhy, která čeká vteřinu nebo déle, nechávají číslo, které je konečné jen na papíře.
+**Odpověď.** Hloubkou a četností ne. Ty dělají práci jedné události konečnou a u rychlých obsluh i malou. U obsluhy, která čeká vteřinu nebo déle, nechávají číslo, které je konečné jen na papíře. S vlastním počtem je spuštění málo u každé obsluhy. Času je málo jen tehdy, když je spuštění krátké.
 
 **Nejlepší námitka.** Obsluha z příkladu je absurdní: poslouchá všechno a vyvolává, co může. Skripty skutečných lidí vyvolají událost nebo dvě. To je pravda a [tab:depth] pro ně dává pět nebo jednatřicet spuštění. Jenže meze se dělají pro skript, který je špatně. Kdyby se dalo spolehnout, že skripty jsou rozumné, žádné by nebyly potřeba.
 
-**Co chybí a bylo by jednoduché.** Mezeru by zavřela mez všech spuštění, která smí způsobit jedna událost. Nebyla by k tomu potřeba žádná nová myšlenka, jen počítadlo vedle fronty. weapon ho dnes nemá a říkáme to tady, ne v poznámce pod čarou.
+**Co to stojí.** Mez, která ukončí kaskádu, může ukončit i tu, kterou někdo chtěl. Obsluha, která vyvolá dvacet událostí, a na každou z nich čeká třicet dalších, se přes 500 dostane a skončí dřív. Ohlásí se to i s počtem, kolik se vynechalo, a nastavení je na jeden řádek. Je nám to milejší než skript, který běží celé dny, protože na to nikdo nepomyslel.
 
-**K čemu jsou důkazy i tak.** Dvě otázky vyřizují nadobro: smyčka skončí a žádná minuta neobsahuje víc než limit. Bez nich by se tabulka výše nedala spočítat, protože každý její řádek používá obojí.
+**Proč nás důkazy nevarovaly.** Nebylo na nich nic špatně. Odpovídaly na to, zda smyčka skončí a zda je minuta omezená, a na součet se nikdo nezeptal. Důkaz neříká, že otázka byla správná; spočítaný nejhorší případ k tomu [pomůže víc](topic:proofs-and-measurements).
 
-**Co by tento článek vyvrátilo.** Řetězec delší než pět událostí, jehož články weapon znal, minuta s více spuštěními jedné obsluhy, než dovoluje její limit, nebo pomalá kaskáda, kterou ukončí něco jiného než hloubka či člověk.
+**Co by tento článek vyvrátilo.** Řetězec delší než pět událostí, jehož články weapon znal, minuta s více spuštěními jedné obsluhy, než dovoluje její limit, nebo jedna událost skeneru s více než 500 spuštěními, aniž to některý řádek říká.
 '''
 
 [boundary]
 en = '''
-- **Nothing limits the firings of one event as a whole.** The command prints the firings of an event only when the last of them is over; until then they can be read in the log. Ctrl-C ends such a run.
-- **A loop through the outside starts anew.** If a handler changes something and another program answers with a new event, weapon sees depth 0 again. Only [jobs that its own run started](test:weapon-core/jobs::tests::a_reaction_that_starts_jobs_ends_at_the_depth_bound) count as deeper.
+- **The count bounds firings and not hours.** The command prints the firings of an event only when the last of them is over; until then they can be read in the log. [Ctrl-C ends such a run](test:weapon/react::a_watch_that_is_interrupted_says_what_it_came_to) and the numbers so far are told.
+- **A loop through the outside starts anew.** If a handler changes something and another program answers with a new event, weapon sees depth 0 again and counts from nothing. [Jobs that its own run started](test:weapon-core/jobs::tests::a_reaction_that_starts_jobs_ends_at_the_depth_bound) count as deeper, and each of their events still has a count of its own.
 - **A restart forgets.** The firings of the last minute and the depth of known jobs live in memory.
 - **The rate is counted per handler.** Ten handlers for one event may run ten times as often together.
-- **A [rehearsal over HTTP or MCP](src:docs/reactions.md) has limits of its own,** on its time and its firings. They are asked between two events and not inside a cascade.
-- **The numbers of the table are an upper case.** They assume that a refused event costs no time, and that memory holds the queue. No run was measured.
+- **A [rehearsal over HTTP or MCP](src:docs/reactions.md) has limits of its own,** on its time and its firings, and [they hold inside a cascade too](test:weapon-core/operations::tests::the_time_of_a_rehearsal_holds_inside_of_what_one_event_causes). It may end before the count is full, so `too_many` need not appear in it although it would appear in the live run.
+- **The numbers of the table are an upper case.** They assume that a refused event costs no time. No run was measured.
 - **Limits do not make a wrong script right.** They bound what it costs, and not what it does: one call can be one too many.
 '''
 cs = '''
-- **Spuštění jedné události jako celek nic neomezuje.** Příkaz vypíše spuštění jedné události, až když doběhne poslední z nich, do té doby jsou k přečtení v logu. Takový běh ukončí Ctrl-C.
-- **Smyčka přes okolí začíná znovu.** Když obsluha něco změní a jiný program odpoví novou událostí, vidí weapon zase hloubku 0. O jedna hlubší jsou jen [úlohy, které spustil jeho vlastní běh](test:weapon-core/jobs::tests::a_reaction_that_starts_jobs_ends_at_the_depth_bound).
+- **Počet omezuje spuštění, ne hodiny.** Příkaz vypíše spuštění jedné události, až když doběhne poslední z nich, do té doby jsou k přečtení v logu. [Takový běh ukončí Ctrl-C](test:weapon/react::a_watch_that_is_interrupted_says_what_it_came_to) a dosavadní čísla se vypíšou.
+- **Smyčka přes okolí začíná znovu.** Když obsluha něco změní a jiný program odpoví novou událostí, vidí weapon zase hloubku 0 a počítá od nuly. O jedna hlubší jsou [úlohy, které spustil jeho vlastní běh](test:weapon-core/jobs::tests::a_reaction_that_starts_jobs_ends_at_the_depth_bound), a i tak má každá jejich událost vlastní počet.
 - **Nové spuštění weaponu zapomíná.** Spuštění za poslední minutu a hloubka známých úloh jsou jen v paměti.
 - **Četnost se počítá pro každou obsluhu zvlášť.** Deset obsluh jedné události smí dohromady běžet desetkrát častěji.
-- **[Zkouška přes HTTP nebo MCP](src:docs/reactions.md) má vlastní meze** času a počtu spuštění. Ptá se na ně mezi dvěma událostmi, ne uvnitř kaskády.
-- **Čísla v tabulce jsou horní případ.** Předpokládají, že odmítnutá událost nestojí žádný čas a že se fronta vejde do paměti. Žádný běh se neměřil.
+- **[Zkouška přes HTTP nebo MCP](src:docs/reactions.md) má vlastní meze** času a počtu spuštění a [platí i uvnitř kaskády](test:weapon-core/operations::tests::the_time_of_a_rehearsal_holds_inside_of_what_one_event_causes). Může skončit dřív, než se počet naplní, takže se v ní `too_many` objevit nemusí, i když naostro by se objevilo.
+- **Čísla v tabulce jsou horní případ.** Předpokládají, že odmítnutá událost nestojí žádný čas. Žádný běh se neměřil.
 - **Meze ze špatného skriptu správný neudělají.** Omezují, co stojí, ne co dělá: i jediné volání může být o jedno víc, než mělo.
 '''
 
 [outcome]
 en = '''
-A reaction in weapon stops, and for depth and rate that is proven. How soon it stops depends on something that no default sets, the time of a single firing. Below a second the rate ends a cascade within a minute. Above it only the depth is left, and the depth is generous.
+A reaction in weapon stops, and it is proven after how many firings at the latest. Below a second per firing the rate ends a cascade within a minute. Above it the count of the event ends it, after 500. How many hours that takes still depends on the script.
 
-So write handlers that emit little, name exact events, give them a key and ask for a small limit. Look at a rehearsal before you leave a script alone for a night. And when you read that something is proven to end, ask when.
+So write handlers that emit little, name exact events, give them a key and ask for a small limit. Look at a rehearsal before you leave a script alone for a night, and at the numbers at its end in the morning. And when you read that something is proven to end, ask when.
 '''
 cs = '''
-Reakce ve weaponu se zastaví a pro hloubku i četnost je to dokázané. Jak brzy, závisí na něčem, co žádná výchozí hodnota neurčuje, na délce jednoho spuštění. Pod vteřinou ukončí kaskádu do minuty četnost. Nad ní zbývá jen hloubka a ta je štědrá.
+Reakce ve weaponu se zastaví a je dokázané, po kolika spuštěních nejpozději. Když je spuštění kratší než vteřina, ukončí kaskádu do minuty četnost. Když je delší, ukončí ji po 500 spuštěních počet té události. Kolik hodin to trvá, závisí dál na skriptu.
 
-Pište proto obsluhy, které vyvolávají málo, jmenují přesné události, mají klíč a říkají si o malou mez. Než skript necháte přes noc o samotě, podívejte se na zkoušku nanečisto. A když čtete, že něco dokázaně skončí, ptejte se kdy.
+Pište proto obsluhy, které vyvolávají málo, jmenují přesné události, mají klíč a říkají si o malou mez. Než skript necháte přes noc o samotě, podívejte se na zkoušku nanečisto, a ráno na čísla na konci. A když čtete, že něco dokázaně skončí, ptejte se kdy.
 '''

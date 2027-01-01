@@ -120,7 +120,7 @@ model on those cases, not on all.
 | `library` | 1 with the neighbours | 3 | 2 | 2 | `operation_library_100_questions` | none: What a module may reach is decided by the WebAssembly runtime, which is not ours. weapon compares one hash and refuses a module with imports, and tests hold both. |
 | `lookup` | 3 | 1 | 1 | 2 | `operation_lookup_1000_lines` | `Weapon.Arsenal.a_lookup_sends_nothing`, `Weapon.Arsenal.nothing_more_opens_a_lookup`, `Weapon.Tools.unnamed_never_asks`, `Weapon.Tools.writer_never_asks`, `Weapon.Tools.raised_never_asks` |
 | `correlate` | 1 | 1 | 1 | 1 | none: It compares two sightings of a fixed size and adds up a few numbers. Nothing in it grows. | `Weapon.Correlation.score_le_cap`, `Weapon.Correlation.score_antitone_in_gap` |
-| `react` | 1 with the neighbours | 2 | 2 | 1 with the neighbours | `operation_react_500_events` | `Weapon.firings_bounded`, `Weapon.chain_bounded` |
+| `react` | 1 with the neighbours | 2 | 2 | 1 with the neighbours | `operation_react_cascade_of_500`, `operation_react_500_events` | `Weapon.cascade_bounded`, `Weapon.cascade_counted`, `Weapon.firings_bounded`, `Weapon.chain_bounded` |
 | `audit` | 6 | 1 | 1 | 1 | `operation_audit_10000_lines` | `Weapon.Log.no_break_is_whole`, `Weapon.Log.a_held_hash_fixes_what_it_covers`, `Weapon.Log.a_changed_line_is_found` |
 | `providers` | 1 | 1 | 1 | 1 | `operation_providers_10000_lines` | `Weapon.Seen.a_told_end_has_its_beginning`, `Weapon.Seen.the_newest_end_is_told`, `Weapon.Seen.an_end_counts_once` |
 | `manifest` | 4 | 2 | 2 | 1 | `operation_manifest_50_crates` | `Weapon.Danger.nothing_is_low_by_itself`, `Weapon.Danger.raised_goes_on`, `Weapon.Danger.what_is_not_read_is_not_lowered` |

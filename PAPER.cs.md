@@ -1,4 +1,4 @@
-<!-- of: 9689ece3 -->
+<!-- of: cf332612 -->
 # Vývojářské prostředí jako zbraň: fáze po průniku řízená agentem jako vzor living off the land
 
 *[English](PAPER.md)*
@@ -597,7 +597,7 @@ zda může rádiové a síťové pozorování patřit jednomu zařízení, `weap
 co nemá konec, `weapon providers` řekne stav každého programu, knihovny a serveru za weaponem, aniž by se ho
 ptal, `weapon manifest` vypíše každou schopnost s jejím nebezpečím a s otiskem toho, co ji určuje,
 `weapon drift` řekne, co se od takového výpisu změnilo, a `weapon react` sleduje úlohy masscanu a spouští na ně omezené obsluhy v Rhai se záznamem
-v auditu, které nástroje volají (meze hloubky rekurze a četnosti jsou dokázané v `lean/Weapon/Guard.lean`).
+v auditu, které nástroje volají (meze hloubky, četnosti a všech spuštění jedné události jsou dokázané v `lean/Weapon/Guard.lean`).
 `weapon case` vede případ klienta: `open_case`, `cases` a `case` ho založí, vypíšou a ukážou, `add_evidence`, `evidence` a
 `read_evidence` podklad přijmou, ukážou a přečtou, `source` uloží, jak odpověděl zdroj, kterého se někdo ptal, `state` a `review` přidají výrok a posoudí ho, `report` napíše zprávu,
 `gather` uloží celou odpověď volání nebo dotazu, `handle` zapíše předání, `witness` nechá někoho jinde podepsat, kam až případ sahá, `export_case` zapíše složku,

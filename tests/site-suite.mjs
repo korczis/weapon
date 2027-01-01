@@ -1763,6 +1763,11 @@ const LABS = {
     await page.waitForSelector('[data-verdict=duplicate]');
     await page.locator('#lab-once').fill('ip');
     await count(page.locator('[data-verdict=duplicate]'), 2);
+    await count(page.locator('[data-without]:visible'), 0);
+    // A misspelt field makes no event the duplicate of another, and the lab names it.
+    await page.locator('#lab-once').fill('ipp');
+    await count(page.locator('[data-verdict=duplicate]'), 0);
+    await page.locator('[data-without]:visible', { hasText: 'ipp' }).first().waitFor();
     await page.locator('#lab-events').fill('masscan.record {');
     await count(page.locator('[data-verdict=invalid]'), 1);
   },
@@ -1797,6 +1802,9 @@ const LABS = {
     await says(page, '[data-ran]', '60');
     await page.locator('#lab-fanout').fill('20');
     await says(page, '[data-cascade]', (168421).toLocaleString(await page.getAttribute('html', 'lang')).replace(/\s/g, ''));
+    await says(page, '[data-counted]', '500');
+    await page.locator('#lab-fanout').fill('2');
+    await says(page, '[data-counted]', '31');
   },
   async audit(page) {
     for (const [name, lines] of [['invoke', 2], ['script', 4], ['exec_bad', 5], ['list', 5], ['exec_ok', 7]]) {

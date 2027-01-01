@@ -531,8 +531,9 @@ pub const OPERATIONS: [Operation; 32] = [
     },
 ];
 
-/// What one rehearsal does at most, so that a request ends: firings it tells, the time after which it
-/// takes no further event, and the time of one firing.
+/// What one rehearsal does at most, so that a request ends: the firings it makes, the time after which it
+/// makes no further one, and the time of one firing. The first two are asked before every firing, also
+/// inside of what one event causes.
 const FIRINGS: usize = 500;
 const REHEARSAL: Duration = Duration::from_secs(30);
 const ONE_FIRING: Duration = Duration::from_secs(10);
@@ -933,30 +934,36 @@ impl Desk<'_> {
         )
         .map_err(|why| why.to_string())?;
         let started = Instant::now();
+        let ends = started + REHEARSAL;
+        let ends = self.until.map_or(ends, |until| until.min(ends));
+        let gone = || self.gone.load(Ordering::Relaxed);
+        let more = |made| made < FIRINGS && Instant::now() < ends && !gone();
         let (mut firings, mut events, mut cursor) = (Vec::new(), 0, 0);
-        loop {
+        let (finished, cut) = 'pages: loop {
             let page = jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor)?;
             cursor = page.cursor;
             for event in page.events {
-                let passed = started.elapsed();
-                if firings.len() >= FIRINGS || passed >= REHEARSAL {
-                    firings.truncate(FIRINGS);
-                    return Ok(
-                        json!({ "firings": firings, "events": events, "finished": false,
-                        "cut": true }),
-                    );
+                // An event that no handler wants asks nobody, so this is asked here as well.
+                if !more(firings.len()) {
+                    break 'pages (false, true);
                 }
                 events += 1;
-                firings.extend(reactor.dispatch(event, passed.as_millis() as u64));
+                let (now_ms, before) = (started.elapsed().as_millis() as u64, firings.len());
+                let (made, ended) = reactor.cascade(event, now_ms, &mut |made| more(before + made));
+                firings.extend(made);
+                if ended {
+                    break 'pages (false, true);
+                }
             }
             // An open job is read as far as it has got. To follow it is for the command.
             if page.finished || !page.full {
-                let cut = firings.len() > FIRINGS;
-                firings.truncate(FIRINGS);
-                return Ok(json!({ "firings": firings, "events": events,
-                    "finished": page.finished, "cut": cut }));
+                break (page.finished, false);
             }
-        }
+        };
+        Ok(
+            json!({ "firings": firings, "events": events, "finished": finished, "cut": cut,
+            "sum": reactor.told.sum() }),
+        )
     }
 
     fn lookup(&self, asked: Lookup) -> Result<Value, String> {
@@ -1751,6 +1758,71 @@ mod tests {
         let none = ask(vec![], 1, "let nothing = 1;").unwrap_err();
         assert!(none.contains("registers no handler"), "{none}");
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// What a rehearsal of one page of events answers, asked by a desk that waits until `until`.
+    fn rehearsed(
+        name: &str,
+        events: u64,
+        script: &str,
+        until: Option<Instant>,
+        gone: bool,
+    ) -> Value {
+        let dir = dir(name);
+        let found = |ip: u64| json!({ "type": "record", "data": { "ip": ip } });
+        let page = json!({ "cursor": events, "missed": 0, "finished": true,
+            "events": (0..events).map(found).collect::<Vec<_>>() });
+        let cfg = scanner(&dir, vec![page]);
+        let desk = Desk {
+            cfg: &cfg,
+            audit: Audit::new(&cfg.audit_log),
+            caller: "test",
+            gone: Arc::new(gone.into()),
+            until,
+        };
+        let input = json!({ "remote": "m", "job": "j", "script": script });
+        let told = desk.run("react", input).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        told
+    }
+
+    /// The first handler outlives the time of the one who asks. What it causes is not run any more.
+    #[test]
+    fn the_time_of_a_rehearsal_holds_inside_of_what_one_event_causes() {
+        let script = r#"on("*", |e| { sleep(3); emit("again", 1); });"#;
+        let until = Some(Instant::now() + Duration::from_secs(2));
+        let told = rehearsed("react-slow", 1, script, until, false);
+        assert_eq!((&told["events"], &told["cut"]), (&json!(1), &json!(true)));
+        assert_eq!(told["firings"].as_array().unwrap().len(), 1);
+        // A caller who went away is not waited for either.
+        let told = rehearsed("react-gone", 1, script, None, true);
+        assert_eq!((&told["events"], &told["cut"]), (&json!(0), &json!(true)));
+    }
+
+    /// Two events that lead to 381 firings each: the 500 of a rehearsal end inside the second.
+    #[test]
+    fn the_firings_of_a_rehearsal_are_counted_inside_of_what_one_event_causes() {
+        let script = (0..20).map(|n| format!(r#"on("local.a", |e| {{ let of = {n}; }});"#));
+        let emits = r#"on("m.record", |e| { for i in 0..19 { emit("a", i); } });"#;
+        let script = script.chain([emits.into()]).collect::<String>();
+        let told = rehearsed("react-many", 2, &script, None, false);
+        assert_eq!((&told["events"], &told["cut"]), (&json!(2), &json!(true)));
+        assert_eq!(told["firings"].as_array().unwrap().len(), 500);
+        assert_eq!(told["sum"]["run"], 500);
+    }
+
+    #[test]
+    fn a_rehearsal_ends_with_what_was_refused() {
+        let script = r#"on("m.record", #{ limit: 5 }, |e| {});"#;
+        let told = rehearsed("react-sum", 90, script, None, false);
+        assert_eq!(
+            (&told["finished"], &told["cut"]),
+            (&json!(true), &json!(false))
+        );
+        assert_eq!(
+            (&told["sum"]["run"], &told["sum"]["rate_limited"]),
+            (&json!(5), &json!(85))
+        );
     }
 
     #[test]

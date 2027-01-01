@@ -81,6 +81,8 @@ pub struct ScriptLimits {
     /// The same two for one handler of a reaction and one event.
     pub reaction_seconds: NonZeroU64,
     pub reaction_operations: NonZeroU64,
+    /// The most firings that one event of a scanner leads to, with everything the handlers cause.
+    pub reaction_firings: NonZeroUsize,
     /// The most bytes of text in one value, with everything inside it.
     pub text_bytes: NonZeroUsize,
     /// The most entries of lists, and of maps, in one value, with everything inside it.
@@ -98,6 +100,7 @@ impl Default for ScriptLimits {
             operations: most(100_000_000),
             reaction_seconds: most(120),
             reaction_operations: most(1_000_000),
+            reaction_firings: size(500),
             text_bytes: size(1 << 20),
             items: size(100_000),
             variables: size(64),
