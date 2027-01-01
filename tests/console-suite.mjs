@@ -1564,7 +1564,7 @@ async function strange(r, l, { scan, server }) {
   await it('before').locator('option', { hasText: 'k1' }).waitFor({ state: 'attached' });
   const labels = await it('before').locator('option').allTextContents();
   assert.ok(labels.some((text) => text.startsWith('some day · ')), `${labels}`);
-  assert.ok(labels.some((text) => text.includes('2019') && /12:00:00/.test(text) && text.endsWith('k1')), `${labels}`);
+  assert.ok(labels.some((text) => text.includes('2019') && /12:00(?!:)/.test(text) && text.endsWith('k1')), `${labels}`);
 
   // A form without words or an example, and one that asks for nothing at all.
   await it('tab', 'operations').click();
