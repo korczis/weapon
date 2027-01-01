@@ -1315,6 +1315,7 @@ test('domain: a browser is asked why it left http, and closed after that', async
   assert.equal(await domain.world.upgraded('http://a.example/', opens('HSTS')), 'HSTS');
   assert.equal(await domain.world.upgraded('http://a.example/', opens(null)), 'asked over http');
   assert.equal(closed, 2);
-  const load = async (name) => (name === 'playwright-core' ? { chromium: 'c' } : { launch: (kind) => `opened ${kind}` });
-  assert.equal(await domain.browser(load), 'opened c');
+  // The bundled Chromium has no list, so only the browser that readers have may answer.
+  const load = async (name) => ({ chromium: { launch: async ({ channel }) => `${name} ${channel}` } });
+  assert.equal(await domain.browser(load), 'playwright-core chrome');
 });

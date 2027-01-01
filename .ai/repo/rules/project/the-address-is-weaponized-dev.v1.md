@@ -31,7 +31,8 @@ while, so a file that keeps one looks right until the day it does not.
 
 # Failure behaviour
 
-`scripts/gates/domain.mjs` runs in the job `Verify production` after every deploy. It refuses another or a missing
+`scripts/gates/domain.mjs` runs in the job `Verify production` after every deploy, and every day in
+`.github/workflows/domain.yml`, because a certificate ends and a record changes without a deploy. It refuses another or a missing
 address in DNS, a page over `http://` or at `www` that does not lead to the same page at the domain, a certificate that is
 not trusted, names another host or ends within two weeks, and a real browser that would ask over `http://`.
 
@@ -50,10 +51,11 @@ node scripts/gates/domain.mjs
 
 ```json
 {
-  "gates": ["coverage", "gates-tested", "production"],
+  "gates": ["coverage", "gates-tested", "domain", "production"],
   "tests": [
     "crates/weapon/tests/rules.rs::the_address_of_the_site_stands_once",
     "crates/weapon/tests/rules.rs::no_file_names_an_old_address",
+    "crates/weapon/tests/rules.rs::the_domain_is_asked_every_day",
     "tests/gates.test.mjs"
   ]
 }
