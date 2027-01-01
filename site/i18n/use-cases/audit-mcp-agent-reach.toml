@@ -347,7 +347,7 @@ title = { en = "Discussion", cs = "Diskuse" }
 en = '''
 **Bounded does not mean small.** [Bounded automation](topic:bounded-automation) limits an agent to declared capabilities. The bound is useful only if the capabilities are themselves narrow. A recipe that deploys to production is one name in the list. Its consequences are in its body, which the examiner has to read, in the interpreter that runs it [@t1059] and in the credentials it uses.
 
-**The registry moves.** Discovery reads the workspace again when `discover` is called. If an agent can cause a file to be written into a scripts folder, the next pass adds a capability. A reach computed from today's workspace is therefore an estimate for the day of the incident, unless the workspace was preserved or is under version control.
+**The registry moves.** Discovery reads the workspace again when `discover` is called. If an agent can cause a file to be written into a scripts folder, the next pass adds a capability. A reach computed from today's workspace is therefore an estimate for the day of the incident, unless the workspace was preserved or is under version control. Where a manifest from before the incident was kept, [`drift`](op:drift) names what was added, removed or changed since. [A tree of fifty small crates](test:benchmarks/operation_drift_50_crates) is compared in every build, and the page shows how long that took.
 
 **The caller is a surface.** The log names a surface as the caller, such as `mcp`, `http`, `live` or `cli`. It does not identify the agent, the model or the person. Two agents on the same surface cannot be told apart from this log.
 
@@ -356,7 +356,7 @@ en = '''
 cs = '''
 **Omezený neznamená malý.** [Omezená automatizace](topic:bounded-automation) drží agenta u deklarovaných schopností. Taková mez pomáhá, jen když jsou úzké i samotné schopnosti. Recept, který nasazuje do produkce, je v seznamu jediné jméno. Jeho následky jsou v těle receptu, které musí vyšetřovatel přečíst, v interpretu, který ho spouští [@t1059], a v přístupových údajích, které recept používá.
 
-**Registr se hýbe.** Volání `discover` přečte pracovní prostor znovu. Dokáže-li agent zařídit, aby se do složky se skripty zapsal soubor, příští průchod přidá schopnost. Dosah spočtený z dnešního stavu je proto pro den incidentu jen odhadem, pokud se pracovní prostor nezajistil nebo není ve správě verzí.
+**Registr se hýbe.** Volání `discover` přečte pracovní prostor znovu. Dokáže-li agent zařídit, aby se do složky se skripty zapsal soubor, příští průchod přidá schopnost. Dosah spočtený z dnešního stavu je proto pro den incidentu jen odhadem, pokud se pracovní prostor nezajistil nebo není ve správě verzí. Zachoval-li se manifest z doby před incidentem, operace [`drift`](op:drift) vyjmenuje, co od té doby přibylo, zmizelo nebo se změnilo. [Strom s padesáti malými balíčky](test:benchmarks/operation_drift_50_crates) se porovnává při každém sestavení a stránka ukazuje, jak dlouho to trvalo.
 
 **Volajícím je rozhraní.** Log uvádí jako volajícího rozhraní, třeba `mcp`, `http`, `live` nebo `cli`. Agenta, model ani člověka neurčuje. Dva agenty na témže rozhraní podle tohoto logu odlišit nelze.
 
