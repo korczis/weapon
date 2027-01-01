@@ -1049,6 +1049,9 @@ async function registers(browser, l, env) {
   const entries = page.locator('#registers [data-register]');
   const visible = () => entries.evaluateAll((all) => all.filter((el) => el.offsetParent).map((el) => el.dataset.access));
   const all = await entries.count();
+  // The address changes a moment before the list is drawn, so what is awaited is the list itself.
+  const drawn = (wanted) => page.waitForFunction((n) => [...document.querySelectorAll('#registers [data-register]')]
+    .filter((el) => el.offsetParent).length === n, wanted);
   assert.ok(all >= 20 && (await visible()).length === all, `${path}: ${all} registers`);
   const lacking = await entries.evaluateAll((every) => every.filter((el) => el.querySelectorAll('dd').length < 3).map((el) => el.id));
   assert.deepEqual(lacking, [], 'a register does not say what it shows and what it leaves out');
@@ -1056,6 +1059,7 @@ async function registers(browser, l, env) {
   assert.match(await state().getAttribute('class'), /success/);
   await page.locator('#register-access').selectOption('shown');
   await page.waitForFunction(() => new URLSearchParams(location.search).get('access') === 'shown');
+  await drawn(1);
   assert.deepEqual(await visible(), ['shown']);
   // Without an identity nothing that is asked by a name can be asked.
   const lost = async () => (await page.locator('[data-lost]').textContent()).split(', ');
@@ -1074,6 +1078,7 @@ async function registers(browser, l, env) {
   // A link to a hidden entry shows it again.
   await page.locator('#register-owners a[href="#register-companies"]').click();
   await page.waitForFunction(() => !new URLSearchParams(location.search).has('access'));
+  await drawn(all);
   assert.equal((await visible()).length, all);
   await page.locator('#register-silent').selectOption('');
   await page.waitForFunction(() => !new URLSearchParams(location.search).has('silent'));
