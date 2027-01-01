@@ -1,4 +1,4 @@
-<!-- of: 1a5c02cf -->
+<!-- of: feb24411 -->
 # Vývojářské prostředí jako zbraň: fáze po průniku řízená agentem jako vzor living off the land
 
 *[English](PAPER.md)*
@@ -477,7 +477,7 @@ se uplatní, drží. To je rozdíl mezi slibem a architekturou.
 *Stav implementace (poctivě, podle §8.6).* Na modelu v Leanu jsou dokázané brána pro exec, rozsah skenu
 i s porovnáním plánu skeneru, adresy, které zbudou po vyříznutí vyloučených, kdy se spustí program arzenálu (`lean/Weapon/Arsenal.lean`), čí oprávnění platí (`lean/Weapon/Who.lean`), co log říká o poskytovateli (`lean/Weapon/Seen.lean`), stroje, které flow předává
 z jednoho skeneru dalšímu, meze reakcí, účinek nástroje připojeného serveru s režimy, které operace potřebuje
-(`lean/Weapon/Tools.lean`), to, jak se z nalezených znaků určí nebezpečí (`lean/Weapon/Danger.lean`), to, co ukazuje řetěz logu (`lean/Weapon/Log.lean`), a pravidlo, které odmítá
+(`lean/Weapon/Tools.lean`), rozhodnutí o změněném nástroji a délka stránky nástrojů (`lean/Weapon/Catalogue.lean`), to, jak se z nalezených znaků určí nebezpečí (`lean/Weapon/Danger.lean`), to, co ukazuje řetěz logu (`lean/Weapon/Log.lean`), a pravidlo, které odmítá
 požadavek uvádějící cizí webovou stránku (`lean/Weapon/Live.lean`). Rozsah skenu (ADR 0001 §4) je také
 kontrola na úrovni typů a testy ověřují, že žádný nástroj připojeného serveru nevysílá mimo ni. Kromě
 pravidla o původu, určení nebezpečí a pravidla o řetězu je náprava F1–F5 implementovaná a otestovaná, ne dokázaná: místní token
@@ -585,7 +585,8 @@ výchozím stavu hotovým vzdáleným shellem.
 ## 11. Omezení a další práce
 
 weapon už je klientem připojených serverů MCP. `weapon tools` a `weapon call` živě přes JSON-RPC vypíšou
-a zavolají nástroje souseda, `weapon scan` a `weapon events` spustí sken uvnitř zakázky a čtou ho,
+a zavolají nástroje souseda, jakmile provozovatel každý schválí v dnešní podobě; operace `find_tools` a `read_tools`
+ukážou modelu jen to, na co se ptá, `weapon scan` a `weapon events` spustí sken uvnitř zakázky a čtou ho,
 `weapon engagement` řekne, co je povolené, `weapon jobs` a `weapon records` vypíšou úlohy a to, co některá
 našla, `weapon stop` požádá skener o zrušení úlohy, `weapon compare` řekne, co se mezi dvěma skeny změnilo,
 a nechá algoglyph seskupit stroje, `weapon library` se zeptá modulu WebAssembly, `weapon lookup` se zeptá
@@ -641,7 +642,7 @@ just demo-test       # kontroly chování ukázky
 | --- | --- |
 | Jádro: zjišťování, registr, schopnost, audit, Rhai, pluginy, konfigurace, zakázka, odchozí brána, operace, připojené servery, knihovny, nálezy, reakce | `crates/weapon-core/src/` |
 | Binárka: příkazová řádka + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formální model a důkazy | `lean/Weapon/Arsenal.lean` (kdy se program arzenálu spustí), `lean/Weapon/Basic.lean` (brána pro exec), `lean/Weapon/Egress.lean` (rozsah odchozího provozu), `lean/Weapon/Evidence.lean` (export, svědek, čí oči posuzovaly), `lean/Weapon/Exclusion.lean` (vyloučené adresy), `lean/Weapon/Cases.lean` (revize případu, výsledek několika běhů), `lean/Weapon/Correlation.lean` (skóre napříč vrstvami), `lean/Weapon/Danger.lean` (jak se určí nebezpečí), `lean/Weapon/Findings.lean` (rozdíl dvou skenů, čtení jejich záznamů), `lean/Weapon/Flow.lean` (stroje předávané z jednoho skeneru dalšímu), `lean/Weapon/Follow.lean` (sledování úlohy po přerušeném spojení), `lean/Weapon/Guard.lean` (meze reakcí), `lean/Weapon/Handling.lean` (co se zapíše o materiálu případu), `lean/Weapon/Live.lean` (původ stránek), `lean/Weapon/Log.lean` (řetěz auditního logu), `lean/Weapon/Tools.lean` (účinek nástroje připojeného serveru, režimy operace), `lean/Weapon/Seen.lean` (co log říká o poskytovateli), `lean/Weapon/Who.lean` (čí oprávnění platí) |
+| Formální model a důkazy | `lean/Weapon/Arsenal.lean` (kdy se program arzenálu spustí), `lean/Weapon/Basic.lean` (brána pro exec), `lean/Weapon/Egress.lean` (rozsah odchozího provozu), `lean/Weapon/Evidence.lean` (export, svědek, čí oči posuzovaly), `lean/Weapon/Exclusion.lean` (vyloučené adresy), `lean/Weapon/Cases.lean` (revize případu, výsledek několika běhů), `lean/Weapon/Catalogue.lean` (schválení nástroje připojeného serveru, délka stránky nástrojů), `lean/Weapon/Correlation.lean` (skóre napříč vrstvami), `lean/Weapon/Danger.lean` (jak se určí nebezpečí), `lean/Weapon/Findings.lean` (rozdíl dvou skenů, čtení jejich záznamů), `lean/Weapon/Flow.lean` (stroje předávané z jednoho skeneru dalšímu), `lean/Weapon/Follow.lean` (sledování úlohy po přerušeném spojení), `lean/Weapon/Guard.lean` (meze reakcí), `lean/Weapon/Handling.lean` (co se zapíše o materiálu případu), `lean/Weapon/Live.lean` (původ stránek), `lean/Weapon/Log.lean` (řetěz auditního logu), `lean/Weapon/Tools.lean` (účinek nástroje připojeného serveru, režimy operace), `lean/Weapon/Seen.lean` (co log říká o poskytovateli), `lean/Weapon/Who.lean` (čí oprávnění platí) |
 | Nainstalované programy: jejich katalog a brána, proces, který je spouští a zastavuje, jejich úlohy a flow | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Případy klientů: podklady, výroky, revize, služby jako data, zprávy | `crates/weapon-cases/` |
 | Ověření exportovaného případu a svědek | `crates/weapon-verify/` |

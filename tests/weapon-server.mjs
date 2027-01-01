@@ -16,7 +16,7 @@ const SCAN = `[federation.scan]\n${TABLE.replace(/^\[([\w.]+)\]$/gm, '[federatio
 export const grant = (until) => `reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nexclude = ['192.0.2.250']\nports = '22,80,443'\nrate = 100\nseconds = 60\nexpires = '${until}'\n`;
 
 /** One scanner of the configuration. */
-export const joined = (name, url, allow) => `[[federation]]\nname = '${name}'\nurl = '${url}'\nallow = ${JSON.stringify(allow)}\n${SCAN}`;
+export const joined = (name, url, allow) => `[[federation]]\nname = '${name}'\nurl = '${url}'\nnew_tools = 'run'\nallow = ${JSON.stringify(allow)}\n${SCAN}`;
 
 /** A library that gives one answer to every question, as a WebAssembly module. */
 export function library(dir, answer) {

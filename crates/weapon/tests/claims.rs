@@ -137,6 +137,10 @@ fn facts() -> Value {
         "starts": constant(&program, "STARTS"), "minutes": constant(&program, "WINDOW_MINUTES"),
         "waits": constant(&program, "MOST_UNREAD_BYTES"),
         "line": constant(&read("crates/weapon-core/src/transport.rs"), "MAX_REPLY") });
+    let catalogue = &read("crates/weapon-core/src/catalogue.rs");
+    let held = read("crates/weapon/tests/remote_tools.rs");
+    all["catalogue"] = json!({ "kib": constant(catalogue, "ROOM"), "many": constant(&held, "MANY"),
+        "budget": constant(&held, "BUDGET") });
     let door = read("crates/weapon/src/door.rs");
     all["door"] = json!({ "logged": constant(&door, "LOGGED") });
     let (keep, flow) = (

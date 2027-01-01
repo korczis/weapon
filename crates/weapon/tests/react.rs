@@ -50,7 +50,7 @@ fn the_command_follows_a_job_and_says_what_it_did() {
     std::fs::create_dir_all(&dir).unwrap();
     let table = include_str!("../../../federation/masscan.toml");
     let table: toml::Value = toml::from_str(table).unwrap();
-    let remote = json!({ "name": "masscan", "url": scanner(), "scan": table });
+    let remote = json!({ "name": "masscan", "url": scanner(), "new_tools": "run", "scan": table });
     let log = dir.join("audit.jsonl");
     let config = toml::to_string(&json!({ "audit_log": log, "federation": [remote] })).unwrap();
     std::fs::write(dir.join("weapon.toml"), config).unwrap();

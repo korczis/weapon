@@ -159,7 +159,7 @@ fn the_examples_ask_the_real_masscan() {
         ..RemoteMcp::default()
     };
     let mut hub = server.hub(entry);
-    let masscan = json!({ "name": "masscan", "url": server.url, "allow": ["masscan_scan_start"],
+    let masscan = json!({ "name": "masscan", "url": server.url, "new_tools": "run", "allow": ["masscan_scan_start"],
         "scan": toml::from_str::<Value>(scan).unwrap() });
     let config =
         json!({ "root": "root", "engagement": "engagement.toml", "federation": [masscan] });

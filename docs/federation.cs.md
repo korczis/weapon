@@ -1,4 +1,4 @@
-<!-- of: 6a5095ce -->
+<!-- of: ac92d58f -->
 # Jak k weaponu připojit další nástroj
 
 *[English](federation.md)*
@@ -25,10 +25,56 @@ allow = ["tune"]
 effects = { spectrum = "read", tune = "change" }
 ```
 
+Každý nástroj čeká, dokud ho neschválíte v té podobě, jakou má. Přečtěte si, co server nabízí, a řádky, se kterými
+souhlasíte, vložte na konec jeho položky, nad její případné další tabulky:
+
 ```bash
-weapon tools waveglass
+weapon tools waveglass --approve
+```
+
+```toml
+[[federation]]
+name = "waveglass"
+url = "http://127.0.0.1:8073/mcp"
+# a ostatní řádky položky tak, jak byly
+
+[federation.approved]
+# waits, read: The band as power over frequency
+# {"declared":{"readOnlyHint":true},"inputSchema":{…},"outputSchema":null}
+"spectrum" = "1f0c…"
+```
+
+```bash
 weapon call waveglass spectrum '{"points":128}'
 ```
+
+Nad každým řádkem stojí kontrakt, který řádek schvaluje. Řádek nedostane nástroj, jehož kontrakt je delší než zhruba
+24 KiB nebo jehož jméno obsahuje znaky, které nejsou vidět. Otisk zahrnuje nástroj tak, jak ho server popisuje, s popisem i schématy, jeho účinek a to, kdo ho zveřejňuje.
+U serveru, který je programem, nezahrnuje příkaz. Nástroj, který se změní, má rozhodnutí `changed` a je zase zavřený,
+stejně jako nový, který má `waits`. Tabulka schválení je v položce jen jedna: další řádky do ní přidejte bez nadpisu
+a řádek nástroje, který se změnil, nahraďte.
+
+Existují dvě širší nastavení. `contract`, který `weapon tools` také ukáže, schvaluje všechny nástroje serveru tak, jak jsou, a server s jakýmkoli
+jiným seznamem se pak nepoužije. S `new_tools = "run"` běží podle svého účinku i nástroj, který nikde uvedený není:
+nastavte to jen u serveru, jehož příští nástroj byste schválili bez čtení. Ani jedno neotevře nástroj, který
+má v `approved` jiný otisk. Sken potřebuje schválené nástroje, které plánují, spouštějí, ruší a vypisují úlohy.
+Sledování úlohy a čtení jejích záznamů potřebují schválené i nástroje, které k tomu slouží. Samo zrušení úlohy na schválení nikdy nečeká,
+pokud je nástroj v `allow` a volání jmenuje úlohu a nic jiného. Schválení nezapisuje žádná
+operace; důvody jsou v [ADR 0026](adr/0026-a-joined-tool-waits-until-it-is-approved.md).
+
+**Když nástroj hledáte** mezi mnoha, nejdřív vyhledejte a pak čtěte jen to, co potřebujete:
+
+```bash
+weapon find-tools spectrum
+weapon read-tools waveglass/spectrum
+```
+
+`find_tools` ukazuje, co se smí volat, ke každému nástroji jeden řádek; `--all` přidá i ty, které se volat nesmějí.
+`read_tools` vrátí celý kontrakt nejvýš pěti nástrojů. Odpovědi obou operací nepřesáhnou při jakémkoli počtu nástrojů
+zhruba 24 KiB a kontrakty se o to místo dělí: ten, který se nevejde, přijde bez textů a s údajem o délce. Na takový
+nástroj se zeptejte samostatně. Přes HTTP, MCP a Rhai chodí `tools` po stejně dlouhých stránkách, příkaz vypíše
+všechny najednou. Agent tak může pracovat s velkým serverem, aniž by četl celý jeho katalog. Popis, který server
+k nástroji píše, jsou jen data a weapon se jím neřídí. Z toho, co server říká, bere v úvahu jen nápovědy o účinku.
 
 Server může být i součástí samotného weaponu. Jeho položka má místo adresy `url = "local:<name>"`
 se jménem, pod kterým ho program drží (`Locals` v
@@ -36,9 +82,9 @@ se jménem, pod kterým ho program drží (`Locals` v
 při prvním dotazu. Dnes zná `local:nmap` ([`arsenal.md`](arsenal.cs.md#nmap-jako-skener)) a `local:flow`
 ([`flows.md`](flows.cs.md)). Všechno ostatní v položce zůstává a funguje stejně: `allow`, `effects`, `contract`,
 `sources` i tabulka skenu. Každá kontrola popsaná níže proběhne dřív, než se dotaz dostane k serveru, ať k němu vede
-jakákoli cesta. Jen `token_env` tam nemá význam.
+jakákoli cesta. Jen `token_env` tam nemá význam a její nástroje schválení nepotřebují, protože jsou součástí weaponu.
 
-Kdo smí nástroj zavolat, záleží na tom, co nástroj dělá.
+Kdo smí schválený nástroj zavolat, záleží na tom, co nástroj dělá.
 
 | Účinek | Jak se pozná z příznaků serveru | Kdy běží |
 | --- | --- | --- |
@@ -311,7 +357,17 @@ a weapon má zakázku. Sken běží jen tam, kde souhlasí oba.
    `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Bez `allow` weapon jen plánuje;
    bez zakázky odmítne i plán.
 
-3. Nejdřív se zeptejte, potom skenujte. Odpověď třetího příkazu obsahuje `id` úlohy:
+3. Každý nástroj masscanu čeká, dokud ho neschválíte. Vypište si řádky, přečtěte je a ty, se kterými souhlasíte, vložte
+   i s nadpisem do `weapon.toml`, u masscanu nad `[federation.scan]`:
+
+   ```bash
+   weapon tools masscan --approve
+   ```
+
+   Další kroky potřebují `masscan_scan_plan`, `masscan_scan_start`, `masscan_jobs_cancel`, `masscan_jobs_list`,
+   `masscan_jobs_events`, `masscan_jobs_get` a `masscan_jobs_results`.
+
+4. Nejdřív se zeptejte, potom skenujte. Odpověď třetího příkazu obsahuje `id` úlohy:
 
    ```bash
    weapon engagement
@@ -319,14 +375,14 @@ a weapon má zakázku. Sken běží jen tam, kde souhlasí oba.
    weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'
    ```
 
-4. Sledujte úlohu do konce a přečtěte si, co našla:
+5. Sledujte úlohu do konce a přečtěte si, co našla:
 
    ```bash
    weapon events masscan <job> --follow
    weapon records masscan <job>
    ```
 
-5. Později, až první úloha skončí, skenujte znovu a obě porovnejte:
+6. Později, až první úloha skončí, skenujte znovu a obě porovnejte:
 
    ```bash
    weapon compare masscan <earlier job> <later job>
@@ -529,8 +585,10 @@ Rhai se odvozují z tohoto seznamu. Příkazy jsou psané ručně a volají tyt�
 <!-- derived:operations-cs -->
 | Operace | Příkazová řádka | HTTP | MCP | Rhai | Režimy |
 | --- | --- | --- | --- | --- | --- |
-| Nástroje, které připojený server zveřejňuje, co který dělá, a hash této smlouvy | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` | introspect, orchestrate |
-| Zavolá nástroj připojeného serveru; ten, který něco mění, musí být v `allow`, a ten, který může sáhnout na síť, se odmítne | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` | introspect, orchestrate |
+| Nástroje jednoho připojeného serveru po stránkách: co který dělá, jeho schéma, otisk a zda ho správce schválil. K hledání slouží find_tools | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` | introspect, orchestrate |
+| Prohledá nástroje připojených serverů, které smíte volat; ke každému jeden krátký řádek, a tomu nevěřte, píše ho server | `weapon find-tools` | `POST /find_tools` | `weapon_find_tools` | `operate("find_tools", #{…})` | introspect, orchestrate |
+| Celý kontrakt několika nástrojů, které našel find_tools: schémata, účinek, otisk a proč se některý nesmí volat; volají se přes call | `weapon read-tools` | `POST /read_tools` | `weapon_read_tools` | `operate("read_tools", #{…})` | introspect, orchestrate |
+| Zavolá nástroj připojeného serveru, pokud ho správce schválil; ten, který něco mění, musí být v `allow`, a ten, který může sáhnout na síť, se odmítne | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` | introspect, orchestrate |
 | Spustí jeden sken v rozsahu zakázky z konfigurace, nebo ho jen naplánuje | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` | introspect, orchestrate |
 | Úlohy, které skener uvádí, v jeho pořadí, a které z nich ještě neskončily | `weapon jobs` | `POST /jobs` | `weapon_jobs` | `operate("jobs", #{…})` | introspect, orchestrate |
 | Jedna stránka toho, co úloha našla, i u staré úlohy, jejíž události už skener zapomněl; jejím textům nevěřte | `weapon records` | `POST /records` | `weapon_records` | `operate("records", #{…})` | introspect, orchestrate |

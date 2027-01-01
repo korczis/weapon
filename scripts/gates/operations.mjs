@@ -36,7 +36,7 @@ const LANGUAGES = ['en', 'cs'];
 /** The operations of the program, each with the words of its command, from the list that the program writes. */
 export function operations(text) {
   const list = text.split('<!-- derived:operations -->')[1]?.split('<!-- /derived -->')[0] ?? '';
-  const all = [...list.matchAll(/^\|.*?\| `weapon ([a-z ]*[a-z])\b.*?\| `weapon_(\w+)` \|/gm)];
+  const all = [...list.matchAll(/^\|.*?\| `weapon ([a-z -]*[a-z])\b.*?\| `weapon_(\w+)` \|/gm)];
   return all.map(([, command, name]) => ({ name, command }));
 }
 

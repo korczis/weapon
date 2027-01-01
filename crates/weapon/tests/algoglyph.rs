@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
-use weapon_core::config::{Config, Groups, RemoteMcp};
+use weapon_core::config::{Config, Groups, NewTools, RemoteMcp};
 use weapon_core::engagement::Engagement;
 use weapon_core::library::{hash, Library, LibraryEntry};
 use weapon_core::operations::Desk;
@@ -205,6 +205,7 @@ fn masscan(state: Option<&Path>) -> (Neighbour, Hub, RemoteMcp) {
         name: "masscan".into(),
         url: server.url.clone(),
         allow: vec!["masscan_scan_start".into()],
+        new_tools: NewTools::Run,
         scan: Some(toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap()),
         ..RemoteMcp::default()
     };
