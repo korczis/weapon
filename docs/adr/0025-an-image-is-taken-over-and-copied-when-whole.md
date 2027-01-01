@@ -1,6 +1,6 @@
 ---
 schema: adr/v1
-id: adr-0024
+id: adr-0025
 kind: adr
 title: "An image is taken over from one folder, and copied only when it was found whole"
 status: accepted
@@ -13,7 +13,7 @@ provenance:
   origin: authored
 ---
 
-# ADR 0024: images and recordings
+# ADR 0025: images and recordings
 
 Builds on ADR 0018, 0021 and 0023. Issue #93 asks that a case can hold images of disks and packet recordings, and that
 a proven program does the work on them.

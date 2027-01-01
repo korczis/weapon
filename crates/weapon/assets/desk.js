@@ -119,6 +119,8 @@
         },
       });
     }
+    /** A path or a hash under its name; it breaks anywhere. */
+    const long = (name, text) => make('p', { className: 'grid gap-1 text-sm' }, name, make('code', { className: 'font-mono text-heading [overflow-wrap:anywhere]' }, text));
     /** The same schema with other choices for some of its fields. */
     const narrow = (schema, properties, required = schema.required) => ({ ...schema, required, properties: { ...schema.properties, ...properties } });
 
@@ -359,7 +361,6 @@
     /** What witnesses answered, and the export as its recipient finds it: three results, each by itself. */
     function sealed({ witnesses, folder, head, verified }) {
       const foreign = (text) => make('span', { lang: 'en', className: '[overflow-wrap:anywhere]' }, text);
-      const long = (name, text) => make('p', { className: 'grid gap-1 text-sm' }, name, make('code', { className: 'font-mono text-heading [overflow-wrap:anywhere]' }, text));
       const answers = witnesses.map((one) => make('li', { className: 'grid gap-1', data: { witness: one.witness } },
         make('p', { className: 'flex flex-wrap items-center gap-2' }, badge(one.error ? words.unsigned : words.signed, Boolean(one.error)), id(one.witness)), ...(one.error ? [foreign(one.error)] : [])));
       const verdict = (word) => badge(words.verdicts[VERDICTS[word]], word !== 'holds');
@@ -472,7 +473,7 @@
       }
     }
     function show(which, part = PARTS[0], at = '') {
-      Object.assign(now, { id: which, sealed: null });
+      Object.assign(now, { id: which, sealed: null, copied: null });
       now.read.clear();
       top.replaceChildren();
       body.replaceChildren();

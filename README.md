@@ -113,7 +113,7 @@ For your **own** systems, or ones you are contracted to test.
   its templates. ExifTool, pdftotext, Tesseract and Pandoc read a PDF, a Word document, a web page or a picture for it. They get
   the content and no path to a file ([ADR 0021](docs/adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md)). An image of a disk or a packet
   recording comes in from one folder; `ewfverify` and `capinfos` check a copy of it, and a working copy is made only of an image that was whole
-  ([ADR 0024](docs/adr/0024-an-image-is-taken-over-and-copied-when-whole.md)). Whoever shows a token of their own is named beside what was typed, and `weapon case export` writes a
+  ([ADR 0025](docs/adr/0025-an-image-is-taken-over-and-copied-when-whole.md)). Whoever shows a token of their own is named beside what was typed, and `weapon case export` writes a
   folder that its recipient verifies without weapon, with `weapon-verify` or `ssh-keygen` alone: [`docs/cases.md`](docs/cases.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,

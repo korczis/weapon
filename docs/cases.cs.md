@@ -1,4 +1,4 @@
-<!-- of: 9ae4e16b -->
+<!-- of: 590bc563 -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -6,7 +6,7 @@
 Případ drží, co klient předal, co se o tom tvrdí, kdo to posoudil a co se pořád neví. Na jeho konci je zpráva,
 která u každého výroku uvádí zdroj. Proč je postavený právě takhle, vysvětluje
 [ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md), a jak ho doložit někomu dalšímu,
-[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md). Pro obrazy disků a záznamy provozu to popisuje [ADR 0024](adr/0024-an-image-is-taken-over-and-copied-when-whole.md).
+[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md). Pro obrazy disků a záznamy provozu to popisuje [ADR 0025](adr/0025-an-image-is-taken-over-and-copied-when-whole.md).
 
 ```sh
 weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic

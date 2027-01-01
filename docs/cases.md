@@ -5,7 +5,7 @@
 A case holds what a client handed over, what is said about it, who reviewed that, and what is still not known. Its
 end is a report that names the source of every statement. Why it is built this way stands in
 [ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md), and how it is proved to somebody else in
-[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md). [ADR 0024](adr/0024-an-image-is-taken-over-and-copied-when-whole.md) says it for images and recordings.
+[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md). [ADR 0025](adr/0025-an-image-is-taken-over-and-copied-when-whole.md) says it for images and recordings.
 
 ```sh
 weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic

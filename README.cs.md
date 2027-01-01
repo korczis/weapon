@@ -1,4 +1,4 @@
-<!-- of: b371b21c -->
+<!-- of: c179cea6 -->
 # weapon
 
 *[English](README.md)*
@@ -113,7 +113,7 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   i s tím, co zůstává otevřené. Předlohou je devět služeb buňky. PDF, dokument Wordu, webovou stránku nebo obrázek pro něj přečte ExifTool, pdftotext,
   Tesseract nebo Pandoc. Program dostane jen obsah, ne cestu k souboru ([ADR 0021](docs/adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md)). Obraz disku nebo záznam síťového provozu
   se přebírá z jediné složky; jeho kopii zkontroluje `ewfverify` nebo `capinfos` a pracovní kopie vznikne jen z obrazu, který je celý
-  ([ADR 0024](docs/adr/0024-an-image-is-taken-over-and-copied-when-whole.md)). Kdo se prokáže vlastním tokenem, je uvedený vedle napsaného jména.
+  ([ADR 0025](docs/adr/0025-an-image-is-taken-over-and-copied-when-whole.md)). Kdo se prokáže vlastním tokenem, je uvedený vedle napsaného jména.
   `weapon case export` zapíše složku, kterou příjemce ověří bez weaponu, programem `weapon-verify` nebo jen se `ssh-keygen`:
   [`docs/cases.md`](docs/cases.cs.md).
 - **waveglass a jeho knihovna.** weapon se ptá rádiového serveru waveglass, co je v éteru, a průzkumnou knihovnu
