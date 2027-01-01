@@ -1,0 +1,70 @@
+{
+  "description": "What holds each operation beside its tests and its benchmark, which scripts/gates/operations.mjs finds by itself: its theorems, and the reason for each empty cell. `every` holds for all operations. A reason answers only a cell that main never had filled.",
+  "every": [
+    "Weapon.Who.an_agent_ends_with_its_person",
+    "Weapon.Who.an_end_is_final",
+    "Weapon.Who.only_their_own_end_refuses",
+    "Weapon.Tools.nothing_without_orchestrate",
+    "Weapon.Tools.nothing_shown_without_introspect"
+  ],
+  "operations": {
+    "tools": { "reasons": { "theorems": {
+      "en": "It repeats what the server publishes and hashes it. It decides nothing of its own.",
+      "cs": "Opakuje, co server zveřejňuje, a počítá z toho otisk. Sama nic nerozhoduje." } } },
+    "call": { "theorems": ["Weapon.Tools.open_world_never_runs", "Weapon.Tools.operator_never_lowers", "Weapon.Tools.silence_emits"] },
+    "scan": { "theorems": ["Weapon.contained_in_budget_permits", "Weapon.out_of_scope_refused", "Weapon.expired_refused", "Weapon.rate_exceeded_refused"] },
+    "jobs": { "reasons": { "theorems": {
+      "en": "It copies the pages of the scanner's list and stops after a fixed number of them. Only a test holds that bound.",
+      "cs": "Opisuje stránky seznamu skeneru a po pevném počtu skončí. Tuto mez drží jen test." } } },
+    "records": { "reasons": { "theorems": {
+      "en": "It shows one page of records as the scanner gave it. The theorems on reading whole scans belong to `compare`.",
+      "cs": "Ukazuje jednu stránku záznamů tak, jak ji dal skener. Věty o čtení celých skenů patří k operaci `compare`." } } },
+    "engagement": { "reasons": { "theorems": {
+      "en": "It shows the engagement and permits nothing. What an engagement permits is proven for `scan`.",
+      "cs": "Ukazuje pověření a nic nepovoluje. Co pověření dovolí, je dokázané u operace `scan`." } } },
+    "stop": { "theorems": ["Weapon.Tools.operator_never_lowers", "Weapon.Tools.open_world_never_runs"] },
+    "events": { "theorems": ["Weapon.Follow.kept_is_the_stretch", "Weapon.Follow.resumed_is_whole"] },
+    "compare": { "theorems": ["Weapon.Findings.disjoint", "Weapon.Findings.rebuilds", "Weapon.Findings.told_all", "Weapon.Findings.told_once", "Weapon.Findings.read_whole"] },
+    "library": { "reasons": { "theorems": {
+      "en": "What a module may reach is decided by the WebAssembly runtime, which is not ours. weapon compares one hash and refuses a module with imports, and tests hold both.",
+      "cs": "Kam modul dosáhne, rozhoduje běhové prostředí WebAssembly, které není naše. weapon porovná jeden otisk a odmítne modul s importy a obojí drží testy." } } },
+    "lookup": { "theorems": ["Weapon.Arsenal.a_lookup_sends_nothing", "Weapon.Arsenal.nothing_more_opens_a_lookup", "Weapon.Tools.unnamed_never_asks", "Weapon.Tools.writer_never_asks", "Weapon.Tools.raised_never_asks"] },
+    "correlate": { "theorems": ["Weapon.Correlation.score_le_cap", "Weapon.Correlation.score_antitone_in_gap"], "reasons": { "benchmark": {
+      "en": "It compares two sightings of a fixed size and adds up a few numbers. Nothing in it grows.",
+      "cs": "Porovná dvě pozorování pevné velikosti a sečte několik čísel. Nic v ní neroste." } } },
+    "react": { "theorems": ["Weapon.firings_bounded", "Weapon.chain_bounded"] },
+    "audit": { "theorems": ["Weapon.Log.no_break_is_whole", "Weapon.Log.a_held_hash_fixes_what_it_covers", "Weapon.Log.a_changed_line_is_found"] },
+    "manifest": { "theorems": ["Weapon.Danger.nothing_is_low_by_itself", "Weapon.Danger.raised_goes_on", "Weapon.Danger.what_is_not_read_is_not_lowered"] },
+    "drift": { "theorems": ["Weapon.Danger.nothing_is_left_out", "Weapon.Danger.same_is_equal"] },
+    "cases": { "theorems": ["Weapon.Cases.answered_is_complete", "Weapon.Cases.undecided_says_why"] },
+    "open_case": { "reasons": { "benchmark": {
+      "en": "It writes one short line into a new folder. Nothing in it grows.",
+      "cs": "Zapíše jeden krátký řádek do nové složky. Nic v ní neroste." }, "theorems": {
+      "en": "It writes the first line of a case. That a required field is there is a check of one value, and a test holds it.",
+      "cs": "Zapíše první řádek případu. Že povinné pole nechybí, je kontrola jedné hodnoty a drží ji test." } } },
+    "case": { "theorems": ["Weapon.Cases.answered_is_complete", "Weapon.Cases.undecided_says_why"] },
+    "add_evidence": { "reasons": { "theorems": {
+      "en": "It stores bytes under their hash. That two contents do not share a hash is assumed of SHA-256 and not proven here.",
+      "cs": "Uloží bajty pod jejich otiskem. Že dva obsahy nemají stejný otisk, se u SHA-256 předpokládá a nedokazuje." } } },
+    "evidence": { "reasons": { "theorems": {
+      "en": "It shows the lines of a stored text, page by page. It decides nothing.",
+      "cs": "Ukazuje řádky uloženého textu po stránkách. Nic nerozhoduje." } } },
+    "read_evidence": { "reasons": { "theorems": {
+      "en": "It parses formats of others, such as mail. A model of a parser would repeat the parser, so tests with real forms hold it.",
+      "cs": "Rozebírá cizí formáty, například poštu. Model rozboru by jen opakoval rozbor, proto ho drží testy se skutečnými tvary." } } },
+    "source": { "theorems": ["Weapon.Cases.a_part_never_becomes_the_whole", "Weapon.Cases.nothing_needs_all"] },
+    "state": { "theorems": ["Weapon.Cases.accepted_cites_what_is_there", "Weapon.Cases.a_missing_line_refuses", "Weapon.Cases.a_missing_artifact_refuses"] },
+    "review": { "theorems": ["Weapon.Cases.a_judgement_stays", "Weapon.Cases.verified_was_authorized_and_performed", "Weapon.Evidence.an_agent_is_no_second_person"] },
+    "report": { "theorems": ["Weapon.Cases.a_part_never_becomes_the_whole", "Weapon.Cases.nothing_needs_all", "Weapon.Evidence.two_were_verified"] },
+    "gather": { "theorems": ["Weapon.Arsenal.a_lookup_sends_nothing", "Weapon.Tools.open_world_never_runs"] },
+    "handle": { "theorems": ["Weapon.Handling.a_receipt_follows_its_handover", "Weapon.Handling.every_entry_is_sound", "Weapon.Handling.nothing_entered_is_lost"] },
+    "witness": { "theorems": ["Weapon.Evidence.a_witness_never_signs_two_pasts", "Weapon.Evidence.a_shorter_case_is_not_signed"], "reasons": { "benchmark": {
+      "en": "Nearly all of its time is the program of the witness and `ssh-keygen`, which checks the signature. weapon's own share is reading the case, which the benchmark of `case` measures.",
+      "cs": "Skoro celý čas zabere program svědka a `ssh-keygen`, který ověří podpis. Vlastní podíl weaponu je čtení případu a to měří benchmark operace `case`." } } },
+    "export_case": { "theorems": ["Weapon.Evidence.holds_is_whole", "Weapon.Evidence.nothing_holds_by_itself", "Weapon.Evidence.a_contradiction_shows"] },
+    "forget_case": { "reasons": { "theorems": {
+      "en": "It compares the title and deletes one folder. That the folder is gone is a fact about the disk, and a test looks there.",
+      "cs": "Porovná název a smaže jednu složku. Že složka zmizela, je skutečnost na disku a dívá se tam test." } } },
+    "providers": { "theorems": ["Weapon.Seen.a_told_end_has_its_beginning", "Weapon.Seen.the_newest_end_is_told", "Weapon.Seen.an_end_counts_once"] }
+  }
+}

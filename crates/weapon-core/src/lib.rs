@@ -49,6 +49,7 @@ pub mod rhai_engine;
 mod rhai_guards;
 pub mod risk;
 mod running;
+pub mod says;
 pub mod scripts;
 pub mod secret;
 pub mod shell;

@@ -108,6 +108,45 @@ theorem a_plugin_stays_high (hash : Option Nat) (r : Option Rule) :
 theorem raised_goes_on (own : Level) (k : Known) :
     settled (through own true) k none = .high := rfl
 
+/-! ## The definition that a caller looked at
+
+  A rule is written for a definition, and a caller may name the one that they looked at (`judge` and `expected` in
+  `crates/weapon-core/src/registry.rs`). The files are read again at the call, so `Known` is what stands there now. -/
+
+/-- Whether what is there now is what the caller looked at. Who names no hash expects nothing. -/
+def expected (k : Known) : Option Nat → Bool
+  | none => true
+  | some wanted => k.hash == some wanted
+
+/-- Whether a call begins: `own` is what the text of now gets by itself. -/
+def begins (own : Level) (k : Known) (r : Option Rule) (wanted : Option Nat) (elevated : Bool) : Bool :=
+  expected k wanted && permitted (settled own k r) elevated
+
+/-- What is high begins without elevated mode only when the operator wrote a rule for exactly the definition
+    that is there now, read whole, and never for a plugin. -/
+theorem what_is_high_begins_by_its_own_rule (k : Known) (r : Option Rule) (wanted : Option Nat)
+    (h : begins .high k r wanted false = true) :
+    ∃ rule, r = some rule ∧ rule.hash = k.hash ∧ k.hash ≠ none ∧ k.plugin = false := by
+  simp only [begins, Bool.and_eq_true] at h
+  have opened := h.2
+  cases r with
+  | none => simp [settled, permitted] at opened
+  | some rule =>
+    refine ⟨rule, rfl, ?_⟩
+    rcases rule with ⟨_ | _ | _, hash⟩ <;>
+      simp [settled, Rule.holds, Rule.fits, Level.rank, permitted] at opened
+    all_goals exact ⟨opened.2.1, Option.isSome_iff_ne_none.mp opened.1, opened.2.2⟩
+
+/-- So a definition that was changed after the operator lowered it is closed again. -/
+theorem a_change_closes_again (k : Known) (r : Rule) (wanted : Option Nat) (changed : k.hash ≠ r.hash) :
+    begins .high k (some r) wanted false = false := by
+  cases begun : begins .high k (some r) wanted false with
+  | false => rfl
+  | true =>
+    obtain ⟨_, same, hash, _⟩ := what_is_high_begins_by_its_own_rule k _ wanted begun
+    cases same
+    exact absurd hash.symm changed
+
 /-- In which list of a comparison a capability stands, by the hash of what it was and is. `unread` holds
     one whose hashes agree although a part of it was not read. -/
 inductive State where

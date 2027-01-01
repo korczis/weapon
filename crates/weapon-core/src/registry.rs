@@ -19,7 +19,7 @@ use crate::{plugin, plugin_ffi};
 pub struct Filter {
     pub kind: Option<CapabilityKind>,
     pub tag: Option<String>,
-    /// Case-insensitive substring over id, name and description.
+    /// Case-insensitive substring over id, name, description and what the file says of itself.
     pub query: Option<String>,
 }
 
@@ -185,6 +185,7 @@ impl Registry {
                     c.id.to_lowercase().contains(needle)
                         || c.name.to_lowercase().contains(needle)
                         || c.description.to_lowercase().contains(needle)
+                        || c.says.iter().any(|t| t.to_lowercase().contains(needle))
                 })
             })
             .collect()
@@ -318,6 +319,7 @@ mod tests {
             kind,
             name: id.into(),
             description: format!("desc for {id}"),
+            says: None,
             source: PathBuf::from("/x"),
             module: None,
             tags: vec![tag.into()],

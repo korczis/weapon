@@ -1,3 +1,6 @@
+// Derives what the Rhai editor and the console embed: CodeMirror, the graph libraries, their words,
+// examples and styles.
+//
 // Derive what `weapon serve` embeds for /editor and /console and what the site's editor loads:
 // CodeMirror as one file, the graph libraries as they were published, the words of site/i18n with the examples of examples/pipelines, and
 // the styles. The result in crates/weapon/assets is committed, so the crate builds without

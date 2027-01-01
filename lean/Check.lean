@@ -193,6 +193,63 @@ def driftName : Danger.State → String
   | .same => "same"
   | .unread => "unread"
 
+def actNamed : String → Except String Handling.Act
+  | "verified" => .ok .verified
+  | "copied" => .ok .copied
+  | "exported" => .ok .exported
+  | "handed_over" => .ok .handedOver
+  | "receipt_confirmed" => .ok .receiptConfirmed
+  | "retention_changed" => .ok .retentionChanged
+  | "copy_disposed" => .ok .copyDisposed
+  | other => .error s!"no act: {other}"
+
+/-- One handling as it is asked for: the act, whether it names a recipient, the handover of a receipt, whether
+it gives days, and whether the bytes have their hashes at that time. -/
+def act (name : String) (to : Bool := false) (of : Option Nat := none) (days : Bool := false)
+    (intact : Bool := true) : Json :=
+  json% { "act": $(name), "to": $(to), "of": $(of), "days": $(days), "intact": $(intact) }
+
+/-- A place as the program writes it, such as `a1#L2-3`, beside what it says. -/
+def placed (text : String) (artifact : Nat) (place : Cases.Place) : String × Cases.Cite :=
+  (text, ⟨artifact, place⟩)
+
+/-- The places that the cases cite. -/
+def places : List (String × Cases.Cite) := [
+  placed "a1" 1 .whole, placed "a2" 2 .whole, placed "a3" 3 .whole, placed "a4" 4 .whole, placed "a5" 5 .whole,
+  placed "a0" 0 .whole, placed "a1#L1" 1 (.lines 1 1), placed "a1#L2" 1 (.lines 2 2),
+  placed "a1#L1-3" 1 (.lines 1 3), placed "a1#L3" 1 (.lines 3 3), placed "a1#L2-4" 1 (.lines 2 4),
+  placed "a1#L4" 1 (.lines 4 4), placed "a1#P1" 1 (.page 1), placed "a1#P2" 1 (.page 2),
+  placed "a2#P1" 2 (.page 1), placed "a2#P2" 2 (.page 2), placed "a2#P3" 2 (.page 3), placed "a2#P4" 2 (.page 4),
+  placed "a2#L1" 2 (.lines 1 1), placed "a3#L1" 3 (.lines 1 1), placed "a4#L1" 4 (.lines 1 1)]
+
+def placeNamed (text : String) : Except String Cases.Cite :=
+  match places.find? (·.1 == text) with
+  | some (_, cite) => return cite
+  | none => throw s!"no place {text}"
+
+/-- The case they are cited in: three lines, three pages, a picture, and a text that was changed afterwards. -/
+def shelf : List Json := [
+  json% { "by": "lines", "holds": [true, false, true], "intact": true },
+  json% { "by": "pages", "holds": [true, false, true], "intact": true },
+  json% { "by": "none", "holds": [], "intact": true },
+  json% { "by": "lines", "holds": [true], "intact": false }]
+
+/-- A text of lines is one page, and a text of pages without a line break is one line. -/
+def artifactOf (one : Json) : Except String Cases.Artifact := do
+  let holds ← field (List Bool) one "holds"
+  let intact ← field Bool one "intact"
+  match ← field String one "by" with
+  | "lines" => return { intact, text := true, lines := holds, pages := [holds.any id] }
+  | "pages" => return { intact, text := true, lines := [holds.any id], pages := holds }
+  | _ => return { intact, text := false, lines := [], pages := [] }
+
+/-- The entries of a case, with the proof that each of them is `Sound`. -/
+abbrev Entered :=
+  { log : List Handling.Entry // ∀ place x, log[place]? = some x → Handling.Sound log place x }
+
+def Entered.and (past : Entered) (e : Handling.Entry) : Entered :=
+  ⟨Handling.enter past.1 e, Handling.enter_sound past.1 e past.2⟩
+
 def host (x : Nat) : Json := toJson x
 def idle (most : Nat) : Json := toJson [most]
 
@@ -267,6 +324,93 @@ def questions : List Question := [
       let level := Danger.settled own ⟨← field Bool case "plugin", now⟩ rule
       return json% { "level": $(levelName level), "closed": $(!Danger.permitted level false),
         "elevated": $(Danger.permitted level true) } },
+  { name := "begins"
+    cases := [(true, true), (false, true), (true, false)].flatMap fun (signs, read) =>
+      ["low", "high", ""].flatMap fun rule => [0, 1, 2].flatMap fun bound => [0, 1, 2].flatMap fun wanted =>
+        [true, false].map fun elevated =>
+          json% { "signs": $(signs), "read": $(read), "rule": $(rule), "bound": $(bound), "wanted": $(wanted),
+            "elevated": $(elevated) }
+    -- What is there now has the hash 1. Nought says that the rule is for none, or that the caller names none.
+    answer := fun case => do
+      let hash := fun (n : Nat) => if n = 0 then none else some n
+      let bound ← field Nat case "bound"
+      let rule := (← levelNamed (← field String case "rule")).map (Danger.Rule.mk · (hash bound))
+      let now := if ← field Bool case "read" then some 1 else none
+      return toJson (Danger.begins (Danger.found (← field Bool case "signs")) ⟨false, now⟩ rule
+        (hash (← field Nat case "wanted")) (← field Bool case "elevated")) },
+  -- Person 1 ends at 1000, the agent 2 acts for them and has no end of its own, the agent 3 ends before its
+  -- person 4, who has none. Nobody of the list is 9.
+  { name := "in_force"
+    cases := [999, 1000, 1001].flatMap fun now =>
+      Json.mkObj [("now", toJson now)] :: ([(1, 0), (2, 1), (3, 4), (4, 0), (9, 0)] : Ranges).map fun (id, acts) =>
+        json% { "now": $(now), "id": $(id), "acts_for": $(acts) }
+    answer := fun case => do
+      let all : List Who.Principal := [⟨1, some 1000⟩, ⟨2, none⟩, ⟨3, some 999⟩, ⟨4, none⟩]
+      let who := (field Nat case "id").toOption.map fun id =>
+        Who.Asks.mk id ((field Nat case "acts_for").toOption.filter (· ≠ 0))
+      return toJson (Who.inForce all (← field Nat case "now") who) },
+  -- The lines of a log, oldest first: [0, run, whom] begins, [1, run, 0] ended well, [2, run, 0] failed and
+  -- [3, 0, 0] is another line. Asked is what provider 1 is known for.
+  { name := "seen"
+    cases := ([[], [[0, 1, 1]], [[1, 1, 0]], [[0, 1, 1], [1, 1, 0]], [[0, 1, 1], [2, 1, 0]],
+        [[0, 1, 2], [1, 1, 0]], [[1, 1, 0], [0, 1, 1]], [[0, 1, 1], [3, 0, 0], [1, 1, 0], [3, 0, 0]],
+        [[0, 1, 1], [1, 1, 0], [2, 1, 0]], [[0, 1, 1], [0, 2, 1], [1, 2, 0], [1, 1, 0]],
+        [[0, 1, 1], [0, 2, 2], [2, 2, 0], [1, 1, 0]], [[0, 1, 1], [1, 1, 0], [0, 2, 1], [2, 2, 0]],
+        [[0, 1, 1], [2, 1, 0], [0, 1, 1], [1, 1, 0]], [[0, 1, 1], [1, 3, 0], [2, 1, 0], [1, 1, 0]]]
+        : List (List (List Nat))).map fun log => json% { "log": $(log) }
+    answer := fun case => do
+      let log ← (← field (List (List Nat)) case "log").mapM fun
+        | [0, run, whom] => .ok (Seen.Line.begins run whom)
+        | [1, run, _] => .ok (Seen.Line.ends run true)
+        | [2, run, _] => .ok (Seen.Line.ends run false)
+        | [3, _, _] => .ok Seen.Line.other
+        | line => throw s!"no line {line}"
+      return json% { "answered": $(Seen.last 1 true log.reverse), "failed": $(Seen.last 1 false log.reverse) } },
+  { name := "starts"
+    cases := [true, false].flatMap fun active => [true, false].flatMap fun limits => [true, false].flatMap fun granted =>
+      [true, false].flatMap fun orchestrate => [true, false].map fun elevated =>
+        json% { "active": $(active), "limits": $(limits), "granted": $(granted), "orchestrate": $(orchestrate),
+          "elevated": $(elevated) }
+    answer := fun case => do
+      let run : Arsenal.Run := {
+        mode := if ← field Bool case "active" then .active else .passive
+        limits := ← field Bool case "limits", granted := ← field Bool case "granted"
+        modes := { defaultModes with orchestrate := ← field Bool case "orchestrate" }
+        elevated := ← field Bool case "elevated" }
+      return json% { "starts": $(Arsenal.starts run), "looked_up": $(Arsenal.starts (Arsenal.lookedUp run)) } },
+  { name := "cited"
+    cases :=
+      let one := places.flatMap fun (place, _) => [([place], []), (["a1"], [place])]
+      let more : List (List String × List String) :=
+        [([], []), ([], ["a1"]), ([], ["a5"]), (["a1#L1", "a1#L4"], []), (["a1#L1", "a2#P3"], ["a1#L3"])]
+      (one ++ more).flatMap fun (supports, contradicts) => [true, false].map fun needs =>
+        json% { "case": $(shelf), "needs": $(needs), "supports": $(supports), "contradicts": $(contradicts) }
+    answer := fun case => do
+      let shelf ← (← field (List Json) case "case").mapM artifactOf
+      let cites := fun name => do (← field (List String) case name).mapM placeNamed
+      return toJson (Cases.accepted shelf (← field Bool case "needs") (← cites "supports") (← cites "contradicts")) },
+  { name := "handling"
+    cases :=
+      let given := act "handed_over" (to := true)
+      let receipt := fun n => act "receipt_confirmed" (of := some n)
+      ([[given, receipt 1, receipt 1], [receipt 1, given, receipt 1], [receipt 0, receipt 1],
+        [act "copied", given, receipt 1, receipt 2, receipt 3, receipt 4], [act "handed_over", receipt 1],
+        [act "receipt_confirmed", act "copied" (to := true), act "copied" (days := true)],
+        [given, act "copied" (of := some 1), act "copy_disposed", receipt 3, receipt 1],
+        [act "verified", act "verified" (intact := false), act "copied" (intact := false), act "verified"],
+        [act "retention_changed", act "retention_changed" (days := true), act "exported"],
+        [act "handed_over" (to := true) (days := true), act "retention_changed" (to := true) (days := true)]]
+        : List (List Json)).map fun all => json% { "all": $(all) }
+    -- Which of them are taken.
+    answer := fun case => do
+      let all ← (← field (List Json) case "all").mapM fun one => do
+        return Handling.Entry.mk (← actNamed (← field String one "act")) (← field Bool one "to")
+          (← field (Option Nat) one "of") (← field Bool one "days") (← field Bool one "intact")
+      let none : Entered := ⟨[], by simp⟩
+      let (_, taken) := all.foldl (fun (past, out) e =>
+        let now := past.and e
+        (now, out ++ [decide (past.1.length < now.1.length)])) (none, [])
+      return toJson taken },
   { name := "drift"
     cases := [true, false].flatMap fun read => [0, 1, 2].flatMap fun before =>
       [0, 1, 2].map fun after =>

@@ -235,6 +235,7 @@ fn pipeline(path: &Path) -> Option<(Capability, String)> {
         kind: CapabilityKind::RhaiPipeline,
         name: stem.to_string(),
         description: format!("Rhai pipeline {}", path.display()),
+        says: crate::says::opening(&text, "//"),
         source: path.to_path_buf(),
         module: None,
         tags: vec!["rhai".into(), "pipeline".into()],
@@ -398,6 +399,7 @@ fn discover_just(
             kind: CapabilityKind::JustRecipe,
             name: name.clone(),
             description: format!("just recipe `{name}` in {}", dir.display()),
+            says: recipe.says,
             source: path.to_path_buf(),
             module: module.map(str::to_string),
             tags: vec!["just".into(), label.clone()],
@@ -460,6 +462,9 @@ fn discover_cargo(
 
     // A `Cargo.toml` that is a link out of the tree is listed, and nothing more is told of it.
     let own = from_tree(path, root).is_some();
+    let about = value.get("package").and_then(|p| p.get("description"));
+    let about = about.and_then(|d| d.as_str()).filter(|_| own);
+    let says = about.and_then(|d| crate::says::line([d]));
     let mut sources = Sources::default();
     if own && judge && !bins.is_empty() {
         sources.crates(&dir, &value, root);
@@ -506,6 +511,7 @@ fn discover_cargo(
             kind: CapabilityKind::CargoBin,
             name: bin.clone(),
             description: format!("cargo binary `{bin}` in {}", dir.display()),
+            says: says.clone(),
             source: path.to_path_buf(),
             module: module.map(str::to_string),
             tags: vec!["cargo".into(), "rust".into(), label.clone()],
@@ -747,6 +753,9 @@ fn discover_script(
     };
     let mut definition = read.as_ref().ok().map(|bytes| Definition::file(bytes));
     let mut code = BTreeSet::new();
+    let mark = if program == "node" { "//" } else { "#" };
+    let text = read.as_ref().ok().and_then(|b| std::str::from_utf8(b).ok());
+    let says = text.and_then(|text| crate::says::opening(text, mark));
     let (danger, why) = match &read {
         Err(why) if !judge => (Danger::High, vec![why.clone()]),
         Err(why) => (Danger::High, vec![format!("it was not read: {why}")]),
@@ -792,6 +801,7 @@ fn discover_script(
         kind: CapabilityKind::Script,
         name: fname.to_string(),
         description: format!("{program} script {}", path.display()),
+        says,
         source: path.to_path_buf(),
         module: module.map(str::to_string),
         tags: vec!["script".into(), ext.to_string()],
@@ -1459,5 +1469,57 @@ mod tests {
         }
         assert_eq!(recipes("a:\n  echo 'open"), [("a".to_string(), Some(0))]);
         assert_eq!(recipes("x := \"open\\"), []);
+    }
+
+    #[test]
+    fn a_capability_tells_what_its_file_says_of_itself() {
+        let root = scratch();
+        let put = |name: &str, text: &str| {
+            let path = root.join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        put("justfile", "# Apart.\n\n# Builds\n# it all.\n[private]\nbuild:\n\tls\n\nx := '1'\nbare:\n\tls\n# Of x.\ny := '1'\nlast:\n\tls\n");
+        put("scripts/a.sh", "#!/bin/sh\n# Runs a.\n\nls\n");
+        put("scripts/b.mjs", "// Runs b.\nx();\n");
+        put("scripts/c.sh", "ls\n");
+        put(
+            "tool/Cargo.toml",
+            "[package]\nname = 'tool'\ndescription = 'A tool.'\n",
+        );
+        put("tool/src/main.rs", "fn main() {}\n");
+        put("rhai/p.rhai", "// Joins them.\n1\n");
+        let cfg = Config {
+            root: root.clone(),
+            rhai_dir: root.join("rhai"),
+            ..Config::default()
+        };
+        let all = discover(&cfg);
+        let says = |name: &str| {
+            let one = all.iter().find(|c| c.name == name).unwrap();
+            one.says.clone()
+        };
+        for (name, wanted) in [
+            ("build", Some("Builds it all.")),
+            ("bare", None),
+            ("last", None),
+            ("a.sh", Some("Runs a.")),
+            ("b.mjs", Some("Runs b.")),
+            ("c.sh", None),
+            ("tool", Some("A tool.")),
+            ("p", Some("Joins them.")),
+        ] {
+            assert_eq!(says(name).as_deref(), wanted, "{name}");
+        }
+        // It is marked as the text of a stranger wherever it is shown, and a list can be searched by it.
+        let shown = serde_json::to_value(all.iter().find(|c| c.name == "a.sh").unwrap()).unwrap();
+        assert_eq!(shown["untrusted_text"], "Runs a.");
+        let filter = crate::registry::Filter {
+            query: Some("JOINS".into()),
+            ..Default::default()
+        };
+        let found = crate::registry::Registry::new(all);
+        assert_eq!(found.list(&filter).len(), 1);
+        fs::remove_dir_all(root).unwrap();
     }
 }

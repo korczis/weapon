@@ -1,3 +1,6 @@
+// Checks the domain, then runs the browser suite and the audit on the live site, from the tree it
+// was built from. If a newer site went live meanwhile, it starts again.
+//
 // The check of production after a deploy (the job "Verify production"): wait until the live site
 // contains the commit of this run (GITHUB_SHA), take the tree it was built from, and run the browser
 // suite and the site audit of that tree on the live address, after the check of the domain (domain.mjs).

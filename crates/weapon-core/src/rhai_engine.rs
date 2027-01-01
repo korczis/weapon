@@ -771,6 +771,7 @@ mod tests {
             kind: CapabilityKind::Script,
             name: "echo".into(),
             description: "echo".into(),
+            says: None,
             source: PathBuf::from("/x"),
             module: None,
             tags: vec![],
