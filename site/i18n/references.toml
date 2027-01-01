@@ -1497,3 +1497,13 @@ by = "OpenSSH, 2020"
 work = "PROTOCOL.sshsig: a lightweight SSH signature format"
 venue = "OpenBSD, OpenSSH"
 href = "https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig"
+[sp800-63b]
+by = "D. Temoshok, J. L. Fenton, Y.-Y. Choong, N. Lefkovitz, A. Regenscheid, R. Galluzzo, J. P. Richer, 2025"
+work = "SP 800-63B-4: Digital Identity Guidelines: Authentication and Authenticator Management"
+venue = "NIST"
+href = "https://doi.org/10.6028/NIST.SP.800-63B-4"
+[remote-timing]
+by = "S. A. Crosby, D. S. Wallach, R. H. Riedi, 2009"
+work = "Opportunities and Limits of Remote Timing Attacks"
+venue = "ACM Transactions on Information and System Security"
+href = "https://doi.org/10.1145/1455526.1455530"
