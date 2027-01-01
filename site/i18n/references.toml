@@ -1542,3 +1542,23 @@ by = "J. Martin, T. Mayberry, C. Donahue, L. Foppe, L. Brown, C. Riggins, E. C. 
 work = "A Study of MAC Address Randomization in Mobile Devices and When it Fails"
 venue = "Proceedings on Privacy Enhancing Technologies"
 href = "https://doi.org/10.1515/popets-2017-0054"
+[pubsub]
+by = "P. T. Eugster, P. A. Felber, R. Guerraoui, A.-M. Kermarrec, 2003"
+work = "The many faces of publish/subscribe"
+venue = "ACM Computing Surveys"
+href = "https://doi.org/10.1145/857076.857078"
+[end-to-end]
+by = "J. H. Saltzer, D. P. Reed, D. D. Clark, 1984"
+work = "End-to-end arguments in system design"
+venue = "ACM Transactions on Computer Systems"
+href = "https://doi.org/10.1145/357401.357402"
+[idempotence]
+by = "P. Helland, 2012"
+work = "Idempotence is not a medical condition"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/2160718.2160734"
+[click-duplicates]
+by = "A. Metwally, D. Agrawal, A. El Abbadi, 2005"
+work = "Duplicate detection in click streams"
+venue = "International Conference on World Wide Web"
+href = "https://doi.org/10.1145/1060745.1060753"
