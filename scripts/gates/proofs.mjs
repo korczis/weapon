@@ -1,3 +1,6 @@
+// Refuses a model in Lean that shares no cases with the Rust code, and cases that no Rust test
+// takes.
+//
 // Every model in lean/Weapon shares cases with the code. lean/Check.lean writes tests/proof-cases.json:
 // the answers of the models, and under `unasked` each definition that no question reaches.
 //

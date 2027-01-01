@@ -18,7 +18,8 @@ rules: [project.discovery-runs-nothing]
 
 Discovery parses files and lists capabilities under stable ids, for a person, a program and an agent alike.
 A recipe or a script whose text shows a sign of a consequence, or holds what weapon does not understand, is
-marked `high`, with the line. A manifest
+marked `high`, with the line. What a script says of itself in its first
+comment is told as the text of a stranger. A manifest
 holds the hash of what defines each capability, and a drift names what changed since one.
 
 ## What it does not do

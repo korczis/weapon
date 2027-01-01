@@ -174,14 +174,13 @@ fn facts() -> Value {
         "version": pin.trim().rsplit(":v").next().unwrap() });
     // Every benchmark of every crate, so that a new file is counted without a word here.
     let crates = std::fs::read_dir(root().join("crates")).unwrap();
-    let files = crates.filter_map(|c| std::fs::read_dir(c.unwrap().path().join("benches")).ok());
-    let texts = files
-        .flatten()
-        .map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap());
-    let count = texts
-        .map(|t| t.matches(".bench_function(").count())
-        .sum::<usize>();
-    all["bench"] = json!({ "count": count });
+    let crates = crates.map(|c| c.unwrap().path().join("benches"));
+    let crates = crates.collect::<Vec<_>>();
+    let count = |what: &str| crates.iter().map(|c| benchmarks(c, what)).sum::<usize>();
+    // One that asks a whole operation is named after it; the others measure a single step.
+    let operations = count(".bench_function(\"operation_");
+    all["bench"] =
+        json!({ "steps": count(".bench_function(") - operations, "operations": operations });
     let vectors: Value = serde_json::from_str(&read("tests/lab-vectors.json")).unwrap();
     let tools = vectors["rpc"].as_array().unwrap().iter();
     let tools = tools
@@ -189,6 +188,15 @@ fn facts() -> Value {
         .next();
     all["mcp"] = json!({ "tools": tools.expect("a case that lists the tools").len() });
     all
+}
+
+/// The benchmarks of a folder and of the modules in it; a crate may have none.
+fn benchmarks(at: &Path, what: &str) -> usize {
+    if let Ok(text) = std::fs::read_to_string(at) {
+        return text.matches(what).count();
+    }
+    let inside = std::fs::read_dir(at).into_iter().flatten();
+    inside.map(|f| benchmarks(&f.unwrap().path(), what)).sum()
 }
 
 /// A fact as a text writes it: 6,703,200 in English, 6 703 200 in Czech.

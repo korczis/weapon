@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Installs the locked packages of this website from the public registry, and on request a browser
+# for its tests.
+#
 # Install the site's locked dependencies from the public registry, never from a machine's own
 # mirror. With `--browser` also fetch the Chromium the browser tests use, where this OS has one.
 set -euo pipefail

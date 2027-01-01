@@ -1,3 +1,6 @@
+// Refuses a capability that no test, gate, hook or workflow runs, unless a list that only shrinks
+// says why.
+//
 // What holds each capability of this repository (rule project.a-capability-shows-what-holds-it). The
 // site's own program reads it from the files that name it: crates/weapon-site/src/uses.rs.
 //

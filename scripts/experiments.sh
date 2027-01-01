@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Runs every script in docs/experiments and fails when a result differs from its paper.
+#
 # Re-run the measurements the papers report. Each script exits non-zero when its result is not
 # the published one, so a change to weapon cannot leave a paper with numbers that no longer hold.
 # Usage: bash scripts/experiments.sh [path to the weapon binary]

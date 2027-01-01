@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "The core of weapon: discovery, engagement, federation, libraries, audit and Rhai."
+description = "A stand-in MCP server for the tests of weapon. Many of its tools break a rule on purpose, and the installed weapon does not contain it."
 
 [dependencies]
 weapon-cases = { path = "../weapon-cases" }
