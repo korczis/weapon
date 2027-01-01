@@ -30,12 +30,14 @@ export async function main(env = process.env, { run = shell, act = start, second
   if (!there) return refuse(`production does not serve ${commit}`);
   for (;;) {
     console.log(`production: judging ${there}`);
-    const passed = act(['git', 'checkout', '-q', '--detach', there]) === 0
-      && act(['bash', 'scripts/site-deps.sh', '--browser']) === 0
-      && act(['node', 'scripts/gates/domain.mjs']) === 0
-      && act(['node', 'scripts/verify-production.mjs'], { SERVED: there, WAIT_SECONDS: String(Math.min(PAGES, left())) }) === 0
-      && act(['node', 'scripts/gates/site-audit.mjs', SITE]) === 0;
-    if (passed) return 0;
+    const ready = act(['git', 'checkout', '-q', '--detach', there]) === 0 && act(['bash', 'scripts/site-deps.sh', '--browser']) === 0;
+    // Each is asked, also after another refused: a fault of the domain must not hide one of the pages.
+    const passed = ready && [
+      [['node', 'scripts/gates/domain.mjs']],
+      [['node', 'scripts/verify-production.mjs'], { SERVED: there, WAIT_SECONDS: String(Math.min(PAGES, left())) }],
+      [['node', 'scripts/gates/site-audit.mjs', SITE]],
+    ].map(([command, set]) => act(command, set) === 0);
+    if (passed && passed.every(Boolean)) return 0;
     // The pages can change some seconds before data/build.json does.
     const next = await holds(run, commit, { seconds: looks * pause, pause, except: there });
     if (!next) return refuse(`${there} is served and did not pass`);
