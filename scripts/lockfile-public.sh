@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Refuses a lockfile that names any registry but the public ones, so that no private address is
+# published.
+#
 # Refuse any Cargo.lock source outside the public crates.io registry.
 #
 # This repository is public. A local build can route crate downloads through a

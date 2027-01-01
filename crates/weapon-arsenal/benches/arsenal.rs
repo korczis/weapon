@@ -2,8 +2,9 @@
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use weapon_arsenal::target::{blocks, without};
-use weapon_arsenal::Parser;
-use weapon_core::Ipv4Range;
+use weapon_arsenal::{clear, Asked, Parser};
+use weapon_core::audit::Audit;
+use weapon_core::{Config, Ipv4Range};
 
 fn bench_exclusions(c: &mut Criterion) {
     let range = |text: &str| Ipv4Range::parse(text).unwrap();
@@ -35,5 +36,37 @@ fn bench_nmap(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, bench_exclusions, bench_nmap);
+/// What weapon does around a passive program: judge the question and read 1000 lines of its answer. The program
+/// is an empty file that nobody starts, and its lines are ready.
+fn bench_lookup(c: &mut Criterion) {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("weapon-bench-lookup-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let program = dir.join("subfinder");
+    std::fs::write(&program, "").unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let cfg = Config {
+        audit_log: dir.join("audit.jsonl"),
+        ..Config::default()
+    };
+    let asked = Asked {
+        tool: "subfinder".into(),
+        target: "example.com".into(),
+        limits: None,
+    };
+    let lines: Vec<String> = (0..1000).map(|n| format!("h{n}.example.com")).collect();
+    c.bench_function("operation_lookup_1000_lines", |b| {
+        b.iter(|| {
+            let vars = [("PATH".into(), dir.clone().into_os_string())];
+            let audit = Audit::new(&cfg.audit_log);
+            clear(&cfg, audit, "bench", &asked, chrono::Utc::now(), vars).unwrap();
+            let mut parser = Parser::new("subfinder");
+            let found = lines.iter().map(|l| parser.push(l).len()).sum::<usize>();
+            assert_eq!(found, 1000);
+        })
+    });
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+criterion_group!(benches, bench_exclusions, bench_nmap, bench_lookup);
 criterion_main!(benches);

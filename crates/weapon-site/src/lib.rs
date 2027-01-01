@@ -7,6 +7,7 @@
 pub mod cases;
 pub mod check;
 pub mod code;
+pub mod held;
 pub mod html;
 pub mod look;
 pub mod model;
@@ -75,7 +76,8 @@ fn data(
         serde_json::from_str(&read(Path::new(openapi))?).map_err(|e| format!("{openapi}: {e}"))?;
     let words = read(&site.join("i18n/site.toml"))?;
     let mut words = model::load(&model::with_routes(&words, &openapi)?)?;
-    let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
+    let about = read(&site.join("i18n/capabilities.toml"))?;
+    let about = model::load(&model::with_comments(&about, &caps)?)?;
     let root = site.join("..");
     let mut tests = suites::found(&root)?;
     let known = results::join(&mut tests, evidence, commit, demanded)?;
@@ -92,7 +94,8 @@ fn data(
     let every = caps.as_array().cloned().unwrap_or_default();
     let uses = serde_json::json!(uses::found(&root, &every, &held, &evidence)?);
     let held = serde_json::Value::from(held);
-    for lang in &mut words.by_lang {
+    for (i, lang) in words.by_lang.iter_mut().enumerate() {
+        lang["tests"]["operations"] = held::operations(site, &evidence, i)?;
         lang["rules"]["all"] = held.clone();
         lang["uses"]["all"] = uses.clone();
     }

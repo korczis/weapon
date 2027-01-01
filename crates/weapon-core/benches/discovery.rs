@@ -1,9 +1,10 @@
 //! Benchmarks for the hot paths: slug generation, discovery over a synthetic
 //! tree, registry filtering, and the Rhai editor: parsing a script and running one that talks.
 
+mod operations;
+
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use weapon_core::audit::Audit;
@@ -12,12 +13,10 @@ use weapon_core::config::{ScanTools, ScriptLimits};
 use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, groups, read, Port, Seen, MOST_TIME};
 use weapon_core::library::{hash, Library};
-use weapon_core::operations::Desk;
 use weapon_core::registry::Filter;
 use weapon_core::remote::{Caller, Effect};
 use weapon_core::rhai_engine::{check, run, By};
-use weapon_core::transport::Transport;
-use weapon_core::{Config, Registry, RemoteMcp};
+use weapon_core::{Config, Registry};
 
 fn synthetic_tree(crates: usize) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("weapon-bench-{}-{crates}", std::process::id()));
@@ -281,62 +280,6 @@ fn bench_library(c: &mut Criterion) {
     });
 }
 
-/// A server inside weapon that publishes this many tools.
-struct Published(usize);
-
-impl Transport for Published {
-    fn request(&mut self, method: &str, _: serde_json::Value) -> Result<serde_json::Value, String> {
-        if method != "tools/list" {
-            return Ok(serde_json::json!({ "serverInfo": { "name": "many" } }));
-        }
-        let tool = |i: usize| {
-            serde_json::json!({ "name": format!("tool_{i}"),
-                "description": format!("Reads table {i} of the store"),
-                "annotations": { "readOnlyHint": true },
-                "inputSchema": { "type": "object", "properties": {
-                    "id": { "type": "string", "description": "The id of the row" } } } })
-        };
-        Ok(serde_json::json!({ "tools": (0..self.0).map(tool).collect::<Vec<_>>() }))
-    }
-}
-
-/// From the question to the answer, with connecting, hashing every tool and the line in the log.
-fn bench_remote_tools(c: &mut Criterion) {
-    let dir = synthetic_tree(1);
-    let mut cfg = Config {
-        root: dir.clone(),
-        audit_log: dir.join("audit.jsonl"),
-        ..Config::default()
-    };
-    cfg.locals
-        .add("many", Arc::new(|_, _, _| Ok(Box::new(Published(500)))));
-    cfg.federation = vec![RemoteMcp {
-        name: "many".into(),
-        url: "local:many".into(),
-        ..RemoteMcp::default()
-    }];
-    let desk = Desk {
-        cfg: &cfg,
-        audit: Audit::new(&cfg.audit_log),
-        caller: "bench",
-        gone: Arc::default(),
-        until: None,
-    };
-    let ask = |name, input: &serde_json::Value| {
-        let told = desk.run(name, input.clone()).unwrap();
-        assert_eq!(told["tools"].as_array().unwrap().len(), 1);
-    };
-    let words = serde_json::json!({ "words": "table 499" });
-    c.bench_function("operation_find_tools_500", |b| {
-        b.iter(|| ask("find_tools", &words))
-    });
-    let id = serde_json::json!({ "tools": ["many/tool_499"] });
-    c.bench_function("operation_read_tools_500", |b| {
-        b.iter(|| ask("read_tools", &id))
-    });
-    let _ = fs::remove_dir_all(dir);
-}
-
 criterion_group!(
     benches,
     bench_slug,
@@ -349,6 +292,6 @@ criterion_group!(
     bench_changes,
     bench_read_and_group,
     bench_library,
-    bench_remote_tools
+    operations::bench
 );
 criterion_main!(benches);

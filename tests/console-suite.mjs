@@ -1518,9 +1518,13 @@ async function decided(r, l, { server }) {
 /** A link that says nothing is dead, and a job that fails again and again is left alone. */
 async function silence(r, l, { scan, server }) {
   const { page, it, said } = r;
-  let [mute, limit, follows] = [false, 0, 0];
+  // A link that died stays dead, and only a new one speaks. One that spoke again would tell the page a place in
+  // the events behind one that was lost, and no connection does that.
+  let [links, dead, limit, follows] = [0, 0, 0, 0];
   await page.routeWebSocket(/\/live$/, (ws) => {
     const to = ws.connectToServer();
+    links += 1;
+    const mine = links;
     ws.onMessage((text) => {
       follows += JSON.parse(text).type === 'follow';
       to.send(text);
@@ -1530,14 +1534,14 @@ async function silence(r, l, { scan, server }) {
       // How long is the server's to say. The number here is no default of either, so that the page
       // is seen to read it.
       if (frame.type === 'hello') for (const scanner of frame.scanners) limit = scanner.silence_ms += 7000;
-      if (!mute) ws.send(JSON.stringify(frame));
+      if (mine > dead) ws.send(JSON.stringify(frame));
     });
   });
   await page.clock.install();
   const job = scan.add({}, [open('192.0.2.7', 80)]);
   const w = await r.go(server, `&remote=masscan&job=${job.view.id}`);
   await found(r, 1);
-  mute = true;
+  dead = links;
   scan.tell(job, [open('192.0.2.7', 81)]);
   await page.waitForTimeout(500);
   // After a few seconds without a word the page says so, and that the scan may go on.
@@ -1555,7 +1559,6 @@ async function silence(r, l, { scan, server }) {
   await said('stop', 'mute', filled(w.stop_no_word, { n: 5 }, l));
   answer();
   await said('stop', 'error', 'too late');
-  mute = false;
   // A scanner that is slow, and no slower than it may be, is not given up.
   const asked = follows;
   await page.clock.fastForward(limit - 15_000); // ten seconds passed above
@@ -1564,10 +1567,15 @@ async function silence(r, l, { scan, server }) {
   await page.clock.fastForward(limit + 1000);
   // A slow machine may lose the first new question or its answer to that leap. The page then asks again: after
   // the pause of an error, or when nothing was said for the whole limit. Neither is waited for in real time.
+  // An answer under way is, for three seconds: a leap in that time would end the question it belongs to.
+  let [heard, since] = [follows, Date.now()];
   const pause = async () => {
+    if (follows !== heard) [heard, since] = [follows, Date.now()];
     const kind = await it('said', 'follow').getAttribute('data-kind');
     if (kind === 'error') await page.clock.fastForward(29_000);
-    if (kind === 'mute') await page.clock.fastForward(limit + 1000);
+    if (kind !== 'mute' || Date.now() - since < 3000) return;
+    await page.clock.fastForward(limit + 1000);
+    since = Date.now();
   };
   await until(async () => { await pause(); return await rows(r) === 2; }, '2 records');
   assert.ok(follows > asked);

@@ -498,6 +498,7 @@ const JUDGE: &str = "
         node scripts/gates/uses.mjs
         node scripts/gates/read.mjs
         node scripts/gates/existence.mjs
+        node scripts/gates/operations.mjs
     - name: ";
 
 /// What every step gets from the workflow.

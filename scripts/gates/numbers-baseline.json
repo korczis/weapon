@@ -63,7 +63,7 @@
     },
     {
       "check": "site/i18n/capabilities.toml",
-      "finding": "170 characters; 4 proof",
+      "finding": "170 characters",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
       "issue": "https://github.com/korczis/weaponized/issues/59"
     },

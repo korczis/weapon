@@ -1,11 +1,23 @@
+Weapon.Arsenal.a_lookup_sends_nothing: propext
+    Weapon.Arsenal.a_lookup_sends_nothing (r : Arsenal.Run) (h : Arsenal.starts (Arsenal.lookedUp r) = true) : r.mode = Arsenal.Mode.passive
+Weapon.Arsenal.nothing_more_opens_a_lookup: propext
+    Weapon.Arsenal.nothing_more_opens_a_lookup (r : Arsenal.Run) (granted elevated : Bool) : Arsenal.starts (Arsenal.lookedUp { mode := r.mode, limits := r.limits, granted := granted, modes := r.modes, elevated := elevated }) = Arsenal.starts (Arsenal.lookedUp r)
 Weapon.Cases.a_judgement_stays: propext
     Weapon.Cases.a_judgement_stays (t : Cases.State) : Cases.judges Cases.State.confirmed t = false ∧ Cases.judges Cases.State.rejected t = false
+Weapon.Cases.a_missing_artifact_refuses: Quot.sound, propext
+    Weapon.Cases.a_missing_artifact_refuses (case : List Cases.Artifact) (needs : Bool) (supports contradicts : List Cases.Cite) (c : Cases.Cite) (cited : c ∈ supports ++ contradicts) (gone : ∀ (a : Cases.Artifact), Cases.numbered case c.artifact = some a → a.intact = false) : Cases.accepted case needs supports contradicts = false
+Weapon.Cases.a_missing_line_refuses: Quot.sound, propext
+    Weapon.Cases.a_missing_line_refuses (case : List Cases.Artifact) (needs : Bool) (supports contradicts : List Cases.Cite) (c : Cases.Cite) (cited : c ∈ supports ++ contradicts) (first last n : Nat) (place : c.place = Cases.Place.lines first last) (low : first ≤ n) (high : n ≤ last) (gone : ∀ (a : Cases.Artifact), Cases.numbered case c.artifact = some a → Cases.numbered a.lines n = none) : Cases.accepted case needs supports contradicts = false
 Weapon.Cases.a_part_never_becomes_the_whole: Classical.choice, Quot.sound, propext
     Weapon.Cases.a_part_never_becomes_the_whole (all : List Cases.Outcome) (one : Cases.Outcome) (h : one ∈ all) (part : one.whole = false) : (Cases.together all).whole = false
+Weapon.Cases.accepted_cites_what_is_there: Quot.sound, propext
+    Weapon.Cases.accepted_cites_what_is_there (case : List Cases.Artifact) (needs : Bool) (supports contradicts : List Cases.Cite) (h : Cases.accepted case needs supports contradicts = true) (c : Cases.Cite) (cited : c ∈ supports ++ contradicts) : ∃ a, Cases.numbered case c.artifact = some a ∧ a.intact = true ∧ (∀ (first last : Nat), c.place = Cases.Place.lines first last → ∀ (n : Nat), first ≤ n → n ≤ last → (Cases.numbered a.lines n).isSome = true) ∧ ∀ (n : Nat), c.place = Cases.Place.page n → Cases.numbered a.pages n = some true
 Weapon.Cases.answered_is_complete: propext
     Weapon.Cases.answered_is_complete (s : Cases.Stands) (h : Cases.ending s = Cases.End.answered) : s.decided = true ∧ s.cannotDecide = false ∧ s.left = 0
 Weapon.Cases.nothing_needs_all: Quot.sound, propext
     Weapon.Cases.nothing_needs_all (all : List Cases.Outcome) (w : (Cases.together all).whole = true) (n : (Cases.together all).found = false) : all ≠ [] ∧ ∀ (one : Cases.Outcome), one ∈ all → one.whole = true ∧ one.found = false
+Weapon.Cases.numbered_there: Quot.sound, propext
+    Weapon.Cases.numbered_there {α : Type} (all : List α) (n : Nat) (low : 1 ≤ n) (high : n ≤ all.length) : (Cases.numbered all n).isSome = true
 Weapon.Cases.performed_was_authorized: propext
     Weapon.Cases.performed_was_authorized (been : List Cases.State) (h : Cases.went (Cases.State.performed :: been) = true) : Cases.State.authorized ∈ been
 Weapon.Cases.undecided_says_why: propext
@@ -34,6 +46,8 @@ Weapon.Correlation.score_capped: none
     Weapon.Correlation.score_capped (gap window : Nat) (modelMatch : Bool) : Correlation.score gap (Correlation.base modelMatch) window ≤ Correlation.cap
 Weapon.Correlation.score_le_cap: none
     Weapon.Correlation.score_le_cap (gap b window : Nat) (hb : b ≤ Correlation.cap) : Correlation.score gap b window ≤ Correlation.cap
+Weapon.Danger.a_change_closes_again: Classical.choice, Quot.sound, propext
+    Weapon.Danger.a_change_closes_again (k : Danger.Known) (r : Danger.Rule) (wanted : Option Nat) (changed : k.hash ≠ r.hash) : Danger.begins Danger.Level.high k (some r) wanted false = false
 Weapon.Danger.a_plugin_stays_high: Quot.sound, propext
     Weapon.Danger.a_plugin_stays_high (hash : Option Nat) (r : Option Danger.Rule) : Danger.settled Danger.Level.high { plugin := true, hash := hash } r = Danger.Level.high
 Weapon.Danger.a_rule_without_a_hash_only_raises: Quot.sound, propext
@@ -58,6 +72,8 @@ Weapon.Danger.unread_code_is_closed_by_one_rule: none
     Weapon.Danger.unread_code_is_closed_by_one_rule (own : Danger.Level) : Danger.permitted (Danger.coded own true true) false = false
 Weapon.Danger.unread_code_is_no_sign: none
     Weapon.Danger.unread_code_is_no_sign (code : Bool) : Danger.coded (Danger.found false) code false = Danger.Level.medium
+Weapon.Danger.what_is_high_begins_by_its_own_rule: Classical.choice, Quot.sound, propext
+    Weapon.Danger.what_is_high_begins_by_its_own_rule (k : Danger.Known) (r : Option Danger.Rule) (wanted : Option Nat) (h : Danger.begins Danger.Level.high k r wanted false = true) : ∃ rule, r = some rule ∧ rule.hash = k.hash ∧ k.hash ≠ none ∧ k.plugin = false
 Weapon.Danger.what_is_not_read_is_not_lowered: Quot.sound, propext
     Weapon.Danger.what_is_not_read_is_not_lowered (now : Danger.Level) (plugin : Bool) (r : Danger.Rule) : now.rank ≤ (Danger.settled now { plugin := plugin, hash := none } (some r)).rank
 Weapon.Evidence.a_contradiction_shows: propext
@@ -92,6 +108,14 @@ Weapon.Follow.kept_is_the_stretch: Classical.choice, Quot.sound, propext
     Weapon.Follow.kept_is_the_stretch {Event : Type} (log : List Event) (pages : List Nat) (cursor : Nat) : List.take cursor log ++ (Follow.follow log cursor pages).fst = List.take (Follow.follow log cursor pages).snd log
 Weapon.Follow.resumed_is_whole: Classical.choice, Quot.sound, propext
     Weapon.Follow.resumed_is_whole {Event : Type} (log : List Event) (first second : List Nat) (ended : (Follow.follow log (Follow.follow log 0 first).snd second).snd = log.length) : (Follow.follow log 0 first).fst ++ (Follow.follow log (Follow.follow log 0 first).snd second).fst = log
+Weapon.Handling.a_receipt_follows_its_handover: Quot.sound, propext
+    Weapon.Handling.a_receipt_follows_its_handover (all : List Handling.Entry) (place : Nat) (e : Handling.Entry) (here : (List.foldl Handling.enter [] all)[place]? = some e) (is : e.act = Handling.Act.receiptConfirmed) : ∃ before given, before < place ∧ e.of = some (before + 1) ∧ (List.foldl Handling.enter [] all)[before]? = some given ∧ given.act = Handling.Act.handedOver
+Weapon.Handling.enter_sound: Quot.sound, propext
+    Weapon.Handling.enter_sound (past : List Handling.Entry) (e : Handling.Entry) (h : ∀ (place : Nat) (x : Handling.Entry), past[place]? = some x → Handling.Sound past place x) (place : Nat) (x : Handling.Entry) : (Handling.enter past e)[place]? = some x → Handling.Sound (Handling.enter past e) place x
+Weapon.Handling.every_entry_is_sound: Quot.sound, propext
+    Weapon.Handling.every_entry_is_sound (all : List Handling.Entry) (place : Nat) (x : Handling.Entry) : (List.foldl Handling.enter [] all)[place]? = some x → Handling.Sound (List.foldl Handling.enter [] all) place x
+Weapon.Handling.nothing_entered_is_lost: propext
+    Weapon.Handling.nothing_entered_is_lost (past all : List Handling.Entry) : past <+: List.foldl Handling.enter past all
 Weapon.Log.a_break_hides_no_other: Quot.sound, propext
     Weapon.Log.a_break_hides_no_other {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log rest : List (Log.Line Hash Text)) (line : Log.Line Hash Text) (last : Option (Log.Line Hash Text)) (at_ : Nat) : Log.breaks hash last at_ (log ++ line :: rest) = Log.breaks hash last at_ (log ++ [line]) ++ Log.breaks hash (some line) (at_ + log.length + 1) rest
 Weapon.Log.a_changed_line_is_found: Quot.sound, propext
@@ -126,6 +150,14 @@ Weapon.Log.what_is_written_is_whole: propext
     Weapon.Log.what_is_written_is_whole {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log : List (Log.Line Hash Text)) (texts : List Text) (w : Log.whole hash log = true) : Log.whole hash (Log.write hash log texts) = true
 Weapon.Log.whole_of_append: propext
     Weapon.Log.whole_of_append {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (newer older : List (Log.Line Hash Text)) (w : Log.whole hash (newer ++ older) = true) : Log.whole hash older = true
+Weapon.Seen.a_told_end_has_its_beginning: Classical.choice, Quot.sound, propext
+    Weapon.Seen.a_told_end_has_its_beginning (whom n : Nat) (well : Bool) (log : List Seen.Line) (told : Seen.last whom well log = some n) : ∃ run newer old, log = newer ++ Seen.Line.ends run well :: old ∧ n = old.length + 1 ∧ Seen.Line.begins run whom ∈ old
+Weapon.Seen.an_end_counts_once: Classical.choice, Quot.sound, propext
+    Weapon.Seen.an_end_counts_once (run whom : Nat) (well how : Bool) (old : List Seen.Line) : Seen.last whom well (Seen.Line.ends run well :: Seen.Line.ends run how :: old) = Seen.last whom well (Seen.Line.ends run how :: old)
+Weapon.Seen.an_open_run_began: propext
+    Weapon.Seen.an_open_run_began (log : List Seen.Line) (run whom : Nat) (h : (run, whom) ∈ Seen.opened log) : Seen.Line.begins run whom ∈ log
+Weapon.Seen.the_newest_end_is_told: Quot.sound, propext
+    Weapon.Seen.the_newest_end_is_told (run whom : Nat) (well : Bool) (old : List Seen.Line) (fits : Seen.asking old run whom = true) : Seen.last whom well (Seen.Line.ends run well :: old) = some (old.length + 1)
 Weapon.Tools.destroyer_never_asks: propext
     Weapon.Tools.destroyer_never_asks (r : Option Bool) (o : Option Tools.Effect) (named : Bool) : Tools.asks r (some true) o named = false
 Weapon.Tools.nothing_shown_without_introspect: propext
@@ -146,6 +178,12 @@ Weapon.Tools.unnamed_never_asks: propext
     Weapon.Tools.unnamed_never_asks (r d : Option Bool) (o : Option Tools.Effect) : Tools.asks r d o false = false
 Weapon.Tools.writer_never_asks: propext
     Weapon.Tools.writer_never_asks (r d : Option Bool) (o : Option Tools.Effect) (named : Bool) (h : r ≠ some true) : Tools.asks r d o named = false
+Weapon.Who.an_agent_ends_with_its_person: Classical.choice, Quot.sound, propext
+    Weapon.Who.an_agent_ends_with_its_person (all : List Who.Principal) (now last : Nat) (agent : Who.Asks) (p : Who.Principal) (here : p ∈ all) (acts : agent.actsFor = some p.id) (ends : p.ends = some last) (over : last ≤ now) : Who.inForce all now (some agent) = false
+Weapon.Who.an_end_is_final: Classical.choice, Quot.sound, propext
+    Weapon.Who.an_end_is_final (all : List Who.Principal) (now later : Nat) (who : Option Who.Asks) (h : now ≤ later) (over : Who.inForce all now who = false) : Who.inForce all later who = false
+Weapon.Who.only_their_own_end_refuses: Classical.choice, Quot.sound, propext
+    Weapon.Who.only_their_own_end_refuses (all : List Who.Principal) (now : Nat) (who : Who.Asks) (over : Who.inForce all now (some who) = false) : ∃ p, p ∈ all ∧ (p.id = who.id ∨ who.actsFor = some p.id) ∧ ∃ last, p.ends = some last ∧ last ≤ now
 Weapon.after_sound: Classical.choice, Quot.sound, propext
     Weapon.after_sound (ok : Nat → Prop) [DecidablePred ok] (l : Line) (h : Happens) (s : (∀ (x : Nat), x ∈ l.known → ok x) ∧ l.known.Nodup) : (∀ (x : Nat), x ∈ (Line.after ok l h).known → ok x) ∧ (Line.after ok l h).known.Nodup
 Weapon.allowed_iff: propext

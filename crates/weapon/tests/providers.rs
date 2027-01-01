@@ -55,6 +55,11 @@ fn a_provider_answered_only_when_the_log_says_so() {
 
     assert!(weapon(&dir, &["arsenal", "run", "whois", "example.com"]).0);
     let told = providers(&dir);
+    let script = dir.join("ask.rhai");
+    std::fs::write(&script, "to_json(operate(\"providers\", #{}))").unwrap();
+    let (went, said) = weapon(&dir, &["rhai", script.to_str().unwrap()]);
+    let said: Value = serde_json::from_str(&said).unwrap();
+    assert!(went && one(&said, "whois") == one(&told, "whois"), "{said}");
     let answered = one(&told, "whois")["answered"].clone();
     assert!(answered["line"].as_u64().unwrap() > 0 && answered["ts"].is_string());
 

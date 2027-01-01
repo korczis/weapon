@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Runs every Rust test and refuses the change when a line outside the listed exemptions was not
+# executed.
+#
 # 100% line-coverage gate.
 #
 # Documented exemptions (the only two):

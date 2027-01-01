@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Says what a recipe lacks before it starts, and how to get it: `bash scripts/need.sh cargo node`.
+# Says which tool a recipe lacks before it starts, and how to get it, so that nothing stops halfway.
+#
+# Usage: bash scripts/need.sh cargo node
 # `site` stands for the built site. Every missing one is told, and the exit code is then 1.
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -146,6 +146,7 @@ pub fn parse_manifest(json: &str, source: &Path) -> anyhow::Result<Vec<Capabilit
                 } else {
                     c.description
                 },
+                says: None,
                 source: source.to_path_buf(),
                 module: Some(format!("plugin:{}", manifest.name)),
                 tags,
@@ -216,6 +217,7 @@ fn undescribed(library: &Path, why: &str) -> Capability {
         kind: CapabilityKind::Plugin,
         name: format!("describe {name}"),
         description: format!("Open the library and answer its description, to be saved as {file}"),
+        says: None,
         source: library.to_path_buf(),
         module: None,
         tags: vec!["plugin".into()],

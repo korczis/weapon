@@ -384,7 +384,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the audit log, the engagement, the
-  reading, difference and grouping of scans, a case with its report and the verification of its export, the search in the tools of a joined server, and the arsenal). The benchmark of the library needs
+  reading, difference and grouping of scans, a case with its report and the verification of its export, the arsenal, and the
+  operations, with a stand-in for each program that they ask). The benchmark of the library needs
   `WEAPON_WAVEGLASS_SURVEY` and says so when it is skipped, as in CI.
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
@@ -403,7 +404,9 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   event once while the scanner's log keeps its numbers, `Tools.lean` that no hint
   opens a tool which says it reaches outside its server, `Catalogue.lean` that no wider word opens a tool which its
   server changed, `Log.lean` what the chain of the audit log
-  shows and what it cannot, `Danger.lean` how the danger of a capability is settled once its signs are given, and `Live.lean` proves that a request which names
+  shows and what it cannot, `Danger.lean` how the danger of a capability is settled once its signs are given
+  and that a changed definition closes again, `Arsenal.lean` that a lookup never starts a program that sends, `Who.lean` that an agent's
+  right ends with that of its person, `Seen.lean` that a provider is told to have answered only when a run that asked it ended, `Handling.lean` that a receipt follows its handover, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.
@@ -435,6 +438,9 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   that no file of [`.ai/repo/features/`](.ai/repo/features/README.md) names, and a new gap in the
   matrix there. What CI and the hooks run is declared in
   [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
+- **No operation without what holds it** — `scripts/gates/operations.mjs` derives
+  [a table](.ai/repo/features/README.md#the-operations) of the tests at every door, the benchmark and the theorems of
+  each operation, and refuses an empty cell without a written reason. The site shows the same table.
 
 So `just verify` leaves out `just bench`, `just neighbours`, `just done` and the comparison of the site's results
 with the logs of every CI job (`weapon-site passed`), and a gate compares it with CI. CI runs the neighbours too, and of the benchmarks a short run, whose times the site shows beside the articles that name them.
