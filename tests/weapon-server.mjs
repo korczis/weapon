@@ -89,6 +89,12 @@ export async function weapon({ local, origins = '', config = () => '', introspec
       await over;
       await start(new URL(url).host);
     },
-    end() { child.kill(); rmSync(dir, { recursive: true, force: true }); },
+    /** The folder goes after the server: until its end it may write there, and a folder that fills is not removed. */
+    end() {
+      const clean = () => rmSync(dir, { recursive: true, force: true });
+      if (child.exitCode !== null || child.signalCode) return clean();
+      child.once('exit', clean);
+      return child.kill();
+    },
   };
 }
