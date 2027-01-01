@@ -1520,3 +1520,11 @@ by = "J. K. Ousterhout, 1998"
 work = "Scripting: Higher-Level Programming for the 21st Century"
 venue = "IEEE Computer"
 href = "https://doi.org/10.1109/2.660187"
+[cwe426]
+by = "MITRE CWE"
+work = "CWE-426: Untrusted Search Path"
+href = "https://cwe.mitre.org/data/definitions/426.html"
+[rfc3912]
+by = "L. Daigle, 2004"
+work = "RFC 3912: WHOIS Protocol Specification"
+href = "https://www.rfc-editor.org/rfc/rfc3912"
