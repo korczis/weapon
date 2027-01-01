@@ -152,11 +152,47 @@ decided and the case names what is not known.
 | `suspected-leak` | Did data leave, or could they only have been read? | A conclusion that keeps reachable, opened and transferred apart, with other explanations | An opened file is no proof of a transfer. A missing record is no proof that nothing happened. |
 | `extortion` | What exactly was sent, when and from where, and what goes to the police? | A package with the originals, a timeline and exact identifiers, for review | A sender can be forged. The package says what was received, not who wrote it. |
 | `recovery` | What was restored, what was verified, and what was not? | A state of recovery with the parts that are not restored or not verified | A backup that nobody restored is not verified. An entry here restores nothing. |
+| `before-marriage` | What debts, obligations and property does each of the two bring into the marriage, and what is not known? | One report for both, with the answer of every register for each of them, contradictions and gaps | A register shows what was entered into it. A loan between friends is in none of them. The review says nothing about character. |
 <!-- /derived -->
 
 Each service has one constructed case in [`scenarios`](../crates/weapon-cases/scenarios): the material, what is said about it, who
 reviews it and how it has to end. A [test](../crates/weapon-core/tests/scenarios.rs) takes every one of them from the first document to
-the report, in English and in Czech. Two of the nine end with the answer that the material does not allow a decision.
+the report, in English and in Czech. Two of the ten end with the answer that the material does not allow a decision.
+
+### The registers of a service
+
+A service can name the registers and other sources it asks. `before-marriage` does, because its answer is only as good as
+the sources behind it. The case then says for each register how many people it was asked about and what it answered,
+and a register nobody asked keeps the case open. Silence counts as asked and is told as silence. The order follows from
+what an answer brings: a date of birth, a number of a business, a file number.
+
+weapon asks none of these registers. A person does, and writes the answer down with the operation `source`, by the name of the register or
+its id. An answer of `criminal` is refused: the two show that extract to each other, and no case keeps it.
+
+<!-- derived:registers -->
+| Register | Who gets an answer | Shows | Does not show | Follows from |
+| --- | --- | --- | --- | --- |
+| `population` [Population register](https://portal.gov.cz/sluzby-vs/S1993) | only the person | Name, date of birth, address and marital status. The other registers are asked by these. | Anything about money or property. |  |
+| `insolvency` [Insolvency register](https://isir.justice.cz/isir/common/index.do) | anyone | Insolvency proceedings begun since 2008, debt relief included, with their files. | Debtors struck off after the time set by law, and debts without a proceeding. | `population` |
+| `enforcement` [Central register of enforcement](https://www.ceecr.cz/) | anyone | Enforcement by private bailiffs that is final and still runs. | Enforcement by courts, tax offices, municipalities and health insurers, and what ended more than 15 days ago. | `population` |
+| `bank-credit` [Bank credit register (BRKI)](https://www.kolikmam.cz/) | only the person | Loans, cards and overdrafts at banks, with the way they are repaid. | Lenders who do not report there, and loans between people. |  |
+| `other-credit` [Non-bank credit register (NRKI)](https://www.cncb.cz/) | only the person | Leasing, instalment sales and loans of the non-bank lenders that report there. | Lenders who do not report there. |  |
+| `arrears` [SOLUS registers](https://www.solus.cz/rady/vypis-z-registru/) | only the person | Missed payments reported by its members. | Creditors who are not its members. |  |
+| `accounts` Statements of the person's own accounts | only the person | Regular payments that no register explains, such as instalments to a private lender. | Cash, and an account that the person does not mention. | `bank-credit`, `other-credit`, `arrears` |
+| `land` [Land register](https://www.cuzk.gov.cz/Katastr-nemovitosti/Poskytovani-udaju-z-KN/Poskytovani-udaju-z-KN.aspx) | only the person | Houses, flats and land in the whole country, with mortgages, easements and pending changes. | Their price, property abroad, and a cooperative flat, which is a share and not ownership. | `population` |
+| `vehicles` [Register of road vehicles](https://portal.gov.cz/informace/udaje-z-registru-silnicnich-vozidel-na-portalu-obcana-INF-281) | only the person | Vehicles that the person owns or operates now. | Whether they are paid for. |  |
+| `companies` [Commercial and other public registers](https://or.justice.cz/ias/ui/rejstrik) | anyone | Offices and shares in companies, associations and foundations, past ones too, and filed accounts. | A guarantee that the person gave for the company's debts. | `population` |
+| `owners` [Register of beneficial owners](https://esm.justice.cz/) | only the person | Who a company belongs to in the end. | Everything from strangers: the register is closed to the public since 17 December 2025. | `companies` |
+| `trades` [Trade licensing register](https://rzp.gov.cz/) | anyone | Trades, current and ended, with the identification number. | Income, and debts of the business. | `population` |
+| `tax` [Tax office: state of the personal tax account](https://portal.gov.cz/sluzby-vs/S39071) | only the person | Arrears and overpayments of taxes. | A tax that will be assessed later. | `trades` |
+| `insurance` [Social security and health insurer](https://www.cssz.cz/) | only the person | Arrears of insurance, which is mostly a matter of the self-employed. | Periods that nobody has checked yet. | `trades` |
+| `vat` [Register of VAT payers](https://adisspr.mfcr.cz/) | anyone | Whether the tax office calls the business unreliable. | The reason, and the amount. | `companies`, `trades` |
+| `pledges` [Register of pledges](https://www.nkcr.cz/sluzby/overovani-a-vypisy-z-rejstriku/vyhledavani-v-rejstricich-a-kontaktni-misto-czech-point) | anyone | Pledges that notaries entered, for instance on a business or on things. | Mortgages on land, which are in the land register. | `population`, `companies` |
+| `regimes` [List of documents on matrimonial property](https://portal.gov.cz/sluzby-vs/S8614) | anyone | Whether a contract or a judgment changed the property regime, for instance in an earlier marriage. | The text of the contract, and contracts that were not entered. | `population` |
+| `declaration` Written statement of each of the two | only the person | What no register holds: loans between people, guarantees, maintenance. | What the person leaves out. It is set against all the other answers. | `accounts` |
+| `courts` [Court proceedings (infoSoud)](https://infosoud.gov.cz/) | anyone | How far a known case has come. | Cases whose file number nobody gave us. | `insolvency`, `enforcement`, `declaration` |
+| `criminal` [Criminal records](https://portal.gov.cz/sluzby-vs/S8893) | shown to each other | Convictions that are not expunged. The two show the extract to each other, if they want to. | It never comes to us: the law lets few people process data on convictions, and the case refuses it. |  |
+<!-- /derived -->
 
 ## What weapon reads
 

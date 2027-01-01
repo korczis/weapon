@@ -35,6 +35,8 @@ nobody knows. ADR 0018 says how a case is kept.
 - An export is called whole only when a reference from outside confirms its last line and nothing was left out. `weapon-verify` takes no code from the crates that write exports.
 - An action is performed or verified only with a place that shows it.
 - A service is a file in `crates/weapon-cases/packs` with its limits, in both languages, and every operation it needs exists.
+- A register of a service says who gets an answer, what it shows and what it leaves out. A required one that was not asked about
+  everyone keeps the case open, and one that the people show only to each other is refused (ADR 0024).
 - The view Cases of the console (`crates/weapon/assets/desk.js`) names no kind, state, outcome or service. It gets them with their words
   from `weapon_cases::report::words` and builds its forms from the schemas of the operations. A citation is a link to its place.
 - The audit log holds ids, hashes and counts of a case. A new field of an operation that can hold a text of a client is hashed there.
@@ -68,6 +70,7 @@ bash scripts/lean.sh
     "crates/weapon-cases/tests/cases.rs::an_action_is_verified_by_evidence_only",
     "crates/weapon-cases/tests/cases.rs::a_case_of_the_first_form_is_read_for_ever",
     "crates/weapon-cases/tests/cases.rs::every_service_can_be_followed",
+    "crates/weapon-cases/tests/cases.rs::a_register_is_asked_about_each_of_the_two",
     "crates/weapon-cases/src/report.rs::a_page_gets_every_word_and_every_way_of_a_review",
     "tests/desk-suite.mjs",
     "crates/weapon-cases/src/outcome.rs::a_part_never_becomes_the_whole",

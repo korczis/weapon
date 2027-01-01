@@ -381,11 +381,20 @@ impl Writer<'_> {
             .iter()
             .filter(|r| r.by.is_none() && !r.outcome.is_whole())
             .collect();
-        if !open.is_empty() || !broken.is_empty() {
+        let unasked = |r: &&pack::Asked| !r.done && !r.optional;
+        let unasked: Vec<_> = stood.registers.iter().filter(unasked).collect();
+        if !open.is_empty() || !broken.is_empty() || !unasked.is_empty() {
             self.head(["What is missing", "Co chybí"]);
             for step in open {
                 let about = self.say.text(step.about).to_string();
                 self.line(&format!("- {about} ({}/{})", step.have, step.least));
+            }
+            for one in unasked {
+                let word = self
+                    .say
+                    .of(["not asked for everyone", "dotaz nebyl na všechny"]);
+                let name = self.say.text(one.name).to_string();
+                self.line(&format!("- {name}: {word} ({}/{})", one.have, one.least));
             }
             for run in broken {
                 let word = self.say.of(run.outcome.told());
@@ -508,7 +517,7 @@ impl Cases {
         let manifest = json!({
             "form": "weapon-case-report", "version": VERSION, "language": language,
             "text_sha256": hash(text.as_bytes()), "head": case.head, "end": stood.end, "lacks": stood.lacks,
-            "steps": stood.steps, "standing": counts, "case": clean,
+            "steps": stood.steps, "registers": stood.registers, "standing": counts, "case": clean,
         });
         Ok(Report { text, manifest })
     }

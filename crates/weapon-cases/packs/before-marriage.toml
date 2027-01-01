@@ -1,0 +1,261 @@
+# Both people know of the review and sign for it. Each asks the registers about themselves; a register
+# that answers anybody is asked with their written consent. What a register shows and who gets an answer
+# was read at its address on 2027-01-01. `after` names the registers whose answer says what to ask here.
+id = "before-marriage"
+version = 1
+title = { en = "Before marriage", cs = "Před svatbou" }
+question = { en = "What debts, obligations and property does each of the two bring into the marriage, and what is not known?", cs = "Jaké dluhy, závazky a majetek si každý z dvojice přináší do manželství a co se neví?" }
+output = { en = "One report for both, with the answer of every register for each of them, contradictions and gaps", cs = "Jedna zpráva pro oba s odpovědí každého registru o každém z nich, s rozpory a mezerami" }
+limits = { en = "A register shows what was entered into it. A loan between friends is in none of them. The review says nothing about character.", cs = "Registr ukazuje, co do něj bylo zapsáno. Půjčka mezi přáteli není v žádném. O povaze člověka prověrka nevypovídá." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "source", "state", "review", "report"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The mandate signed by both, and what each handed over, as it was", cs = "Mandát podepsaný oběma a podklady od každého v původní podobě" }
+
+[[step]]
+id = "people"
+holds = "entity"
+where = { type = "person" }
+least = 2
+judged = true
+about = { en = "The two people, each told from namesakes", cs = "Oba lidé, každý odlišený od jmenovců" }
+
+[[step]]
+id = "consent"
+holds = "relation"
+where = { relation = "covers", basis = "document" }
+least = 2
+judged = true
+about = { en = "The mandate covers each of them, by their own signature", cs = "Mandát se vztahuje na každého z nich, s jeho vlastním podpisem" }
+
+[[step]]
+id = "finding"
+holds = "finding"
+judged = true
+about = { en = "What both have to know, each with its place in the material", cs = "Co mají oba vědět, vždy s místem v podkladech" }
+
+[[step]]
+id = "recommendation"
+holds = "recommendation"
+judged = true
+about = { en = "What to settle before the wedding, and with whom", cs = "Co vyřešit před svatbou a s kým" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }
+
+[[register]]
+id = "population"
+name = { en = "Population register", cs = "Registr obyvatel" }
+href = "https://portal.gov.cz/sluzby-vs/S1993"
+access = "person"
+least = 2
+asked_by = { en = "the person's own request", cs = "žádost samotného člověka" }
+shows = { en = "Name, date of birth, address and marital status. The other registers are asked by these.", cs = "Jméno, datum narození, adresu a rodinný stav. Podle nich se ptáme ostatních registrů." }
+hides = { en = "Anything about money or property.", cs = "Nic o penězích ani o majetku." }
+
+[[register]]
+id = "insolvency"
+name = { en = "Insolvency register", cs = "Insolvenční rejstřík" }
+href = "https://isir.justice.cz/isir/common/index.do"
+access = "anyone"
+least = 2
+after = ["population"]
+asked_by = { en = "name and date of birth", cs = "jméno a datum narození" }
+shows = { en = "Insolvency proceedings begun since 2008, debt relief included, with their files.", cs = "Insolvenční řízení zahájená od roku 2008 včetně oddlužení, i s jejich spisy." }
+hides = { en = "Debtors struck off after the time set by law, and debts without a proceeding.", cs = "Dlužníky vyškrtnuté po lhůtě, kterou určuje zákon, a dluhy bez řízení." }
+
+[[register]]
+id = "enforcement"
+name = { en = "Central register of enforcement", cs = "Centrální evidence exekucí" }
+href = "https://www.ceecr.cz/"
+access = "anyone"
+least = 2
+after = ["population"]
+asked_by = { en = "name and date of birth, for a fee", cs = "jméno a datum narození, za poplatek" }
+shows = { en = "Enforcement by private bailiffs that is final and still runs.", cs = "Pravomocné a dosud neskončené exekuce vedené soudními exekutory." }
+hides = { en = "Enforcement by courts, tax offices, municipalities and health insurers, and what ended more than 15 days ago.", cs = "Výkon rozhodnutí vedený soudy, finančními úřady, obcemi a zdravotními pojišťovnami a vše, co skončilo před více než 15 dny." }
+
+[[register]]
+id = "bank-credit"
+name = { en = "Bank credit register (BRKI)", cs = "Bankovní registr klientských informací (BRKI)" }
+href = "https://www.kolikmam.cz/"
+access = "person"
+least = 2
+asked_by = { en = "the person's own extract, with proof of identity", cs = "vlastní výpis s ověřením totožnosti" }
+shows = { en = "Loans, cards and overdrafts at banks, with the way they are repaid.", cs = "Úvěry, karty a kontokorenty u bank a to, jak se splácejí." }
+hides = { en = "Lenders who do not report there, and loans between people.", cs = "Věřitele, kteří do něj nehlásí, a půjčky mezi lidmi." }
+
+[[register]]
+id = "other-credit"
+name = { en = "Non-bank credit register (NRKI)", cs = "Nebankovní registr klientských informací (NRKI)" }
+href = "https://www.cncb.cz/"
+access = "person"
+least = 2
+asked_by = { en = "the person's own extract, with proof of identity", cs = "vlastní výpis s ověřením totožnosti" }
+shows = { en = "Leasing, instalment sales and loans of the non-bank lenders that report there.", cs = "Leasing, splátkový prodej a úvěry nebankovních společností, které do něj hlásí." }
+hides = { en = "Lenders who do not report there.", cs = "Věřitele, kteří do něj nehlásí." }
+
+[[register]]
+id = "arrears"
+name = { en = "SOLUS registers", cs = "Registry SOLUS" }
+href = "https://www.solus.cz/rady/vypis-z-registru/"
+access = "person"
+least = 2
+asked_by = { en = "the person's own extract", cs = "vlastní výpis" }
+shows = { en = "Missed payments reported by its members.", cs = "Nesplacené závazky, které nahlásili členové sdružení." }
+hides = { en = "Creditors who are not its members.", cs = "Věřitele, kteří členy nejsou." }
+
+[[register]]
+id = "accounts"
+name = { en = "Statements of the person's own accounts", cs = "Výpisy z vlastních účtů" }
+access = "person"
+least = 2
+after = ["bank-credit", "other-credit", "arrears"]
+asked_by = { en = "the last 12 months, handed over by the person, others' names covered", cs = "posledních 12 měsíců, předá sám člověk, jména cizích lidí zakrytá" }
+shows = { en = "Regular payments that no register explains, such as instalments to a private lender.", cs = "Pravidelné platby, které žádný registr nevysvětluje, třeba splátky soukromému věřiteli." }
+hides = { en = "Cash, and an account that the person does not mention.", cs = "Hotovost a účet, o kterém se člověk nezmíní." }
+
+[[register]]
+id = "land"
+name = { en = "Land register", cs = "Katastr nemovitostí" }
+href = "https://www.cuzk.gov.cz/Katastr-nemovitosti/Poskytovani-udaju-z-KN/Poskytovani-udaju-z-KN.aspx"
+access = "person"
+least = 2
+after = ["population"]
+asked_by = { en = "the overview of one's own property, with proof of identity", cs = "přehled vlastnictví o sobě s prokázáním totožnosti" }
+shows = { en = "Houses, flats and land in the whole country, with mortgages, easements and pending changes.", cs = "Domy, byty a pozemky v celé zemi, se zástavami, věcnými břemeny a probíhajícími změnami." }
+hides = { en = "Their price, property abroad, and a cooperative flat, which is a share and not ownership.", cs = "Jejich cenu, nemovitosti v cizině a družstevní byt, který je podílem, ne vlastnictvím." }
+
+[[register]]
+id = "vehicles"
+name = { en = "Register of road vehicles", cs = "Registr silničních vozidel" }
+href = "https://portal.gov.cz/informace/udaje-z-registru-silnicnich-vozidel-na-portalu-obcana-INF-281"
+access = "person"
+least = 2
+asked_by = { en = "the overview of one's own vehicles, after signing in", cs = "přehled vlastních vozidel po přihlášení" }
+shows = { en = "Vehicles that the person owns or operates now.", cs = "Vozidla, která člověk nyní vlastní nebo provozuje." }
+hides = { en = "Whether they are paid for.", cs = "Zda jsou splacená." }
+
+[[register]]
+id = "companies"
+name = { en = "Commercial and other public registers", cs = "Obchodní a další veřejné rejstříky" }
+href = "https://or.justice.cz/ias/ui/rejstrik"
+access = "anyone"
+least = 2
+after = ["population"]
+asked_by = { en = "name and date of birth", cs = "jméno a datum narození" }
+shows = { en = "Offices and shares in companies, associations and foundations, past ones too, and filed accounts.", cs = "Funkce a podíly ve firmách, spolcích a nadacích, i minulé, a založené účetní závěrky." }
+hides = { en = "A guarantee that the person gave for the company's debts.", cs = "Ručení, které člověk převzal za dluhy firmy." }
+
+[[register]]
+id = "owners"
+name = { en = "Register of beneficial owners", cs = "Evidence skutečných majitelů" }
+href = "https://esm.justice.cz/"
+access = "person"
+optional = true
+after = ["companies"]
+asked_by = { en = "the company's own extract, through its data box", cs = "vlastní výpis firmy přes její datovou schránku" }
+shows = { en = "Who a company belongs to in the end.", cs = "Komu firma nakonec patří." }
+hides = { en = "Everything from strangers: the register is closed to the public since 17 December 2025.", cs = "Cizím lidem vše: od 17. prosince 2025 je evidence veřejnosti nepřístupná." }
+
+[[register]]
+id = "trades"
+name = { en = "Trade licensing register", cs = "Živnostenský rejstřík" }
+href = "https://rzp.gov.cz/"
+access = "anyone"
+least = 2
+after = ["population"]
+asked_by = { en = "name and date of birth", cs = "jméno a datum narození" }
+shows = { en = "Trades, current and ended, with the identification number.", cs = "Živnosti, současné i ukončené, s identifikačním číslem." }
+hides = { en = "Income, and debts of the business.", cs = "Příjmy a dluhy z podnikání." }
+
+[[register]]
+id = "tax"
+name = { en = "Tax office: state of the personal tax account", cs = "Finanční úřad: stav osobního daňového účtu" }
+href = "https://portal.gov.cz/sluzby-vs/S39071"
+access = "person"
+optional = true
+after = ["trades"]
+asked_by = { en = "the person's own request", cs = "žádost samotného člověka" }
+shows = { en = "Arrears and overpayments of taxes.", cs = "Nedoplatky a přeplatky na daních." }
+hides = { en = "A tax that will be assessed later.", cs = "Daň, která bude teprve doměřena." }
+
+[[register]]
+id = "insurance"
+name = { en = "Social security and health insurer", cs = "Sociální správa a zdravotní pojišťovna" }
+href = "https://www.cssz.cz/"
+access = "person"
+optional = true
+after = ["trades"]
+asked_by = { en = "the person's own request, at each of the two", cs = "žádost samotného člověka, u každé zvlášť" }
+shows = { en = "Arrears of insurance, which is mostly a matter of the self-employed.", cs = "Nedoplatky na pojistném, nejčastěji u živnostníků." }
+hides = { en = "Periods that nobody has checked yet.", cs = "Období, která zatím nikdo nezkontroloval." }
+
+[[register]]
+id = "vat"
+name = { en = "Register of VAT payers", cs = "Registr plátců DPH" }
+href = "https://adisspr.mfcr.cz/"
+access = "anyone"
+optional = true
+after = ["companies", "trades"]
+asked_by = { en = "tax identification number", cs = "daňové identifikační číslo" }
+shows = { en = "Whether the tax office calls the business unreliable.", cs = "Zda finanční správa podnikatele označila za nespolehlivého." }
+hides = { en = "The reason, and the amount.", cs = "Důvod a částku." }
+
+[[register]]
+id = "pledges"
+name = { en = "Register of pledges", cs = "Rejstřík zástav" }
+href = "https://www.nkcr.cz/sluzby/overovani-a-vypisy-z-rejstriku/vyhledavani-v-rejstricich-a-kontaktni-misto-czech-point"
+access = "anyone"
+optional = true
+after = ["population", "companies"]
+asked_by = { en = "a request to any notary", cs = "žádost u kteréhokoli notáře" }
+shows = { en = "Pledges that notaries entered, for instance on a business or on things.", cs = "Zástavy zapsané notáři, například na závodu nebo na věcech." }
+hides = { en = "Mortgages on land, which are in the land register.", cs = "Zástavy nemovitostí, ty jsou v katastru." }
+
+[[register]]
+id = "regimes"
+name = { en = "List of documents on matrimonial property", cs = "Seznam listin o manželském majetkovém režimu" }
+href = "https://portal.gov.cz/sluzby-vs/S8614"
+access = "anyone"
+least = 2
+after = ["population"]
+asked_by = { en = "name and date of birth of one spouse", cs = "jméno a datum narození jednoho z manželů" }
+shows = { en = "Whether a contract or a judgment changed the property regime, for instance in an earlier marriage.", cs = "Zda majetkový režim změnila smlouva nebo rozsudek, například v dřívějším manželství." }
+hides = { en = "The text of the contract, and contracts that were not entered.", cs = "Text smlouvy a smlouvy, které zapsané nejsou." }
+
+[[register]]
+id = "declaration"
+name = { en = "Written statement of each of the two", cs = "Písemné prohlášení každého z dvojice" }
+access = "person"
+least = 2
+after = ["accounts"]
+asked_by = { en = "questions on loans, guarantees, maintenance, disputes and property abroad", cs = "otázky na půjčky, ručení, výživné, spory a majetek v cizině" }
+shows = { en = "What no register holds: loans between people, guarantees, maintenance.", cs = "Co v žádném registru není: půjčky mezi lidmi, ručení, výživné." }
+hides = { en = "What the person leaves out. It is set against all the other answers.", cs = "Co člověk vynechá. Porovnáváme ho se všemi ostatními odpověďmi." }
+
+[[register]]
+id = "courts"
+name = { en = "Court proceedings (infoSoud)", cs = "Soudní řízení (infoSoud)" }
+href = "https://infosoud.gov.cz/"
+access = "anyone"
+optional = true
+after = ["insolvency", "enforcement", "declaration"]
+asked_by = { en = "file number, never a name", cs = "spisová značka, nikdy jméno" }
+shows = { en = "How far a known case has come.", cs = "Jak daleko je známé řízení." }
+hides = { en = "Cases whose file number nobody gave us.", cs = "Řízení, jejichž spisovou značku nám nikdo nedal." }
+
+[[register]]
+id = "criminal"
+name = { en = "Criminal records", cs = "Rejstřík trestů" }
+href = "https://portal.gov.cz/sluzby-vs/S8893"
+access = "shown"
+optional = true
+asked_by = { en = "the person's own extract", cs = "vlastní výpis" }
+shows = { en = "Convictions that are not expunged. The two show the extract to each other, if they want to.", cs = "Nezahlazená odsouzení. Výpis si ti dva ukážou navzájem, pokud chtějí." }
+hides = { en = "It never comes to us: the law lets few people process data on convictions, and the case refuses it.", cs = "K nám se nedostane: údaje o odsouzeních smí podle zákona zpracovávat málokdo a případ je odmítne." }

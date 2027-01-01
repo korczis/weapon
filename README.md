@@ -109,7 +109,7 @@ For your **own** systems, or ones you are contracted to test.
   spends a permit of its own: [`docs/flows.md`](docs/flows.md).
 - **A case from the material to the report.** `weapon case` keeps what a client handed over under its SHA-256, and
   every statement about it cites a place that exists. It says who reviewed what, tells a source that did not answer from
-  one that has no record, and writes a report with what is still open. Nine services of the cell are
+  one that has no record, and writes a report with what is still open. Ten services of the cell are
   its templates. ExifTool, pdftotext, Tesseract and Pandoc read a PDF, a Word document, a web page or a picture for it. They get
   the content and no path to a file ([ADR 0021](docs/adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md)). An image of a disk or a packet
   recording comes in from one folder; `ewfverify` and `capinfos` check a copy of it, and a working copy is made only of an image that was whole

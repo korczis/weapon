@@ -654,6 +654,42 @@ fn services(czech: bool) -> String {
     format!("{head}\n| --- | --- | --- | --- |\n{}", rows.join("\n"))
 }
 
+/// What the services ask, and what each register leaves out.
+fn registers(czech: bool) -> String {
+    let (head, access) = match czech {
+        true => (
+            "| Registr | Kdo dostane odpověď | Ukazuje | Neukazuje | Navazuje na |",
+            ["kdokoli", "jen dotyčný", "ukážou si ho navzájem"],
+        ),
+        false => (
+            "| Register | Who gets an answer | Shows | Does not show | Follows from |",
+            ["anyone", "only the person", "shown to each other"],
+        ),
+    };
+    let said = |t: &weapon_cases::pack::Text| if czech { t.cs.clone() } else { t.en.clone() };
+    let all = weapon_cases::pack::PACKS.iter().flat_map(|p| &p.registers);
+    let row = |r: &weapon_cases::pack::Register| {
+        let name = match r.href.as_str() {
+            "" => said(&r.name),
+            href => format!("[{}]({href})", said(&r.name)),
+        };
+        let after: Vec<_> = r.after.iter().map(|a| format!("`{a}`")).collect();
+        format!(
+            "| `{}` {name} | {} | {} | {} | {} |",
+            r.id,
+            access[r.access as usize],
+            said(&r.shows),
+            said(&r.hides),
+            after.join(", ")
+        )
+    };
+    let rows: Vec<String> = all.map(row).collect();
+    format!(
+        "{head}\n| --- | --- | --- | --- | --- |\n{}",
+        rows.join("\n")
+    )
+}
+
 fn surfaces_in_czech() -> String {
     let words = [
         ("| Surface | How | Entry points |", "| Rozhraní | Jak | Vstupní body |"),
@@ -812,6 +848,7 @@ fn derived(name: &str) -> String {
         "acquisitions" | "acquisitions-cs" => acquisitions(name == "acquisitions-cs"),
         "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),
         "services" | "services-cs" => services(name == "services-cs"),
+        "registers" | "registers-cs" => registers(name == "registers-cs"),
         "documents" | "documents-cs" => programs_that_read(name == "documents-cs"),
         other => panic!("nothing derives `{other}`"),
     }
@@ -860,7 +897,14 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
         ("docs/arsenal.cs.md", marks(&["arsenal-cs"])),
         (
             "docs/cases.md",
-            marks(&["kinds", "outcomes", "services", "documents", "acquisitions"]),
+            marks(&[
+                "kinds",
+                "outcomes",
+                "services",
+                "registers",
+                "documents",
+                "acquisitions",
+            ]),
         ),
         (
             "docs/cases.cs.md",
@@ -868,6 +912,7 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
                 "kinds-cs",
                 "outcomes-cs",
                 "services-cs",
+                "registers-cs",
                 "documents-cs",
                 "acquisitions-cs",
             ]),

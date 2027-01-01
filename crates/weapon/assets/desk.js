@@ -193,12 +193,16 @@
     const VIEW = {
       async overview() {
         const whole = await all('overview');
-        const { steps, lacks } = whole.stands;
+        const { steps, lacks, registers } = whole.stands;
         const beside = lacks.filter((one) => told.lacks[one]);
         const step = (one) => make('li', { className: 'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 py-2', data: { step: one.id, done: String(one.done) } },
           badge(one.done ? words.step_done : one.optional ? words.step_optional : words.step_open, !one.done && !one.optional), make('span', { className: 'min-w-0 flex-1 [overflow-wrap:anywhere]' }, both(one.about)), make('span', { className: 'mark' }, `${number(one.have)}/${number(one.least)}`));
+        const register = (one) => make('li', { className: 'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 py-2', data: { register: one.id, done: String(one.done) } },
+          badge(one.access === 'shown' ? words.access.shown : one.done ? words.register_asked : one.optional ? words.step_optional : words.step_open, !one.done && !one.optional),
+          make('span', { className: 'min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]' }, both(one.name), one.outcome ? `: ${told.outcomes[one.outcome].word}` : ''), make('span', { className: 'mark' }, `${number(one.have)}/${number(one.least)}`));
         return [
           ...(steps.length ? [under(words.steps), make('ul', { className: 'divide-y divide-default' }, ...steps.map(step))] : [note(words.no_service, 'free')]),
+          ...(registers.length ? [under(words.registers), make('ul', { className: 'divide-y divide-default' }, ...registers.map(register))] : []),
           ...(beside.length ? [under(words.lacks), make('ul', { className: 'list-disc pl-5', data: { lacks: '' } }, ...beside.map((one) => make('li', {}, told.lacks[one])))] : []),
           pairs([
             [words.artifacts, link('artifacts', '', number(whole.artifacts))], [words.statements, link('statements', '', number(whole.statements))],
@@ -285,7 +289,7 @@
 
       async runs(at) {
         const runs = await all('runs');
-        const { sources } = await all('overview');
+        const { sources, stands } = await all('overview');
         const run = (one) => {
           const outcome = told.outcomes[one.outcome];
           return make('li', { className: `panel grid min-w-0 gap-2 p-4 ${one.id === at ? 'border-s-4 border-s-brand' : ''}`, tabIndex: -1, data: { run: one.id, whole: String(outcome.whole) } },
@@ -293,10 +297,13 @@
             pairs([[words.scope, one.scope], [words.limits, one.limits], [words.material, links('artifacts', one.inputs)], [words.asked_by, one.by], [words.ended, moment(one.ended)]]));
         };
         const { outcome } = inputs.source.properties;
-        const schema = narrow(inputs.source, { outcome: { ...outcome, called: Object.fromEntries(Object.entries(told.outcomes).map(([name, one]) => [name, one.word])) } });
+        // A service with registers offers them by name; any other source is still written by hand.
+        const names = stands.registers.filter((one) => one.access !== 'shown').map((one) => both(one.name));
+        const schema = narrow(inputs.source, { ...(names.length ? { source: { ...inputs.source.properties.source, list: 'registers' } } : {}), outcome: { ...outcome, called: Object.fromEntries(Object.entries(told.outcomes).map(([name, one]) => [name, one.word])) } });
         return [
           ...(sources.together ? [note(told.outcomes[sources.together].together, 'together')] : []),
           ...(now.copied?.folder ? [make('section', { className: 'panel grid min-w-0 gap-3 p-4', data: { copied: '' } }, under(words.copied), long(words.folder, now.copied.folder), ...now.copied.files.map((one) => long(one.name, one.sha256)))] : []),
+          make('datalist', { id: 'registers' }, ...names.map((value) => make('option', { value }))),
           fold('source', words.ask_source, () => [note(words.ask_source_about, 'about'), ask('source', { schema, value: { at: new Date().toISOString() }, then: (answer) => go('runs', answer.id) })]),
           ...(runs.length ? some('runs', runs, run, runs.findIndex((one) => one.id === at)) : [note(words.runs_none, 'none')]),
         ];
@@ -516,6 +523,9 @@
       const service = (one) => fold(one.id, both(one.title), () => [
         make('p', {}, both(one.question)), pairs([[words.output, both(one.output)], [words.limits, both(one.limits)], [words.version_of, String(one.version)], [words.needs, one.needs.join(', ')], [words.helps, one.helps.join(', ')]]),
         make('ol', { className: 'list-decimal pl-5' }, ...one.step.map((step) => make('li', {}, both(step.about), step.optional ? ` (${words.step_optional})` : ''))),
+        ...(one.register ? [under(words.registers), make('ul', { className: 'grid min-w-0 gap-2' }, ...one.register.map((each) => make('li', { className: 'panel grid min-w-0 gap-1 p-3', data: { register: each.id } },
+          make('p', { className: 'flex flex-wrap items-center gap-2 font-semibold text-heading' }, both(each.name), badge(words.access[each.access], false)),
+          pairs([[words.asked_with, both(each.asked_by)], [words.shows, both(each.shows)], [words.hides, both(each.hides)], [words.after, each.after.map((id) => both(one.register.find((other) => other.id === id).name)).join(', ')]]))))] : []),
       ]);
 
       async function read() {

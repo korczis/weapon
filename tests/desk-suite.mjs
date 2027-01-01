@@ -227,6 +227,53 @@ export async function desk(r, l, { server }) {
   await said('cases', 'done', (await r.words()).desk.cases_none);
   assert.ok(await it('opened').isHidden());
   assert.equal(new URL(page.url()).searchParams.get('case'), null);
+  await registers(r, other, { server });
+}
+
+/** A service that names its registers: the case offers them, counts the people asked and refuses what no case keeps. */
+async function registers(r, lang, { server }) {
+  const { page, it, said } = r;
+  const { idle, part, fold, send } = hands(r, server);
+  const { desk: w, case: told } = await r.words();
+  const service = await fold('before-marriage');
+  const entry = service.locator('[data-register=insolvency]');
+  await entry.waitFor({ timeout: WAIT });
+  const text = await entry.textContent();
+  for (const wanted of [w.access.anyone, w.shows, w.hides, w.after]) assert.ok(text.includes(wanted), `${wanted}: ${text}`);
+  await send(await fold('open'), { title: 'Before a wedding', question: 'What does each bring in?', client: 'Both of them', service: 'before-marriage', synthetic: true });
+  await said('cases', 'done', w.counted.replace('{n}', '1'));
+  await idle();
+  const state = (id) => page.locator(`[data-body] [data-register=${id}]`);
+  assert.equal(await state('insolvency').getAttribute('data-done'), 'false');
+  assert.ok((await state('criminal').textContent()).includes(w.access.shown));
+  const name = { en: 'Insolvency register', cs: 'Insolvenční rejstřík' }[lang];
+  for (const [i, asked] of ['the first of them', 'the second of them'].entries()) {
+    await part('runs');
+    const form = await fold('source');
+    const offered = await page.locator('#registers option').evaluateAll((all) => all.map((one) => one.value));
+    assert.ok(offered.includes(name) && !offered.some((one) => /criminal|trest/i.test(one)), String(offered));
+    assert.equal(await form.locator('[data-field=source]').getAttribute('list'), 'registers');
+    await send(form, { source: name, asked, outcome: 'unavailable' });
+    await it('run', `x${i + 1}`).waitFor({ timeout: WAIT });
+    await idle();
+    await part('overview');
+    // Asked about one of the two is not asked.
+    assert.equal(await state('insolvency').getAttribute('data-done'), String(i === 1));
+  }
+  assert.ok((await state('insolvency').textContent()).includes(told.outcomes.unavailable.word));
+  assert.ok(await overflow(page) <= 0, 'the registers are wider than a phone');
+  // A long badge takes a line of its own and leaves the name whole.
+  const narrow = await page.locator('[data-body] [data-register]').evaluateAll((all) => all.filter((li) => li.children[1].getBoundingClientRect().width < 120).map((li) => li.dataset.register));
+  assert.deepEqual(narrow, [], 'a name is squeezed beside its badge');
+  await accessible(page, `${lang} /console, the registers of a case`);
+  await r.shot('case-registers');
+  await part('runs');
+  const form = await fold('source');
+  await send(form, { source: 'criminal', asked: 'the first of them', outcome: 'unavailable' });
+  await form.locator('[data-said=answer][data-kind=error]').waitFor({ timeout: WAIT });
+  await part('overview');
+  await send(await fold('forget'), { title: 'Before a wedding' });
+  await said('cases', 'done', w.cases_none);
 }
 
 /** The way of the material: handed over, signed by a witness and by the recipient, and exported, by an agent for a person. */

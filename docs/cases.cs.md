@@ -1,4 +1,4 @@
-<!-- of: 590bc563 -->
+<!-- of: a211b0c6 -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -149,11 +149,47 @@ rozhodnutí je potvrzené, nebo když potvrzené rozhodnutí říká, že otázk
 | `suspected-leak` | Odešla data, nebo je jen bylo možné přečíst? | Závěr, který odlišuje dostupnost, otevření a přenos, i s jinými vysvětleními | Otevřený soubor nedokazuje přenos. Chybějící záznam nedokazuje, že se nic nestalo. |
 | `extortion` | Co přesně přišlo, kdy a odkud, a co se předá policii? | Balíček s originály, časovou osou a přesnými identifikátory k revizi | Odesílatele lze zfalšovat. Balíček říká, co přišlo, ne kdo to napsal. |
 | `recovery` | Co bylo obnoveno, co ověřeno a co ne? | Stav obnovy s částmi, které obnovené nebo ověřené nejsou | Záloha, kterou nikdo neobnovil, není ověřená. Zápis v tomto spisu nic neobnovuje. |
+| `before-marriage` | Jaké dluhy, závazky a majetek si každý z dvojice přináší do manželství a co se neví? | Jedna zpráva pro oba s odpovědí každého registru o každém z nich, s rozpory a mezerami | Registr ukazuje, co do něj bylo zapsáno. Půjčka mezi přáteli není v žádném. O povaze člověka prověrka nevypovídá. |
 <!-- /derived -->
 
 Každá služba má v [`scenarios`](../crates/weapon-cases/scenarios) jeden vymyšlený případ: podklady, co se o nich tvrdí, kdo to
 posuzuje a jak to má skončit. [Test](../crates/weapon-core/tests/scenarios.rs) projde každý z nich od prvního dokumentu po report,
-anglicky i česky. Dva z devíti končí odpovědí, že podklady rozhodnout nedovolují.
+anglicky i česky. Dva z deseti končí odpovědí, že podklady rozhodnout nedovolují.
+
+### Registry služby
+
+Služba může jmenovat registry a další zdroje, kterých se ptá. `before-marriage` to dělá, protože její odpověď je jen tak dobrá jako
+zdroje za ní. Případ pak u každého registru říká, na kolik lidí byl dotázán a co odpověděl, a registr, na který se
+nikdo nezeptal, nechá případ otevřený. Mlčení se počítá za dotaz a zpráva ho uvede jako mlčení. Pořadí vyplývá z toho, co odpověď
+přinese: datum narození, číslo podnikatele, spisovou značku.
+
+weapon se žádného z těchto registrů neptá. Dělá to člověk a odpověď zapíše operací `source` pod jménem registru nebo jeho
+id. Odpověď z `criminal` případ odmítne: ten výpis si ti dva ukážou navzájem a žádný případ ho neukládá.
+
+<!-- derived:registers-cs -->
+| Registr | Kdo dostane odpověď | Ukazuje | Neukazuje | Navazuje na |
+| --- | --- | --- | --- | --- |
+| `population` [Registr obyvatel](https://portal.gov.cz/sluzby-vs/S1993) | jen dotyčný | Jméno, datum narození, adresu a rodinný stav. Podle nich se ptáme ostatních registrů. | Nic o penězích ani o majetku. |  |
+| `insolvency` [Insolvenční rejstřík](https://isir.justice.cz/isir/common/index.do) | kdokoli | Insolvenční řízení zahájená od roku 2008 včetně oddlužení, i s jejich spisy. | Dlužníky vyškrtnuté po lhůtě, kterou určuje zákon, a dluhy bez řízení. | `population` |
+| `enforcement` [Centrální evidence exekucí](https://www.ceecr.cz/) | kdokoli | Pravomocné a dosud neskončené exekuce vedené soudními exekutory. | Výkon rozhodnutí vedený soudy, finančními úřady, obcemi a zdravotními pojišťovnami a vše, co skončilo před více než 15 dny. | `population` |
+| `bank-credit` [Bankovní registr klientských informací (BRKI)](https://www.kolikmam.cz/) | jen dotyčný | Úvěry, karty a kontokorenty u bank a to, jak se splácejí. | Věřitele, kteří do něj nehlásí, a půjčky mezi lidmi. |  |
+| `other-credit` [Nebankovní registr klientských informací (NRKI)](https://www.cncb.cz/) | jen dotyčný | Leasing, splátkový prodej a úvěry nebankovních společností, které do něj hlásí. | Věřitele, kteří do něj nehlásí. |  |
+| `arrears` [Registry SOLUS](https://www.solus.cz/rady/vypis-z-registru/) | jen dotyčný | Nesplacené závazky, které nahlásili členové sdružení. | Věřitele, kteří členy nejsou. |  |
+| `accounts` Výpisy z vlastních účtů | jen dotyčný | Pravidelné platby, které žádný registr nevysvětluje, třeba splátky soukromému věřiteli. | Hotovost a účet, o kterém se člověk nezmíní. | `bank-credit`, `other-credit`, `arrears` |
+| `land` [Katastr nemovitostí](https://www.cuzk.gov.cz/Katastr-nemovitosti/Poskytovani-udaju-z-KN/Poskytovani-udaju-z-KN.aspx) | jen dotyčný | Domy, byty a pozemky v celé zemi, se zástavami, věcnými břemeny a probíhajícími změnami. | Jejich cenu, nemovitosti v cizině a družstevní byt, který je podílem, ne vlastnictvím. | `population` |
+| `vehicles` [Registr silničních vozidel](https://portal.gov.cz/informace/udaje-z-registru-silnicnich-vozidel-na-portalu-obcana-INF-281) | jen dotyčný | Vozidla, která člověk nyní vlastní nebo provozuje. | Zda jsou splacená. |  |
+| `companies` [Obchodní a další veřejné rejstříky](https://or.justice.cz/ias/ui/rejstrik) | kdokoli | Funkce a podíly ve firmách, spolcích a nadacích, i minulé, a založené účetní závěrky. | Ručení, které člověk převzal za dluhy firmy. | `population` |
+| `owners` [Evidence skutečných majitelů](https://esm.justice.cz/) | jen dotyčný | Komu firma nakonec patří. | Cizím lidem vše: od 17. prosince 2025 je evidence veřejnosti nepřístupná. | `companies` |
+| `trades` [Živnostenský rejstřík](https://rzp.gov.cz/) | kdokoli | Živnosti, současné i ukončené, s identifikačním číslem. | Příjmy a dluhy z podnikání. | `population` |
+| `tax` [Finanční úřad: stav osobního daňového účtu](https://portal.gov.cz/sluzby-vs/S39071) | jen dotyčný | Nedoplatky a přeplatky na daních. | Daň, která bude teprve doměřena. | `trades` |
+| `insurance` [Sociální správa a zdravotní pojišťovna](https://www.cssz.cz/) | jen dotyčný | Nedoplatky na pojistném, nejčastěji u živnostníků. | Období, která zatím nikdo nezkontroloval. | `trades` |
+| `vat` [Registr plátců DPH](https://adisspr.mfcr.cz/) | kdokoli | Zda finanční správa podnikatele označila za nespolehlivého. | Důvod a částku. | `companies`, `trades` |
+| `pledges` [Rejstřík zástav](https://www.nkcr.cz/sluzby/overovani-a-vypisy-z-rejstriku/vyhledavani-v-rejstricich-a-kontaktni-misto-czech-point) | kdokoli | Zástavy zapsané notáři, například na závodu nebo na věcech. | Zástavy nemovitostí, ty jsou v katastru. | `population`, `companies` |
+| `regimes` [Seznam listin o manželském majetkovém režimu](https://portal.gov.cz/sluzby-vs/S8614) | kdokoli | Zda majetkový režim změnila smlouva nebo rozsudek, například v dřívějším manželství. | Text smlouvy a smlouvy, které zapsané nejsou. | `population` |
+| `declaration` Písemné prohlášení každého z dvojice | jen dotyčný | Co v žádném registru není: půjčky mezi lidmi, ručení, výživné. | Co člověk vynechá. Porovnáváme ho se všemi ostatními odpověďmi. | `accounts` |
+| `courts` [Soudní řízení (infoSoud)](https://infosoud.gov.cz/) | kdokoli | Jak daleko je známé řízení. | Řízení, jejichž spisovou značku nám nikdo nedal. | `insolvency`, `enforcement`, `declaration` |
+| `criminal` [Rejstřík trestů](https://portal.gov.cz/sluzby-vs/S8893) | ukážou si ho navzájem | Nezahlazená odsouzení. Výpis si ti dva ukážou navzájem, pokud chtějí. | K nám se nedostane: údaje o odsouzeních smí podle zákona zpracovávat málokdo a případ je odmítne. |  |
+<!-- /derived -->
 
 ## Co weapon přečte
 
