@@ -41,6 +41,9 @@ def theorems : CoreM (List (Name × List Name)) := do
 def field (α : Type) [FromJson α] (case : Json) (name : String) : Except String α :=
   case.getObjValAs? α name
 
+def decisionName : Catalogue.Decision → String
+  | .approved => "approved" | .own => "own" | .unasked => "unasked" | .waits => "waits" | .changed => "changed"
+
 def stateName : Cases.State → String
   | .draft => "draft" | .confirmed => "confirmed" | .undecided => "undecided" | .rejected => "rejected"
   | .reviewed => "reviewed" | .authorized => "authorized" | .performed => "performed"
@@ -305,6 +308,22 @@ def questions : List Question := [
       let modes := { defaultModes with
         introspect := ← field Bool case "introspect", orchestrate := ← field Bool case "orchestrate" }
       return toJson (Tools.met needs modes) },
+  { name := "decision"
+    cases := [true, false].flatMap fun own => [0, 1, 2].flatMap fun approved => [true, false].flatMap fun pinned =>
+      [true, false].map fun run =>
+        json% { "own": $(own), "approved": $(approved), "pinned": $(pinned), "run": $(run) }
+    -- The tool has the hash 1. Nought says that `approved` does not name it.
+    answer := fun case => do
+      let approved ← field Nat case "approved"
+      let decision := Catalogue.decide {
+        own := ← field Bool case "own", approved := if approved = 0 then none else some approved,
+        pinned := ← field Bool case "pinned", run := ← field Bool case "run" } 1
+      return json% { "decision": $(decisionName decision), "open": $(decision.opens) } },
+  { name := "fitting"
+    cases := [[], [3], [10], [11], [4, 6], [4, 7], [4, 6, 1], [11, 1], [2, 9, 1], [1, 1, 1, 1]].flatMap
+      fun (sizes : List Nat) => [0, 10].map fun room => json% { "room": $(room), "sizes": $(sizes) }
+    answer := fun case => do
+      return toJson (Catalogue.fitting (← field Nat case "room") (← field (List Nat) case "sizes")) },
   { name := "danger"
     cases := [true, false].flatMap fun signs => [true, false].flatMap fun raised =>
       [true, false].flatMap fun plugin => [true, false].flatMap fun read =>

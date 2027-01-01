@@ -374,6 +374,28 @@ mod tests {
         assert!(why.is_none() && rest == Rest::Done);
     }
 
+    /// A real run hears some of these only when they come in time, so all of them are said here.
+    #[test]
+    fn a_word_opens_the_gate_and_a_word_or_the_time_ends_the_run() {
+        let (to, inbox) = channel();
+        let mut shell = Command::new("/bin/sh");
+        shell.args(["-c", "read -r go"]).stdin(Stdio::piped());
+        let mut child = shell.spawn().unwrap();
+        to.send(Word::Go).unwrap();
+        to.send(Word::Stop("stopped, asked".into())).unwrap();
+        let (why, rest) = wait(None, &inbox, child.stdin.take(), None);
+        assert_eq!(why.unwrap(), "stopped, asked");
+        assert!(rest == Rest::Hurry);
+        // Without the line, the shell would read the end and fail.
+        assert!(child.wait().unwrap().success());
+        // Nobody says anything.
+        let (why, rest) = wait(Some((0, Utc::now())), &inbox, None, None);
+        assert_eq!(why.unwrap(), "stopped, its time is over");
+        assert!(rest == Rest::Slow);
+        let (why, rest) = wait(None, &inbox, None, Some("not started".into()));
+        assert!(why.is_some() && rest == Rest::Done);
+    }
+
     #[test]
     fn a_kill_that_failed_is_told() {
         let me = rustix::process::getpid();

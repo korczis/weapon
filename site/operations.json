@@ -46,6 +46,16 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "nothing_waits_in_a_server_that_was_approved_whole",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
@@ -65,6 +75,11 @@
     {
      "file": "crates/weapon/tests/passive.rs",
      "name": "every_door_asks_a_lookup_that_the_operator_named",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
      "neighbours": false
     },
     {
@@ -100,6 +115,11 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
@@ -128,7 +148,176 @@
      "name": "operation_tools_200"
     }
    ],
-   "theorems": []
+   "theorems": [
+    "Weapon.Catalogue.shown_fits",
+    "Weapon.Catalogue.page_moves_on",
+    "Weapon.Catalogue.changed_is_closed",
+    "Weapon.Catalogue.new_is_closed"
+   ]
+  },
+  {
+   "name": "find_tools",
+   "command": [
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    }
+   ],
+   "http": [
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    }
+   ],
+   "mcp": [
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    }
+   ],
+   "rhai": [
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    }
+   ],
+   "benchmark": [
+    {
+     "file": "crates/weapon-core/benches/operations/mod.rs",
+     "name": "operation_find_tools_200"
+    }
+   ],
+   "theorems": [
+    "Weapon.Catalogue.shown_fits",
+    "Weapon.Catalogue.page_moves_on",
+    "Weapon.Catalogue.changed_is_closed",
+    "Weapon.Catalogue.new_is_closed"
+   ]
+  },
+  {
+   "name": "read_tools",
+   "command": [
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    }
+   ],
+   "http": [
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    }
+   ],
+   "mcp": [
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    }
+   ],
+   "rhai": [
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "several_hundred_tools_keep_the_budget",
+     "neighbours": false
+    }
+   ],
+   "benchmark": [
+    {
+     "file": "crates/weapon-core/benches/operations/mod.rs",
+     "name": "operation_read_tools_200"
+    }
+   ],
+   "theorems": [
+    "Weapon.Catalogue.changed_is_closed",
+    "Weapon.Catalogue.new_is_closed"
+   ]
   },
   {
    "name": "call",
@@ -159,6 +348,21 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "nothing_waits_in_a_server_that_was_approved_whole",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
@@ -173,6 +377,16 @@
     {
      "file": "crates/weapon/tests/passive.rs",
      "name": "no_door_asks_a_lookup_that_nobody_named",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
      "neighbours": false
     },
     {
@@ -203,6 +417,16 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
@@ -220,6 +444,16 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/remote_tools.rs",
+     "name": "two_servers_with_a_tool_of_one_name_are_told_apart",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
@@ -232,6 +466,8 @@
     }
    ],
    "theorems": [
+    "Weapon.Catalogue.changed_is_closed",
+    "Weapon.Catalogue.new_is_closed",
     "Weapon.Tools.open_world_never_runs",
     "Weapon.Tools.operator_never_lowers",
     "Weapon.Tools.silence_emits"
@@ -2058,10 +2294,6 @@
   }
  ],
  "reasons": {
-  "tools.theorems": {
-   "en": "It repeats what the server publishes and hashes it. It decides nothing of its own.",
-   "cs": "Opakuje, co server zveřejňuje, a počítá z toho otisk. Sama nic nerozhoduje."
-  },
   "jobs.theorems": {
    "en": "It copies the pages of the scanner's list and stops after a fixed number of them. Only a test holds that bound.",
    "cs": "Opisuje stránky seznamu skeneru a po pevném počtu skončí. Tuto mez drží jen test."

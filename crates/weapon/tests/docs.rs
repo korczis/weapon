@@ -536,9 +536,11 @@ fn in_czech(mut list: String, words: &[(&str, &str)]) -> String {
     list
 }
 
-/// How an operation is typed. Those on a case are the commands of one command.
+/// How an operation is typed. Those on a case are the commands of one command, and the words of a command have a hyphen.
 fn typed(operation: &str) -> &str {
     match operation {
+        "find_tools" => "find-tools",
+        "read_tools" => "read-tools",
         "cases" => "case list",
         "open_case" => "case open",
         "case" => "case show",

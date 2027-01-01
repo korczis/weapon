@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
-use weapon_core::config::{Config, RemoteMcp};
+use weapon_core::config::{Config, NewTools, RemoteMcp};
 use weapon_core::remote::Hub;
 
 pub struct Neighbour {
@@ -81,6 +81,7 @@ pub fn start(program: &str, name: &str, set: impl Fn(&mut Command, &str, &PathBu
 impl Neighbour {
     pub fn hub(&self, mut entry: RemoteMcp) -> Hub {
         entry.url = self.url.clone();
+        entry.new_tools = NewTools::Run;
         let cfg = Config {
             federation: vec![entry.clone()],
             ..Config::default()
