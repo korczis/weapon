@@ -141,7 +141,7 @@ fn majordomus_answers_as_a_program_too() {
     let mut command = vec![binary];
     command.extend(words.map(String::from));
     command.push(dir.display().to_string());
-    let cfg = Config {
+    let mut cfg = Config {
         federation: vec![RemoteMcp {
             name: "majordomus".into(),
             command,
@@ -154,6 +154,15 @@ fn majordomus_answers_as_a_program_too() {
     let mut hub = Hub::new(&cfg, Audit::new(dir.join("audit.jsonl")), "test");
     let tools = hub.tools("majordomus").unwrap();
     assert!(tools.iter().any(|t| t.effect == Effect::Change));
+    // Nobody approved a tool of the real server, so none runs.
+    let waits = hub.call("majordomus", "majordomus_health", &json!({}));
+    assert!(waits.unwrap_err().contains("was not approved yet"));
+    drop(hub);
+    // The operator approves the one that reads, by the hash that weapon tells.
+    let health = tools.iter().find(|t| t.name == "majordomus_health");
+    let hash = health.unwrap().sha256.clone();
+    cfg.federation[0].approved = [("majordomus_health".into(), hash)].into();
+    let mut hub = Hub::new(&cfg, Audit::new(dir.join("audit.jsonl")), "test");
     let answer = hub.call("majordomus", "majordomus_health", &json!({}));
     assert!(answer.unwrap()["checks"].is_array());
     for tool in tools.iter().filter(|t| t.effect != Effect::Read) {
@@ -162,11 +171,9 @@ fn majordomus_answers_as_a_program_too() {
     }
     let log = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
     let count = |action: &str| log.matches(&format!("\"action\":\"{action}\"")).count();
-    assert_eq!(
-        (count("remote.start"), count("remote.call")),
-        (1, 1),
-        "{log}"
-    );
+    // Both hubs speak with the one program.
+    assert_eq!(count("remote.start"), 1, "{log}");
+    assert_eq!(count("remote.call"), 1, "{log}");
     drop((hub, cfg));
     std::fs::remove_dir_all(dir).unwrap();
 }
