@@ -1424,3 +1424,8 @@ test('operations: a word in a test is no use of an operation', () => {
     for (const o of [one, verb]) assert.equal(operations.asks(door, o, text), false, `${door}: ${text}`);
   }
 });
+
+test('a command of two words is read whole, with its hyphen', () => {
+  const list = '<!-- derived:operations -->\n| Look | `weapon find-tools [words]` | `POST /find_tools` | `weapon_find_tools` | x | a |\n<!-- /derived -->';
+  assert.deepEqual(operations.operations(list), [{ name: 'find_tools', command: 'find-tools' }]);
+});

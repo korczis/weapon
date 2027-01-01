@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "weapon": {
+      "command": "weapon",
+      "args": ["--root", ".", "mcp"]
+    }
+  }
+}

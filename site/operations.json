@@ -237,16 +237,6 @@
    "name": "read_tools",
    "command": [
     {
-     "file": "crates/weapon/tests/cases.rs",
-     "name": "a_mail_becomes_a_reviewed_report_from_the_command_line",
-     "neighbours": false
-    },
-    {
-     "file": "crates/weapon/tests/cases.rs",
-     "name": "every_door_does_the_whole_work",
-     "neighbours": false
-    },
-    {
      "file": "crates/weapon/tests/remote_tools.rs",
      "name": "a_tool_waits_until_it_is_approved_and_again_when_it_changes",
      "neighbours": false

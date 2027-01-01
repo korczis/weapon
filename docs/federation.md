@@ -52,7 +52,7 @@ words exist. `contract`, which `weapon tools` tells too, approves all tools of t
 server with any other list is not used. `new_tools = "run"` lets a tool that stands nowhere run by its effect: use it
 only for a server whose next tool you would approve unread. A scan needs the approval of the tools that plan, start,
 cancel and list. Cancelling a job never waits for it. No operation writes an approval, and
-[ADR 0024](adr/0024-a-joined-tool-waits-until-it-is-approved.md) has the reasons.
+[ADR 0026](adr/0026-a-joined-tool-waits-until-it-is-approved.md) has the reasons.
 
 **To look for a tool** among many, search and then read only what you need:
 

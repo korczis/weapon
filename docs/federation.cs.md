@@ -1,4 +1,4 @@
-<!-- of: a693bcc5 -->
+<!-- of: 7c6e3eac -->
 # Jak k weaponu připojit další nástroj
 
 *[English](federation.md)*
@@ -53,7 +53,7 @@ slova. `contract`, který `weapon tools` také ukáže, schvaluje všechny nást
 jiným seznamem se pak nepoužije. S `new_tools = "run"` běží podle svého účinku i nástroj, který nikde uvedený není:
 nastavte to jen u serveru, jehož příští nástroj byste schválili bez čtení. Sken potřebuje schválené nástroje, které
 plánují, spouštějí, ruší a vypisují úlohy. Samo zrušení úlohy na schválení nikdy nečeká. Schválení nezapisuje žádná
-operace; důvody jsou v [ADR 0024](adr/0024-a-joined-tool-waits-until-it-is-approved.md).
+operace; důvody jsou v [ADR 0026](adr/0026-a-joined-tool-waits-until-it-is-approved.md).
 
 **Když nástroj hledáte** mezi mnoha, nejdřív vyhledejte a pak čtěte jen to, co potřebujete:
 

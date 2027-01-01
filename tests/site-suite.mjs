@@ -899,7 +899,8 @@ async function held(browser, l, env) {
   const { page } = view;
   await view.visit(`${l.prefix}tests/`);
   const rows = await page.$$eval('[data-operations] [data-operation]', (all) => all.map((row) => [row.dataset.operation, ...[...row.cells].map((c) => c.textContent.trim())]));
-  const api = await (await page.request.get(`${env.base}openapi.json`)).json();
+  // Asked by the page itself: a request of Playwright's own goes past the build to the live site.
+  const api = await page.evaluate(async (url) => (await fetch(url)).json(), `${env.base}openapi.json`);
   const named = api['x-mcp-tools'].filter((tool) => rows.some(([name]) => tool === `weapon_${name}`));
   assert.ok(rows.length > 30 && named.length === rows.length, `held: ${rows.length} rows, ${named.length} of them in the API`);
   assert.deepEqual(rows.filter((row) => row.length !== 8 || row.some((cell) => !cell)), [], 'held: an empty cell');

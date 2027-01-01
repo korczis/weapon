@@ -1,6 +1,6 @@
 ---
 schema: adr/v1
-id: adr-0024
+id: adr-0026
 kind: adr
 title: "A tool of a joined server waits until the operator approves it as it is"
 status: accepted
@@ -13,7 +13,7 @@ provenance:
   origin: authored
 ---
 
-# ADR 0024: a joined tool waits until it is approved
+# ADR 0026: a joined tool waits until it is approved
 
 The owner ordered on 2026-12-31 that each remote tool is an entry of its own, that a new or changed one waits
 for a decision, and that the size of a catalogue does not set what a model is shown (issue #92). How the decision
