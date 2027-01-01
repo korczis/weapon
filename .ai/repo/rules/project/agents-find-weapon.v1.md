@@ -24,8 +24,8 @@ recipes and scripts belong also to others.
   stands in their own configuration, which git ignores.
 - `exec` and `elevated` stay off. An agent can still start a recipe or a script that is not marked `high`,
   and each start leaves a line in the audit log.
-- `just install` puts the program where the client finds it. After a change of the server it is run again:
-  the client starts the installed program, not the one in `target`.
+- `cargo install --locked --path crates/weapon` puts the program where the client finds it. After a change of the
+  server it is run again: the client starts the installed program, not the one in `target`.
 
 The feature this rule binds: [MCP server](../../features/mcp-server.md).
 

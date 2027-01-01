@@ -10,11 +10,6 @@ build:
     @bash scripts/need.sh cargo
     cargo build --workspace --all-targets
 
-# Install the program `weapon`, which `.mcp.json` names for the agents that work here.
-install:
-    @bash scripts/need.sh cargo
-    cargo install --locked --path crates/weapon
-
 # Run the test suite.
 test:
     @bash scripts/need.sh cargo

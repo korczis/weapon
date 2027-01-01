@@ -1,4 +1,4 @@
-<!-- of: 36d9a417 -->
+<!-- of: 7591428f -->
 # weapon
 
 *[English](README.md)*
@@ -165,7 +165,7 @@ weapon --root . mcp                   # MCP přes stdio
 
 Agent, který pracuje v tomto klonu, najde týž server přes `.mcp.json`. Claude Code ho přečte a požádá vás o
 schválení. Server čte jen tuto složku a `exec` i `elevated` nechává vypnuté, smí ale spouštět recepty a skripty, které
-nejsou označené `high`. Po změně weaponu obnoví program, který se spouští, `just install`.
+nejsou označené `high`. Spouští nainstalovaný program: po změně weaponu ho nainstalujte znovu.
 
 První sken krok za krokem: [`docs/federation.md`](docs/federation.cs.md#první-sken-krok-za-krokem).
 

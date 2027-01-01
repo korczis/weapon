@@ -20,7 +20,7 @@ Each tool carries its schema and says whether it only reads. The tools that are 
 offered by the page `/console` to the agent of a browser that has WebMCP: a read runs at once, the rest
 waits for the person at the page.
 
-This repository registers it in `.mcp.json`, so an agent that works here is offered the tools once `just install` has run.
+This repository registers it in `.mcp.json`, so an agent that works here is offered the tools once the program is installed.
 
 ## What it does not do
 
