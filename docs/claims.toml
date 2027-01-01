@@ -91,8 +91,8 @@ says = ["A socket that does not take a frame within {live/READS} seconds is clos
 
 [[claim]]
 file = "site/i18n/topics/proofs-and-measurements.toml"
-en = ["{bench/count:w} operations are measured"]
-cs = ["Měří se {bench/count:w} operací"]
+en = ["{bench/steps:w} single steps are measured", "{bench/operations} benchmarks ask a whole operation each"]
+cs = ["Samostatně se měří {bench/steps:w} kroků", "{bench/operations} benchmarků se ptá vždy celé operace"]
 
 [[claim]]
 file = "site/i18n/use-cases/prove-scope-containment.toml"

@@ -893,6 +893,29 @@ async function rules(browser, l, env) {
   await view.close(`${l.lang} rules`);
 }
 
+/** What holds each operation: every one of the API has a row, and no cell of it is empty. A test, a benchmark and a theorem lead to their rows. */
+async function held(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 390, height: 844 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}tests/`);
+  const rows = await page.$$eval('[data-operations] [data-operation]', (all) => all.map((row) => [row.dataset.operation, ...[...row.cells].map((c) => c.textContent.trim())]));
+  const api = await (await page.request.get(`${env.base}openapi.json`)).json();
+  const named = api['x-mcp-tools'].filter((tool) => rows.some(([name]) => tool === `weapon_${name}`));
+  assert.ok(rows.length > 30 && named.length === rows.length, `held: ${rows.length} rows, ${named.length} of them in the API`);
+  assert.deepEqual(rows.filter((row) => row.length !== 8 || row.some((cell) => !cell)), [], 'held: an empty cell');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'held: the page scrolls sideways');
+  await accessible(page, `${l.lang} held`);
+  for (const suite of ['weapon', 'benchmarks', 'proofs']) {
+    const link = page.locator(`[data-operations] a[href*="/tests/${suite}/"]`).first();
+    const to = new URL(await link.getAttribute('href'), env.base);
+    await link.click();
+    await page.waitForURL((url) => url.pathname === to.pathname);
+    assert.ok(await page.evaluate((id) => !!document.getElementById(id), decodeURIComponent(to.hash.slice(1))), `held: no row ${to.hash}`);
+    await page.goBack();
+  }
+  await view.close(`${l.lang} held`);
+}
+
 /** The API reference: every OpenAPI operation is a row with a stable anchor, the navbar links to
     the page, and the raw openapi.json is served at the site root. Both languages, desktop + phone. */
 async function apiPage(browser, l, env) {
@@ -2015,7 +2038,7 @@ async function evidence(browser, l, env) {
   await page.keyboard.press('Escape');
   await page.locator('#filter').fill('exec');
   await page.waitForFunction(() => location.search.includes('q=exec'));
-  await page.locator('tbody th a').first().focus();
+  await page.locator('[x-data=table] tbody th a').first().focus();
   await view.leave();
   await page.keyboard.press('Enter');
   await page.waitForURL(/tests\/proofs\/#/);
@@ -2046,7 +2069,7 @@ async function evidence(browser, l, env) {
   await still.goto(`${env.base}${l.prefix}tests/weapon/#${name}`);
   assert.equal(await still.locator('li.test:visible').count(), all, 'without scripts a test is missing');
   await still.goto(`${env.base}${l.prefix}tests/`);
-  assert.equal(await still.locator('tbody tr:visible').count(), total);
+  assert.equal(await still.locator('[x-data=table] tbody tr:visible').count(), total);
   await bare.close();
 }
 
@@ -2408,7 +2431,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, articles, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, articles, printing, offer, apiPage, rules, held, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 

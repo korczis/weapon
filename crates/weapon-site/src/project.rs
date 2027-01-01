@@ -307,6 +307,7 @@ impl Lang<'_> {
         all["gate"]["block"] = self.code("json", "", s(&all["gate"], "line"));
         all["examples"] = Value::Null; // the page of the editor carries them
         all["rules"]["all"] = Value::Null; // their own page carries them
+        all["tests"]["operations"] = Value::Null; // the page of the tests carries them
         all["uses"]["all"] = Value::Null; // the page of each capability carries its own
         all["lang"] = json!(self.lang);
         all["root"] = json!(ROOT);
@@ -884,6 +885,7 @@ impl Lang<'_> {
             self.word("tests", "description"),
             &[],
             json!({ "tests": every, "suites": short, "results": results("all", &every),
+                    "operations": self.words["tests"]["operations"],
                     "states": states(&every.iter().collect::<Vec<_>>()) }),
             json!([]),
         )];
