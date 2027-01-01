@@ -32,6 +32,8 @@ nobody knows. ADR 0018 says how a case is kept.
 - An export is called whole only when a reference from outside confirms its last line and nothing was left out. `weapon-verify` takes no code from the crates that write exports.
 - An action is performed or verified only with a place that shows it.
 - A service is a file in `crates/weapon-cases/packs` with its limits, in both languages, and every operation it needs exists.
+- The view Cases of the console (`crates/weapon/assets/desk.js`) names no kind, state, outcome or service. It gets them with their words
+  from `weapon_cases::report::words` and builds its forms from the schemas of the operations. A citation is a link to its place.
 - The audit log holds ids, hashes and counts of a case. A new field of an operation that can hold a text of a client is hashed there.
 - The cases of the tests and the site are constructed, and say so.
 
@@ -52,7 +54,7 @@ bash scripts/lean.sh
 
 ```json
 {
-  "gates": ["coverage", "lean"],
+  "gates": ["coverage", "lean", "site-browser"],
   "tests": [
     "crates/weapon-cases/tests/cases.rs::a_statement_stands_on_what_is_there",
     "crates/weapon-cases/tests/cases.rs::a_source_that_did_not_answer_is_told_from_one_without_a_record",
@@ -63,6 +65,8 @@ bash scripts/lean.sh
     "crates/weapon-cases/tests/cases.rs::an_action_is_verified_by_evidence_only",
     "crates/weapon-cases/tests/cases.rs::a_case_of_the_first_form_is_read_for_ever",
     "crates/weapon-cases/tests/cases.rs::every_service_can_be_followed",
+    "crates/weapon-cases/src/report.rs::a_page_gets_every_word_and_every_way_of_a_review",
+    "tests/desk-suite.mjs",
     "crates/weapon-cases/src/outcome.rs::a_part_never_becomes_the_whole",
     "crates/weapon-cases/tests/proof_cases.rs::a_review_leads_where_its_model_says",
     "crates/weapon/tests/who.rs::whoever_shows_their_own_token_is_named_on_every_surface",

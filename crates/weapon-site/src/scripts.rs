@@ -136,7 +136,11 @@ fn part(files: &Files, home: &str, before: &str, name: &str) -> Result<Test, Str
     let held = all.find_map(|(file, text)| Some((file, text, holds(text)?)));
     let (file, text, at) = held.ok_or(format!("{home}: no script holds its part {name}"))?;
     let above = above(&text.lines().take(at).collect::<Vec<_>>());
-    let about = if file == home { above } else { heading(text) };
+    let about = if above.is_empty() {
+        heading(text)
+    } else {
+        above
+    };
     if about.is_empty() {
         return Err(format!(
             "{file}:{}: no comment says what {name} shows",

@@ -244,8 +244,9 @@ pub(crate) mod form {
                 "media": text("Its media type, such as text/plain or message/rfc822"),
                 "source": text("Who or what it comes from"),
                 "acquired": text("When it was taken there, as a date or a time with its zone"),
-                "text": text("The content, for a text"),
-                "base64": text("Instead of the text, the exact bytes in base64"),
+                "text": { "type": "string", "contentMediaType": "text/plain", "description": "The content, for a text" },
+                "base64": { "type": "string", "contentEncoding": "base64",
+                    "description": "Instead of the text, the exact bytes in base64" },
             }),
             json!({ "case": "c-1-1", "name": "letter.txt", "media": "text/plain", "source": "the client", "text": "It ends in June." }),
         )

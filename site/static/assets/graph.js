@@ -60,7 +60,7 @@
       }),
       children: proj.nodes.map(function (n) { return { id: n.id, width: size.w, height: size.h }; }),
       edges: proj.edges.map(function (e, i) {
-        return { id: 'e' + i, sources: [e.source], targets: [e.target] };
+        return { id: 'edge ' + i, sources: [e.source], targets: [e.target] };
       }),
     }).then(function (laid) { laid.dir = dir; return laid; });
   }

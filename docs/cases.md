@@ -182,6 +182,26 @@ one before.
 - `keep_days` says when a client wants the case deleted. weapon shows that it is due and deletes nothing by itself.
   `weapon case forget` deletes the folder; a backup may still hold it.
 
+## In the browser
+
+The view **Cases** of `/console` works on the cases of the server it comes from. It lists them with what each still lacks, and shows one in parts:
+
+- **Overview**: the steps of its service, done or missing, and what else is open.
+- **Statements**: each with its facts, its places, its reviews and what corrects it. A new one is written in a form that asks for the
+  facts of its kind only, and a review offers only the states that may follow.
+- **Timeline** and **Relations**: the events in their order, and the entities as a graph. A line in it is solid when a source
+  states the relation, dashed when it was derived, and dotted when it is only a candidate.
+- **Material**: what was handed over and what was made of it. A file is chosen or a text written; a request takes only a small file, and a
+  larger file goes in with `weapon case add`. A citation opens at its line, and each line shows the statements that cite it.
+- **Runs and sources**: how each ended, and what all sources say together.
+- **Custody and export**: what happened to the material, who entered it and who showed a token, and up to which line somebody outside has
+  confirmed the case. From here a handover is written down, a witness is asked, what a recipient signed is brought in, and the case is
+  exported. The answer tells the witnesses, the export and its check apart.
+- **Report**: as it reads now, to download with its manifest or to keep in the case.
+
+The address names the case, the part and the place, so a link leads to the same line. Every change is asked for twice.
+The page is a client of the operations above: it can do nothing that they refuse. The public site has no such view, because it holds no case.
+
 ## What it does not judge
 
 It does not say whether a document is genuine, a statement true or a review careful. The chain of the journal shows a change

@@ -618,8 +618,8 @@ fn surfaces_in_czech() -> String {
         ),
         ("| Browser |", "| Prohlížeč |"),
         (
-            "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
-            "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live",
+            "Operations as forms, scans planned and followed, two scans compared, cases with their evidence and report; a page over the operations and /live",
+            "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů, případy s důkazy a zprávou; stránka nad operacemi a /live",
         ),
         (
             "The Rhai editor, a page that talks to /live",

@@ -18,7 +18,8 @@ rules: [project.a-case-says-what-it-rests-on, project.refusals-are-logged-and-do
 
 A case follows the steps of one of the cell's services and says at any time what it still lacks. A mail, a table and
 the audit exports of common services are read into events for its timeline. The answer of a call or a lookup is kept whole, with the
-run and the person who asked, and the case is exported to a folder that its recipient verifies without weapon.
+run and the person who asked, and the case is exported to a folder that its recipient verifies without weapon. The view Cases of `/console` leads from a statement
+to its line in the material and back, and shows the way of the material, who confirmed it and what an export holds.
 
 ## What it does not do
 

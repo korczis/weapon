@@ -1836,6 +1836,9 @@ const LABS = {
     await open();
     await page.locator('#lab-at').fill('12');
     await red(page, '[data-answer]');
+    // An emptied field stands for the first line, which the witness signed as well.
+    await page.locator('#lab-at').fill('');
+    await red(page, '[data-answer]');
   },
   async plugin(page) {
     await green(page, '[data-answer]');
@@ -2430,7 +2433,7 @@ export async function suite(browser, env) {
         console.log(`  ok    ${name}${pages ? `, ${pages} pages` : ''} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
       } catch (e) {
         failed.push(name);
-        const at = [...e.stack.replace(e.message, '').matchAll(/(?:site|reader)-suite\.mjs:\d+/g)].map((m) => m[0].replace('-suite.mjs', '')).join(' < ');
+        const at = [...e.stack.replace(e.message, '').matchAll(/(?:site|reader|console|desk)-suite\.mjs:\d+/g)].map((m) => m[0].replace('-suite.mjs', '')).join(' < ');
         console.error(`  FAIL  ${name}: ${e.message} ${at}`);
       }
     }
