@@ -1537,3 +1537,8 @@ by = "L. Huang, M. Magnusson, A. B. Muralikrishna, S. Estyak, R. Isaacs, A. Agha
 work = "Metastable Failures in the Wild"
 venue = "USENIX Symposium on Operating Systems Design and Implementation"
 href = "https://www.usenix.org/conference/osdi22/presentation/huang-lexiang"
+[mac-random]
+by = "J. Martin, T. Mayberry, C. Donahue, L. Foppe, L. Brown, C. Riggins, E. C. Rye, D. Brown, 2017"
+work = "A Study of MAC Address Randomization in Mobile Devices and When it Fails"
+venue = "Proceedings on Privacy Enhancing Technologies"
+href = "https://doi.org/10.1515/popets-2017-0054"
