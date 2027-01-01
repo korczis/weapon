@@ -1,3 +1,6 @@
+// Refuses a rule that no gate or test holds, one that names a test which is gone, and a gate
+// without a rule.
+//
 // Every blocking project rule names what holds it, and every gate the rule it is for. A rule ends its
 // section "Verification" with one block:
 //

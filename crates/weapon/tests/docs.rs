@@ -632,6 +632,42 @@ fn services(czech: bool) -> String {
     format!("{head}\n| --- | --- | --- | --- |\n{}", rows.join("\n"))
 }
 
+/// What the services ask, and what each register leaves out.
+fn registers(czech: bool) -> String {
+    let (head, access) = match czech {
+        true => (
+            "| Registr | Kdo dostane odpověď | Ukazuje | Neukazuje | Navazuje na |",
+            ["kdokoli", "jen dotyčný", "ukážou si ho navzájem"],
+        ),
+        false => (
+            "| Register | Who gets an answer | Shows | Does not show | Follows from |",
+            ["anyone", "only the person", "shown to each other"],
+        ),
+    };
+    let said = |t: &weapon_cases::pack::Text| if czech { t.cs.clone() } else { t.en.clone() };
+    let all = weapon_cases::pack::PACKS.iter().flat_map(|p| &p.registers);
+    let row = |r: &weapon_cases::pack::Register| {
+        let name = match r.href.as_str() {
+            "" => said(&r.name),
+            href => format!("[{}]({href})", said(&r.name)),
+        };
+        let after: Vec<_> = r.after.iter().map(|a| format!("`{a}`")).collect();
+        format!(
+            "| `{}` {name} | {} | {} | {} | {} |",
+            r.id,
+            access[r.access as usize],
+            said(&r.shows),
+            said(&r.hides),
+            after.join(", ")
+        )
+    };
+    let rows: Vec<String> = all.map(row).collect();
+    format!(
+        "{head}\n| --- | --- | --- | --- | --- |\n{}",
+        rows.join("\n")
+    )
+}
+
 fn surfaces_in_czech() -> String {
     let words = [
         ("| Surface | How | Entry points |", "| Rozhraní | Jak | Vstupní body |"),
@@ -789,6 +825,7 @@ fn derived(name: &str) -> String {
         "kinds" | "kinds-cs" => kinds(name == "kinds-cs"),
         "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),
         "services" | "services-cs" => services(name == "services-cs"),
+        "registers" | "registers-cs" => registers(name == "registers-cs"),
         "documents" | "documents-cs" => programs_that_read(name == "documents-cs"),
         other => panic!("nothing derives `{other}`"),
     }
@@ -837,11 +874,17 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
         ("docs/arsenal.cs.md", marks(&["arsenal-cs"])),
         (
             "docs/cases.md",
-            marks(&["kinds", "outcomes", "services", "documents"]),
+            marks(&["kinds", "outcomes", "services", "registers", "documents"]),
         ),
         (
             "docs/cases.cs.md",
-            marks(&["kinds-cs", "outcomes-cs", "services-cs", "documents-cs"]),
+            marks(&[
+                "kinds-cs",
+                "outcomes-cs",
+                "services-cs",
+                "registers-cs",
+                "documents-cs",
+            ]),
         ),
     ];
     let mut faults = Vec::new();
@@ -955,11 +998,17 @@ fn source(of: &str, known: &Known) -> Vec<String> {
         "benchmarks" => {
             let of = [
                 "weapon-core/benches/discovery",
+                "weapon-core/benches/operations/mod",
                 "weapon-arsenal/benches/arsenal",
                 "weapon-cases/benches/cases",
             ];
             let all = of.iter().map(|f| format!("crates/{f}.rs"));
-            all.flat_map(|f| after(&f, "c.bench_function(\"")).collect()
+            let all = all.flat_map(|f| after(&f, "c.bench_function(\""));
+            // Those of the operations are held one by one by scripts/gates/operations.mjs, so a
+            // text names them together.
+            let (held, mut all): (Vec<_>, Vec<_>) = all.partition(|n| n.starts_with("operation_"));
+            all.extend(held.first().map(|_| "operations".to_string()));
+            all
         }
         _ => {
             let proof = of.strip_prefix("theorems of ").unwrap_or_else(|| {
@@ -1011,6 +1060,16 @@ fn told_in(topic: &toml::Value, lang: &str) -> String {
     }
 }
 
+/// What a capability of this repository says of itself.
+fn of_itself(id: &str) -> Option<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let all = weapon_core::discovery::discover(&Config {
+        root,
+        ..Config::default()
+    });
+    all.into_iter().find(|c| c.id == id)?.says
+}
+
 /// A word of code is a name: alone, with its arguments, or as the end of a path.
 fn is(word: &str, name: &str) -> bool {
     let word = word.split('(').next().expect("a start");
@@ -1036,7 +1095,12 @@ fn left_out(list: &List, text: &str, names: &[String]) -> Vec<String> {
         let all: toml::Value = text.parse().expect("TOML");
         let mut keys = list.place.split('.');
         let part = part(&all, &list.place).or_else(|| keys.try_fold(&all, |v, key| v.get(key)));
-        let of = |lang| (lang, part.map(|p| told_in(p, lang)));
+        // The English of a recipe is the comment above it, and the site holds only the Czech.
+        let of = |lang| {
+            let told = part.map(|p| told_in(p, lang)).filter(|t| !t.is_empty());
+            let id = list.place.strip_prefix("about.").filter(|_| lang == "en");
+            (lang, told.or_else(|| of_itself(id?)))
+        };
         ["en", "cs"].map(of).into()
     } else {
         vec![("", under(text, &list.place))]

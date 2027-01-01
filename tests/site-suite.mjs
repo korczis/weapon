@@ -893,6 +893,29 @@ async function rules(browser, l, env) {
   await view.close(`${l.lang} rules`);
 }
 
+/** What holds each operation: every one of the API has a row, and no cell of it is empty. A test, a benchmark and a theorem lead to their rows. */
+async function held(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 390, height: 844 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}tests/`);
+  const rows = await page.$$eval('[data-operations] [data-operation]', (all) => all.map((row) => [row.dataset.operation, ...[...row.cells].map((c) => c.textContent.trim())]));
+  const api = await (await page.request.get(`${env.base}openapi.json`)).json();
+  const named = api['x-mcp-tools'].filter((tool) => rows.some(([name]) => tool === `weapon_${name}`));
+  assert.ok(rows.length > 30 && named.length === rows.length, `held: ${rows.length} rows, ${named.length} of them in the API`);
+  assert.deepEqual(rows.filter((row) => row.length !== 8 || row.some((cell) => !cell)), [], 'held: an empty cell');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'held: the page scrolls sideways');
+  await accessible(page, `${l.lang} held`);
+  for (const suite of ['weapon', 'benchmarks', 'proofs']) {
+    const link = page.locator(`[data-operations] a[href*="/tests/${suite}/"]`).first();
+    const to = new URL(await link.getAttribute('href'), env.base);
+    await link.click();
+    await page.waitForURL((url) => url.pathname === to.pathname);
+    assert.ok(await page.evaluate((id) => !!document.getElementById(id), decodeURIComponent(to.hash.slice(1))), `held: no row ${to.hash}`);
+    await page.goBack();
+  }
+  await view.close(`${l.lang} held`);
+}
+
 /** The API reference: every OpenAPI operation is a row with a stable anchor, the navbar links to
     the page, and the raw openapi.json is served at the site root. Both languages, desktop + phone. */
 async function apiPage(browser, l, env) {
@@ -1013,6 +1036,63 @@ async function recovers(page) {
     return { failed, next: await graph.draw().then(() => true, () => false) };
   });
   assert.deepEqual(drawn, { failed: true, next: true }, 'one failed drawing stops all later ones');
+}
+
+/** The registers of the review before marriage: all there without a script, filtered by who answers, drawn in
+    their order, and what a silent one takes with it. */
+async function registers(browser, l, env) {
+  const path = `${l.prefix}services/premarital-review/`;
+  const size = { viewport: { width: 390, height: 844 }, locale: l.lang, reducedMotion: 'reduce' };
+  const view = await open(browser, size, env);
+  const { page } = view;
+  await view.visit(path);
+  const entries = page.locator('#registers [data-register]');
+  const visible = () => entries.evaluateAll((all) => all.filter((el) => el.offsetParent).map((el) => el.dataset.access));
+  const all = await entries.count();
+  assert.ok(all >= 20 && (await visible()).length === all, `${path}: ${all} registers`);
+  const lacking = await entries.evaluateAll((every) => every.filter((el) => el.querySelectorAll('dd').length < 3).map((el) => el.id));
+  assert.deepEqual(lacking, [], 'a register does not say what it shows and what it leaves out');
+  const state = () => page.locator('[data-silence]');
+  assert.match(await state().getAttribute('class'), /success/);
+  await page.locator('#register-access').selectOption('shown');
+  await page.waitForFunction(() => new URLSearchParams(location.search).get('access') === 'shown');
+  assert.deepEqual(await visible(), ['shown']);
+  // Without an identity nothing that is asked by a name can be asked.
+  const lost = async () => (await page.locator('[data-lost]').textContent()).split(', ');
+  await page.locator('#register-silent').selectOption('population');
+  await page.waitForFunction(() => document.querySelector('[data-silence]').className.includes('danger'));
+  const named = (id) => page.locator(`#register-${id}`).getAttribute('data-name');
+  const many = await lost();
+  for (const id of ['insolvency', 'companies', 'vat', 'courts']) assert.ok(many.includes(await named(id)), `${id}: ${many}`);
+  assert.ok(!many.includes(await named('vehicles')) && !many.includes(await named('population')), String(many));
+  await page.locator('#register-silent').selectOption('vehicles');
+  await page.waitForFunction(() => { const el = document.querySelector('[data-lost]'); return el.textContent === el.dataset.none; });
+  // The address holds both choices, and one that does not exist is none.
+  await view.visit(`${path}?access=person&silent=companies`);
+  assert.deepEqual([...new Set(await visible())], ['person']);
+  assert.ok((await lost()).includes(await named('owners')));
+  // A link to a hidden entry shows it again.
+  await page.locator('#register-owners a[href="#register-companies"]').click();
+  await page.waitForFunction(() => !new URLSearchParams(location.search).has('access'));
+  assert.equal((await visible()).length, all);
+  await page.locator('#register-silent').selectOption('');
+  await page.waitForFunction(() => !new URLSearchParams(location.search).has('silent'));
+  await view.visit(`${path}?access=nobody&silent=nothing`);
+  assert.equal((await visible()).length, all);
+  assert.match(await state().getAttribute('class'), /success/);
+  // The drawing holds every register.
+  await page.locator('#registers .figure [x-ref="box"]').scrollIntoViewIfNeeded();
+  await page.waitForFunction((n) => document.querySelector('#registers .figure [x-ref="box"]')._cy?.nodes().length === n, all);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the registers are wider than a phone');
+  await accessible(page, `${path}, its registers`);
+  await view.close(`${l.lang} registers`);
+  const plain = await browser.newContext({ ...size, javaScriptEnabled: false });
+  await env.prepare?.(plain, []);
+  const still = await plain.newPage();
+  await still.goto(env.base + path);
+  assert.equal(await still.locator('#registers [data-register]:visible').count(), all);
+  assert.ok(await still.locator('#register-silent').isHidden());
+  await plain.close();
 }
 
 /** Every use case and every service is a whole paper: numbered parts, floats and references that lead somewhere, its
@@ -2015,7 +2095,7 @@ async function evidence(browser, l, env) {
   await page.keyboard.press('Escape');
   await page.locator('#filter').fill('exec');
   await page.waitForFunction(() => location.search.includes('q=exec'));
-  await page.locator('tbody th a').first().focus();
+  await page.locator('[x-data=table] tbody th a').first().focus();
   await view.leave();
   await page.keyboard.press('Enter');
   await page.waitForURL(/tests\/proofs\/#/);
@@ -2046,7 +2126,7 @@ async function evidence(browser, l, env) {
   await still.goto(`${env.base}${l.prefix}tests/weapon/#${name}`);
   assert.equal(await still.locator('li.test:visible').count(), all, 'without scripts a test is missing');
   await still.goto(`${env.base}${l.prefix}tests/`);
-  assert.equal(await still.locator('tbody tr:visible').count(), total);
+  assert.equal(await still.locator('[x-data=table] tbody tr:visible').count(), total);
   await bare.close();
 }
 
@@ -2408,7 +2488,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, articles, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, registers, articles, printing, offer, apiPage, rules, held, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 

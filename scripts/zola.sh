@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Provides the pinned version of Zola: an installed one, or a download verified by its checksum.
+#
 # Print the path of the pinned Zola (.zola-version). An installed one of that version is used;
 # otherwise the release is downloaded once, checked against the digest below and cached.
 set -euo pipefail

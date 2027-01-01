@@ -1277,6 +1277,56 @@ fn temp(name: &str) -> PathBuf {
     dir
 }
 
+/// The registers of a service stand in the pack of its cases alone, and the page draws and lists them.
+#[test]
+fn a_service_shows_the_registers_of_its_pack() {
+    let dir = temp("registers");
+    let [caps, spec] = ["caps.json", "openapi.json"].map(|f| dir.join(f));
+    let logs = dir.join("evidence");
+    let evidence = logs.to_str().unwrap();
+    let data = || {
+        let paths = [&caps, &dir, &spec].map(|p| p.to_str().unwrap());
+        run(&["data", paths[0], paths[1], "abc", "now", paths[2], evidence])
+    };
+    let words = "[services.registers]\ntitle = { en = \"Sources\", cs = \"Zdroje\" }\n";
+    std::fs::write(dir.join("i18n/site.toml"), format!("{WORDS}\n{words}")).unwrap();
+    let vet = dir.join("i18n/services/vet.toml");
+    std::fs::write(&vet, format!("pack = \"vet\"\n{}", paper(SERVICE))).unwrap();
+    assert!(data().unwrap_err().contains("packs/vet.toml"));
+    let packs = dir.join("../crates/weapon-cases/packs");
+    std::fs::create_dir_all(&packs).unwrap();
+    let pack = packs.join("vet.toml");
+    std::fs::write(&pack, "=").unwrap();
+    assert!(data().unwrap_err().contains("vet.toml: "));
+    std::fs::write(&pack, "id = \"vet\"\n").unwrap();
+    assert!(data().unwrap_err().contains("it names no register"));
+    let register = |id: &str, access: &str, more: &str| {
+        format!(
+            "[[register]]\nid = \"{id}\"\naccess = \"{access}\"\nleast = 2\n{more}\n\
+             name = {{ en = \"The {id}\", cs = \"Zdroj {id}\" }}\n"
+        )
+    };
+    let all = [
+        register("people", "person", ""),
+        register("courts", "anyone", "after = [\"people\"]"),
+        register("crimes", "shown", "optional = true"),
+    ];
+    std::fs::write(&pack, all.concat()).unwrap();
+    data().unwrap();
+    let page = std::fs::read_to_string(dir.join("content/services/vet.cs.md")).unwrap();
+    let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
+    let item = json!(front["extra"]["item"]);
+    assert_eq!(item["registers"][1]["name"], "Zdroj courts");
+    assert_eq!(item["registers"][1]["after"], json!(["people"]));
+    let graph = item["register_graph"].to_string();
+    for drawn in ["#register-people", "Zdroj crimes"] {
+        assert!(graph.contains(drawn), "{drawn}: {graph}");
+    }
+    // A service that is no TOML is told as every other article, by its name.
+    std::fs::write(&vet, "=").unwrap();
+    assert!(data().unwrap_err().contains("vet"));
+}
+
 #[test]
 fn the_commands_write_the_data_and_judge_the_build() {
     let dir = temp("run");

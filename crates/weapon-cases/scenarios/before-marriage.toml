@@ -1,0 +1,311 @@
+# Constructed. Two people before a wedding: every register answered for each, and an account shows a payment that a declaration leaves out.
+end = "answered"
+title = { en = "Jana and Petr before the wedding", cs = "Jana a Petr před svatbou" }
+question = { en = "What does each of the two bring into the marriage, and what do they have to settle first?", cs = "Co si každý z nich přináší do manželství a co musí napřed vyřešit?" }
+
+[[file]]
+name = "mandate.txt"
+source = { en = "both of them, signed in person", cs = "oba, podepsáno osobně" }
+text = { en = """
+Jana Example and Petr Sample want one review of both. Each sees the whole report.
+Signed: Jana Example, 2026-05-02
+Signed: Petr Sample, 2026-05-02
+""", cs = """
+Jana Example a Petr Sample chtějí jednu prověrku obou. Každý uvidí celou zprávu.
+Podepsána: Jana Example, 2026-05-02
+Podepsán: Petr Sample, 2026-05-02
+""" }
+
+[[file]]
+name = "jana.txt"
+source = { en = "answers about Jana Example", cs = "odpovědi o Janě Example" }
+text = { en = """
+Population register: Jana Example, born 1994-02-11, single
+Land register: a flat, no mortgage
+Insolvency, enforcement, credit, arrears, companies, trades, property regimes: no record
+Vehicles: none
+Accounts, 12 months: wages, rent, no regular payment to a person
+Declaration: no loan, no guarantee
+""", cs = """
+Registr obyvatel: Jana Example, narozená 1994-02-11, svobodná
+Katastr nemovitostí: byt bez zástavy
+Insolvence, exekuce, úvěry, nesplacené závazky, firmy, živnosti, majetkové režimy: bez záznamu
+Vozidla: žádná
+Účty, 12 měsíců: mzda, nájem, žádná pravidelná platba člověku
+Prohlášení: žádná půjčka, žádné ručení
+""" }
+
+[[file]]
+name = "petr.txt"
+source = { en = "answers about Petr Sample", cs = "odpovědi o Petru Sampleovi" }
+text = { en = """
+Population register: Petr Sample, born 1990-09-30, divorced
+Bank credit register: a loan, 300,000 CZK left, paid on time
+Companies: director of Example Trade Ltd since 2021
+Trades: one, ended in 2021
+Vehicles: a car
+Insolvency, enforcement, other credit, arrears, land, property regimes: no record
+Accounts, 12 months: 4,000 CZK every month to a private person, marked instalment
+Declaration: one bank loan, no other debt
+""", cs = """
+Registr obyvatel: Petr Sample, narozený 1990-09-30, rozvedený
+Bankovní registr: úvěr, zbývá 300 000 Kč, splácí včas
+Firmy: jednatel Example Trade Ltd od roku 2021
+Živnosti: jedna, ukončená v roce 2021
+Vozidla: osobní auto
+Insolvence, exekuce, ostatní úvěry, nesplacené závazky, katastr, majetkové režimy: bez záznamu
+Účty, 12 měsíců: každý měsíc 4 000 Kč soukromé osobě s poznámkou splátka
+Prohlášení: jeden bankovní úvěr, žádný další dluh
+""" }
+
+[[file]]
+name = "second-declaration.txt"
+source = { en = "Petr Sample, after we asked about the payment", cs = "Petr Sample, po dotazu na platbu" }
+text = { en = """
+I borrowed 120,000 CZK from my brother in 2024, 40,000 is left.
+I gave no guarantee for Example Trade Ltd.
+""", cs = """
+V roce 2024 jsem si půjčil 120 000 Kč od bratra, zbývá 40 000.
+Za Example Trade Ltd neručím.
+""" }
+
+[[source]]
+name = { en = "Population register", cs = "Registr obyvatel" }
+asked = "Jana Example, 1994-02-11"
+outcome = "found"
+answers = ["a2"]
+limits = { en = "Not shown: anything about money or property.", cs = "Neukazuje: nic o penězích ani o majetku." }
+
+[[source]]
+name = { en = "Population register", cs = "Registr obyvatel" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "found"
+answers = ["a3"]
+limits = { en = "Not shown: anything about money or property.", cs = "Neukazuje: nic o penězích ani o majetku." }
+
+[[source]]
+name = { en = "Insolvency register", cs = "Insolvenční rejstřík" }
+asked = "Jana Example, 1994-02-11"
+outcome = "nothing_found"
+answers = ["a2"]
+limits = { en = "Not shown: debtors struck off after the time set by law, and debts without a proceeding.", cs = "Neukazuje: dlužníky vyškrtnuté po lhůtě, kterou určuje zákon, a dluhy bez řízení." }
+
+[[source]]
+name = { en = "Insolvency register", cs = "Insolvenční rejstřík" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "nothing_found"
+answers = ["a3"]
+limits = { en = "Not shown: debtors struck off after the time set by law, and debts without a proceeding.", cs = "Neukazuje: dlužníky vyškrtnuté po lhůtě, kterou určuje zákon, a dluhy bez řízení." }
+
+[[source]]
+name = { en = "Central register of enforcement", cs = "Centrální evidence exekucí" }
+asked = "Jana Example, 1994-02-11"
+outcome = "nothing_found"
+answers = ["a2"]
+limits = { en = "Not shown: enforcement by courts, tax offices, municipalities and health insurers, and what ended more than 15 days ago.", cs = "Neukazuje: výkon rozhodnutí vedený soudy, finančními úřady, obcemi a zdravotními pojišťovnami a vše, co skončilo před více než 15 dny." }
+
+[[source]]
+name = { en = "Central register of enforcement", cs = "Centrální evidence exekucí" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "nothing_found"
+answers = ["a3"]
+limits = { en = "Not shown: enforcement by courts, tax offices, municipalities and health insurers, and what ended more than 15 days ago.", cs = "Neukazuje: výkon rozhodnutí vedený soudy, finančními úřady, obcemi a zdravotními pojišťovnami a vše, co skončilo před více než 15 dny." }
+
+[[source]]
+name = { en = "Bank credit register (BRKI)", cs = "Bankovní registr klientských informací (BRKI)" }
+asked = "Jana Example, 1994-02-11"
+outcome = "nothing_found"
+answers = ["a2"]
+limits = { en = "Not shown: lenders who do not report there, and loans between people.", cs = "Neukazuje: věřitele, kteří do něj nehlásí, a půjčky mezi lidmi." }
+
+[[source]]
+name = { en = "Bank credit register (BRKI)", cs = "Bankovní registr klientských informací (BRKI)" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "found"
+answers = ["a3"]
+limits = { en = "Not shown: lenders who do not report there, and loans between people.", cs = "Neukazuje: věřitele, kteří do něj nehlásí, a půjčky mezi lidmi." }
+
+[[source]]
+name = { en = "Non-bank credit register (NRKI)", cs = "Nebankovní registr klientských informací (NRKI)" }
+asked = "Jana Example, 1994-02-11"
+outcome = "nothing_found"
+answers = ["a2"]
+limits = { en = "Not shown: lenders who do not report there.", cs = "Neukazuje: věřitele, kteří do něj nehlásí." }
+
+[[source]]
+name = { en = "Non-bank credit register (NRKI)", cs = "Nebankovní registr klientských informací (NRKI)" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "nothing_found"
+answers = ["a3"]
+limits = { en = "Not shown: lenders who do not report there.", cs = "Neukazuje: věřitele, kteří do něj nehlásí." }
+
+[[source]]
+name = { en = "SOLUS registers", cs = "Registry SOLUS" }
+asked = "Jana Example, 1994-02-11"
+outcome = "nothing_found"
+answers = ["a2"]
+limits = { en = "Not shown: creditors who are not its members.", cs = "Neukazuje: věřitele, kteří členy nejsou." }
+
+[[source]]
+name = { en = "SOLUS registers", cs = "Registry SOLUS" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "nothing_found"
+answers = ["a3"]
+limits = { en = "Not shown: creditors who are not its members.", cs = "Neukazuje: věřitele, kteří členy nejsou." }
+
+[[source]]
+name = { en = "Statements of the person's own accounts", cs = "Výpisy z vlastních účtů" }
+asked = "Jana Example, 1994-02-11"
+outcome = "found"
+answers = ["a2"]
+limits = { en = "Not shown: cash, and an account that the person does not mention.", cs = "Neukazuje: hotovost a účet, o kterém se člověk nezmíní." }
+
+[[source]]
+name = { en = "Statements of the person's own accounts", cs = "Výpisy z vlastních účtů" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "found"
+answers = ["a3"]
+limits = { en = "Not shown: cash, and an account that the person does not mention.", cs = "Neukazuje: hotovost a účet, o kterém se člověk nezmíní." }
+
+[[source]]
+name = { en = "Land register", cs = "Katastr nemovitostí" }
+asked = "Jana Example, 1994-02-11"
+outcome = "found"
+answers = ["a2"]
+limits = { en = "Not shown: their price, property abroad, and a cooperative flat, which is a share and not ownership.", cs = "Neukazuje: jejich cenu, nemovitosti v cizině a družstevní byt, který je podílem, ne vlastnictvím." }
+
+[[source]]
+name = { en = "Land register", cs = "Katastr nemovitostí" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "nothing_found"
+answers = ["a3"]
+limits = { en = "Not shown: their price, property abroad, and a cooperative flat, which is a share and not ownership.", cs = "Neukazuje: jejich cenu, nemovitosti v cizině a družstevní byt, který je podílem, ne vlastnictvím." }
+
+[[source]]
+name = { en = "Register of road vehicles", cs = "Registr silničních vozidel" }
+asked = "Jana Example, 1994-02-11"
+outcome = "nothing_found"
+answers = ["a2"]
+limits = { en = "Not shown: whether they are paid for.", cs = "Neukazuje: zda jsou splacená." }
+
+[[source]]
+name = { en = "Register of road vehicles", cs = "Registr silničních vozidel" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "found"
+answers = ["a3"]
+limits = { en = "Not shown: whether they are paid for.", cs = "Neukazuje: zda jsou splacená." }
+
+[[source]]
+name = { en = "Commercial and other public registers", cs = "Obchodní a další veřejné rejstříky" }
+asked = "Jana Example, 1994-02-11"
+outcome = "nothing_found"
+answers = ["a2"]
+limits = { en = "Not shown: a guarantee that the person gave for the company's debts.", cs = "Neukazuje: ručení, které člověk převzal za dluhy firmy." }
+
+[[source]]
+name = { en = "Commercial and other public registers", cs = "Obchodní a další veřejné rejstříky" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "found"
+answers = ["a3"]
+limits = { en = "Not shown: a guarantee that the person gave for the company's debts.", cs = "Neukazuje: ručení, které člověk převzal za dluhy firmy." }
+
+[[source]]
+name = { en = "Trade licensing register", cs = "Živnostenský rejstřík" }
+asked = "Jana Example, 1994-02-11"
+outcome = "nothing_found"
+answers = ["a2"]
+limits = { en = "Not shown: income, and debts of the business.", cs = "Neukazuje: příjmy a dluhy z podnikání." }
+
+[[source]]
+name = { en = "Trade licensing register", cs = "Živnostenský rejstřík" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "found"
+answers = ["a3"]
+limits = { en = "Not shown: income, and debts of the business.", cs = "Neukazuje: příjmy a dluhy z podnikání." }
+
+[[source]]
+name = { en = "List of documents on matrimonial property", cs = "Seznam listin o manželském majetkovém režimu" }
+asked = "Jana Example, 1994-02-11"
+outcome = "nothing_found"
+answers = ["a2"]
+limits = { en = "Not shown: the text of the contract, and contracts that were not entered.", cs = "Neukazuje: text smlouvy a smlouvy, které zapsané nejsou." }
+
+[[source]]
+name = { en = "List of documents on matrimonial property", cs = "Seznam listin o manželském majetkovém režimu" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "nothing_found"
+answers = ["a3"]
+limits = { en = "Not shown: the text of the contract, and contracts that were not entered.", cs = "Neukazuje: text smlouvy a smlouvy, které zapsané nejsou." }
+
+[[source]]
+name = { en = "Written statement of each of the two", cs = "Písemné prohlášení každého z dvojice" }
+asked = "Jana Example, 1994-02-11"
+outcome = "found"
+answers = ["a2"]
+limits = { en = "Not shown: what the person leaves out. It is set against all the other answers.", cs = "Neukazuje: co člověk vynechá. Porovnáváme ho se všemi ostatními odpověďmi." }
+
+[[source]]
+name = { en = "Written statement of each of the two", cs = "Písemné prohlášení každého z dvojice" }
+asked = "Petr Sample, 1990-09-30"
+outcome = "found"
+answers = ["a3", "a4"]
+limits = { en = "Not shown: what the person leaves out. It is set against all the other answers.", cs = "Neukazuje: co člověk vynechá. Porovnáváme ho se všemi ostatními odpověďmi." }
+
+[[say]]
+kind = "entity"
+text = "Jana Example"
+facts = { type = "person" }
+supports = ["a2#L1"]
+
+[[say]]
+kind = "entity"
+text = "Petr Sample"
+facts = { type = "person" }
+supports = ["a3#L1"]
+
+[[say]]
+kind = "entity"
+text = { en = "The mandate of both", cs = "Mandát obou" }
+facts = { type = "contract" }
+supports = ["a1#L1"]
+
+[[say]]
+kind = "relation"
+text = { en = "The mandate covers Jana Example, who signed it", cs = "Mandát se vztahuje na Janu Example, která ho podepsala" }
+facts = { from = "e3", to = "e1", relation = "covers", standing = "asserted", basis = "document" }
+supports = ["a1#L2"]
+
+[[say]]
+kind = "relation"
+text = { en = "The mandate covers Petr Sample, who signed it", cs = "Mandát se vztahuje na Petra Samplea, který ho podepsal" }
+facts = { from = "e3", to = "e2", relation = "covers", standing = "asserted", basis = "document" }
+supports = ["a1#L3"]
+
+[[say]]
+kind = "finding"
+text = { en = "Petr Sample has a bank loan from before the marriage and pays it on time", cs = "Petr Sample má bankovní úvěr z doby před svatbou a splácí ho včas" }
+facts = { about = "e2" }
+supports = ["a3#L2"]
+
+[[say]]
+kind = "finding"
+text = { en = "A monthly payment was missing in his first declaration; it repays a loan from his brother", cs = "Měsíční platba v jeho prvním prohlášení chyběla; splácí jí půjčku od bratra" }
+facts = { about = "e2" }
+supports = ["a3#L7", "a4#L1"]
+contradicts = ["a3#L8"]
+
+[[say]]
+kind = "question"
+text = { en = "Did he sign a guarantee for the company? Only his word says no.", cs = "Podepsal za firmu ručení? Že ne, říká jen on sám." }
+facts = { ask = { en = "the company's bank", cs = "banka té firmy" } }
+
+[[say]]
+kind = "recommendation"
+text = { en = "Ask a notary before the wedding which property regime fits the two debts and the company", cs = "Zeptat se před svatbou notáře, jaký majetkový režim odpovídá oběma dluhům a firmě" }
+facts = { because = "f1" }
+
+[[say]]
+kind = "decision"
+text = { en = "Two debts are known, both of his; a guarantee for the company stays open", cs = "Známe dva dluhy, oba jeho; otevřené zůstává ručení za firmu" }
+facts = { result = "decided" }
+supports = ["a2", "a3", "a4"]

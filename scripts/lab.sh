@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Builds a closed Linux network with three hosts and runs a command in it, such as the test of
+# masscan with nmap. Nothing leaves the machine.
+#
 # Run a command in a network of its own, where a scan can send and nothing leaves this machine:
 #
 #   sudo env "PATH=$PATH" scripts/lab.sh COMMAND...

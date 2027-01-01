@@ -307,6 +307,7 @@ impl Lang<'_> {
         all["gate"]["block"] = self.code("json", "", s(&all["gate"], "line"));
         all["examples"] = Value::Null; // the page of the editor carries them
         all["rules"]["all"] = Value::Null; // their own page carries them
+        all["tests"]["operations"] = Value::Null; // the page of the tests carries them
         all["uses"]["all"] = Value::Null; // the page of each capability carries its own
         all["lang"] = json!(self.lang);
         all["root"] = json!(ROOT);
@@ -884,6 +885,7 @@ impl Lang<'_> {
             self.word("tests", "description"),
             &[],
             json!({ "tests": every, "suites": short, "results": results("all", &every),
+                    "operations": self.words["tests"].get("operations").unwrap_or(&json!({})),
                     "states": states(&every.iter().collect::<Vec<_>>()) }),
             json!([]),
         )];
@@ -1007,6 +1009,9 @@ impl Lang<'_> {
             own_words(&mut graph["legend"], &section["figure"]["legend"]);
             section["figure"]["graph"] = graph;
         }
+        if e["registers"].is_array() {
+            e["register_graph"] = self.registers(&e["registers"]);
+        }
         let url = format!("{ORIGIN}{}", self.url(&format!("{kind}/{}/", s(&e, "id"))));
         let revision = self.commit.get(..8).unwrap_or(self.commit);
         e["revision"] = json!(revision);
@@ -1015,6 +1020,37 @@ impl Lang<'_> {
         e["bibtex"] = self.code("bibtex", "", &cite);
         self.parted(&mut e, &[OPENING.as_slice(), CLOSING.as_slice()].concat());
         e
+    }
+
+    /// Which register says what to ask the next one. A node leads to its entry on the same page.
+    fn registers(&self, all: &Value) -> Value {
+        let all: Vec<&Value> = all.as_array().into_iter().flatten().collect();
+        let role = |access: &str| match access {
+            "anyone" => "surface",
+            "person" => "core",
+            _ => "defense",
+        };
+        let node = |r: &&Value| {
+            let id = s(r, "id");
+            json!({ "id": id, "label": r["name"], "role": role(s(r, "access")), "href": format!("#register-{id}") })
+        };
+        let nodes = all.iter().map(node).collect();
+        let before = |r: &&Value| {
+            let id = s(r, "id").to_string();
+            let after = r["after"].as_array().cloned().unwrap_or_default();
+            after
+                .iter()
+                .filter_map(Value::as_str)
+                .map(|from| edge(from, &id, "default"))
+                .collect::<Vec<_>>()
+        };
+        let edges = all.iter().flat_map(before).collect();
+        let mut graph = self.graph("figure_edges", nodes, edges);
+        own_words(
+            &mut graph["legend"],
+            &self.words["services"]["registers"]["legend"],
+        );
+        graph
     }
 
     /// One content file: its front matter is the page's whole model.

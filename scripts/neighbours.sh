@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Runs weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph; all but nmap are
+# built or downloaded if missing. No packet of a scan leaves the machine.
+#
 # weapon against the real neighbours: masscan and waveglass (crates/weapon/tests/neighbours.rs),
 # majordomus (crates/weapon/tests/majordomus.rs) and algoglyph (crates/weapon/tests/algoglyph.rs).
 #

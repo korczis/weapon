@@ -671,6 +671,21 @@ one = { same = "{n} experiment" }
 few = { en = "{n} experiments", cs = "{n} experimenty" }
 many = { en = "{n} experiments", cs = "{n} experimentů" }
 passed = { en = "all gave the published result", cs = "všechny daly zveřejněný výsledek" }
+[tests.holds]
+title = { en = "What holds each operation", cs = "Co drží každou operaci" }
+about = { en = "An operation can be asked for by command, over HTTP, over MCP and from a script. The numbers say how many tests ask at each of these doors, and lead to the first of them. Where a benchmark or a theorem is missing, the reason stands in its place.", cs = "O operaci jde požádat příkazem, přes HTTP, přes MCP a ze skriptu. Čísla říkají, kolik testů se ptá u kterých dveří, a vedou k prvnímu z nich. Kde chybí benchmark nebo důkaz, stojí na jeho místě důvod." }
+limit = { en = "A theorem speaks of a model. The cases that the model and the code share show that the code answers as the model on those cases, not on all.", cs = "Důkaz mluví o modelu. Společné případy ukazují, že kód na nich odpovídá stejně jako model. Neukazují to pro všechny vstupy." }
+every = { en = "Proven for every operation: who may ask, and which mode has to be on", cs = "Dokázáno pro každou operaci: kdo se smí ptát a který režim musí být zapnutý" }
+operation = { en = "Operation", cs = "Operace" }
+benchmark = { same = "Benchmark" }
+theorems = { en = "Theorems", cs = "Důkazy" }
+neighbours = { en = "only with the real neighbours", cs = "jen se skutečnými sousedy" }
+first = { en = "tests, the first of them", cs = "testy, první z nich" }
+[tests.holds.doors]
+command = { en = "Command", cs = "Příkaz" }
+http = { same = "HTTP" }
+mcp = { same = "MCP" }
+rhai = { same = "Rhai" }
 [tests.states]
 code = { label = { en = "tested on the real code", cs = "testováno na skutečném kódu" }, about = { en = "The code of weapon itself ran.", cs = "Běžel přímo kód weapon." } }
 neighbour = { label = { en = "with the real neighbour, nothing sent outside", cs = "se skutečným sousedem, nic neodešlo ven" }, about = { en = "The code ran against the real program it works with, such as masscan.", cs = "Kód běžel proti skutečnému programu, se kterým pracuje, například masscan." } }
@@ -689,7 +704,7 @@ weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about =
 weapon-cases = { label = { en = "Cases", cs = "Případy" }, about = { en = "What a case may hold, where a review may lead, what a mail or an audit export says, and what the report leaves open.", cs = "Co smí případ obsahovat, kam může vést revize, co říká e-mail nebo auditní export a co nechává zpráva otevřené." } }
 weapon-verify = { label = { en = "Recipient of an export", cs = "Příjemce exportu" }, about = { en = "What a recipient can say about an exported case with a reference and without one, and what a witness signs and refuses.", cs = "Co může příjemce říct o exportovaném případu s údajem zvenčí a bez něj a co svědek podepíše a co odmítne." } }
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
-proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, the review of a case, what an export shows its recipient and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, revizi případu, to, co export ukáže příjemci, a skóre, které spojuje pozorování z rádia a ze sítě." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, when a call of it or a program of the arsenal begins, whose right is in force, what the log tells of a provider, what may be entered of the material of a case, the review of a case, what an export shows its recipient and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, kdy začne její volání nebo program arzenálu, čí oprávnění platí, co log říká o poskytovateli, co se smí zapsat o materiálu případu, revizi případu, to, co export ukáže příjemci, a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 benchmarks = { label = { en = "Benchmarks", cs = "Benchmarky" }, about = { en = "How long the parts that run on every call take: a line of the audit log, the gate before a scan, the comparison of two scans. Each is timed in the run that builds this site.", cs = "Jak dlouho trvá to, co běží při každém volání: zápis do auditního logu, kontrola před skenem, porovnání dvou skenů. Každý se měří při běhu, který sestavuje tento web." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
@@ -749,6 +764,31 @@ terms_title = { en = "Whom we work for, and whom we do not", cs = "Pro koho prac
 steps_title = { en = "How a job goes", cs = "Jak zakázka probíhá" }
 questions_title = { en = "What each service asks, and where you can check it", cs = "Na co se která služba ptá a kde si ji ověříte" }
 questions_lead = { en = "Each service has a paper of its own: a question, a method, an example with calculated numbers, the works it rests on and the limits of the answer. Below are the questions, and how much of each paper you can read, run or call yourself.", cs = "Každá služba má svůj odborný text: otázku, metodu, příklad se spočítanými čísly, práce, o které se opírá, a meze odpovědi. Níže jsou ty otázky a u každé to, co si z textu můžete sami přečíst, spustit nebo zavolat." }
+# The registers of a service, which its page takes from the pack of its cases (crates/weapon-cases/packs).
+[services.registers]
+title = { en = "What we go through, register by register", cs = "Co všechno procházíme, registr po registru" }
+about = { en = "These are all the sources of this service. Each entry says who gets an answer, what it shows and what it leaves out. The same list stands in weapon, and a case stays open until each required source was asked about both people.", cs = "To jsou všechny zdroje této služby. U každého stojí, kdo dostane odpověď, co ukazuje a co vynechává. Stejný seznam je ve weaponu a případ zůstane otevřený, dokud se na oba lidi nezeptáme každého povinného zdroje." }
+filter = { en = "Who gets an answer", cs = "Kdo dostane odpověď" }
+all = { en = "All sources", cs = "Všechny zdroje" }
+asked_by = { en = "Asked with", cs = "Podle čeho se ptáme" }
+shows = { en = "Shows", cs = "Ukazuje" }
+hides = { en = "Does not show", cs = "Neukazuje" }
+after = { en = "Follows from", cs = "Navazuje na" }
+optional = { en = "only when it applies", cs = "jen když se vás týká" }
+open = { en = "Open the source", cs = "Otevřít zdroj" }
+graph = { en = "Which answer says what to ask next", cs = "Která odpověď říká, na co se ptát dál" }
+try = { en = "What if one stays silent?", cs = "Co když některý neodpoví?" }
+try_about = { en = "Choose a source that did not answer.", cs = "Vyberte zdroj, který neodpověděl." }
+none = { en = "every source answered", cs = "všechny zdroje odpověděly" }
+whole = { en = "“Nothing found” may be said of these sources. It still does not cover what none of them shows.", cs = "O těchto zdrojích lze říct „nic jsme nenašli“. Neplatí to pro to, co žádný z nich neukazuje." }
+broken = { en = "“Nothing found” may not be said. The report names the silence, and these sources lose at least a part of what they are asked by:", cs = "„Nic jsme nenašli“ říct nelze. Zpráva mlčení uvede a tyto zdroje přijdou aspoň o část toho, podle čeho se jich ptáme:" }
+alone = { en = "no other source", cs = "žádný další zdroj" }
+[services.registers.access]
+anyone = { en = "anyone", cs = "kdokoli" }
+person = { en = "only the person", cs = "jen dotyčný" }
+shown = { en = "shown to each other, never to us", cs = "ukážete si navzájem, nám ne" }
+[services.registers.legend]
+default = { en = "its answer says what to ask there", cs = "podle odpovědi se ptáme tam" }
 # The one place the address is written: every page, link and JSON-LD record reads it from here.
 [services.contact]
 title = { en = "Write to us", cs = "Napište nám" }
@@ -1088,6 +1128,10 @@ not_permitted = { en = "weapon does not call this tool: the operator would have 
 yes = { en = "yes", cs = "ano" }
 no = { en = "no", cs = "ne" }
 # The cases (crates/weapon/assets/desk.js). Kinds, states and outcomes have the words of weapon-cases.
+[labs.console.desk.access]
+anyone = { en = "answers anyone", cs = "odpoví komukoli" }
+person = { en = "answers only the person", cs = "odpoví jen dotyčnému" }
+shown = { en = "shown to each other, never kept", cs = "ukážou si navzájem, neukládá se" }
 [labs.console.desk]
 about = { en = "A case holds what a client handed over, what is said about it and who reviewed that. Every statement leads to its place in the material.", cs = "Případ drží, co klient předal, co se o tom tvrdí a kdo to posoudil. Každé tvrzení vede na své místo v podkladech." }
 unbrought = { en = "The script of the cases could not be loaded.", cs = "Skript případů se nepodařilo načíst." }
@@ -1122,6 +1166,12 @@ step_done = { en = "done", cs = "hotovo" }
 step_open = { en = "missing", cs = "chybí" }
 step_optional = { en = "optional", cs = "nepovinné" }
 no_service = { en = "This case follows no service, so it has no steps of its own.", cs = "Případ se neřídí žádnou službou, takže nemá vlastní kroky." }
+registers = { en = "Registers and other sources", cs = "Registry a další zdroje" }
+register_asked = { en = "asked", cs = "dotázáno" }
+asked_with = { en = "Asked with", cs = "Podle čeho se ptáme" }
+shows = { en = "Shows", cs = "Ukazuje" }
+hides = { en = "Does not show", cs = "Neukazuje" }
+after = { en = "Follows from", cs = "Navazuje na" }
 lacks = { en = "Also missing", cs = "Chybí také" }
 sources = { en = "Sources asked", cs = "Dotázané zdroje" }
 head = { en = "Lines and last hash", cs = "Řádků a poslední hash" }

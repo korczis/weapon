@@ -25,6 +25,9 @@ nothing on it said whether anything ran it.
   the scripts, the `justfile`, the rules and the bodies of the tests. A name in a comment is no use.
 - **What all share is shown as shared.** The theorems and the benchmark of discovery and of the exec gate hold
   for every capability, and the page says that they are not about this one alone.
+- **What it does stands in its file.** The English is the first comment of the script, the comment above the
+  recipe or the description of the crate, and every surface tells it. The site holds only the Czech, with the mark of the
+  English that it was made from, so a comment that changed stops the build until the Czech is read again.
 - **A reason is on the page.** Where only a hand runs a capability, its page shows why.
 
 # Failure behaviour
@@ -46,6 +49,8 @@ just site-e2e
   "gates": ["uses", "site", "site-browser", "gates-tested", "coverage"],
   "tests": [
     "crates/weapon-site/tests/uses.rs::what_uses_a_capability_is_read_from_the_files_that_name_it",
+    "crates/weapon-core/src/discovery.rs::a_capability_tells_what_its_file_says_of_itself",
+    "crates/weapon-site/src/model.rs::the_english_of_a_capability_is_the_comment_of_its_file",
     "tests/site-suite.mjs",
     "tests/gates.test.mjs"
   ]

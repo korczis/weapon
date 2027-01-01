@@ -1,6 +1,8 @@
 //! Benchmarks for the hot paths: slug generation, discovery over a synthetic
 //! tree, registry filtering, and the Rhai editor: parsing a script and running one that talks.
 
+mod operations;
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -289,6 +291,7 @@ criterion_group!(
     bench_permit,
     bench_changes,
     bench_read_and_group,
-    bench_library
+    bench_library,
+    operations::bench
 );
 criterion_main!(benches);

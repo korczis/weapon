@@ -7,6 +7,7 @@
 pub mod cases;
 pub mod check;
 pub mod code;
+pub mod held;
 pub mod html;
 pub mod look;
 pub mod model;
@@ -75,7 +76,8 @@ fn data(
         serde_json::from_str(&read(Path::new(openapi))?).map_err(|e| format!("{openapi}: {e}"))?;
     let words = read(&site.join("i18n/site.toml"))?;
     let mut words = model::load(&model::with_routes(&words, &openapi)?)?;
-    let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
+    let about = read(&site.join("i18n/capabilities.toml"))?;
+    let about = model::load(&model::with_comments(&about, &caps)?)?;
     let root = site.join("..");
     let mut tests = suites::found(&root)?;
     let known = results::join(&mut tests, evidence, commit, demanded)?;
@@ -92,7 +94,8 @@ fn data(
     let every = caps.as_array().cloned().unwrap_or_default();
     let uses = serde_json::json!(uses::found(&root, &every, &held, &evidence)?);
     let held = serde_json::Value::from(held);
-    for lang in &mut words.by_lang {
+    for (i, lang) in words.by_lang.iter_mut().enumerate() {
+        lang["tests"]["operations"] = held::operations(site, &evidence, i)?;
         lang["rules"]["all"] = held.clone();
         lang["uses"]["all"] = uses.clone();
     }
@@ -149,8 +152,39 @@ fn articles(
     let papers = filled("use-cases", maybe_texts)?;
     let applications = filled("applications", maybe_texts)?;
     let services = filled("services", maybe_texts)?;
+    let services: Vec<_> = services
+        .into_iter()
+        .map(|(id, text)| Ok((id, with_registers(&text, root)?)))
+        .collect::<Result<_, String>>()?;
     let cases = cases::load(&references, &papers, &applications, &services)?;
     Ok((topics, cases))
+}
+
+/// A service that names the `pack` of its cases shows the registers that weapon asks for there. They
+/// stand in that one file, so the page and the program cannot tell two different lists.
+fn with_registers(text: &str, root: &Path) -> Result<String, String> {
+    let mut service: toml::Table = match text.parse() {
+        Ok(service) => service,
+        // What is wrong with it is told with all the other articles.
+        Err(_) => return Ok(text.into()),
+    };
+    let Some(pack) = service.get("pack").and_then(toml::Value::as_str) else {
+        return Ok(text.into());
+    };
+    let path = root.join(format!("crates/weapon-cases/packs/{pack}.toml"));
+    let pack: toml::Table = read(&path)?
+        .parse()
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let Some(registers) = pack.get("register").and_then(toml::Value::as_array) else {
+        return Err(format!("{}: it names no register", path.display()));
+    };
+    let mut registers = registers.clone();
+    // How many people it is asked about is for the case, not for the page.
+    for register in registers.iter_mut().filter_map(toml::Value::as_table_mut) {
+        register.remove("least");
+    }
+    service.insert("registers".into(), registers.into());
+    Ok(service.to_string())
 }
 
 /// What every article still lacks to be a paper, as JSON. scripts/gates/papers.mjs compares it with

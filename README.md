@@ -109,7 +109,7 @@ For your **own** systems, or ones you are contracted to test.
   spends a permit of its own: [`docs/flows.md`](docs/flows.md).
 - **A case from the material to the report.** `weapon case` keeps what a client handed over under its SHA-256, and
   every statement about it cites a place that exists. It says who reviewed what, tells a source that did not answer from
-  one that has no record, and writes a report with what is still open. Nine services of the cell are
+  one that has no record, and writes a report with what is still open. Ten services of the cell are
   its templates. ExifTool, pdftotext, Tesseract and Pandoc read a PDF, a Word document, a web page or a picture for it. They get
   the content and no path to a file ([ADR 0021](docs/adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md)). Whoever shows a token of their own is named beside what was typed, and `weapon case export` writes a
   folder that its recipient verifies without weapon, with `weapon-verify` or `ssh-keygen` alone: [`docs/cases.md`](docs/cases.md).
@@ -162,6 +162,10 @@ weapon --root . discover              # list capabilities as JSON
 weapon --root . serve                 # HTTP + Swagger UI at /swagger
 weapon --root . mcp                   # MCP over stdio
 ```
+
+An agent that works in this clone finds the same server through `.mcp.json`, which Claude Code reads and asks you to
+approve. It reads this folder only and leaves `exec` and `elevated` off, but it may start recipes and scripts that are not
+marked `high`. It starts the installed program: after a change of weapon, install it again.
 
 The first scan, step by step: [`docs/federation.md`](docs/federation.md#the-first-scan-step-by-step).
 
@@ -384,7 +388,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the audit log, the engagement, the
-  reading, difference and grouping of scans, a case with its report and the verification of its export, and the arsenal). The benchmark of the library needs
+  reading, difference and grouping of scans, a case with its report and the verification of its export, the arsenal, and the
+  operations, with a stand-in for each program that they ask). The benchmark of the library needs
   `WEAPON_WAVEGLASS_SURVEY` and says so when it is skipped, as in CI.
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
@@ -402,7 +407,9 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
   event once while the scanner's log keeps its numbers, `Tools.lean` that no hint
   opens a tool which says it reaches outside its server, `Log.lean` what the chain of the audit log
-  shows and what it cannot, `Danger.lean` how the danger of a capability is settled once its signs are given, and `Live.lean` proves that a request which names
+  shows and what it cannot, `Danger.lean` how the danger of a capability is settled once its signs are given
+  and that a changed definition closes again, `Arsenal.lean` that a lookup never starts a program that sends, `Who.lean` that an agent's
+  right ends with that of its person, `Seen.lean` that a provider is told to have answered only when a run that asked it ended, `Handling.lean` that a receipt follows its handover, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.
@@ -434,6 +441,9 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   that no file of [`.ai/repo/features/`](.ai/repo/features/README.md) names, and a new gap in the
   matrix there. What CI and the hooks run is declared in
   [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
+- **No operation without what holds it** — `scripts/gates/operations.mjs` derives
+  [a table](.ai/repo/features/README.md#the-operations) of the tests at every door, the benchmark and the theorems of
+  each operation, and refuses an empty cell without a written reason. The site shows the same table.
 
 So `just verify` leaves out `just bench`, `just neighbours`, `just done` and the comparison of the site's results
 with the logs of every CI job (`weapon-site passed`), and a gate compares it with CI. CI runs the neighbours too, and of the benchmarks a short run, whose times the site shows beside the articles that name them.

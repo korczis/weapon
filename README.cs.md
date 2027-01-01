@@ -1,4 +1,4 @@
-<!-- of: 591e8156 -->
+<!-- of: a5101d6d -->
 # weapon
 
 *[English](README.md)*
@@ -110,7 +110,7 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   vlastní povolení: [`docs/flows.md`](docs/flows.cs.md).
 - **Případ od podkladů ke zprávě.** `weapon case` ukládá, co klient předal, pod SHA-256 a každý výrok o tom cituje
   místo, které existuje. Říká, kdo co posoudil, odlišuje zdroj, který neodpověděl, od zdroje bez záznamu a napíše zprávu
-  i s tím, co zůstává otevřené. Předlohou je devět služeb buňky. PDF, dokument Wordu, webovou stránku nebo obrázek pro něj přečte ExifTool, pdftotext,
+  i s tím, co zůstává otevřené. Předlohou je deset služeb buňky. PDF, dokument Wordu, webovou stránku nebo obrázek pro něj přečte ExifTool, pdftotext,
   Tesseract nebo Pandoc. Program dostane jen obsah, ne cestu k souboru ([ADR 0021](docs/adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md)). Kdo se prokáže vlastním tokenem, je uvedený vedle napsaného jména.
   `weapon case export` zapíše složku, kterou příjemce ověří bez weaponu, programem `weapon-verify` nebo jen se `ssh-keygen`:
   [`docs/cases.md`](docs/cases.cs.md).
@@ -162,6 +162,10 @@ weapon --root . discover              # vypíše schopnosti jako JSON
 weapon --root . serve                 # HTTP a Swagger UI na /swagger
 weapon --root . mcp                   # MCP přes stdio
 ```
+
+Agent, který pracuje v tomto klonu, najde týž server přes `.mcp.json`. Claude Code ho přečte a požádá vás o
+schválení. Server čte jen tuto složku a `exec` i `elevated` nechává vypnuté, smí ale spouštět recepty a skripty, které
+nejsou označené `high`. Spouští nainstalovaný program: po změně weaponu ho nainstalujte znovu.
 
 První sken krok za krokem: [`docs/federation.md`](docs/federation.cs.md#první-sken-krok-za-krokem).
 
@@ -370,7 +374,8 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   llvm-cov --fail-under-lines 100`). Zdokumentované výjimky: `crates/weapon/src/main.rs`
   (čtení argumentů a rozběh stdin/stdout a socketu) a hranice FFI u `dlopen`; všechno, co volají, je otestované.
 - **Benchmarky** — `just bench` (Criterion: zjišťování, tvorba identifikátorů, filtrování, Rhai, auditní log, zakázka,
-  čtení, rozdíl a seskupování skenů, případ i se zprávou a arzenál). Benchmark knihovny potřebuje `WEAPON_WAVEGLASS_SURVEY`, a když se
+  čtení, rozdíl a seskupování skenů, případ se zprávou a ověřením jeho exportu, arzenál a operace
+  s náhradou za každý program, kterého se ptají). Benchmark knihovny potřebuje `WEAPON_WAVEGLASS_SURVEY`, a když se
   přeskočí, jako v CI, řekne to.
 - **Důkazy v Lean4** — `just lean` sestaví `lean/`. Dokázaná je bezpečnostní brána režimu exec (`execAllowed` neplatí,
   dokud není přepínač zapnutý *a* token neprázdný). Brána rozsahu skenu (`lean/Weapon/Egress.lean`) dokazuje, že se
@@ -385,7 +390,9 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   a provedl, a že jediný neúplný běh dělá z celé odpovědi jen část. `Guard.lean` omezuje, jak hluboko a jak často se reakce spouštějí. `Follow.lean` dokazuje, že sledování, které
   pokračuje od svého kurzoru, uslyší každou událost jednou, dokud si log skeneru zachová svá čísla. `Tools.lean` dokazuje,
   že žádný příznak neotevře nástroj, který o sobě říká, že sahá mimo svůj server, `Log.lean`, co řetěz auditního logu
-  ukáže a co nemůže, `Danger.lean`, jak se z nalezených podezřelých příkazů určí nebezpečí schopnosti, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
+  ukáže a co nemůže, `Danger.lean`, jak se z nalezených podezřelých příkazů určí nebezpečí schopnosti a že se změněná definice
+  zase zavře, `Arsenal.lean`, že dotaz nikdy nespustí program, který něco vysílá, `Who.lean`, že oprávnění agenta končí
+  s oprávněním jeho člověka, `Seen.lean`, že se o poskytovateli řekne, že odpověděl, jen když skončil běh, který se ho ptal, `Handling.lean`, že potvrzení následuje až po předání, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
 - **Veřejný a čistý** — do repozitáře se neukládají žádná vaše data; `scripts/lockfile-public.sh`
   odmítne každý zdroj mimo crates.io a veřejný registr npm.
 - **Ukázka od začátku do konce, otestovaná** — `just demo` projde celý postup proti vygenerované syntetické laboratoři;
@@ -411,6 +418,9 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
 - **Žádná funkce bez svých rozhraní** — `just gates` odmítne příkaz, cestu, nástroj nebo funkci Rhai, které nejmenuje
   žádný soubor v [`.ai/repo/features/`](.ai/repo/features/README.md), i novou mezeru v tamní matici. Co spouští CI
   a hooky, je deklarované v [`.ai/repo/ci/`](.ai/repo/ci/README.md) a porovnává se s workflow.
+- **Žádná operace bez toho, co ji drží** — `scripts/gates/operations.mjs` odvodí
+  [tabulku](.ai/repo/features/README.md#the-operations) testů u všech dveří, benchmarku a důkazů každé operace
+  a odmítne prázdné pole bez napsaného důvodu. Web ukazuje stejnou tabulku.
 
 `just verify` tedy vynechává `just bench`, `just neighbours`, `just done` a porovnání výsledků na webu s logy všech úloh
 CI (`weapon-site passed`) a s CI ho porovnává brána. CI spouští i sousedy a z benchmarků krátký běh, jehož časy web ukazuje u článků, které je jmenují.

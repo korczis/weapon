@@ -1,3 +1,6 @@
+// Refuses to publish over a newer or an unknown live site, waits for an older deploy, and waits
+// until production holds a commit.
+//
 // What production serves, against the commit of this run (GITHUB_SHA). The deploy and the check of
 // production ask it; both need the whole history.
 //

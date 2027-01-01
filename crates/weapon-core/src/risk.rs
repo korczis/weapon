@@ -164,6 +164,7 @@ mod tests {
             kind: CapabilityKind::JustRecipe,
             name: name.into(),
             description: String::new(),
+            says: None,
             source: "/x/justfile".into(),
             module: None,
             tags: vec![],

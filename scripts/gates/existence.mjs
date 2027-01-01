@@ -1,3 +1,6 @@
+// Asks the program for its commands, routes, tools and functions, and refuses one that belongs to
+// no feature.
+//
 // The features of .ai/repo/features against every surface (rule
 // fleet.capability-exists-on-every-surface). What weapon has is asked of the program: its commands,
 // its OpenAPI document, its MCP tools and its Rhai functions. What a reader sees is read from the
@@ -164,7 +167,7 @@ export function judge(features, has, seen) {
 
 /** The cells of the matrix in a text: `scan.mcp` to `yes`, `gap` or `n/a`. */
 export function cellsOf(text) {
-  const lines = text.split(MARKS[0])[1]?.split('\n').filter((l) => l.startsWith('|')) ?? [];
+  const lines = text.split(MARKS[0])[1]?.split(MARKS[1])[0].split('\n').filter((l) => l.startsWith('|')) ?? [];
   const cells = (line) => line.split('|').slice(1, -1).map((c) => c.trim());
   const [, ...columns] = cells(lines[0] ?? '');
   return new Map(lines.slice(2).flatMap((line) => {

@@ -1,3 +1,6 @@
+// Refuses a new version until a reading of its published texts is on record, and any state whose
+// last reading is too old.
+//
 // The other gates compare names, lists and numbers. Whether a sentence is true, only a reader can
 // tell. docs/readings.json holds each reading: when, of which version, by whom, how many sentences were
 // wrong and what of it is still open. For the newest one it holds a hash of every text as it was read.

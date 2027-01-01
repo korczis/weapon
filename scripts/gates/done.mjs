@@ -1,3 +1,6 @@
+// Asks git, production and GitHub whether a commit is merged, served and verified. Majordomus reads
+// the answer.
+//
 // Is this work done? `majordomus finish --outcome completed` asks it (the gate `done` of
 // .ai/repo/ci/gates.yaml, rule fleet.done-means-deployed-and-verified). Three facts have to hold:
 //   merged    the commit is on origin/main
