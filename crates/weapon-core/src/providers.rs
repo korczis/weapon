@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::audit::{After, Start};
 use crate::chain::{part, Awaited};
-use crate::config::{Config, RemoteMcp};
+use crate::config::{Config, NewTools, RemoteMcp};
 use crate::library::{hash, LibraryEntry};
 use crate::transport::LOCAL;
 use crate::Danger;
@@ -213,11 +213,11 @@ fn of_server(cfg: &Config, entry: &RemoteMcp) -> Provider {
             Answer::unknown("it runs by itself; only a question shows whether it is there"),
         ),
     };
-    let pinned = match entry.contract.is_empty() {
-        false => Ok(()),
-        true => {
-            Err("its entry names no `contract`, so it may publish other tools at any time".into())
-        }
+    // A server inside weapon changes only with weapon.
+    let waits = entry.new_tools == NewTools::Wait;
+    let pinned = match waits || !entry.contract.is_empty() || entry.url.starts_with("local:") {
+        true => Ok(()),
+        false => Err("`new_tools` is `run`, so a tool that nobody approved runs as well".into()),
     };
     Provider {
         name: entry.name.clone(),
@@ -368,7 +368,10 @@ mod tests {
             "library": [library("good", &good.to_uppercase(), "good.wasm"),
                 library("changed", &hash(b"x"), "good.wasm"), library("lost", &good, "none.wasm"),
                 { "name": "vague", "path": dir.join("good.wasm"), "sha256": good }],
-            "federation": [{ "name": "far", "url": "http://127.0.0.1:9/mcp", "contract": "ab" },
+            "federation": [{ "name": "far", "url": "http://127.0.0.1:9/mcp" },
+                { "name": "fixed", "url": "http://127.0.0.1:9/mcp", "contract": "ab", "new_tools": "run" },
+                { "name": "open", "url": "http://127.0.0.1:9/mcp", "new_tools": "run" },
+                { "name": "a/b", "url": "http://127.0.0.1:9/mcp" },
                 { "name": "inside", "url": "local:nobody" },
                 { "name": "here", "url": "local:here" },
                 { "name": "program", "command": ["/bin/sh"], "folder": "/" },
@@ -377,7 +380,7 @@ mod tests {
         }))
         .unwrap();
         let here = |_: &RemoteMcp, _: &str, _: &Audit| Err("not opened here".into());
-        assert!(here(&cfg.federation[2], "test", &Audit::new(&cfg.audit_log)).is_err());
+        assert!(here(&cfg.federation[5], "test", &Audit::new(&cfg.audit_log)).is_err());
         cfg.locals.add("here", Arc::new(here));
         cfg.modes.orchestrate = false;
         arsenal(&mut cfg);
@@ -392,12 +395,14 @@ mod tests {
         assert!(no(&all["lost"].installed, "cannot be read"));
         assert!(no(&all["vague"].configured, "names no exports"));
         assert_eq!(all["far"].installed.is, None);
-        assert!(yes(&all["far"].pinned) && no(&all["here"].pinned, "contract"));
+        assert!(yes(&all["far"].pinned) && yes(&all["fixed"].pinned) && yes(&all["here"].pinned));
+        assert!(no(&all["open"].pinned, "nobody approved"));
         assert!(yes(&all["here"].installed) && no(&all["inside"].installed, "no such server"));
         assert!(yes(&all["program"].installed));
         assert!(no(&all["none"].installed, "missing"));
         assert!(!format!("{:?}", all["none"]).contains("/no/such"));
         assert!(no(&all["both"].configured, "both"));
+        assert!(no(&all["a/b"].configured, "slash"));
         for provider in all.values() {
             assert!(no(&provider.allowed, "orchestrate"), "{}", provider.name);
             assert_eq!((&provider.answered, &provider.failed), (&None, &None));

@@ -5,7 +5,7 @@
   "introspect": true,
   "operations": [
    {
-    "about": "The tools a joined server publishes, what each does, and the hash of that contract",
+    "about": "The tools of one joined server page by page: what each does, its schema, its hash and whether the operator approved it. To look for a tool, ask find_tools",
     "effect": "read",
     "input": {
      "additionalProperties": false,
@@ -15,6 +15,12 @@
       }
      ],
      "properties": {
+      "after": {
+       "default": 0,
+       "description": "`next` of the page before",
+       "minimum": 0,
+       "type": "integer"
+      },
       "remote": {
        "description": "The server's name in the configuration",
        "type": "string"
@@ -32,7 +38,80 @@
     ]
    },
    {
-    "about": "Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused",
+    "about": "Search the tools of the joined servers that you may call; each comes with one short line, which is untrusted text of its server",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "words": "spectrum"
+      }
+     ],
+     "properties": {
+      "after": {
+       "default": 0,
+       "description": "`next` of the page before",
+       "minimum": 0,
+       "type": "integer"
+      },
+      "all": {
+       "description": "Also those that may not be called, such as one the operator has not approved",
+       "type": "boolean"
+      },
+      "remote": {
+       "description": "Only this server",
+       "type": "string"
+      },
+      "words": {
+       "description": "Words that its id or its description holds, all of them",
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "find_tools",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "The whole contract of a few tools that find_tools named: schemas, effect, hash, and why one may not be called; call them with call",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "tools": [
+        "waveglass/spectrum"
+       ]
+      }
+     ],
+     "properties": {
+      "tools": {
+       "description": "Ids, as server/tool",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 5,
+       "minItems": 1,
+       "type": "array"
+      }
+     },
+     "required": [
+      "tools"
+     ],
+     "type": "object"
+    },
+    "name": "read_tools",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Call a tool of a joined server that the operator approved; one that changes something has to be in `allow`, one that may reach the network is refused",
     "effect": "change",
     "input": {
      "additionalProperties": false,
@@ -773,7 +852,8 @@
         "taken-over-account",
         "suspected-leak",
         "extortion",
-        "recovery"
+        "recovery",
+        "before-marriage"
        ],
        "type": "string"
       },
@@ -942,7 +1022,7 @@
     ]
    },
    {
-    "about": "Read a mail, a table, the audit export of a service, a document or a picture into new artifacts of the case; the original stays as it was, and no service is asked",
+    "about": "Read a mail, a table, the audit export of a service, a document, a picture, an image of a disk or a packet recording into new artifacts of the case; the original stays as it was, and no service is asked",
     "effect": "change",
     "input": {
      "additionalProperties": false,
@@ -968,7 +1048,7 @@
        "type": "integer"
       },
       "reader": {
-       "description": "How to read it. weapon itself reads a mail, a table with a line of names and the audit export of a service; programs on this machine read what a file says of itself (metadata), a PDF, a Word document, an OpenDocument text, a saved web page and the text in a picture (ocr)",
+       "description": "How to read it. weapon itself reads a mail, a table with a line of names and the audit export of a service; programs on this machine read what a file says of itself (metadata), a PDF, a Word document, an OpenDocument text, a saved web page, the text in a picture (ocr), whether an image in the format of EnCase is whole (image) and what a packet recording covers (recording)",
        "enum": [
         "mail",
         "table",
@@ -986,7 +1066,9 @@
         "ocr_czech",
         "docx",
         "odt",
-        "html"
+        "html",
+        "image",
+        "recording"
        ],
        "type": "string"
       }
@@ -999,6 +1081,138 @@
      "type": "object"
     },
     "name": "read_evidence",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Take an image of a disk, an export, a snapshot or a packet recording over into a case from the folder that `intake` names, and keep what somebody says of how it came to be",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "by": "an analyst",
+       "case": "c-1-1",
+       "kind": "handed_over",
+       "name": "disk.E01",
+       "source": "the client"
+      }
+     ],
+     "properties": {
+      "acquired": {
+       "description": "When it was made there, as a date or a time with its zone",
+       "type": "string"
+      },
+      "by": {
+       "description": "Who says all this. weapon does not verify the name",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "consistency": {
+       "description": "Whether the source changed meanwhile, and whether its parts belong to one moment. Needed for logical_export, snapshot, live_collection",
+       "type": "string"
+      },
+      "kind": {
+       "description": "How it came to be, as you know it. weapon does not read this out of the file. Each kind has to say what it admits",
+       "enum": [
+        "physical_image",
+        "logical_export",
+        "snapshot",
+        "live_collection",
+        "handed_over"
+       ],
+       "type": "string"
+      },
+      "name": {
+       "description": "The plain name of the file in the folder that `intake` of the configuration names. Of an image in parts, the first",
+       "type": "string"
+      },
+      "range": {
+       "description": "What was copied and what was not: the medium and its sectors, the folders, the interface. Needed for physical_image, logical_export, snapshot, live_collection",
+       "type": "string"
+      },
+      "read_errors": {
+       "description": "Which parts could not be read, or that there were none. Needed for physical_image",
+       "type": "string"
+      },
+      "reference": {
+       "description": "The MD5 or SHA-256 of the content, if it came another way than the file",
+       "pattern": "^([0-9A-Fa-f]{32}|[0-9A-Fa-f]{64})$",
+       "type": "string"
+      },
+      "reference_from": {
+       "description": "Which way it came, such as a signed protocol",
+       "type": "string"
+      },
+      "source": {
+       "description": "Who or what it comes from",
+       "type": "string"
+      },
+      "write_protection": {
+       "description": "How the source was kept from being changed, or that it was not. Needed for physical_image",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "name",
+      "kind",
+      "source",
+      "by"
+     ],
+     "type": "object"
+    },
+    "name": "take_over",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Copy a file of a case, or the content of an image that was verified as whole, into a folder outside the case, compare its hash and enter that it was made",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "artifact": "a2",
+       "by": "an analyst",
+       "case": "c-1-1",
+       "why": "The mail of June is to be found"
+      }
+     ],
+     "properties": {
+      "artifact": {
+       "description": "The id of the artifact, such as a1. Of an image, that of its acquisition",
+       "type": "string"
+      },
+      "by": {
+       "description": "Who wants the copy. The name is a claim; whoever shows a token of their own is noted beside it",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "why": {
+       "description": "The reason",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "artifact",
+      "by",
+      "why"
+     ],
+     "type": "object"
+    },
+    "name": "working_copy",
     "needs": [
      "introspect",
      "orchestrate"
@@ -1852,8 +2066,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798837521032,
-      "id": "20270101210521-936da717c460",
+      "created": 1798839163859,
+      "id": "20270101213243-c9793d7b86a2",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -1871,7 +2085,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20270101210521-936da717c460",
+    "job": "20270101213243-c9793d7b86a2",
     "offset": 0
    },
    "status": 200,
@@ -1887,8 +2101,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210521-936da717c460",
-    "after": "20270101210521-936da717c460"
+    "before": "20270101213243-c9793d7b86a2",
+    "after": "20270101213243-c9793d7b86a2"
    },
    "status": 400,
    "told": {
@@ -1915,11 +2129,11 @@
    "told": {
     "artifacts": [],
     "caller": "mcp",
-    "created": 1798837533708,
+    "created": 1798839176767,
     "events": 1,
     "finished": null,
-    "id": "20270101210533-88734ee4fcce",
-    "label": "weapon-206cabe7152757cdb5300bcb572c0599",
+    "id": "20270101213256-ff095b1e48fc",
+    "label": "weapon-a01a1fc1f1e8c9fabedb0df0332925eb",
     "operation": "scan.start",
     "partial": false,
     "plan": {
@@ -1957,7 +2171,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20270101210533-88734ee4fcce",
+    "job": "20270101213256-ff095b1e48fc",
     "offset": 0
    },
    "status": 200,
@@ -1974,8 +2188,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210521-936da717c460",
-    "after": "20270101210533-88734ee4fcce"
+    "before": "20270101213243-c9793d7b86a2",
+    "after": "20270101213256-ff095b1e48fc"
    },
    "status": 200,
    "told": {
@@ -2019,8 +2233,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210533-88734ee4fcce",
-    "after": "20270101210521-936da717c460"
+    "before": "20270101213256-ff095b1e48fc",
+    "after": "20270101213243-c9793d7b86a2"
    },
    "status": 200,
    "told": {
@@ -2069,8 +2283,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210533-88734ee4fcce",
-    "after": "20270101210533-88734ee4fcce"
+    "before": "20270101213256-ff095b1e48fc",
+    "after": "20270101213256-ff095b1e48fc"
    },
    "status": 400,
    "told": {
@@ -2087,8 +2301,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798837533708,
-      "id": "20270101210533-88734ee4fcce",
+      "created": 1798839176767,
+      "id": "20270101213256-ff095b1e48fc",
       "open": true,
       "ports": "80,443",
       "ranges": [
@@ -2099,8 +2313,8 @@
       "transmits": false
      },
      {
-      "created": 1798837521032,
-      "id": "20270101210521-936da717c460",
+      "created": 1798839163859,
+      "id": "20270101213243-c9793d7b86a2",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2119,7 +2333,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20270101210533-88734ee4fcce",
+    "job": "20270101213256-ff095b1e48fc",
     "offset": 0
    },
    "status": 200,
@@ -2136,8 +2350,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210521-936da717c460",
-    "after": "20270101210533-88734ee4fcce"
+    "before": "20270101213243-c9793d7b86a2",
+    "after": "20270101213256-ff095b1e48fc"
    },
    "status": 200,
    "told": {
@@ -2174,8 +2388,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210533-88734ee4fcce",
-    "after": "20270101210521-936da717c460"
+    "before": "20270101213256-ff095b1e48fc",
+    "after": "20270101213243-c9793d7b86a2"
    },
    "status": 200,
    "told": {
@@ -2217,8 +2431,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210533-88734ee4fcce",
-    "after": "20270101210533-88734ee4fcce"
+    "before": "20270101213256-ff095b1e48fc",
+    "after": "20270101213256-ff095b1e48fc"
    },
    "status": 400,
    "told": {
@@ -2235,8 +2449,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798837533708,
-      "id": "20270101210533-88734ee4fcce",
+      "created": 1798839176767,
+      "id": "20270101213256-ff095b1e48fc",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -2247,8 +2461,8 @@
       "transmits": false
      },
      {
-      "created": 1798837521032,
-      "id": "20270101210521-936da717c460",
+      "created": 1798839163859,
+      "id": "20270101213243-c9793d7b86a2",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2267,11 +2481,11 @@
    "name": "stop",
    "input": {
     "remote": "masscan",
-    "job": "20270101210533-88734ee4fcce"
+    "job": "20270101213256-ff095b1e48fc"
    },
    "status": 200,
    "told": {
-    "job": "20270101210533-88734ee4fcce",
+    "job": "20270101213256-ff095b1e48fc",
     "state": "cancelled"
    }
   },
@@ -2280,7 +2494,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20270101210533-88734ee4fcce",
+    "job": "20270101213256-ff095b1e48fc",
     "offset": 0
    },
    "status": 200,
@@ -2297,8 +2511,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210521-936da717c460",
-    "after": "20270101210533-88734ee4fcce"
+    "before": "20270101213243-c9793d7b86a2",
+    "after": "20270101213256-ff095b1e48fc"
    },
    "status": 200,
    "told": {
@@ -2342,8 +2556,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210533-88734ee4fcce",
-    "after": "20270101210521-936da717c460"
+    "before": "20270101213256-ff095b1e48fc",
+    "after": "20270101213243-c9793d7b86a2"
    },
    "status": 200,
    "told": {
@@ -2392,8 +2606,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101210533-88734ee4fcce",
-    "after": "20270101210533-88734ee4fcce"
+    "before": "20270101213256-ff095b1e48fc",
+    "after": "20270101213256-ff095b1e48fc"
    },
    "status": 400,
    "told": {
@@ -2410,8 +2624,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798837533708,
-      "id": "20270101210533-88734ee4fcce",
+      "created": 1798839176767,
+      "id": "20270101213256-ff095b1e48fc",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -2422,8 +2636,8 @@
       "transmits": false
      },
      {
-      "created": 1798837521032,
-      "id": "20270101210521-936da717c460",
+      "created": 1798839163859,
+      "id": "20270101213243-c9793d7b86a2",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2440,12 +2654,12 @@
  ],
  "run": [
   {
-   "ms": 33,
+   "ms": 32,
    "cursor": 2,
    "frames": [
     {
      "data": {
-      "job": "20270101210533-88734ee4fcce",
+      "job": "20270101213256-ff095b1e48fc",
       "partial": false,
       "reason": null,
       "state": "queued"
@@ -2455,7 +2669,7 @@
     },
     {
      "data": {
-      "job": "20270101210533-88734ee4fcce",
+      "job": "20270101213256-ff095b1e48fc",
       "partial": false,
       "reason": null,
       "state": "running"
@@ -2471,20 +2685,20 @@
    ]
   },
   {
-   "ms": 289,
+   "ms": 283,
    "cursor": 6,
    "frames": [
     {
      "data": {
-      "job": "20270101210533-88734ee4fcce",
-      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2027-01-01 21:05:33 GMT"
+      "job": "20270101213256-ff095b1e48fc",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2027-01-01 21:32:56 GMT"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
      "data": {
-      "job": "20270101210533-88734ee4fcce",
+      "job": "20270101213256-ff095b1e48fc",
       "line": "Initiating SYN Stealth Scan"
      },
      "name": "masscan.log",
@@ -2492,7 +2706,7 @@
     },
     {
      "data": {
-      "job": "20270101210533-88734ee4fcce",
+      "job": "20270101213256-ff095b1e48fc",
       "line": "Scanning 16 hosts [2 ports/host]"
      },
      "name": "masscan.log",
@@ -2501,7 +2715,7 @@
     {
      "data": {
       "found": 0,
-      "job": "20270101210533-88734ee4fcce",
+      "job": "20270101213256-ff095b1e48fc",
       "percent": 0,
       "phase": "running",
       "pps": 0,
@@ -2519,13 +2733,13 @@
    ]
   },
   {
-   "ms": 1795,
+   "ms": 1794,
    "cursor": 7,
    "frames": [
     {
      "data": {
       "found": 0,
-      "job": "20270101210533-88734ee4fcce",
+      "job": "20270101213256-ff095b1e48fc",
       "percent": 100,
       "phase": "listening",
       "pps": 0,
@@ -2543,12 +2757,12 @@
    ]
   },
   {
-   "ms": 12809,
+   "ms": 12846,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20270101210533-88734ee4fcce",
+      "job": "20270101213256-ff095b1e48fc",
       "partial": false,
       "reason": null,
       "state": "succeeded"
@@ -2564,13 +2778,13 @@
    ]
   },
   {
-   "ms": 12810,
+   "ms": 12849,
    "cursor": 8,
    "frames": [
     {
      "cursor": 8,
      "held": 0,
-     "job": "20270101210533-88734ee4fcce",
+     "job": "20270101213256-ff095b1e48fc",
      "lost": false,
      "missed": 0,
      "partial": false,
@@ -2586,7 +2800,7 @@
  "unfollowed": {
   "cursor": 7,
   "held": 0,
-  "job": "20270101210533-88734ee4fcce",
+  "job": "20270101213256-ff095b1e48fc",
   "lost": false,
   "missed": 0,
   "partial": false,
@@ -2598,12 +2812,12 @@
  },
  "stopped": [
   {
-   "ms": 1281,
+   "ms": 1277,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20270101210533-88734ee4fcce",
+      "job": "20270101213256-ff095b1e48fc",
       "line": "waiting several seconds to exit..."
      },
      "name": "masscan.log",
@@ -2617,12 +2831,12 @@
    ]
   },
   {
-   "ms": 1709,
+   "ms": 1625,
    "cursor": 9,
    "frames": [
     {
      "data": {
-      "job": "20270101210533-88734ee4fcce",
+      "job": "20270101213256-ff095b1e48fc",
       "partial": true,
       "reason": "cancelled",
       "state": "cancelled"
@@ -2638,13 +2852,13 @@
    ]
   },
   {
-   "ms": 1710,
+   "ms": 1627,
    "cursor": 9,
    "frames": [
     {
      "cursor": 9,
      "held": null,
-     "job": "20270101210533-88734ee4fcce",
+     "job": "20270101213256-ff095b1e48fc",
      "lost": false,
      "missed": 0,
      "partial": true,

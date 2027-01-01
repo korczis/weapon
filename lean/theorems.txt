@@ -26,6 +26,16 @@ Weapon.Cases.verified_was_authorized_and_performed: propext
     Weapon.Cases.verified_was_authorized_and_performed (been : List Cases.State) (h : Cases.went (Cases.State.verified :: been) = true) : Cases.State.authorized ∈ been ∧ Cases.State.performed ∈ been
 Weapon.Cases.what_went_before: propext
     Weapon.Cases.what_went_before (been : List Cases.State) (s : Cases.State) : Cases.went (s :: been) = true → (s = Cases.State.authorized → Cases.State.reviewed ∈ been) ∧ (s = Cases.State.performed → Cases.State.authorized ∈ been) ∧ (s = Cases.State.unverified ∨ s = Cases.State.verified → Cases.State.authorized ∈ been ∧ Cases.State.performed ∈ been)
+Weapon.Catalogue.changed_is_closed: propext
+    Weapon.Catalogue.changed_is_closed (e : Catalogue.Entry) (seen now : Nat) (own : e.own = false) (was : e.approved = some seen) (other : seen ≠ now) : (Catalogue.decide e now).opens = false
+Weapon.Catalogue.more_fits: Quot.sound, propext
+    Weapon.Catalogue.more_fits (left : Nat) (sizes : List Nat) : (List.take (Catalogue.more left sizes) sizes).sum ≤ left
+Weapon.Catalogue.new_is_closed: propext
+    Weapon.Catalogue.new_is_closed (e : Catalogue.Entry) (now : Nat) (own : e.own = false) (none_ : e.approved = none) (pinned : e.pinned = false) (run : e.run = false) : (Catalogue.decide e now).opens = false
+Weapon.Catalogue.page_moves_on: Quot.sound, propext
+    Weapon.Catalogue.page_moves_on (room size : Nat) (rest : List Nat) : 0 < Catalogue.fitting room (size :: rest)
+Weapon.Catalogue.shown_fits: Quot.sound, propext
+    Weapon.Catalogue.shown_fits (room size : Nat) (rest : List Nat) (first : size ≤ room) : (List.take (Catalogue.fitting room (size :: rest)) (size :: rest)).sum ≤ room
 Weapon.Correlation.base_le_cap: none
     Weapon.Correlation.base_le_cap (modelMatch : Bool) : Correlation.base modelMatch ≤ Correlation.cap
 Weapon.Correlation.penalty_mono: propext
@@ -110,6 +120,14 @@ Weapon.Handling.every_entry_is_sound: Quot.sound, propext
     Weapon.Handling.every_entry_is_sound (all : List Handling.Entry) (place : Nat) (x : Handling.Entry) : (List.foldl Handling.enter [] all)[place]? = some x → Handling.Sound (List.foldl Handling.enter [] all) place x
 Weapon.Handling.nothing_entered_is_lost: propext
     Weapon.Handling.nothing_entered_is_lost (past all : List Handling.Entry) : past <+: List.foldl Handling.enter past all
+Weapon.Images.a_difference_shows: propext
+    Weapon.Images.a_difference_shows (s : Images.Seen) (r : s.refused = false) (b : s.read = true) (c : s.stored = true) (h : s.same = false) (f : s.success = false) : Images.judge s = Images.Verdict.damaged
+Weapon.Images.no_part_is_copied: propext
+    Weapon.Images.no_part_is_copied (s : Images.Seen) (a : Images.Agrees) (equal : Bool) (h : Images.mayCopy (Images.judge s) a equal = true) : s.errors = false ∧ s.same = true ∧ a ≠ Images.Agrees.no ∧ equal = true
+Weapon.Images.whole_needs_everything: propext
+    Weapon.Images.whole_needs_everything (s : Images.Seen) (h : Images.judge s = Images.Verdict.whole) : s.refused = false ∧ s.read = true ∧ s.stored = true ∧ s.same = true ∧ s.errors = false ∧ s.success = true
+Weapon.Images.without_a_hash_nothing_is_compared: propext
+    Weapon.Images.without_a_hash_nothing_is_compared (s : Images.Seen) (h : s.stored = false) : Images.judge s ≠ Images.Verdict.whole ∧ Images.judge s ≠ Images.Verdict.damaged
 Weapon.Log.a_break_hides_no_other: Quot.sound, propext
     Weapon.Log.a_break_hides_no_other {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log rest : List (Log.Line Hash Text)) (line : Log.Line Hash Text) (last : Option (Log.Line Hash Text)) (at_ : Nat) : Log.breaks hash last at_ (log ++ line :: rest) = Log.breaks hash last at_ (log ++ [line]) ++ Log.breaks hash (some line) (at_ + log.length + 1) rest
 Weapon.Log.a_changed_line_is_found: Quot.sound, propext

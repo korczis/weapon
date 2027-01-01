@@ -30,12 +30,14 @@ change, so to fill a very long list entry by entry takes long.
 | `exec_token` | none |
 | `federation` | none |
 | `federation.allow` | none |
+| `federation.approved` | none |
 | `federation.command` | none |
 | `federation.contract` | none |
 | `federation.description` | none |
 | `federation.effects` | none |
 | `federation.folder` | none |
 | `federation.name` | has to be there |
+| `federation.new_tools` | `"wait"` |
 | `federation.pass_env` | none |
 | `federation.passive` | none |
 | `federation.scan.answer.fingerprint` | has to be there |
@@ -130,6 +132,7 @@ change, so to fill a very long list entry by entry takes long.
 | `groups.library` | has to be there |
 | `groups.most_edges` | has to be there |
 | `groups.most_vertices` | has to be there |
+| `intake` | none |
 | `keep_jobs_days` | none |
 | `library` | none |
 | `library.alloc` | none |

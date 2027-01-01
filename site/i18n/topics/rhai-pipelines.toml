@@ -110,7 +110,7 @@ en = '''
 | `list()`, `count()` | tells the identifiers in the registry, or their number | introspection |
 | `invoke(id, args, expect)` | runs a capability and returns its result as JSON text | orchestration, and every check of the registry |
 | `operate(name, input)` | runs an operation of weapon | orchestration, for some also introspection or an engagement |
-| `sh(command)` | runs a shell command | exec mode, a token that is set, and over a server the token shown |
+| `sh(command)` | runs a shell command | exec mode, a token of at least 32 characters, and over a server the token shown |
 | `log(value)` | writes a line to the [audit log](topic:audit-log) | nothing |
 | `print(value)` | shows a value; over HTTP and MCP in the field `printed` | nothing |
 '''
@@ -120,7 +120,7 @@ cs = '''
 | `list()`, `count()` | řekne identifikátory v registru, nebo jejich počet | introspekci |
 | `invoke(id, args, expect)` | spustí schopnost a výsledek vrátí jako text JSON | řízení schopností a všechny kontroly registru |
 | `operate(name, input)` | provede operaci weaponu | řízení schopností, některé i introspekci nebo zakázku |
-| `sh(command)` | spustí příkaz shellu | režim exec, nastavený token a přes server i jeho předložení |
+| `sh(command)` | spustí příkaz shellu | režim exec, token o nejméně 32 znacích a přes server i jeho předložení |
 | `log(value)` | zapíše řádek do [auditního logu](topic:audit-log) | nic |
 | `print(value)` | ukáže hodnotu; přes HTTP a MCP v poli `printed` | nic |
 '''

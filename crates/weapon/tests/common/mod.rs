@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
-use weapon_core::config::{Config, RemoteMcp};
+use weapon_core::config::{Config, NewTools, RemoteMcp};
 use weapon_core::remote::Hub;
 
 pub struct Neighbour {
@@ -81,6 +81,7 @@ pub fn start(program: &str, name: &str, set: impl Fn(&mut Command, &str, &PathBu
 impl Neighbour {
     pub fn hub(&self, mut entry: RemoteMcp) -> Hub {
         entry.url = self.url.clone();
+        entry.new_tools = NewTools::Run;
         let cfg = Config {
             federation: vec![entry.clone()],
             ..Config::default()
@@ -251,10 +252,16 @@ pub struct Weapon {
     pub dir: PathBuf,
     pub url: String,
     /// Ends with this value.
-    _server: Served,
+    server: Served,
 }
 
 impl Weapon {
+    /// Tell the server to stop and wait for its end, so that it writes what it holds.
+    #[cfg(unix)]
+    pub fn stop(&mut self) -> std::process::ExitStatus {
+        self.server.stop()
+    }
+
     pub fn command(config: &PathBuf) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_weapon"));
         command
@@ -275,7 +282,7 @@ impl Weapon {
             config,
             dir,
             url,
-            _server: server,
+            server,
         }
     }
 

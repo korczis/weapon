@@ -10,6 +10,7 @@
 pub mod audit;
 pub mod capability;
 pub mod cases;
+pub mod catalogue;
 pub mod chain;
 pub mod chase;
 pub mod config;
@@ -26,6 +27,7 @@ pub mod federation;
 pub mod findings;
 pub mod grammar;
 pub mod guard;
+mod images;
 pub mod jobs;
 pub mod just_words;
 pub mod justfile;

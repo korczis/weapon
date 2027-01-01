@@ -31,12 +31,14 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `exec_token` | nic |
 | `federation` | nic |
 | `federation.allow` | nic |
+| `federation.approved` | nic |
 | `federation.command` | nic |
 | `federation.contract` | nic |
 | `federation.description` | nic |
 | `federation.effects` | nic |
 | `federation.folder` | nic |
 | `federation.name` | musí být uvedené |
+| `federation.new_tools` | `"wait"` |
 | `federation.pass_env` | nic |
 | `federation.passive` | nic |
 | `federation.scan.answer.fingerprint` | musí být uvedené |
@@ -131,6 +133,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `groups.library` | musí být uvedené |
 | `groups.most_edges` | musí být uvedené |
 | `groups.most_vertices` | musí být uvedené |
+| `intake` | nic |
 | `keep_jobs_days` | nic |
 | `library` | nic |
 | `library.alloc` | nic |

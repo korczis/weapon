@@ -911,7 +911,8 @@ mod tests {
 
     #[test]
     fn the_text_of_operate_names_every_operation() {
-        let names = OPERATIONS.map(|o| o.name).join(", ");
+        let names: Vec<_> = OPERATIONS.iter().map(|o| o.name).collect();
+        let names = names.join(", ");
         assert_eq!(OPERATE, format!("Run an operation of weapon: {names}"));
     }
 

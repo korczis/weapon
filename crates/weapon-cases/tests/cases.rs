@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use weapon_cases::case::{Entry, Method};
 use weapon_cases::item::State;
 use weapon_cases::journal::{hash, Journal};
-use weapon_cases::pack::{self, End, PACKS};
+use weapon_cases::pack::{self, Access, End, PACKS};
 use weapon_cases::report::Language;
 use weapon_cases::who::{By, Kind, Who};
 use weapon_cases::{store, Artifact, Case, Cases, Item, Made, Opened, Outcome, Review, Run};
@@ -726,7 +726,7 @@ fn a_case_of_the_first_form_is_read_for_ever() {
 
 #[test]
 fn every_service_can_be_followed() {
-    assert_eq!(PACKS.len(), 9);
+    assert_eq!(PACKS.len(), 10);
     for one in PACKS.iter() {
         assert_eq!(PACKS.iter().filter(|p| p.id == one.id).count(), 1);
         let texts = [&one.title, &one.question, &one.output, &one.limits]
@@ -771,6 +771,39 @@ fn every_service_can_be_followed() {
                 };
                 assert!(all.contains(&value.as_str()), "{value}");
             }
+        }
+    }
+    // A register names only those that stand before it, so the way through them never turns in a circle.
+    for one in PACKS.iter() {
+        let mut before = Vec::new();
+        for register in &one.registers {
+            let (id, at) = (&register.id, &one.id);
+            for text in [
+                &register.name,
+                &register.asked_by,
+                &register.shows,
+                &register.hides,
+            ] {
+                assert!(
+                    !text.en.is_empty() && !text.cs.is_empty() && text.en != text.cs,
+                    "{at}: {id}"
+                );
+            }
+            assert!(
+                register.href.is_empty() || register.href.starts_with("https://"),
+                "{at}: {id}"
+            );
+            assert!(
+                register.after.iter().all(|a| before.contains(&a)),
+                "{at}: {id}"
+            );
+            assert!(!before.contains(&id), "{at}: {id} stands there twice");
+            // What no case keeps cannot be asked for by it.
+            assert!(
+                register.access != Access::Shown || register.optional,
+                "{at}: {id}"
+            );
+            before.push(id);
         }
     }
     assert!(pack::pack("nothing")
@@ -833,6 +866,72 @@ fn a_source_that_did_not_answer_is_told_from_one_without_a_record() {
         (shelf.read(&id).sources().len(), shelf.read(&id).runs.len()),
         (2, 5)
     );
+}
+
+/// The two of a couple are two questions to each register, and a forgotten one keeps the case open.
+#[test]
+fn a_register_is_asked_about_each_of_the_two() {
+    let shelf = shelf("registers");
+    let id = shelf.open("before-marriage");
+    let a = shelf.put(&id, "answer.txt", "No record.\n");
+    let asked = |source: &str, person: &str, outcome: &str| {
+        let whole = ["found", "nothing_found"].contains(&outcome);
+        let inputs: &[&str] = if whole { &[&a] } else { &[] };
+        let run = json!({ "tool": source, "version": "", "inputs": inputs, "outcome": outcome, "by": "an analyst",
+            "began": "2026-12-31", "ended": "2026-12-31", "scope": person, "limits": "" });
+        shelf
+            .cases
+            .ran(&id, serde_json::from_value(run).unwrap(), "cli")
+    };
+    let stood = |register: &str| {
+        let progress = pack::progress(&shelf.read(&id));
+        let one = progress.registers.into_iter().find(|r| r.id == register);
+        let one = one.unwrap();
+        let lacks = progress.lacks.contains(&format!("register `{register}`"));
+        (one.have, one.done, one.outcome, lacks)
+    };
+    assert_eq!(stood("insolvency"), (0, false, None, true));
+    asked("insolvency", "A", "nothing_found").unwrap();
+    // The same question again is no second person.
+    asked("insolvency", "A", "nothing_found").unwrap();
+    assert_eq!(
+        stood("insolvency"),
+        (1, false, Some(Outcome::Nothing), true)
+    );
+    let report = |language| {
+        let case = shelf.read(&id);
+        shelf.cases.report(&case, language).unwrap()
+    };
+    assert!(report(Language::En)
+        .text
+        .contains("- Insolvency register: not asked for everyone (1/2)"));
+    // By its name in the other language, and silent: it was asked, and nothing is not what it says.
+    asked(" insolvenční rejstřík", "B", "unavailable").unwrap();
+    assert_eq!(
+        stood("insolvency"),
+        (2, true, Some(Outcome::Partial), false)
+    );
+    let told = report(Language::Cs);
+    assert!(!told.text.contains("Insolvenční rejstřík: dotaz nebyl"));
+    assert_eq!(told.manifest["registers"][1]["outcome"], "partial");
+    for person in ["A", "B"] {
+        asked("trades", person, "unavailable").unwrap();
+    }
+    assert_eq!(
+        stood("trades"),
+        (2, true, Some(Outcome::Unavailable), false)
+    );
+    // A register that only some need holds nothing up.
+    assert_eq!(stood("vat"), (0, false, None, false));
+    // Convictions stay between the two, by every name of the register.
+    for name in ["criminal", "Criminal records", "Rejstřík trestů"] {
+        let why = asked(name, "A", "nothing_found").unwrap_err();
+        assert!(why.contains("show it to each other"), "{why}");
+    }
+    // Elsewhere the name means nothing.
+    assert!(pack::progress(&shelf.read(&shelf.open("recovery")))
+        .registers
+        .is_empty());
 }
 
 /// A line of a key alone, and a token that was cut, have no known form. They are looked for in the whole text.

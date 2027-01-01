@@ -428,8 +428,39 @@
     if (link && land(link.href)) shut();
   });
 
+  /** The registers of a service: who answers, and what is left unasked when one is silent. Both stand in the address. */
+  const registers = () => ({
+    access: '',
+    silent: '',
+    lost: [],
+    init() {
+      const state = new URLSearchParams(location.search);
+      const all = [...this.$root.querySelectorAll('[data-register]')].map((el) => el.dataset);
+      const offered = (name, id) => this.$root.querySelector(`#register-${name} option[value="${CSS.escape(id)}"]`);
+      const follow = () => {
+        const lost = new Set([this.silent]);
+        // Each stands after those it follows from, so one way through the list finds them all.
+        for (const { register, after } of all) if (after.split(' ').some((id) => id && lost.has(id))) lost.add(register);
+        this.lost = this.silent ? all.filter(({ register }) => register !== this.silent && lost.has(register)).map(({ name }) => name) : [];
+      };
+      for (const name of ['access', 'silent']) {
+        const said = state.get(name) || '';
+        if (offered(name, said)) this[name] = said;
+        this.$watch(name, (value) => {
+          const next = new URLSearchParams(location.search);
+          if (value) next.set(name, value);
+          else next.delete(name);
+          history.replaceState(null, '', location.pathname + (next.size ? '?' + next : '') + location.hash);
+          follow();
+        });
+      }
+      follow();
+    },
+    shows(el) { return !this.access || el.dataset.access === this.access; },
+  });
+
   document.addEventListener('alpine:init', () => {
-    Object.entries({ language, code, search, gate, registry, table, suite, graph, paper })
+    Object.entries({ language, code, search, gate, registry, table, suite, graph, paper, registers })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();

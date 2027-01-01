@@ -1666,3 +1666,36 @@ by = "N. Boucher, R. Anderson, 2023"
 work = "Trojan Source: Invisible Vulnerabilities"
 venue = "USENIX Security Symposium"
 href = "https://www.usenix.org/conference/usenixsecurity23/presentation/boucher"
+
+
+[money-lies]
+by = "E. N. Garbinsky, J. J. Gladstone, H. Nikolova, J. G. Olson, 2020"
+work = "Love, Lies, and Money: Financial Infidelity in Romantic Relationships"
+venue = "Journal of Consumer Research"
+href = "https://doi.org/10.1093/jcr/ucz052"
+[above-average]
+by = "L. A. Baker, R. E. Emery, 1993"
+work = "When Every Relationship Is Above Average: Perceptions and Expectations of Divorce at the Time of Marriage"
+venue = "Law and Human Behavior"
+href = "https://law.utexas.edu/faculty/uploads/publication_files/17-law-human-behavior-439-nc.pdf"
+[few-prenups]
+by = "H. Mahar, 2003"
+work = "Why Are There So Few Prenuptial Agreements?"
+venue = "Harvard John M. Olin Center, Discussion Paper 436"
+href = "https://laweconcenter.law.harvard.edu/436_mahar"
+[enforcement-register]
+by = "Exekutorská komora České republiky"
+work = "Centrální evidence exekucí, read on 2027-01-01"
+href = "https://www.ceecr.cz/"
+[insolvency-register]
+by = "Ministerstvo spravedlnosti České republiky"
+work = "Insolvenční rejstřík, read on 2027-01-01"
+href = "https://isir.justice.cz/isir/common/index.do"
+[owners-register]
+by = "Ministerstvo spravedlnosti České republiky"
+work = "Evidence skutečných majitelů, read on 2027-01-01"
+href = "https://esm.justice.cz/"
+[regime-list]
+by = "Portál veřejné správy"
+work = "Poskytnutí údajů o listině o manželském režimu z veřejného seznamu, read on 2027-01-01"
+href = "https://portal.gov.cz/sluzby-vs/S8614"

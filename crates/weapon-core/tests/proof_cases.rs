@@ -13,7 +13,8 @@ use serde_json::{json, Value};
 use weapon_cases::who::{Kind, Who};
 use weapon_core::audit::Audit;
 use weapon_core::capability::{Capability, CapabilityKind, Danger};
-use weapon_core::config::{JobEvents, Modes, ScanTools};
+use weapon_core::catalogue::{fitting, Decision};
+use weapon_core::config::{JobEvents, Modes, NewTools, RemoteMcp, ScanTools};
 use weapon_core::definition::{hash, Definition};
 use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
 use weapon_core::engagement::{Action, Engagement, Planned};
@@ -67,6 +68,38 @@ fn the_exec_gate_answers_as_its_model() {
         cfg.modes.exec = case["on"].as_bool().unwrap();
         cfg.exec_token = case["token"].as_str().unwrap().into();
         cfg.exec_allowed().into()
+    });
+}
+
+#[test]
+fn a_tool_of_a_joined_server_waits_as_its_model_says() {
+    asked("decision", |case| {
+        let is = |name: &str| case[name] == true;
+        let approved = number(case, "approved");
+        let entry = RemoteMcp {
+            url: if is("own") { "local:nmap" } else { "http://x" }.into(),
+            approved: (approved > 0)
+                .then(|| ("t".to_string(), approved.to_string()))
+                .into_iter()
+                .collect(),
+            contract: if is("pinned") { "c" } else { "" }.into(),
+            new_tools: if is("run") {
+                NewTools::Run
+            } else {
+                NewTools::Wait
+            },
+            ..RemoteMcp::default()
+        };
+        let decision = Decision::of(&entry, "t", "1");
+        json!({ "decision": decision, "open": decision.open() })
+    });
+}
+
+#[test]
+fn an_answer_holds_as_many_tools_as_its_model_says() {
+    asked("fitting", |case| {
+        let sizes: Vec<usize> = serde_json::from_value(case["sizes"].clone()).unwrap();
+        fitting(sizes.into_iter(), number(case, "room") as usize).into()
     });
 }
 

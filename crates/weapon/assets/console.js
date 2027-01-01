@@ -208,6 +208,7 @@
     },
     string(schema, value) {
       const el = make('input', { className: 'control', value: value ?? '', autocomplete: 'off', spellcheck: false });
+      if (schema.list) el.setAttribute('list', schema.list);
       return [el, () => el.value];
     },
     script(schema, value) {
@@ -1194,10 +1195,57 @@
   }
 
   function operations(all) {
-    /** What the answer of `tools` shows: the tools themselves, each with a form of its own. */
-    const tools = (answer) => answer.tools.map((tool) => entry(tool.name, tool.effect, [tool.description], () => (tool.permitted
-      ? [form({ schema: tool.inputSchema, name: tool.name, draft: `${answer.remote}/${tool.name}`, effect: tool.effect, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [strangers(), code(told)] })]
-      : [note(words.not_permitted, 'closed')])));
+    /** What can be done with a tool: a form when it may be called, otherwise the reason. */
+    function using(tool) {
+      const { remote, name, effect } = tool;
+      const undecided = { waits: words.tool_waits, changed: words.tool_changed }[tool.decision];
+      if (undecided) return [note(say(undecided, { remote }), 'closed')];
+      if (!tool.permitted) return [note(words.not_permitted, 'closed')];
+      if (tool.too_long) return [note(say(words.tool_too_long, { bytes: number(tool.too_long) }), 'closed')];
+      if (tool.inputSchema) return [form({ schema: tool.inputSchema, name, draft: `${remote}/${name}`, effect, send: (args) => operate('call', { remote, tool: name, args }), show: (told) => [strangers(), code(told)] })];
+      // A search tells no schema.
+      const place = make('div', { className: 'grid min-w-0 gap-4' });
+      const said = status('contract');
+      const read = button(words.tool_read, 'contract');
+      read.onclick = async () => {
+        const free = hold(read);
+        tell(said, 'busy', words.asking);
+        try {
+          const [whole] = (await operate('read_tools', { tools: [tool.id] })).tools;
+          place.replaceChildren(make('p', { className: 'text-sm' }, whole.description || ''), ...using(whole));
+        } catch (e) {
+          tell(said, 'error', e);
+        }
+        free();
+      };
+      place.append(row(read), said);
+      return [place];
+    }
+    /** What an answer with tools shows: each as an entry, and a button for the page after it. */
+    function tools(answer, input, name) {
+      const one = (tool) => entry(answer.remote ? tool.name : tool.id, tool.effect, [tool.description ?? tool.about ?? ''], () => using(tool));
+      const els = answer.tools.map(one);
+      if (answer.found === 0) els.push(note(say(words.tools_none, { all: words.labels.all }), 'none'));
+      for (const { remote } of answer.unanswered || []) els.push(note(say(words.tools_unanswered, { remote }), 'unanswered'));
+      if (answer.next) {
+        const said = status('more');
+        const more = button(words.tools_more, 'more');
+        const line = make('div', { className: 'grid gap-2' }, row(more), said);
+        more.onclick = async () => {
+          const free = hold(more);
+          tell(said, 'busy', words.asking);
+          try {
+            const next = { ...input, after: answer.next };
+            line.replaceWith(...tools(await operate(name, next), next, name));
+          } catch (e) {
+            tell(said, 'error', e);
+          }
+          free();
+        };
+        els.push(line);
+      }
+      return els;
+    }
     /**
      * The example with what this server has: its scanner and its jobs. An example that names
      * anything else, a tool or a library, is not one that could be sent here, and stays out.
@@ -1225,10 +1273,11 @@
     return [make('p', { className: 'text-sm' }, say(words.operations_about, { n: number(all.length) })), row(every), agent.said, agent.gap, ...all.map((one) => entry(one.name, one.effect, rich(words.asks[one.name] || one.about), () => {
       const { properties = {}, examples: [example = {}] = [] } = one.input;
       const value = known(example);
+      let sent = {};
       return [shut(one) || form({
-        schema: one.input, value, op: one.name, draft: `operations/${one.name}`, effect: one.effect, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => ask(one.name, input),
+        schema: one.input, value, op: one.name, draft: `operations/${one.name}`, effect: one.effect, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => { sent = input; return ask(one.name, input); },
         // What asks for nothing is told by weapon itself; the rest brings answers of other programs.
-        show: (told) => [...(Object.keys(properties).length ? [strangers()] : []), ...(Array.isArray(told.tools) ? tools(told) : [code(told)])],
+        show: (told) => [...(Object.keys(properties).length ? [strangers()] : []), ...(Array.isArray(told.tools) ? tools(told, sent, one.name) : [code(told)])],
       }), calls(one.name, { ...example, ...value })];
     }))];
   }

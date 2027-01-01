@@ -10,6 +10,10 @@
 //! - [`export`]: a folder that can be verified without weapon;
 //! - [`store`]: the folders of the cases;
 //! - [`pack`]: the services as data, and what a case still lacks for one;
+//! - [`intake`]: what is too large to be held: files copied in and out while they are hashed;
+//! - [`acquisition`]: how an image, an export, a snapshot or a recording came to be, as somebody states it;
+//! - [`image`]: what a program said of an image, and what that says of its content;
+//! - [`recording`]: what a stored packet recording covers and what it lost;
 //! - [`read`]: what is read out of a handed over mail, export or table, without another program;
 //! - [`document`]: the readers that are programs, such as ExifTool, and what is made of their answers;
 //! - [`report`]: the text for a client and its manifest;
@@ -18,16 +22,20 @@
 //! This crate starts no program and asks nobody. It knows nothing of weapon's modes and of its audit log:
 //! `weapon-core` judges a caller before it comes here.
 
+pub mod acquisition;
 pub mod case;
 pub mod cite;
 pub mod custody;
 pub mod document;
 pub mod export;
+pub mod image;
+pub mod intake;
 pub mod item;
 pub mod journal;
 pub mod outcome;
 pub mod pack;
 pub mod read;
+pub mod recording;
 pub mod redact;
 pub mod report;
 pub mod store;

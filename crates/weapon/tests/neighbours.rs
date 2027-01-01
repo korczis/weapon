@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
-use weapon_core::config::{Config, RemoteMcp, ScanTools};
+use weapon_core::config::{Config, NewTools, RemoteMcp, ScanTools};
 use weapon_core::engagement::{Action, Engagement};
 use weapon_core::jobs;
 use weapon_core::library::{hash, Library, LibraryEntry};
@@ -487,8 +487,8 @@ fn beside(scanner: &Neighbour, radio: &Neighbour) -> Weapon {
             "sha256": hash(&std::fs::read(&survey).unwrap()),
             "begin": { "op": "begin", "bands": [] } }],
         "federation": [
-            { "name": "masscan", "url": scanner.url, "allow": ["masscan_scan_start"], "scan": tools() },
-            { "name": "waveglass", "url": radio.url, "effects": { "spectrum": "read" } },
+            { "name": "masscan", "url": scanner.url, "new_tools": "run", "allow": ["masscan_scan_start"], "scan": tools() },
+            { "name": "waveglass", "url": radio.url, "new_tools": "run", "effects": { "spectrum": "read" } },
         ],
     });
     std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
@@ -609,7 +609,17 @@ fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
         &["tools", "masscan"],
     );
     let told: Vec<_> = told.into_iter().map(Result::unwrap).collect();
-    assert!(told.iter().all(|t| *t == told[0]) && told[0]["contract"].is_string());
+    let same = |t: &Value| {
+        (
+            t["contract"].clone(),
+            t["total"].clone(),
+            t["tools"][0].clone(),
+        )
+    };
+    assert!(told[0]["contract"].is_string() && told.iter().all(|t| same(t) == same(&told[0])));
+    // A page over the wire, and all of them for the person at the command.
+    let most = told.iter().map(|t| t["tools"].as_array().unwrap().len());
+    assert_eq!(json!(most.max()), told[0]["total"]);
 
     let log = std::fs::read_to_string(weapon.dir.join("audit.jsonl")).unwrap();
     let lines = log
@@ -703,6 +713,7 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
         url: scanner.url.clone(),
         allow: allow.iter().map(|t| t.to_string()).collect(),
         scan: Some(tools()),
+        new_tools: NewTools::Run,
         ..RemoteMcp::default()
     };
     scanner.hub(entry(&[]));

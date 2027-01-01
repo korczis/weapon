@@ -32,7 +32,8 @@ fn a_follow_from_a_cursor_says_what_was_lost_and_what_it_cannot_know() {
     std::fs::create_dir_all(&dir).unwrap();
     let table = include_str!("../../../federation/masscan.toml");
     let table: toml::Value = toml::from_str(table).unwrap();
-    let remote = json!({ "name": "masscan", "url": recorded(answer), "scan": table });
+    let remote =
+        json!({ "name": "masscan", "url": recorded(answer), "new_tools": "run", "scan": table });
     let log = dir.join("audit.jsonl");
     let config = toml::to_string(&json!({ "audit_log": log, "federation": [remote] })).unwrap();
     std::fs::write(dir.join("weapon.toml"), config).unwrap();

@@ -122,7 +122,7 @@ fn the_page_about_rhai_names_every_function() {
     let sections = page["sections"].as_array().unwrap();
     let api = sections.iter().find(|s| s["id"] == "api").unwrap();
     for (language, f) in ["en", "cs"].iter().flat_map(|l| FUNCTIONS.map(|f| (l, f))) {
-        let text = api["text"][language].as_str().unwrap();
+        let text = api["table"]["body"][language].as_str().unwrap();
         assert!(
             text.contains(&format!("`{}(", f.name)),
             "{language}: {}",
@@ -159,7 +159,7 @@ fn the_examples_ask_the_real_masscan() {
         ..RemoteMcp::default()
     };
     let mut hub = server.hub(entry);
-    let masscan = json!({ "name": "masscan", "url": server.url, "allow": ["masscan_scan_start"],
+    let masscan = json!({ "name": "masscan", "url": server.url, "new_tools": "run", "allow": ["masscan_scan_start"],
         "scan": toml::from_str::<Value>(scan).unwrap() });
     let config =
         json!({ "root": "root", "engagement": "engagement.toml", "federation": [masscan] });

@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { accessible, overflow, WAIT } from './site-suite.mjs';
@@ -227,6 +227,53 @@ export async function desk(r, l, { server }) {
   await said('cases', 'done', (await r.words()).desk.cases_none);
   assert.ok(await it('opened').isHidden());
   assert.equal(new URL(page.url()).searchParams.get('case'), null);
+  await registers(r, other, { server });
+}
+
+/** A service that names its registers: the case offers them, counts the people asked and refuses what no case keeps. */
+async function registers(r, lang, { server }) {
+  const { page, it, said } = r;
+  const { idle, part, fold, send } = hands(r, server);
+  const { desk: w, case: told } = await r.words();
+  const service = await fold('before-marriage');
+  const entry = service.locator('[data-register=insolvency]');
+  await entry.waitFor({ timeout: WAIT });
+  const text = await entry.textContent();
+  for (const wanted of [w.access.anyone, w.shows, w.hides, w.after]) assert.ok(text.includes(wanted), `${wanted}: ${text}`);
+  await send(await fold('open'), { title: 'Before a wedding', question: 'What does each bring in?', client: 'Both of them', service: 'before-marriage', synthetic: true });
+  await said('cases', 'done', w.counted.replace('{n}', '1'));
+  await idle();
+  const state = (id) => page.locator(`[data-body] [data-register=${id}]`);
+  assert.equal(await state('insolvency').getAttribute('data-done'), 'false');
+  assert.ok((await state('criminal').textContent()).includes(w.access.shown));
+  const name = { en: 'Insolvency register', cs: 'Insolvenční rejstřík' }[lang];
+  for (const [i, asked] of ['the first of them', 'the second of them'].entries()) {
+    await part('runs');
+    const form = await fold('source');
+    const offered = await page.locator('#registers option').evaluateAll((all) => all.map((one) => one.value));
+    assert.ok(offered.includes(name) && !offered.some((one) => /criminal|trest/i.test(one)), String(offered));
+    assert.equal(await form.locator('[data-field=source]').getAttribute('list'), 'registers');
+    await send(form, { source: name, asked, outcome: 'unavailable' });
+    await it('run', `x${i + 1}`).waitFor({ timeout: WAIT });
+    await idle();
+    await part('overview');
+    // Asked about one of the two is not asked.
+    assert.equal(await state('insolvency').getAttribute('data-done'), String(i === 1));
+  }
+  assert.ok((await state('insolvency').textContent()).includes(told.outcomes.unavailable.word));
+  assert.ok(await overflow(page) <= 0, 'the registers are wider than a phone');
+  // A long badge takes a line of its own and leaves the name whole.
+  const narrow = await page.locator('[data-body] [data-register]').evaluateAll((all) => all.filter((li) => li.children[1].getBoundingClientRect().width < 120).map((li) => li.dataset.register));
+  assert.deepEqual(narrow, [], 'a name is squeezed beside its badge');
+  await accessible(page, `${lang} /console, the registers of a case`);
+  await r.shot('case-registers');
+  await part('runs');
+  const form = await fold('source');
+  await send(form, { source: 'criminal', asked: 'the first of them', outcome: 'unavailable' });
+  await form.locator('[data-said=answer][data-kind=error]').waitFor({ timeout: WAIT });
+  await part('overview');
+  await send(await fold('forget'), { title: 'Before a wedding' });
+  await said('cases', 'done', w.cases_none);
 }
 
 /** The way of the material: handed over, signed by a witness and by the recipient, and exported, by an agent for a person. */
@@ -251,7 +298,10 @@ ssh-keygen -q -Y sign -n weapon-checkpoint -f key asked 2>/dev/null
 cat asked asked.sig
 `);
     chmodSync(join(far, 'witness'), 0o755);
-    return `[[principal]]
+    mkdirSync(join(far, 'intake'));
+    writeFileSync(join(far, 'intake/disk.raw'), 'a constructed disk');
+    return `intake = '${join(far, 'intake')}'
+[[principal]]
 id = 'ann'
 kind = 'person'
 token_env = 'WEAPON_E2E_ANN'
@@ -350,6 +400,25 @@ key = '${client}'
     assert.ok(await overflow(page) <= 0, 'custody is wider than a phone');
     await accessible(page, `${l.lang} /console, the custody of a case`);
     await r.shot('case-custody');
+
+    // A file of the intake folder, with what somebody says of it, and a working copy of that.
+    await hands(r, server).part('artifacts');
+    form = await fold('take');
+    assert.equal(await form.locator('[data-field=kind] option[value=snapshot]').textContent(), all.case.acquisitions.snapshot.word);
+    const taken = { name: 'disk.raw', kind: 'snapshot', source: 'the client', by: 'an analyst', range: 'one folder' };
+    await send(form, taken);
+    await form.locator('[data-said=answer][data-kind=error]').waitFor({ timeout: WAIT });
+    await send(form, { ...taken, consistency: 'not known' });
+    await page.locator('[data-viewer]').getByText('"kind": "snapshot"').waitFor({ timeout: WAIT });
+    await idle();
+    const { shown } = await op('case', { case: id, view: 'artifacts' });
+    const { id: record } = shown.at(-1);
+    await send(await fold('copy', it('artifact', record)), { by: 'an analyst', why: 'to look into it' });
+    await it('copied').waitFor({ timeout: WAIT });
+    await idle();
+    assert.equal(readFileSync(join(await it('copied').locator('code').first().textContent(), 'disk.raw'), 'utf8'), 'a constructed disk');
+    assert.ok(await overflow(page) <= 0, 'a working copy is wider than a phone');
+    await accessible(page, `${l.lang} /console, a working copy`);
   } finally {
     server.end();
     rmSync(far, { recursive: true });

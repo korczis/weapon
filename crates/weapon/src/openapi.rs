@@ -145,7 +145,7 @@ mod tests {
         assert_eq!(doc["info"]["version"], "0.1.0");
         assert!(doc["paths"]["/capabilities"].is_object());
         assert!(doc["paths"]["/invoke"]["post"].is_object());
-        for o in &OPERATIONS {
+        for o in OPERATIONS {
             let post = &doc["paths"][format!("/{}", o.name)]["post"];
             assert_eq!(post["summary"], o.about);
             assert_eq!(post["x-needs"], json!(o.needs));

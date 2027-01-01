@@ -371,7 +371,7 @@ impl Desk {
             ),
         ] {
             let tool = if name == "look" { "flow" } else { name };
-            text += &format!("[[federation]]\nname = '{name}'\nurl = '{url}'\ntimeout_seconds = 20\n\
+            text += &format!("[[federation]]\nname = '{name}'\nurl = '{url}'\nnew_tools = 'run'\ntimeout_seconds = 20\n\
                 allow = ['{tool}_scan_start', '{tool}_jobs_cancel']\n{more}[federation.scan]\n{table}\n");
         }
         desk.write("weapon.toml", &text);

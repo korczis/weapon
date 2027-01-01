@@ -24,7 +24,7 @@ fn weapon(name: &str, passive: &[&str]) -> Weapon {
     let config = json!({
         "root": dir.join("root"), "bind": ANY, "local_token": "local",
         "audit_log": dir.join("audit.jsonl"),
-        "federation": [{ "name": "prismatic", "url": prismatic(), "passive": passive }],
+        "federation": [{ "name": "prismatic", "url": prismatic(), "new_tools": "run", "passive": passive }],
     });
     std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
     Weapon::serve(dir)

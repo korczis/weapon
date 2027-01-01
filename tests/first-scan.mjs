@@ -21,7 +21,7 @@ function set(text, line, now) {
 export async function firstScan() {
   const guide = read('docs/federation.md').split('## The first scan, step by step')[1].split('\n## ')[0];
   const commands = guide.match(/^ +weapon .+$/gm).map((line) => line.trim());
-  assert.equal(commands.length, 6, commands.join('\n'));
+  assert.equal(commands.length, 7, commands.join('\n'));
   const dir = mkdtempSync(join(tmpdir(), 'weapon-first-'));
   // A clone holds this folder, which the example names, even before its submodules are fetched.
   mkdirSync(join(dir, 'external/masscan'), { recursive: true });
@@ -37,14 +37,21 @@ export async function firstScan() {
     writeFileSync(join(dir, 'engagement.toml'), set(read('engagement.example.toml'), end, 'expires = "2999-01-01T00:00:00Z"'));
     const env = { ...process.env, PATH: `${dirname(PROGRAM)}${delimiter}${process.env.PATH}`, WEAPON_CONFIG: join(dir, 'weapon.toml'), WEAPON_ROOT: dir, RUST_LOG: 'warn' };
     const sh = async (line) => (await promisify(execFile)('sh', ['-c', line], { cwd: dir, env })).stdout;
-    const [engagement, plan, start, events, records, compare] = commands;
+    const [approve, engagement, plan, start, events, records, compare] = commands;
 
     // Without an engagement the plan is refused too.
     write(config);
     await assert.rejects(sh(plan), /engagement/);
-    const agreed = set(config, '\nengagement = ""\n', `\n${wanted[0]}\n`);
+    let agreed = set(config, '\nengagement = ""\n', `\n${wanted[0]}\n`);
     write(agreed);
     assert.equal(JSON.parse(await sh(engagement)).state, 'valid');
+    // Nor does anything run that the operator has not approved.
+    await assert.rejects(sh(plan), /not approved yet/);
+    const lines = await sh(approve);
+    assert.equal(scan.jobs.length, 0, 'printing the lines starts nothing');
+    const scanner = '\n[federation.scan]\n';
+    agreed = set(agreed, scanner, `\n${lines}${scanner}`);
+    write(agreed);
     const planned = JSON.parse(await sh(plan));
     // 192.0.2.1 is excluded in the example, and the scanner has to be told.
     assert.deepEqual(planned.ranges, ['192.0.2.0', '192.0.2.2-192.0.2.15']);

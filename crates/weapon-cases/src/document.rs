@@ -3,11 +3,14 @@
 
 use std::sync::LazyLock;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::acquisition::Reference;
+use crate::image::judged;
 use crate::outcome::Outcome;
 use crate::read::{Part, Read};
+use crate::recording::{self, Lost};
 
 /// The most pages that are named one by one.
 const MOST_NAMED: usize = 20;
@@ -30,6 +33,11 @@ pub struct Document {
     /// The name of a [`Program`].
     pub program: String,
     pub args: Vec<String>,
+    /// The name of the copy that it gets in a folder of its own, instead of the bytes on stdin.
+    pub file: Option<String>,
+    /// The longest it may run.
+    #[serde(default = "minute")]
+    pub seconds: u64,
     /// The first bytes, in hexadecimal, of what it may get. Any bytes when there are none.
     #[serde(default)]
     starts: Vec<String>,
@@ -49,6 +57,25 @@ enum Gives {
     Pages,
     /// A list of one JSON object.
     Metadata,
+    /// What it says of an image, whatever its exit code is.
+    Image,
+    /// The same of a recording.
+    Recording,
+    /// The content of an image. Nothing of it is read here.
+    Copy,
+}
+
+/// What is known beside the answer of a program.
+#[derive(Debug, Default)]
+pub struct Beside {
+    pub reference: Option<Reference>,
+    /// The hash of the image as a file, when it is one file.
+    pub own: Option<String>,
+    pub lost: Option<Vec<Lost>>,
+}
+
+fn minute() -> u64 {
+    60
 }
 
 #[derive(Debug, Deserialize)]
@@ -82,6 +109,8 @@ pub enum Went {
     NotStarted(String),
     TooLong,
     TooMuch,
+    /// What it wrote could not be kept.
+    NotKept(String),
     /// Nobody waited for the answer any more.
     Left,
 }
@@ -134,7 +163,8 @@ impl Document {
         (!known).then(|| self.nothing(Outcome::InvalidInput, why.into()))
     }
 
-    fn nothing(&self, outcome: Outcome, why: String) -> Read {
+    /// An answer that holds nothing, and why.
+    pub fn nothing(&self, outcome: Outcome, why: String) -> Read {
         Read {
             outcome,
             limits: why,
@@ -143,8 +173,20 @@ impl Document {
         }
     }
 
-    pub fn read(&self, said: &Said) -> Read {
+    /// Whether a caller may choose it as a reader.
+    pub fn reads(&self) -> bool {
+        !matches!(self.gives, Gives::Copy)
+    }
+
+    pub fn read(&self, said: &Said, beside: &Beside) -> Read {
         let program = &self.program;
+        if let Went::Ended(Some(code)) = said.went {
+            match self.gives {
+                Gives::Image => return self.image(said, code, beside),
+                Gives::Recording => return self.recording(said, code, beside),
+                _ => {}
+            }
+        }
         let absent = |text: &String| said.err.contains(text.as_str());
         let (outcome, why) = match &said.went {
             Went::Ended(Some(0)) => {
@@ -182,12 +224,71 @@ impl Document {
                     "`{program}` was stopped, because it said too much. Nothing of it was kept."
                 ),
             ),
+            Went::NotKept(why) => (
+                Outcome::OverLimit,
+                format!("`{program}` was stopped, because what it wrote could not be kept: {why}"),
+            ),
             Went::Left => (
                 Outcome::Cancelled,
                 format!("`{program}` was stopped, because nobody waited for it any more."),
             ),
         };
         self.nothing(outcome, why)
+    }
+
+    /// The judgement and the words it was made of.
+    fn image(&self, said: &Said, code: i32, beside: &Beside) -> Read {
+        let words = words(said);
+        let told = judged(
+            &words,
+            Some(code),
+            beside.reference.as_ref(),
+            beside.own.as_deref(),
+        );
+        let (outcome, limits) = (told.outcome(), format!("{} {}", told.says, self.limits));
+        self.with_words(outcome, limits, &told, words)
+    }
+
+    fn recording(&self, said: &Said, code: i32, beside: &Beside) -> Read {
+        let words = words(said);
+        match recording::told(&words, &said.err, beside.lost.clone()) {
+            Some(told) => {
+                let (outcome, limits) = told.outcome();
+                self.with_words(outcome, format!("{limits} {}", self.limits), &told, words)
+            }
+            None => {
+                let why = format!(
+                    "`{}` found no recording in it and ended with code {code}.",
+                    self.program
+                );
+                self.nothing(Outcome::InvalidInput, why)
+            }
+        }
+    }
+
+    fn with_words(
+        &self,
+        outcome: Outcome,
+        limits: String,
+        told: &impl Serialize,
+        words: String,
+    ) -> Read {
+        let told = serde_json::to_string_pretty(told).expect("it holds only texts and numbers");
+        let part = |name: &str, media: &str, text: String| Part {
+            name: name.into(),
+            media: media.into(),
+            bytes: text.into(),
+        };
+        let said = format!("{}.txt", self.program);
+        Read {
+            outcome,
+            limits,
+            parts: vec![
+                part(&self.name, &self.media, told + "\n"),
+                part(&said, "text/plain", words),
+            ],
+            events: Vec::new(),
+        }
     }
 
     fn made(&self, out: &[u8]) -> Result<Read, String> {
@@ -203,6 +304,7 @@ impl Document {
                     .collect();
                 (text.into(), blank(&pages))
             }
+            _ => return Ok(self.nothing(Outcome::Found, self.limits.clone())),
         };
         let (outcome, limits) = match lacks {
             None => (Outcome::Found, self.limits.clone()),
@@ -219,6 +321,11 @@ impl Document {
             events: Vec::new(),
         })
     }
+}
+
+/// What it said on both ways.
+fn words(said: &Said) -> String {
+    format!("{}{}", String::from_utf8_lossy(&said.out), said.err)
 }
 
 fn text(out: &[u8]) -> Result<&str, String> {
@@ -281,7 +388,9 @@ mod tests {
     }
 
     fn read(id: &str, out: &str) -> Read {
-        get(id).unwrap().read(&said(Went::Ended(Some(0)), out))
+        get(id)
+            .unwrap()
+            .read(&said(Went::Ended(Some(0)), out), &Beside::default())
     }
 
     #[test]
@@ -367,8 +476,50 @@ mod tests {
         for id in ["pdf", "docx"] {
             let mut odd = said(Went::Ended(Some(0)), "");
             odd.out = vec![0xff, 0xfe];
-            assert_eq!(get(id).unwrap().read(&odd).outcome, Outcome::Unreadable);
+            assert_eq!(
+                get(id).unwrap().read(&odd, &Beside::default()).outcome,
+                Outcome::Unreadable
+            );
         }
+    }
+
+    #[test]
+    fn an_image_and_a_recording_are_judged_by_what_was_said() {
+        let image = get("image").unwrap();
+        assert!(image.reads() && !get("copy").unwrap().reads());
+        let told = |id: &str, code, out: &str, err: &str| {
+            let said = Said {
+                err: err.into(),
+                ..said(Went::Ended(Some(code)), out)
+            };
+            get(id).unwrap().read(&said, &Beside::default())
+        };
+        let damaged = include_str!("../tests/images/damaged.txt");
+        let read = told("image", 1, damaged, "");
+        assert_eq!((read.outcome, read.parts.len()), (Outcome::Partial, 2));
+        assert_eq!(
+            (read.parts[0].media.as_str(), read.parts[1].name.as_str()),
+            (crate::image::MEDIA, "ewfverify.txt")
+        );
+        assert_eq!(read.parts[1].bytes, damaged.as_bytes());
+        let none = include_str!("../tests/images/none.txt");
+        assert_eq!(
+            told("image", 1, "ewfverify 20140817", none).outcome,
+            Outcome::InvalidInput
+        );
+
+        let cut = include_str!("../tests/images/recording-cut.txt");
+        let read = told(
+            "recording",
+            1,
+            cut,
+            include_str!("../tests/images/recording-cut.err.txt"),
+        );
+        assert_eq!((read.outcome, read.parts.len()), (Outcome::Partial, 2));
+        let odd = told("recording", 2, "", "capinfos: it isn't a capture file");
+        assert_eq!((odd.outcome, odd.parts.len()), (Outcome::InvalidInput, 0));
+        let copy = told("copy", 0, "", "");
+        assert_eq!((copy.outcome, copy.parts.len()), (Outcome::Found, 0));
     }
 
     #[test]
@@ -380,15 +531,18 @@ mod tests {
             (Went::NotStarted("no room".into()), Outcome::Unavailable),
             (Went::TooLong, Outcome::OverLimit),
             (Went::TooMuch, Outcome::OverLimit),
+            (Went::NotKept("the disk is full".into()), Outcome::OverLimit),
             (Went::Left, Outcome::Cancelled),
         ] {
-            let read = get("pdf").unwrap().read(&said(went, "half of it"));
+            let read = get("pdf")
+                .unwrap()
+                .read(&said(went, "half of it"), &Beside::default());
             assert_eq!((read.outcome, read.parts.len()), (outcome, 0));
             assert!(!read.outcome.is_whole() && !read.limits.is_empty());
         }
         let no_czech = get("ocr_czech")
             .unwrap()
-            .read(&said(Went::Ended(Some(1)), ""));
+            .read(&said(Went::Ended(Some(1)), ""), &Beside::default());
         assert_eq!(no_czech.outcome, Outcome::Missing);
     }
 

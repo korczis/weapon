@@ -5,7 +5,7 @@
 A case holds what a client handed over, what is said about it, who reviewed that, and what is still not known. Its
 end is a report that names the source of every statement. Why it is built this way stands in
 [ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md), and how it is proved to somebody else in
-[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md).
+[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md). [ADR 0025](adr/0025-an-image-is-taken-over-and-copied-when-whole.md) says it for images and recordings.
 
 ```sh
 weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic
@@ -152,11 +152,47 @@ decided and the case names what is not known.
 | `suspected-leak` | Did data leave, or could they only have been read? | A conclusion that keeps reachable, opened and transferred apart, with other explanations | An opened file is no proof of a transfer. A missing record is no proof that nothing happened. |
 | `extortion` | What exactly was sent, when and from where, and what goes to the police? | A package with the originals, a timeline and exact identifiers, for review | A sender can be forged. The package says what was received, not who wrote it. |
 | `recovery` | What was restored, what was verified, and what was not? | A state of recovery with the parts that are not restored or not verified | A backup that nobody restored is not verified. An entry here restores nothing. |
+| `before-marriage` | What debts, obligations and property does each of the two bring into the marriage, and what is not known? | One report for both, with the answer of every register for each of them, contradictions and gaps | A register shows what was entered into it. A loan between friends is in none of them. The review says nothing about character. |
 <!-- /derived -->
 
 Each service has one constructed case in [`scenarios`](../crates/weapon-cases/scenarios): the material, what is said about it, who
 reviews it and how it has to end. A [test](../crates/weapon-core/tests/scenarios.rs) takes every one of them from the first document to
-the report, in English and in Czech. Two of the nine end with the answer that the material does not allow a decision.
+the report, in English and in Czech. Two of the ten end with the answer that the material does not allow a decision.
+
+### The registers of a service
+
+A service can name the registers and other sources it asks. `before-marriage` does, because its answer is only as good as
+the sources behind it. The case then says for each register how many people it was asked about and what it answered,
+and a register nobody asked keeps the case open. Silence counts as asked and is told as silence. The order follows from
+what an answer brings: a date of birth, a number of a business, a file number.
+
+weapon asks none of these registers. A person does, and writes the answer down with the operation `source`, by the name of the register or
+its id. An answer of `criminal` is refused: the two show that extract to each other, and no case keeps it.
+
+<!-- derived:registers -->
+| Register | Who gets an answer | Shows | Does not show | Follows from |
+| --- | --- | --- | --- | --- |
+| `population` [Population register](https://portal.gov.cz/sluzby-vs/S1993) | only the person | Name, date of birth, address and marital status. The other registers are asked by these. | Anything about money or property. |  |
+| `insolvency` [Insolvency register](https://isir.justice.cz/isir/common/index.do) | anyone | Insolvency proceedings begun since 2008, debt relief included, with their files. | Debtors struck off after the time set by law, and debts without a proceeding. | `population` |
+| `enforcement` [Central register of enforcement](https://www.ceecr.cz/) | anyone | Enforcement by private bailiffs that is final and still runs. | Enforcement by courts, tax offices, municipalities and health insurers, and what ended more than 15 days ago. | `population` |
+| `bank-credit` [Bank credit register (BRKI)](https://www.kolikmam.cz/) | only the person | Loans, cards and overdrafts at banks, with the way they are repaid. | Lenders who do not report there, and loans between people. |  |
+| `other-credit` [Non-bank credit register (NRKI)](https://www.cncb.cz/) | only the person | Leasing, instalment sales and loans of the non-bank lenders that report there. | Lenders who do not report there. |  |
+| `arrears` [SOLUS registers](https://www.solus.cz/rady/vypis-z-registru/) | only the person | Missed payments reported by its members. | Creditors who are not its members. |  |
+| `accounts` Statements of the person's own accounts | only the person | Regular payments that no register explains, such as instalments to a private lender. | Cash, and an account that the person does not mention. | `bank-credit`, `other-credit`, `arrears` |
+| `land` [Land register](https://www.cuzk.gov.cz/Katastr-nemovitosti/Poskytovani-udaju-z-KN/Poskytovani-udaju-z-KN.aspx) | only the person | Houses, flats and land in the whole country, with mortgages, easements and pending changes. | Their price, property abroad, and a cooperative flat, which is a share and not ownership. | `population` |
+| `vehicles` [Register of road vehicles](https://portal.gov.cz/informace/udaje-z-registru-silnicnich-vozidel-na-portalu-obcana-INF-281) | only the person | Vehicles that the person owns or operates now. | Whether they are paid for. |  |
+| `companies` [Commercial and other public registers](https://or.justice.cz/ias/ui/rejstrik) | anyone | Offices and shares in companies, associations and foundations, past ones too, and filed accounts. | A guarantee that the person gave for the company's debts. | `population` |
+| `owners` [Register of beneficial owners](https://esm.justice.cz/) | only the person | Who a company belongs to in the end. | Everything from strangers: the register is closed to the public since 17 December 2025. | `companies` |
+| `trades` [Trade licensing register](https://rzp.gov.cz/) | anyone | Trades, current and ended, with the identification number. | Income, and debts of the business. | `population` |
+| `tax` [Tax office: state of the personal tax account](https://portal.gov.cz/sluzby-vs/S39071) | only the person | Arrears and overpayments of taxes. | A tax that will be assessed later. | `trades` |
+| `insurance` [Social security and health insurer](https://www.cssz.cz/) | only the person | Arrears of insurance, which is mostly a matter of the self-employed. | Periods that nobody has checked yet. | `trades` |
+| `vat` [Register of VAT payers](https://adisspr.mfcr.cz/) | anyone | Whether the tax office calls the business unreliable. | The reason, and the amount. | `companies`, `trades` |
+| `pledges` [Register of pledges](https://www.nkcr.cz/sluzby/overovani-a-vypisy-z-rejstriku/vyhledavani-v-rejstricich-a-kontaktni-misto-czech-point) | anyone | Pledges that notaries entered, for instance on a business or on things. | Mortgages on land, which are in the land register. | `population`, `companies` |
+| `regimes` [List of documents on matrimonial property](https://portal.gov.cz/sluzby-vs/S8614) | anyone | Whether a contract or a judgment changed the property regime, for instance in an earlier marriage. | The text of the contract, and contracts that were not entered. | `population` |
+| `declaration` Written statement of each of the two | only the person | What no register holds: loans between people, guarantees, maintenance. | What the person leaves out. It is set against all the other answers. | `accounts` |
+| `courts` [Court proceedings (infoSoud)](https://infosoud.gov.cz/) | anyone | How far a known case has come. | Cases whose file number nobody gave us. | `insolvency`, `enforcement`, `declaration` |
+| `criminal` [Criminal records](https://portal.gov.cz/sluzby-vs/S8893) | shown to each other | Convictions that are not expunged. The two show the extract to each other, if they want to. | It never comes to us: the law lets few people process data on convictions, and the case refuses it. |  |
+<!-- /derived -->
 
 ## What weapon reads
 
@@ -168,8 +204,8 @@ become statements on the timeline.
 
 ### A PDF, a Word document, a web page or a picture
 
-These are read by a program on your machine. weapon hands it the bytes and takes the text; the program gets no path to a file
-and no argument of yours, can write nothing into a file, and is stopped after 60 seconds or 16 MiB. Why, and what this does not bound, stands in
+These are read by a program on your machine. weapon hands it the bytes and takes the text; the program gets no path to a file,
+except for the images and recordings below, and no argument of yours, can write nothing into a file, and is stopped after 60 seconds or 16 MiB. Why, and what this does not bound, stands in
 [ADR 0021](adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md).
 
 <!-- derived:documents -->
@@ -182,6 +218,9 @@ and no argument of yours, can write nothing into a file, and is stopped after 60
 | `docx` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f docx -t plain --wrap=none` |
 | `odt` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f odt -t plain --wrap=none` |
 | `html` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f html -t plain --wrap=none` |
+| `image` | [ewfverify](https://github.com/libyal/libewf) | `ewfverify -q -d sha256 image.E01` |
+| `recording` | [capinfos](https://www.wireshark.org/docs/man-pages/capinfos.html) | `capinfos -M -A recording` |
+| `copy` | [ewfexport](https://github.com/libyal/libewf) | `ewfexport -q -u -f raw -t - image.E01` |
 <!-- /derived -->
 
 ```sh
@@ -203,6 +242,55 @@ weapon providers                                   # which of the programs are i
   not keep which language data Tesseract used, and other data can give another text.
 - `lookups` in the configuration bounds how many programs each process of weapon runs at once, those of `weapon lookup`
   included. With `0` none runs, and these readers are refused.
+
+### An image of a disk or a packet recording
+
+weapon makes no image and records no traffic. It takes over what somebody made, lets a proven program check it, and makes a working copy.
+
+```sh
+weapon case take CASE disk.E01 --kind physical_image --source "the client" --by "an analyst" \
+    --range "sectors 0 to 8191" --read-errors none --write-protection "a write blocker" \
+    --reference HASH --reference-from "the signed protocol"
+weapon case read CASE a2 image                     # is the image whole, and does it agree with that hash
+weapon case copy CASE a2 --by "an analyst" --why "To look for a mail"
+weapon case take CASE traffic.pcapng --kind live_collection --source "the client" --by "an analyst" \
+    --range "the interface of the mail server" --consistency "recorded while the server worked"
+weapon case read CASE a5 recording                 # its period, its packets, and what it lost
+```
+
+Files come from one folder, which `intake` in the configuration names; without it nothing is taken over. A caller gives the plain name of a file there. A
+path, a link and a folder are refused, and so is a folder inside the tree that weapon examines. One acquisition has 1 TiB at most and leaves 1 GiB of the disk free.
+Images in the format of EnCase come in parts, `.E01`, `.E02` and so on. Name the first, and weapon takes the others along. A part that is missing is named, and
+then the image is neither verified nor copied.
+
+**How it came to be is the word of a person.** weapon does not read it out of the file, because a program writes there what it was told. What somebody has to say
+depends on the kind, and "not known" is an answer too. What nobody said stands in the record and in the report as such.
+
+<!-- derived:acquisitions -->
+| Kind | What it is | Has to say | What it cannot show |
+| --- | --- | --- | --- |
+| `physical_image` | image of a whole medium | `range`, `read_errors`, `write_protection` | It holds what the medium gave when it was read. What stood in an unreadable sector is not in it, and an encrypted medium stays encrypted. |
+| `logical_export` | export of chosen data | `range`, `consistency` | It holds what was chosen. Deleted files, free space and what the program that exported left out are not in it. |
+| `snapshot` | snapshot | `range`, `consistency` | It holds what the system had written by then. What was only in memory is not in it, and a database in it may be unfinished. |
+| `live_collection` | collected from a running system | `range`, `consistency` | The system went on and the collection itself changed it. Its parts come from different moments, and nobody can repeat it. |
+| `handed_over` | handed over, made by somebody else |  | Nobody in this case saw how it was made. What is told about that is the word of the one who handed it over. |
+<!-- /derived -->
+
+From the moment in `vouched_from` weapon vouches that the bytes are the same. It says nothing of the time before.
+
+- **Verified** means that `ewfverify` read the image to its end and found the hash that is stored in it. Whoever changes an image can store a new hash, so the
+  answer says that the image only agrees with itself, unless `--reference` gives a hash that came another way. The outcome is taken from
+  what the program printed: whole, damaged with its sectors, cut short, no image, or not known. Its exit code is the same for most of them.
+- **A working copy** of an image is its content, written by `ewfexport`. It gets a name only when its hash is the one that was verified. If the
+  program is stopped or fails, nothing is left of it. Every other file is copied as it is. The copy lies in the folder named after the audit log with `.copies` behind it, and the
+  case says that it was made. weapon does not delete it: `weapon case forget` names the copies that are still there.
+- **A recording** is counted by `capinfos`. Losses are known only when the recording tells them, as pcapng can; otherwise the answer says so. Packets that were
+  cut to a length make it partial.
+- These programs get a copy in a folder of its own and never the file of the case. An image may take twelve hours and a recording one. The disk needs room for the
+  image twice and for its content.
+- Install them with `brew install libewf wireshark`, or with `apt-get install ewf-tools wireshark-common`.
+- Other forms of images, such as a raw copy or AFF4, are kept and copied as files. Of a raw copy `--reference` compares a SHA-256 at once. An encrypted
+  medium stays encrypted: weapon has no way to open one.
 
 ## Where it lies and who can read it
 
@@ -231,7 +319,7 @@ The view **Cases** of `/console` works on the cases of the server it comes from.
 - **Timeline** and **Relations**: the events in their order, and the entities as a graph. A line in it is solid when a source
   states the relation, dashed when it was derived, and dotted when it is only a candidate.
 - **Material**: what was handed over and what was made of it. A file is chosen or a text written; a request takes only a small file, and a
-  larger file goes in with `weapon case add`. A citation opens at its line, and each line shows the statements that cite it.
+  larger file goes in with `weapon case add`, or from the intake folder with the form for images and recordings. A working copy is made here too. A citation opens at its line, and each line shows the statements that cite it.
 - **Runs and sources**: how each ended, and what all sources say together.
 - **Custody and export**: what happened to the material, who entered it and who showed a token, and up to which line somebody outside has
   confirmed the case. From here a handover is written down, a witness is asked, what a recipient signed is brought in, and the case is

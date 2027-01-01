@@ -1,4 +1,4 @@
-<!-- of: 345ffc1c -->
+<!-- of: a211b0c6 -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -6,7 +6,7 @@
 Případ drží, co klient předal, co se o tom tvrdí, kdo to posoudil a co se pořád neví. Na jeho konci je zpráva,
 která u každého výroku uvádí zdroj. Proč je postavený právě takhle, vysvětluje
 [ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md), a jak ho doložit někomu dalšímu,
-[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md).
+[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md). Pro obrazy disků a záznamy provozu to popisuje [ADR 0025](adr/0025-an-image-is-taken-over-and-copied-when-whole.md).
 
 ```sh
 weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic
@@ -149,11 +149,47 @@ rozhodnutí je potvrzené, nebo když potvrzené rozhodnutí říká, že otázk
 | `suspected-leak` | Odešla data, nebo je jen bylo možné přečíst? | Závěr, který odlišuje dostupnost, otevření a přenos, i s jinými vysvětleními | Otevřený soubor nedokazuje přenos. Chybějící záznam nedokazuje, že se nic nestalo. |
 | `extortion` | Co přesně přišlo, kdy a odkud, a co se předá policii? | Balíček s originály, časovou osou a přesnými identifikátory k revizi | Odesílatele lze zfalšovat. Balíček říká, co přišlo, ne kdo to napsal. |
 | `recovery` | Co bylo obnoveno, co ověřeno a co ne? | Stav obnovy s částmi, které obnovené nebo ověřené nejsou | Záloha, kterou nikdo neobnovil, není ověřená. Zápis v tomto spisu nic neobnovuje. |
+| `before-marriage` | Jaké dluhy, závazky a majetek si každý z dvojice přináší do manželství a co se neví? | Jedna zpráva pro oba s odpovědí každého registru o každém z nich, s rozpory a mezerami | Registr ukazuje, co do něj bylo zapsáno. Půjčka mezi přáteli není v žádném. O povaze člověka prověrka nevypovídá. |
 <!-- /derived -->
 
 Každá služba má v [`scenarios`](../crates/weapon-cases/scenarios) jeden vymyšlený případ: podklady, co se o nich tvrdí, kdo to
 posuzuje a jak to má skončit. [Test](../crates/weapon-core/tests/scenarios.rs) projde každý z nich od prvního dokumentu po report,
-anglicky i česky. Dva z devíti končí odpovědí, že podklady rozhodnout nedovolují.
+anglicky i česky. Dva z deseti končí odpovědí, že podklady rozhodnout nedovolují.
+
+### Registry služby
+
+Služba může jmenovat registry a další zdroje, kterých se ptá. `before-marriage` to dělá, protože její odpověď je jen tak dobrá jako
+zdroje za ní. Případ pak u každého registru říká, na kolik lidí byl dotázán a co odpověděl, a registr, na který se
+nikdo nezeptal, nechá případ otevřený. Mlčení se počítá za dotaz a zpráva ho uvede jako mlčení. Pořadí vyplývá z toho, co odpověď
+přinese: datum narození, číslo podnikatele, spisovou značku.
+
+weapon se žádného z těchto registrů neptá. Dělá to člověk a odpověď zapíše operací `source` pod jménem registru nebo jeho
+id. Odpověď z `criminal` případ odmítne: ten výpis si ti dva ukážou navzájem a žádný případ ho neukládá.
+
+<!-- derived:registers-cs -->
+| Registr | Kdo dostane odpověď | Ukazuje | Neukazuje | Navazuje na |
+| --- | --- | --- | --- | --- |
+| `population` [Registr obyvatel](https://portal.gov.cz/sluzby-vs/S1993) | jen dotyčný | Jméno, datum narození, adresu a rodinný stav. Podle nich se ptáme ostatních registrů. | Nic o penězích ani o majetku. |  |
+| `insolvency` [Insolvenční rejstřík](https://isir.justice.cz/isir/common/index.do) | kdokoli | Insolvenční řízení zahájená od roku 2008 včetně oddlužení, i s jejich spisy. | Dlužníky vyškrtnuté po lhůtě, kterou určuje zákon, a dluhy bez řízení. | `population` |
+| `enforcement` [Centrální evidence exekucí](https://www.ceecr.cz/) | kdokoli | Pravomocné a dosud neskončené exekuce vedené soudními exekutory. | Výkon rozhodnutí vedený soudy, finančními úřady, obcemi a zdravotními pojišťovnami a vše, co skončilo před více než 15 dny. | `population` |
+| `bank-credit` [Bankovní registr klientských informací (BRKI)](https://www.kolikmam.cz/) | jen dotyčný | Úvěry, karty a kontokorenty u bank a to, jak se splácejí. | Věřitele, kteří do něj nehlásí, a půjčky mezi lidmi. |  |
+| `other-credit` [Nebankovní registr klientských informací (NRKI)](https://www.cncb.cz/) | jen dotyčný | Leasing, splátkový prodej a úvěry nebankovních společností, které do něj hlásí. | Věřitele, kteří do něj nehlásí. |  |
+| `arrears` [Registry SOLUS](https://www.solus.cz/rady/vypis-z-registru/) | jen dotyčný | Nesplacené závazky, které nahlásili členové sdružení. | Věřitele, kteří členy nejsou. |  |
+| `accounts` Výpisy z vlastních účtů | jen dotyčný | Pravidelné platby, které žádný registr nevysvětluje, třeba splátky soukromému věřiteli. | Hotovost a účet, o kterém se člověk nezmíní. | `bank-credit`, `other-credit`, `arrears` |
+| `land` [Katastr nemovitostí](https://www.cuzk.gov.cz/Katastr-nemovitosti/Poskytovani-udaju-z-KN/Poskytovani-udaju-z-KN.aspx) | jen dotyčný | Domy, byty a pozemky v celé zemi, se zástavami, věcnými břemeny a probíhajícími změnami. | Jejich cenu, nemovitosti v cizině a družstevní byt, který je podílem, ne vlastnictvím. | `population` |
+| `vehicles` [Registr silničních vozidel](https://portal.gov.cz/informace/udaje-z-registru-silnicnich-vozidel-na-portalu-obcana-INF-281) | jen dotyčný | Vozidla, která člověk nyní vlastní nebo provozuje. | Zda jsou splacená. |  |
+| `companies` [Obchodní a další veřejné rejstříky](https://or.justice.cz/ias/ui/rejstrik) | kdokoli | Funkce a podíly ve firmách, spolcích a nadacích, i minulé, a založené účetní závěrky. | Ručení, které člověk převzal za dluhy firmy. | `population` |
+| `owners` [Evidence skutečných majitelů](https://esm.justice.cz/) | jen dotyčný | Komu firma nakonec patří. | Cizím lidem vše: od 17. prosince 2025 je evidence veřejnosti nepřístupná. | `companies` |
+| `trades` [Živnostenský rejstřík](https://rzp.gov.cz/) | kdokoli | Živnosti, současné i ukončené, s identifikačním číslem. | Příjmy a dluhy z podnikání. | `population` |
+| `tax` [Finanční úřad: stav osobního daňového účtu](https://portal.gov.cz/sluzby-vs/S39071) | jen dotyčný | Nedoplatky a přeplatky na daních. | Daň, která bude teprve doměřena. | `trades` |
+| `insurance` [Sociální správa a zdravotní pojišťovna](https://www.cssz.cz/) | jen dotyčný | Nedoplatky na pojistném, nejčastěji u živnostníků. | Období, která zatím nikdo nezkontroloval. | `trades` |
+| `vat` [Registr plátců DPH](https://adisspr.mfcr.cz/) | kdokoli | Zda finanční správa podnikatele označila za nespolehlivého. | Důvod a částku. | `companies`, `trades` |
+| `pledges` [Rejstřík zástav](https://www.nkcr.cz/sluzby/overovani-a-vypisy-z-rejstriku/vyhledavani-v-rejstricich-a-kontaktni-misto-czech-point) | kdokoli | Zástavy zapsané notáři, například na závodu nebo na věcech. | Zástavy nemovitostí, ty jsou v katastru. | `population`, `companies` |
+| `regimes` [Seznam listin o manželském majetkovém režimu](https://portal.gov.cz/sluzby-vs/S8614) | kdokoli | Zda majetkový režim změnila smlouva nebo rozsudek, například v dřívějším manželství. | Text smlouvy a smlouvy, které zapsané nejsou. | `population` |
+| `declaration` Písemné prohlášení každého z dvojice | jen dotyčný | Co v žádném registru není: půjčky mezi lidmi, ručení, výživné. | Co člověk vynechá. Porovnáváme ho se všemi ostatními odpověďmi. | `accounts` |
+| `courts` [Soudní řízení (infoSoud)](https://infosoud.gov.cz/) | kdokoli | Jak daleko je známé řízení. | Řízení, jejichž spisovou značku nám nikdo nedal. | `insolvency`, `enforcement`, `declaration` |
+| `criminal` [Rejstřík trestů](https://portal.gov.cz/sluzby-vs/S8893) | ukážou si ho navzájem | Nezahlazená odsouzení. Výpis si ti dva ukážou navzájem, pokud chtějí. | K nám se nedostane: údaje o odsouzeních smí podle zákona zpracovávat málokdo a případ je odmítne. |  |
+<!-- /derived -->
 
 ## Co weapon přečte
 
@@ -164,8 +200,8 @@ nalezené události zapíšou i na časovou osu.
 
 ### PDF, dokument Wordu, webová stránka nebo obrázek
 
-Ty čte program na vašem stroji. weapon mu předá obsah a převezme text. Program nedostane cestu k souboru ani
-žádný váš argument, nemůže do žádného souboru nic zapsat a po 60 sekundách nebo 16 MiB se zastaví. Proč a co se tím neomezí, uvádí
+Ty čte program na vašem stroji. weapon mu předá obsah a převezme text. Program nedostane cestu k souboru, kromě
+obrazů disku a záznamů provozu níže, ani žádný váš argument, nemůže do žádného souboru nic zapsat a po 60 sekundách nebo 16 MiB se zastaví. Proč a co se tím neomezí, uvádí
 [ADR 0021](adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md).
 
 <!-- derived:documents-cs -->
@@ -178,6 +214,9 @@ Ty čte program na vašem stroji. weapon mu předá obsah a převezme text. Prog
 | `docx` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f docx -t plain --wrap=none` |
 | `odt` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f odt -t plain --wrap=none` |
 | `html` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f html -t plain --wrap=none` |
+| `image` | [ewfverify](https://github.com/libyal/libewf) | `ewfverify -q -d sha256 image.E01` |
+| `recording` | [capinfos](https://www.wireshark.org/docs/man-pages/capinfos.html) | `capinfos -M -A recording` |
+| `copy` | [ewfexport](https://github.com/libyal/libewf) | `ewfexport -q -u -f raw -t - image.E01` |
 <!-- /derived -->
 
 ```sh
@@ -199,6 +238,55 @@ weapon providers                                   # které z programů jsou tu 
   Neuvádí, jaká jazyková data Tesseract použil, a s jinými může vyjít jiný text.
 - `lookups` v konfiguraci určuje, kolik programů smí každý proces weaponu spustit naráz, a to i s těmi, které spouští
   `weapon lookup`. Při `0` neběží žádný a tyto čtečky weapon odmítne.
+
+### Obraz disku nebo záznam síťového provozu
+
+weapon žádný obraz nepořizuje a provoz nezaznamenává. Převezme, co pořídil někdo jiný, nechá to zkontrolovat osvědčeným programem a vytvoří pracovní kopii.
+
+```sh
+weapon case take CASE disk.E01 --kind physical_image --source "the client" --by "an analyst" \
+    --range "sectors 0 to 8191" --read-errors none --write-protection "a write blocker" \
+    --reference HASH --reference-from "the signed protocol"
+weapon case read CASE a2 image                     # je obraz celý a odpovídá tomu hashi
+weapon case copy CASE a2 --by "an analyst" --why "To look for a mail"
+weapon case take CASE traffic.pcapng --kind live_collection --source "the client" --by "an analyst" \
+    --range "the interface of the mail server" --consistency "recorded while the server worked"
+weapon case read CASE a5 recording                 # období, počet paketů a co se ztratilo
+```
+
+Soubory pocházejí z jediné složky, kterou v konfiguraci uvádí `intake`; bez ní weapon nepřevezme nic. Volající zadá jen název souboru v ní. Cestu, odkaz
+i složku weapon odmítne, stejně jako příjmovou složku uvnitř stromu, který zkoumá. Jedno převzetí má nejvýš 1 TiB a na disku nechá volný 1 GiB.
+Obrazy ve formátu EnCase mívají víc částí, `.E01`, `.E02` a tak dál. Zadejte první a weapon vezme i ostatní. Chybějící část pojmenuje a
+takový obraz pak neověří ani nezkopíruje.
+
+**Jak obraz vznikl, říká člověk.** weapon to ze souboru nevyčte, protože program do něj zapíše, co se mu zadalo. Co je potřeba uvést, záleží na
+druhu, a odpovědí je i „není známo“. Co nikdo neuvedl, stojí tak i v záznamu a ve zprávě.
+
+<!-- derived:acquisitions-cs -->
+| Druh | Co to je | Musí uvést | Co neukáže |
+| --- | --- | --- | --- |
+| `physical_image` | obraz celého média | `range`, `read_errors`, `write_protection` | Obsahuje to, co médium při čtení vydalo. Co stálo v nečitelném sektoru, v něm není, a šifrované médium zůstává zašifrované. |
+| `logical_export` | export vybraných dat | `range`, `consistency` | Obsahuje to, co někdo vybral. Smazané soubory, volné místo a to, co vynechal exportující program, v něm nejsou. |
+| `snapshot` | snapshot | `range`, `consistency` | Obsahuje to, co měl systém v tu chvíli zapsané. Co bylo jen v paměti, v něm není, a databáze v něm může být nedokončená. |
+| `live_collection` | sběr z běžícího systému | `range`, `consistency` | Systém běžel dál a samotný sběr ho změnil. Jeho části pocházejí z různých okamžiků a nikdo ho nezopakuje. |
+| `handed_over` | předáno, pořídil někdo jiný |  | Nikdo v tomto případu neviděl, jak vznikl. Co se o tom říká, je slovo toho, kdo ho předal. |
+<!-- /derived -->
+
+Od okamžiku v `vouched_from` weapon ručí za to, že se bajty nezměnily. O době předtím neříká nic.
+
+- **Ověřený** znamená, že `ewfverify` přečetl obraz až do konce a vyšel mu hash, který je v obrazu uložený. Kdo obraz změní, může do něj uložit i nový hash.
+  Odpověď proto říká, že obraz souhlasí jen sám se sebou, dokud `--reference` nedodá hash, který přišel jinou cestou. Výsledek se bere z toho, co program
+  vypsal: celý, poškozený i s uvedením sektorů, useknutý, není to obraz, nebo to nejde určit. Návratový kód je u většiny z nich stejný.
+- **Pracovní kopie** obrazu je jeho obsah, který zapíše `ewfexport`. Jméno dostane, jen když má tentýž hash, jaký vyšel při ověření. Když program někdo zastaví
+  nebo selže, nezůstane z ní nic. Každý jiný soubor se zkopíruje, jak je. Kopie leží ve složce pojmenované po auditním logu s `.copies` na konci a případ
+  uvádí, že vznikla. weapon ji nemaže: `weapon case forget` vypíše kopie, které ještě existují.
+- **Záznam provozu** spočítá `capinfos`. Ztráty se znají, jen když je záznam sám uvádí, což umí pcapng; jinak odpověď řekne, že se neznají. Pakety uložené jen
+  do určité délky dělají výsledek neúplným.
+- Tyto programy dostanou kopii ve vlastní složce, nikdy soubor případu. Obraz smí trvat dvanáct hodin, záznam jednu. Na disku musí být místo na dva takové obrazy
+  a na obsah.
+- Nainstaluje je `brew install libewf wireshark` nebo `apt-get install ewf-tools wireshark-common`.
+- Jiné podoby obrazů, třeba prostou kopii nebo AFF4, weapon uloží a zkopíruje jako soubor. U prosté kopie `--reference` hned porovná SHA-256. Zašifrované
+  médium zůstane zašifrované: otevřít ho weapon neumí.
 
 ## Kde leží a kdo ho přečte
 
@@ -226,7 +314,7 @@ Pohled **Případy** na stránce `/console` pracuje s případy serveru, ze kter
 - **Časová osa** a **Vztahy**: události v pořadí a entity jako graf. Čára v něm je plná, když vztah uvádí zdroj, čárkovaná, když je
   odvozený, a tečkovaná, když je to jen kandidát.
 - **Podklady**: co klient předal a co z toho vzniklo. Vyberete soubor, nebo napíšete text; jeden požadavek unese jen malý soubor a
-  větší soubor předáte přes `weapon case add`. Citace se otevře na svém řádku a u každého řádku je vidět, která tvrzení ho citují.
+  větší soubor předáte přes `weapon case add` nebo z příjmové složky formulářem pro obrazy a záznamy. Vznikne tu i pracovní kopie. Citace se otevře na svém řádku a u každého řádku je vidět, která tvrzení ho citují.
 - **Běhy a zdroje**: jak každý skončil a co říkají všechny zdroje dohromady.
 - **Předávání a export**: co se s podklady stalo, kdo to zapsal a kdo se prokázal tokenem, a po který řádek případ potvrdil někdo
   zvenku. Odtud se zapíše předání, požádá svědek, vloží se, co podepsal příjemce, a případ se exportuje. Odpověď rozlišuje svědky,

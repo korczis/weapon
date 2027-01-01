@@ -2,6 +2,7 @@
 import Weapon.Arsenal
 import Weapon.Basic
 import Weapon.Cases
+import Weapon.Catalogue
 import Weapon.Correlation
 import Weapon.Danger
 import Weapon.Egress
@@ -11,6 +12,7 @@ import Weapon.Findings
 import Weapon.Flow
 import Weapon.Follow
 import Weapon.Guard
+import Weapon.Images
 import Weapon.Handling
 import Weapon.Live
 import Weapon.Log

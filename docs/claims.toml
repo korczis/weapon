@@ -5,7 +5,7 @@
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
-# `script/`, `program/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs and door.rs, and the
+# `script/`, `program/`, `door/` and `catalogue/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs, door.rs and catalogue.rs, and the
 # defaults of `[script]`; `arsenal/`, `lookup/`, `reader/` and `flows/` from those of their crates and
 # the default of `lookups`; `rehearsal/` from those of
 # operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
@@ -137,6 +137,11 @@ cs = [
 ]
 
 [[claim]]
+file = "site/i18n/topics/rhai-pipelines.toml"
+en = ["exec mode, a token of at least {token/shortest} characters,"]
+cs = ["režim exec, token o nejméně {token/shortest} znacích"]
+
+[[claim]]
 file = "docs/arsenal.md"
 says = [
   "Up to {arsenal/targets} addresses, networks and ranges can be given",
@@ -163,6 +168,8 @@ cs = ["najednou nejvýš {flows/hosts} a ne víc, než kolik jich"]
 [[claim]]
 file = "docs/federation.md"
 says = [
+  "when its contract is longer than about {catalogue/kib} KiB",
+  "Their answers stay below about {catalogue/kib} KiB for any number of tools",
   "at most {findings/MOST_PORTS} of each",
   "has more than {findings/MOST_RECORDS} records or {findings/MOST_PAGES} pages",
   "more than {findings/MOST_RANGES} ranges of ports without an answer",
@@ -171,6 +178,11 @@ says = [
   "At most {program/waits} MiB of questions wait",
   "The next question starts it again, {program/starts:w} times in {program/minutes} minutes at most",
 ]
+
+[[claim]]
+file = "site/i18n/topics/mcp-federation.toml"
+en = ["With {catalogue/many} tools, each answer about tools stays below {catalogue/budget} KiB"]
+cs = ["Při {catalogue/many} nástrojích nepřesáhne žádná odpověď s výpisem nástrojů {catalogue/budget} KiB"]
 
 [[claim]]
 file = "docs/settings.md"
@@ -456,6 +468,7 @@ Cases = { en = "where the review of a case may lead", cs = "kam smí vést reviz
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scope gate", cs = "bráně rozsahu" }
 Evidence = { en = "shows its recipient", cs = "ukáže příjemci" }
+Images = { en = "is whole", cs = "kdy je [obraz disku" }
 Exclusion = { en = "excluded ones are cut out", cs = "po odečtení vyloučených" }
 Findings = { en = "difference of two scans", cs = "rozdílu dvou skenů" }
 Flow = { en = "hosts a flow hands on", cs = "předává flow" }
@@ -465,6 +478,7 @@ Live = { en = "which web page may ask", cs = "která webová stránka se smí pt
 Danger = { en = "is settled once its signs are given", cs = "určí [nebezpečnost schopnosti" }
 Log = { en = "the chain of the log", cs = "řetěz auditního logu" }
 Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
+Catalogue = { en = "when its approval ends", cs = "kdy jeho schválení končí" }
 
 [[list]]
 file = "site/i18n/site.toml"
@@ -485,11 +499,13 @@ Exclusion = { en = "left after exclusions", cs = "zbudou po vyloučení" }
 Findings = { en = "difference of two scans", cs = "rozdíl dvou skenů" }
 Flow = { en = "hosts a flow hands on", cs = "které předává flow" }
 Follow = { en = "a lost connection", cs = "po ztraceném spojení" }
+Images = { en = "when a disk image is whole", cs = "kdy je obraz disku celý" }
 Guard = { en = "limits of reactions", cs = "limitů reakcí" }
 Live = { en = "origin of web pages", cs = "původ webových stránek" }
 Danger = { en = "how the danger of a capability is settled", cs = "určení nebezpečnosti schopnosti" }
 Log = { en = "chain of the audit log", cs = "řetěz auditního logu" }
 Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
+Catalogue = { en = "when its approval ends", cs = "kdy jeho schválení končí" }
 
 [[list]]
 file = "site/i18n/capabilities.toml"
@@ -513,6 +529,8 @@ read_1000_open_ports = { en = "open ports", cs = "otevřené porty" }
 case_read_200 = { en = "cases", cs = "případy" }
 case_report_200 = { en = "cases", cs = "případy" }
 export_verify_200 = { en = "cases", cs = "případy" }
+artifact_take_8_mib = { en = "cases", cs = "případy" }
+artifact_copy_8_mib = { en = "cases", cs = "případy" }
 operations = { en = "and operations", cs = "a operace" }
 
 [[list]]
@@ -537,6 +555,8 @@ read_1000_open_ports = "the arsenal"
 case_read_200 = "a case with its report"
 case_report_200 = "a case with its report"
 export_verify_200 = "the verification of its export"
+artifact_take_8_mib = "a large file of a case"
+artifact_copy_8_mib = "a large file of a case"
 operations = "operations"
 
 [[list]]
@@ -561,6 +581,8 @@ read_1000_open_ports = "the arsenal"
 case_read_200 = "a case with its report"
 case_report_200 = "a case with its report"
 export_verify_200 = "the verification of its export"
+artifact_take_8_mib = "a large file of a case"
+artifact_copy_8_mib = "a large file of a case"
 operations = "operations"
 
 [[list]]
@@ -651,11 +673,13 @@ Exclusion = "once the excluded ones are cut out"
 Flow = "the hosts a flow hands"
 Guard = "bounds on reactions"
 Tools = "the effect of a joined server's tool"
+Catalogue = "the decision about a tool that changed"
 [list.but]
 Correlation = "a score, no control"
 Cases = "it judges statements and stops no program"
 Handling = "it judges what is entered and stops no program"
 Evidence = "it judges an export and stops nothing"
+Images = "it judges what a program said of a file and stops nothing"
 Findings = "it reads results and stops nothing"
 Follow = "it reads events and stops nothing"
 
@@ -764,4 +788,4 @@ says = [
 
 [[claim]]
 file = "docs/cases.md"
-says = ["can write nothing into a file, and is stopped after {reader/seconds} seconds or {reader/mib} MiB"]
+says = ["can write nothing into a file, and is stopped after {reader/seconds} seconds or {reader/mib} MiB", "has {intake/tib} TiB at most and leaves {intake/gib} GiB"]

@@ -229,7 +229,7 @@ mod tests {
             let (_, data) = shown(&CONSOLE, lang).await;
             let words = &data["words"];
             let mut lacking = vec![];
-            for o in &weapon_core::operations::OPERATIONS {
+            for o in weapon_core::operations::OPERATIONS {
                 assert!(words["asks"][o.name].is_string(), "{lang} {}", o.name);
                 let effect = json!(o.effect);
                 assert!(words["effects"][effect.as_str().unwrap()].is_string());

@@ -536,6 +536,9 @@ test('existence: "not applicable" is listed, and never hides what was there', as
     assert.match(hidden.said, new RegExp(`scan\\.mcp: does not apply, and ${on}`));
   }
   assert.equal(existence.cellsOf('no table here').size, 0);
+  // The file holds a second table after the matrix, whose rows name no feature.
+  const two = `<!-- matrix -->\n| Feature | mcp |\n| --- | --- |\n| [Scan](scan.md) | yes |\n<!-- /matrix -->\n\n| Operation | mcp |\n| --- | --- |\n| \`scan\` | 5 |\n`;
+  assert.deepEqual([...existence.cellsOf(two)], [['scan.mcp', 'yes']]);
 });
 
 test('existence: a reason answers a gap, and only a gap', () => {
@@ -857,7 +860,8 @@ test('sources: no gate opens a file by itself', () => {
   const opens = (code) => /readFile|createReadStream|\bopen(?:Sync)?\(|readSync/.test(code);
   assert.ok(opens(sources.codeOf('a.mjs', "import { readFileSync as f } from 'node:fs';")));
   // The audit serves the built site and hashes the audit it was given: bytes, and no reading of either.
-  const may = ['scripts/gates/sources.mjs', 'scripts/gates/site-audit.mjs'];
+  // The report of the coverage is no file of the repository.
+  const may = ['scripts/gates/sources.mjs', 'scripts/gates/site-audit.mjs', 'scripts/gates/regions.mjs'];
   const gates = own.files().filter((f) => /^scripts\/gates\/.*\.mjs$/.test(f));
   assert.deepEqual(gates.filter((f) => opens(own.code(f))).sort(), may.sort());
 });
@@ -1510,4 +1514,9 @@ test('regions: an entry has a reason and its line, and the list only shrinks', a
   assert.match(less, /lists 1 arms of `\?`, and the base commit 0: it only shrinks/);
   assert.match(less, /lists 1 lines, and the base commit 0: it only shrinks/);
   assert.doesNotMatch(await why(listing(), listing()), /refused/);
+});
+
+test('a command of two words is read whole, with its hyphen', () => {
+  const list = '<!-- derived:operations -->\n| Look | `weapon find-tools [words]` | `POST /find_tools` | `weapon_find_tools` | x | a |\n<!-- /derived -->';
+  assert.deepEqual(operations.operations(list), [{ name: 'find_tools', command: 'find-tools' }]);
 });

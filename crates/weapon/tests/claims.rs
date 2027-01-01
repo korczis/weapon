@@ -140,6 +140,10 @@ fn facts() -> Value {
         "starts": constant(&program, "STARTS"), "minutes": constant(&program, "WINDOW_MINUTES"),
         "waits": constant(&program, "MOST_UNREAD_BYTES"),
         "line": constant(&read("crates/weapon-core/src/transport.rs"), "MAX_REPLY") });
+    let catalogue = &read("crates/weapon-core/src/catalogue.rs");
+    let held = read("crates/weapon/tests/remote_tools.rs");
+    all["catalogue"] = json!({ "kib": constant(catalogue, "ROOM"), "many": constant(&held, "MANY"),
+        "budget": constant(&held, "BUDGET") });
     let door = read("crates/weapon/src/door.rs");
     all["door"] = json!({ "logged": constant(&door, "LOGGED") });
     let (keep, flow) = (
@@ -162,6 +166,9 @@ fn facts() -> Value {
     all["reader"] = json!({ "seconds": constant(&reader, "LONGEST"),
         "mib": constant(&reader, "LARGEST") });
     let steps = read("crates/weapon-flow/src/steps.rs");
+    let intake = read("crates/weapon-cases/src/intake.rs");
+    all["intake"] =
+        json!({ "tib": constant(&intake, "MOST_TAKEN"), "gib": constant(&intake, "SPARE") });
     all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"), "slice": constant(&steps, "SLICE"),
         "ranges": constant(&read("crates/weapon-arsenal/src/target.rs"), "MOST"),
         "patience": constant(&flow, "PATIENCE") });
