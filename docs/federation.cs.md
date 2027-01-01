@@ -1,4 +1,4 @@
-<!-- of: de274dcf -->
+<!-- of: 46601e93 -->
 # Jak k weaponu připojit další nástroj
 
 *[English](federation.md)*
@@ -495,7 +495,8 @@ weapon library survey '{"op":"ask","question":"emissions","args":{},"here":0}'
 
 Modul nesmí nic importovat, takže nedosáhne na soubor, na síť ani na hodiny. Načte se jen soubor s
 tímto otiskem. Jeden dotaz smí stát `fuel` instrukcí a modul smí držet
-`memory_mib` paměti; výchozí hodnoty jsou 2 000 000 000 a 256. Rozhraní je to z `native/json` ve waveglassu:
+`memory_mib` paměti; výchozí hodnoty jsou 2 000 000 000 a 256. Jedno volání položí nejvýš `questions` dotazů,
+bez nastavení 1 000, a delší řada se odmítne dřív, než padne první. Rozhraní je to z `native/json` ve waveglassu:
 `wg_alloc`, `wg_free` a vstupní funkce, která přijme místo a délku textu JSON a odpoví místem, kde stojí
 délka (u32, little endian) a za ní JSON.
 

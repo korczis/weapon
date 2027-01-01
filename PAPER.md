@@ -201,7 +201,7 @@ Every capability carries a stable slug `id`, a `kind`, human-readable `name` and
 with no invocation is descriptive only and cannot be run. A Rhai pipeline has
 none either; the command line and the two servers run it through the engine. Every discovered
 capability that is a process is started by one function,
-`capability::execute`. Raw shell goes through `execute_raw`, and a program of the arsenal through
+`capability::execute`, which no other crate can call. Raw shell goes through `execute_raw`, and a program of the arsenal through
 `weapon-flow`.
 
 ### 3.4 Surfaces

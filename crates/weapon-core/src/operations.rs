@@ -262,7 +262,7 @@ pub const OPERATIONS: [Operation; 32] = [
                 &["name", "questions"],
                 json!({
                     "name": text("The library's name in the configuration"),
-                    "questions": { "type": "array", "items": {}, "description": "Asked in turn" },
+                    "questions": { "type": "array", "items": {}, "description": "Asked in turn, at most as many as the library allows" },
                 }),
                 json!({ "name": "survey", "questions": [{ "op": "ask", "question": "emissions",
                     "args": {}, "here": 0 }] }),
@@ -1019,16 +1019,30 @@ impl Desk<'_> {
     fn library(&self, asked: Ask) -> Result<Value, String> {
         let name = &asked.name;
         let entry = self.cfg.libraries.iter().find(|l| l.name == *name);
-        let mut library = Library::open(entry.ok_or_else(|| {
+        let entry = entry.ok_or_else(|| {
             // The operation needs no introspect mode, so without it the names stay untold.
             if self.cfg.may_look().is_err() {
                 return format!("no library `{name}`");
             }
             let names = crate::remote::known(self.cfg.libraries.iter().map(|l| &l.name));
             format!("no library `{name}`; {names} in `[[library]]`")
-        })?)?;
+        })?;
+        let (all, most) = (asked.questions.len(), entry.questions);
+        if all > most {
+            return Err(format!(
+                "nothing was asked: {all} questions in one call, and `questions` of the library `{name}` allows {most}"
+            ));
+        }
+        let mut library = Library::open(entry)?;
         let mut answers = Vec::new();
         for question in &asked.questions {
+            // Each has its fuel, and a caller who left asks for no more.
+            if !self.waited() {
+                return Err(format!(
+                    "the library was not asked: {}",
+                    crate::chain::ALONE
+                ));
+            }
             let detail = json!({ "library": name, "question": question });
             let begun = self.audit.begin(Start::Library, self.caller, detail);
             let begun =
@@ -1625,6 +1639,70 @@ mod tests {
         assert!(run(&cfg, "library", twice)
             .unwrap_err()
             .contains("disabled"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn nobody_waits_so_the_next_question_is_not_asked() {
+        let dir = dir("library-gone");
+        let bytes = library::module(&library::FROM_ZERO, &library::answers("{\"ok\":7}"), false);
+        let mut entry = library::entry(&bytes);
+        entry.path = dir.join("l.wasm");
+        std::fs::write(&entry.path, &bytes).unwrap();
+        let cfg = Config {
+            libraries: vec![entry],
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let mut desk = Desk {
+            cfg: &cfg,
+            audit: Audit::new(&cfg.audit_log),
+            caller: "test",
+            gone: Arc::default(),
+            until: Some(Instant::now()),
+        };
+        let asked = json!({ "name": "l", "questions": [{ "q": 1 }] });
+        let late = desk.run("library", asked.clone()).unwrap_err();
+        assert!(late.contains("time for it is over"), "{late}");
+        desk.until = None;
+        desk.gone.store(true, Ordering::Relaxed);
+        assert_eq!(desk.run("library", asked.clone()).unwrap_err(), late);
+        // Nothing was asked, so nothing is in the log.
+        assert!(!cfg.audit_log.exists());
+        desk.gone.store(false, Ordering::Relaxed);
+        desk.run("library", asked).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Every surface asks through this operation, so a row that is too long is refused at each of them.
+    #[test]
+    fn more_questions_than_the_library_allows_are_refused_before_the_first() {
+        let dir = dir("library-row");
+        let bytes = library::module(&library::FROM_ZERO, &library::answers("{\"ok\":7}"), false);
+        let mut entry = library::entry(&bytes);
+        assert_eq!(entry.questions, 1000);
+        (entry.path, entry.questions) = (dir.join("l.wasm"), 2);
+        std::fs::write(&entry.path, &bytes).unwrap();
+        let cfg = Config {
+            libraries: vec![entry],
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let ask = |many: usize| {
+            let questions = vec![json!({ "q": 1 }); many];
+            run(
+                &cfg,
+                "library",
+                json!({ "name": "l", "questions": questions }),
+            )
+        };
+        let why = ask(3).unwrap_err();
+        assert!(
+            why.contains("3 questions") && why.contains("allows 2"),
+            "{why}"
+        );
+        assert!(!cfg.audit_log.exists(), "nothing was asked");
+        assert_eq!(ask(2).unwrap().as_array().unwrap().len(), 2);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

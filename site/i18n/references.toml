@@ -1214,12 +1214,6 @@ by = "Česká republika, 2009"
 work = "Zákon č. 40/2009 Sb., trestní zákoník"
 href = "https://e-sbirka.gov.cz/sb/2009/40"
 
-[no-evidence]
-by = "D. G. Altman, J. M. Bland, 1995"
-work = "Absence of evidence is not evidence of absence"
-venue = "BMJ"
-href = "https://doi.org/10.1136/bmj.311.7003.485"
-
 [imperfect-test]
 by = "R. M. Cannon, 2001"
 work = "Sense and sensitivity: designing surveys based on an imperfect test"
@@ -1497,6 +1491,91 @@ by = "OpenSSH, 2020"
 work = "PROTOCOL.sshsig: a lightweight SSH signature format"
 venue = "OpenBSD, OpenSSH"
 href = "https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig"
+[cwe88]
+by = "MITRE CWE"
+work = "CWE-88: Improper Neutralization of Argument Delimiters in a Command (Argument Injection)"
+href = "https://cwe.mitre.org/data/definitions/88.html"
+[cwe367]
+by = "MITRE CWE"
+work = "CWE-367: Time-of-check Time-of-use (TOCTOU) Race Condition"
+href = "https://cwe.mitre.org/data/definitions/367.html"
+[smoosh]
+by = "M. Greenberg, A. J. Blatt, 2020"
+work = "Executable Formal Semantics for the POSIX Shell"
+venue = "Proceedings of the ACM on Programming Languages (POPL)"
+href = "https://doi.org/10.1145/3371111"
+[abash]
+by = "K. Mazurak, S. Zdancewic, 2007"
+work = "ABASH: Finding Bugs in Bash Scripts"
+venue = "ACM PLAS"
+href = "https://doi.org/10.1145/1255329.1255347"
+[ousterhout]
+by = "J. K. Ousterhout, 1998"
+work = "Scripting: Higher-Level Programming for the 21st Century"
+venue = "IEEE Computer"
+href = "https://doi.org/10.1109/2.660187"
+[cwe426]
+by = "MITRE CWE"
+work = "CWE-426: Untrusted Search Path"
+href = "https://cwe.mitre.org/data/definitions/426.html"
+[rfc3912]
+by = "L. Daigle, 2004"
+work = "RFC 3912: WHOIS Protocol Specification"
+href = "https://www.rfc-editor.org/rfc/rfc3912"
+[nooks]
+by = "M. M. Swift, B. N. Bershad, H. M. Levy, 2003"
+work = "Improving the Reliability of Commodity Operating Systems"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/945445.945466"
+[sfi]
+by = "R. Wahbe, S. Lucco, T. E. Anderson, S. L. Graham, 1993"
+work = "Efficient Software-Based Fault Isolation"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/168619.168635"
+[rust-layout]
+by = "The Rust Reference"
+work = "Type layout"
+href = "https://doc.rust-lang.org/reference/type-layout.html"
+[parnas]
+by = "D. L. Parnas, 1972"
+work = "On the Criteria To Be Used in Decomposing Systems into Modules"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/361598.361623"
+[unsafe-rust]
+by = "V. Astrauskas, C. Matheja, F. Poli, P. Müller, A. J. Summers, 2020"
+work = "How Do Programmers Use Unsafe Rust?"
+venue = "Proceedings of the ACM on Programming Languages (OOPSLA)"
+href = "https://doi.org/10.1145/3428204"
+[linearizability]
+by = "M. P. Herlihy, J. M. Wing, 1990"
+work = "Linearizability: A Correctness Condition for Concurrent Objects"
+venue = "ACM Transactions on Programming Languages and Systems"
+href = "https://doi.org/10.1145/78969.78972"
+[live-programming]
+by = "S. L. Tanimoto, 2013"
+work = "A Perspective on the Evolution of Live Programming"
+venue = "International Workshop on Live Programming"
+href = "https://doi.org/10.1109/LIVE.2013.6617346"
+[csrf]
+by = "A. Barth, C. Jackson, J. C. Mitchell, 2008"
+work = "Robust Defenses for Cross-Site Request Forgery"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/1455770.1455782"
+[cwe1385]
+by = "MITRE CWE"
+work = "CWE-1385: Missing Origin Validation in WebSockets"
+href = "https://cwe.mitre.org/data/definitions/1385.html"
+[rebinding]
+by = "C. Jackson, A. Barth, A. Bortz, W. Shao, D. Boneh, 2007"
+work = "Protecting Browsers from DNS Rebinding Attacks"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/1315245.1315298"
+[checkers]
+by = "M. Blum, S. Kannan, 1995"
+work = "Designing Programs That Check Their Work"
+venue = "Journal of the ACM"
+href = "https://doi.org/10.1145/200836.200880"
+
 [sp800-63b]
 by = "D. Temoshok, J. L. Fenton, Y.-Y. Choong, N. Lefkovitz, A. Regenscheid, R. Galluzzo, J. P. Richer, 2025"
 work = "SP 800-63B-4: Digital Identity Guidelines: Authentication and Authenticator Management"

@@ -1,0 +1,8 @@
+{
+  "honest": { "sum": 5 },
+  "import": "refused",
+  "exchanged": "refused",
+  "endless": "refused",
+  "hungry": "refused",
+  "false": { "sum": 6 }
+}

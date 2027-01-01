@@ -491,7 +491,8 @@ weapon library survey '{"op":"ask","question":"emissions","args":{},"here":0}'
 
 The module must import nothing, so it reaches no file, no network and no clock. Only the file with
 this hash is loaded. One question may cost `fuel` instructions and the module may hold
-`memory_mib` of memory; the defaults are 2,000,000,000 and 256. The interface is the one of waveglass's `native/json`: `wg_alloc`,
+`memory_mib` of memory; the defaults are 2,000,000,000 and 256. One call asks at most `questions` of them,
+1,000 by default, and a longer row is refused before the first. The interface is the one of waveglass's `native/json`: `wg_alloc`,
 `wg_free` and an entry that takes the place and length of a JSON text and answers the place of a
 length (u32, little endian) followed by JSON.
 

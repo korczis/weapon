@@ -1,4 +1,4 @@
-<!-- of: 92c91e96 -->
+<!-- of: 8794749c -->
 # Vývojářské prostředí jako zbraň: fáze po průniku řízená agentem jako vzor living off the land
 
 *[English](PAPER.md)*
@@ -181,8 +181,8 @@ zdroji `source`, nepovinný vlastnící `module`, volné štítky `tags`, úrove
 (`Low`/`Medium`/`High`) s důvody (`why`) a nepovinné `Invocation` (`program`, `args`, `cwd` a `max_extra`, tedy nejvyšší počet
 argumentů, které smí volání přidat). Schopnost bez volání je jen popisná a spustit se nedá. Volání nemá ani
 pipeline v Rhai; příkazová řádka a oba servery ji spouštějí přes engine. Každou nalezenou schopnost, která je
-procesem, spouští jediná funkce, `capability::execute`. Prostý shell jde přes `execute_raw` a program
-arzenálu přes `weapon-flow`.
+procesem, spouští jediná funkce, `capability::execute`, kterou jiná knihovna zavolat nemůže. Prostý shell jde přes
+`execute_raw` a program arzenálu přes `weapon-flow`.
 
 ### 3.4 Rozhraní
 

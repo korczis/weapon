@@ -13,18 +13,97 @@ preset = '''
 }
 '''
 requires = ["capability-contract", "read-only-discovery"]
-sources = ["crates/weapon-core/src/plugin.rs", "crates/weapon-core/src/plugin_ffi.rs", "crates/weapon-core/src/discovery.rs", "crates/weapon-core/src/registry.rs"]
+sources = ["crates/weapon-core/src/plugin.rs", "crates/weapon-core/src/plugin_ffi.rs", "crates/weapon-core/src/discovery.rs", "crates/weapon-core/src/registry.rs", "crates/weapon-core/tests/native_plugin.rs"]
+
 title = { en = "Native plugins: two functions and full trust", cs = "Nativní pluginy: dvě funkce a plná důvěra" }
 about = { en = "The C interface through which a shared library adds capabilities to weapon, why it is so narrow, and why loading a library already means running it.", cs = "Rozhraní v C, kterým sdílená knihovna přidává do weapon schopnosti, proč je tak úzké a proč načíst knihovnu už znamená spustit ji." }
+keywords = { en = "shared library, dynamic loading, foreign function interface, in-process extension, trust, supply chain", cs = "sdílená knihovna, dynamické načítání, rozhraní cizích funkcí, rozšíření v procesu, důvěra, dodavatelský řetězec" }
+
 [abstract]
 en = '''
-A plugin teaches weapon capabilities that no file in the workspace describes. The interface consists of two C functions, one for a version number and one for a JSON manifest. It is narrow on purpose, and the narrowness concerns compatibility, not safety: a library is code, and loading it runs it. The page describes the contract and its boundary, and advises when to choose something else.
+A plugin teaches weapon capabilities that no file in the workspace describes. It is a shared library with two C functions, one for a version number and one for a JSON manifest. This paper asks whether weapon can judge such a library before the code of the library runs. It cannot. Every question that weapon could put to the library is answered by the library, and opening it runs it. An experiment with a harmless library shows it: weapon refuses two calls, runs nothing that the library named, and the code of the library ran both times. So the decisions are made earlier and from other material: the folder, a description in a file beside the library, the danger level and the switch of the operator. We list what each of them can know, what it cannot, and when a plugin is the wrong choice.
 '''
 cs = '''
-Plugin naučí weapon schopnosti, které ve workspace nepopisuje žádný soubor. Rozhraní tvoří dvě funkce v C, jedna pro číslo verze a druhá pro manifest v JSON. Je úzké záměrně a ta úzkost se týká slučitelnosti, ne bezpečnosti: knihovna je kód a jejím načtením se spustí. Stránka popisuje kontrakt a jeho hranici a radí, kdy sáhnout po něčem jiném.
+Plugin naučí weapon schopnosti, které ve workspace nepopisuje žádný soubor. Je to sdílená knihovna se dvěma funkcemi v C, jedna vrací číslo verze a druhá manifest v JSON. Text se ptá, jestli může weapon takovou knihovnu posoudit dřív, než se její kód spustí. Nemůže. Na každou otázku, kterou by jí mohl položit, odpovídá knihovna sama, a otevřít ji znamená spustit ji. Ukazuje to experiment s neškodnou knihovnou: weapon dvě volání odmítne, nespustí nic z toho, co knihovna uvedla, a její kód přitom v obou případech běžel. Rozhoduje se proto dřív a podle něčeho jiného: podle složky, podle popisu v souboru vedle knihovny, podle stupně nebezpečnosti a podle přepínače, který má v rukou operátor. Uvádíme, co z toho může každé vědět, co ne a kdy je plugin špatná volba.
 '''
+
+[question]
+en = '''
+Can weapon check a native plugin before the code of the plugin runs?
+'''
+cs = '''
+Může weapon zkontrolovat nativní plugin dřív, než se jeho kód spustí?
+'''
+
+[[contributions]]
+en = "An order of events from the list to the started program, with the point at which foreign code begins to run ([fig:loading])."
+cs = "Pořadí událostí od seznamu po spuštěný program a v něm místo, kde začíná běžet cizí kód ([fig:loading])."
+[[contributions]]
+en = "An experiment with a library that leaves a mark when it is opened, also by a call that weapon refuses ([tab:refused])."
+cs = "Experiment s knihovnou, která po otevření zanechá stopu, i když weapon volání odmítne ([tab:refused])."
+[[contributions]]
+en = "A comparison of four ways to use the work of others by what the foreign code may do ([tab:alternatives])."
+cs = "Porovnání čtyř způsobů, jak využít cizí práci, podle toho, co cizí kód smí ([tab:alternatives])."
+
+[evidence]
+en = '''
+What is said about weapon rests on its source and on tests, one of which [builds a real library and opens it](test:weapon-core/native_plugin::a_library_is_opened_by_a_call_in_elevated_mode_and_by_nothing_else). [An experiment repeats it from outside](test:experiments/refused-library), with the finished program and a library written in C. Both ran on few systems. No hostile library was examined, and no count says how many plugins anybody uses.
+'''
+cs = '''
+Co se tu říká o weaponu, stojí na jeho zdrojovém kódu a na testech, z nichž jeden [přeloží skutečnou knihovnu a otevře ji](test:weapon-core/native_plugin::a_library_is_opened_by_a_call_in_elevated_mode_and_by_nothing_else). [Experiment to opakuje zvenku](test:experiments/refused-library), s hotovým programem a knihovnou napsanou v C. Obojí běželo jen na několika systémech. Žádnou nepřátelskou knihovnu jsme nezkoumali a kolik pluginů kdo používá, nikdo nepočítal.
+'''
+
+[without]
+theorems = { en = "no theorem speaks of plugins: a model could say when weapon opens a library, and not what the library then does.", cs = "o pluginech žádná věta není: model by mohl říct, kdy weapon knihovnu otevře, ale ne co pak knihovna udělá." }
+benchmarks = { en = "no benchmark opens a library, because the time it takes belongs to the library and to the system.", cs = "žádný benchmark knihovnu neotevírá, protože čas, který to zabere, patří knihovně a systému." }
+
+[situation]
+en = '''
+A company has a library with tools of its own, built by another team. It would be handy if weapon knew them without anybody writing a recipe for each. The library could simply say what it offers, and weapon would put it on the list.
+
+That is what a plugin is for. It is also the one place in weapon where the code of somebody else runs in its own process, with its memory, its open files and its rights. Everything else foreign is either a process of its own or locked in.
+
+An operator who is asked to allow a plugin will want it checked first. The version fits, the manifest reads well, the names look harmless: is that not a check?
+'''
+cs = '''
+Firma má knihovnu s vlastními nástroji, kterou sestavil jiný tým. Hodilo by se, aby je weapon znal, aniž by kdokoli psal recept pro každý zvlášť. Knihovna by prostě řekla, co nabízí, a weapon by to zařadil do seznamu.
+
+K tomu je plugin. Zároveň je to jediné místo ve weaponu, kde cizí kód běží přímo v jeho procesu, s jeho pamětí, otevřenými soubory a právy. Všechno ostatní cizí je buď vlastní proces, nebo je pod zámkem.
+
+Operátor, který má plugin povolit, ho bude chtít nejdřív zkontrolovat. Verze sedí, manifest se čte dobře, názvy vypadají neškodně: copak to není kontrola?
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Opening runs code.** The standard describes how a program opens a shared library while it runs [@dlopen]. Systems use that moment to execute the initialisation functions of the library, before the program that asked for it gets its answer.
+
+**Extensions in one address space.** Swift, Bershad and Levy describe device drivers as a significant cause of system failures, and built a layer that isolates them from the rest of the kernel [@nooks]. A driver shares its memory with the system that loads it, and so does a plugin. Wahbe and co-authors showed that a distrusted module can be held in the same address space by rewriting its machine code so that it cannot write or jump outside its part [@sfi]. weapon rewrites nothing. Its contained kind of extension is [a library in WebAssembly](topic:libraries).
+
+**What the source does not show.** Thompson's lecture explains that a compiler can insert what the source does not show [@trust]. For a library that arrives as a finished file, even reading the source of its author answers a different question.
+
+**Libraries as a way in.** ATT&CK lists the compromise of a supply chain as a technique [@t1195], and Ladisa and co-authors ordered attacks on open-source supply chains into a taxonomy with the safeguards against them [@sok-supply].
+
+**An interface between languages.** Rust promises no fixed layout of its structures between compilations [@rust-layout]. Calls across the border of a language therefore use the convention of C [@nomicon].
+'''
+cs = '''
+**Otevřít znamená spustit.** Norma popisuje, jak program za běhu otevře sdílenou knihovnu [@dlopen]. Systémy v tu chvíli provedou inicializační funkce knihovny, a to dřív, než dostane odpověď program, který o ni požádal.
+
+**Rozšíření v jednom adresním prostoru.** Swift, Bershad a Levy popisují ovladače zařízení jako významnou příčinu pádů systému a postavili vrstvu, která je od zbytku jádra izoluje [@nooks]. Ovladač sdílí paměť se systémem, který ho načetl, a plugin také. Wahbe a spoluautoři ukázali, že nedůvěryhodný modul se dá udržet i ve stejném adresním prostoru, když se jeho strojový kód přepíše tak, aby nemohl zapisovat ani skákat mimo svou část [@sfi]. weapon nic nepřepisuje. Uzavřeným druhem rozšíření je u něj [knihovna ve WebAssembly](topic:libraries).
+
+**Co zdrojový kód neukáže.** Thompsonova přednáška vysvětluje, že překladač může vložit to, co zdrojový kód neukazuje [@trust]. U knihovny, která přijde jako hotový soubor, odpovídá i čtení autorova zdrojového kódu na jinou otázku.
+
+**Knihovna jako cesta dovnitř.** ATT&CK vede napadení dodavatelského řetězce jako techniku [@t1195] a Ladisa a spoluautoři uspořádali útoky na řetězce otevřeného softwaru do taxonomie i s ochranami proti nim [@sok-supply].
+
+**Rozhraní mezi jazyky.** Rust nezaručuje, že budou jeho struktury po každém překladu uspořádané stejně [@rust-layout]. Volání přes hranici jazyka proto používají konvenci jazyka C [@nomicon].
+'''
+
 [[sections]]
 id = "contract"
+role = "model"
 title = { en = "The contract", cs = "Kontrakt" }
 [sections.text]
 en = '''
@@ -34,6 +113,8 @@ const char* weapon_plugin_manifest(void);      /* JSON, ends with a zero byte */
 ```
 
 The manifest has a name and a list of capabilities. Each needs an `id`, a `name` and a `program`; arguments, a working directory, a description and tags are optional. The lab reads a manifest as weapon does and shows the identifiers it would add.
+
+Only a number and a pointer to text cross the border. Everything complicated is in the JSON, which is read by ordinary code on the near side and can gain fields without breaking anyone. That narrowness concerns compatibility. It makes the border easy to get right and says nothing about what the library does besides answering.
 
 A plugin only **describes**. Its capabilities are run like all others, with `weapon invoke` and its counterparts, as separate processes through the [common contract](topic:capability-contract), so a plugin cannot supply an implementation in its own code.
 
@@ -47,57 +128,202 @@ const char* weapon_plugin_manifest(void);      /* JSON, ends with a zero byte */
 
 Manifest má název a seznam schopností. Každá potřebuje `id`, `name` a `program`. Argumenty, pracovní složka, popis a štítky jsou nepovinné. Laboratoř čte manifest stejně jako weapon a ukazuje identifikátory, které by přidal.
 
+Hranici překračuje jen číslo a ukazatel na text. Všechno složité je v JSON, který čte obyčejný kód na naší straně a který může získat další pole, aniž by komukoli něco rozbil. Ta úzkost se týká slučitelnosti. Díky ní se hranice snadno napíše správně, ale o tom, co knihovna dělá kromě odpovídání, neříká nic.
+
 Plugin pouze **popisuje**. Jeho schopnosti se spouštějí jako všechny ostatní, přes `weapon invoke` a jeho obdoby, tedy jako samostatné procesy podle [společného kontraktu](topic:capability-contract), takže implementaci ve vlastním kódu dodat nemůže.
 
 Mají [stupeň `high`](test:weapon-core/plugin::tests::parse_manifest_builds_capabilities) a weapon je na všech rozhraních odmítne spustit, dokud není zapnuté `modes.elevated` nebo `WEAPON_ELEVATED`. Být v seznamu neznamená mít povoleno.
 '''
-[[sections]]
-id = "narrow"
-title = { en = "Why C and why JSON", cs = "Proč C a proč JSON" }
-[sections.text]
-en = '''
-Rust does not promise a stable binary layout between compiler versions, so a plugin built with another compiler could misread every structure. The C calling convention is stable, and only a number and a pointer to text cross the border [@nomicon]. Everything complicated is in the JSON, which is checked after the crossing and can gain fields without breaking anyone.
 
-The version number is checked first. A library that reports another version is refused before its manifest is asked for.
-'''
-cs = '''
-Rust mezi verzemi překladače nezaručuje stálé binární uspořádání, takže plugin z jiného překladače by mohl špatně přečíst každou strukturu. Konvence volání v C je stálá a hranici překračuje jen číslo a ukazatel na text [@nomicon]. Všechno složité je v JSON, který se kontroluje až za hranicí a může získat další pole, aniž by komukoli něco rozbil.
-
-Jako první se kontroluje číslo verze. Knihovna, která hlásí jinou, je odmítnutá dřív, než se od ní chce manifest.
-'''
 [[sections]]
 id = "loading"
+role = "model"
 title = { en = "Loading is running", cs = "Načíst znamená spustit" }
 [sections.text]
 en = '''
-When a library is opened, the system runs its initialisation code before the call returns [@dlopen]. The version check comes later. A hostile library has therefore done its work by the time it is refused.
+[fig:loading] shows the order of events for one call. Left of the opening, weapon decides from things that lie still: a path, a file, a setting. From the opening on, code of somebody else has run in the process, and whatever weapon learns afterwards, it learns from the suspect.
 
-[Discovery](topic:read-only-discovery) therefore opens no library. It reads the description beside it, a file named after the library with `.json` at the end (`libx.so.json`), which holds the same JSON that `weapon_plugin_manifest` returns. A library without that file is listed as one capability, whose call answers the text to save there. A library is opened only by a call in elevated mode, and nothing runs when it tells something else than the file. weapon [knows no library unless `plugins_dir`](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) in your configuration names a folder. The path must be absolute, and [a folder inside the workspace is refused](src:crates/weapon-core/src/plugin.rs), also when a link leads there. The links of the folder, of each library in it and of each module [are followed](test:weapon-core/plugin::tests::only_a_folder_outside_the_examined_tree_is_trusted), and one library that leads into the workspace closes the whole folder. A tree you examine therefore cannot bring its own plugins.
+[Discovery](topic:read-only-discovery) therefore [opens no library](test:weapon-core/plugin::tests::a_library_is_described_by_the_file_beside_it_and_is_not_opened). It reads the description beside it, a file named after the library with `.json` at the end (`libx.so.json`), which holds the same JSON that `weapon_plugin_manifest` returns. A library without that file is listed as one capability, whose call answers the text to save there.
 
-Until December 2026 discovery opened the libraries itself, by default from `.weapon/plugins` under the root, which the paper calls finding F3. What remains is trust in your own folder: no signature is checked, and in elevated mode a call runs the code of the library as you.
+A library is opened only by a call in elevated mode. Then the version is compared first, then what the library tells with what the file says. When they differ, the program it names does not start. These two comparisons catch an accident, such as a new library beside an old description. Against a hostile library they come too late.
+
+Until December 2026 discovery opened the libraries itself, by default from `.weapon/plugins` under the root, which [the paper in the repository](src:PAPER.md) calls finding F3. Since then [a list opens no library](src:docs/adr/0013-danger-follows-the-text.md).
 '''
 cs = '''
-Při otevření knihovny spustí systém její inicializační kód dřív, než se volání vrátí [@dlopen]. Kontrola verze přichází až potom. Nepřátelská knihovna má tedy v okamžiku odmítnutí hotovo.
+[fig:loading] ukazuje pořadí událostí při jednom volání. Nalevo od otevření rozhoduje weapon podle věcí, které leží v klidu: podle cesty, souboru, nastavení. Od otevření dál už v procesu běžel cizí kód, a cokoli se weapon dozví potom, dozví se od podezřelého.
 
-[Zjišťování](topic:read-only-discovery) proto žádnou knihovnu neotevře. Čte popis vedle ní, soubor se jménem knihovny a příponou `.json` navíc (`libx.so.json`), v němž je stejný JSON, jaký vrací `weapon_plugin_manifest`. Knihovna bez tohoto souboru je v seznamu jako jediná schopnost, jejíž volání vrátí text, který se tam má uložit. Knihovnu otevře jen volání v režimu `elevated`, a když řekne něco jiného než soubor, nic se nespustí. weapon [nezná žádnou knihovnu, dokud složku neuvede `plugins_dir`](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) ve vaší konfiguraci. Cesta musí být absolutní a [složka uvnitř workspace se odmítne](src:crates/weapon-core/src/plugin.rs), i když do ní vede odkaz. [Sledují se odkazy](test:weapon-core/plugin::tests::only_a_folder_outside_the_examined_tree_is_trusted) složky, každé knihovny v ní i každého modulu, a jediná knihovna, která vede do workspace, zavře celou složku. Zkoumaný strom si proto vlastní pluginy přinést nemůže.
+[Zjišťování](topic:read-only-discovery) proto [žádnou knihovnu neotevře](test:weapon-core/plugin::tests::a_library_is_described_by_the_file_beside_it_and_is_not_opened). Čte popis vedle ní, soubor se jménem knihovny a příponou `.json` navíc (`libx.so.json`), v němž je stejný JSON, jaký vrací `weapon_plugin_manifest`. Knihovna bez tohoto souboru je v seznamu jako jediná schopnost, jejíž volání vrátí text, který se tam má uložit.
 
-Do prosince 2026 otevíralo knihovny samo zjišťování, ve výchozím stavu ze složky `.weapon/plugins` pod kořenem, a článek to vede jako nález F3. Zbývá důvěra ve vlastní složku: podpis se neověřuje a volání v režimu `elevated` spustí kód knihovny vaším jménem.
+Knihovnu otevře jen volání v režimu `elevated`. Nejdřív se porovná verze a pak to, co knihovna říká, s tím, co stojí v souboru. Když se liší, uvedený program se nespustí. Obě porovnání zachytí nehodu, třeba novou knihovnu vedle starého popisu. Na nepřátelskou knihovnu přicházejí pozdě.
+
+Do prosince 2026 otevíralo knihovny samo zjišťování, ve výchozím stavu ze složky `.weapon/plugins` pod kořenem, a [článek v repozitáři](src:PAPER.md) to vede jako nález F3. Od té doby [výpis žádnou knihovnu neotevírá](src:docs/adr/0013-danger-follows-the-text.md).
 '''
+[sections.figure]
+caption = { en = "One call of a plugin. Everything after the opening is asked of code that already ran", cs = "Jedno volání pluginu. Všechno po otevření se zjišťuje od kódu, který už běžel" }
+nodes = [
+  { id = "folder", kind = "defense", label = { en = "Folder outside the tree", cs = "Složka mimo strom" } },
+  { id = "file", kind = "core", label = { en = "Description beside it", cs = "Popis vedle knihovny" } },
+  { id = "mode", kind = "defense", label = { en = "Elevated mode", cs = "Režim elevated" } },
+  { id = "open", kind = "offense", label = { en = "Library opened: it runs", cs = "Otevření: knihovna běží" } },
+  { id = "compare", kind = "core", label = { en = "Version and text compared", cs = "Porovnání verze a textu" } },
+  { id = "program", kind = "surface", label = { en = "Named program", cs = "Uvedený program" } },
+]
+edges = [
+  ["folder", "file", "defense"],
+  ["file", "mode", "defense"],
+  ["mode", "open", "defense"],
+  ["open", "compare", "offense"],
+  ["compare", "program", "offense"],
+]
+legend.defense = { en = "decided before foreign code runs", cs = "rozhodnuto dřív, než cizí kód běží" }
+legend.offense = { en = "after it ran", cs = "až potom" }
+
+[[sections]]
+id = "folder"
+role = "method"
+title = { en = "Setting one up", cs = "Jak plugin zavést" }
+[sections.text]
+en = '''
+weapon [knows no library unless `plugins_dir`](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) in your configuration names a folder:
+
+```toml
+plugins_dir = "/opt/weapon/plugins"
+```
+
+The path must be absolute, and a folder inside the workspace is refused, also when a link leads there. The links of the folder, of each library in it and of each module [are followed](test:weapon-core/plugin::tests::only_a_folder_outside_the_examined_tree_is_trusted), and one library that leads into the workspace closes the whole folder. A tree you examine therefore cannot bring its own plugins.
+
+Then the description is made once and kept:
+
+```sh
+weapon discover
+WEAPON_ELEVATED=1 weapon invoke plugin-libx-so-describe
+```
+
+The second command opens the library for the first time, so this is the moment of trust, not the later calls. Save what it prints as `libx.so.json` beside the library and read it.
+
+**Pin it.** The [manifest](op:manifest) gives each capability of the plugin a hash made from the description and from the bytes of the library. A call that hands over this hash is refused when either has changed, and that check comes before the opening. It is the only one here that a changed library cannot influence. The file is read for the hash and opened again by the system a moment later, and in between somebody who can write to the folder could exchange it, a race that CWE-367 describes [@cwe367].
+'''
+cs = '''
+weapon [nezná žádnou knihovnu, dokud složku neuvede `plugins_dir`](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) ve vaší konfiguraci:
+
+```toml
+plugins_dir = "/opt/weapon/plugins"
+```
+
+Cesta musí být absolutní a složka uvnitř workspace se odmítne, i když do ní vede odkaz. [Sledují se odkazy](test:weapon-core/plugin::tests::only_a_folder_outside_the_examined_tree_is_trusted) složky, každé knihovny v ní i každého modulu, a jediná knihovna, která vede do workspace, zavře celou složku. Zkoumaný strom si proto vlastní pluginy přinést nemůže.
+
+Popis se pak vyrobí jednou a uloží:
+
+```sh
+weapon discover
+WEAPON_ELEVATED=1 weapon invoke plugin-libx-so-describe
+```
+
+Druhý příkaz otevírá knihovnu poprvé, takže o důvěře se rozhoduje právě tady, ne až při dalších voláních. Co vypíše, uložte vedle knihovny jako `libx.so.json` a přečtěte si to.
+
+**Připněte ji.** [Manifest](op:manifest) uvádí u každé schopnosti pluginu otisk spočítaný z popisu a z bajtů knihovny. Volání, které ho předá, weapon odmítne, když se jedno nebo druhé změnilo, a tahle kontrola přichází před otevřením. Je tu jediná, kterou změněná knihovna nemůže ovlivnit. Soubor se čte kvůli otisku a o chvíli později ho znovu otevírá systém. Kdo smí do složky zapisovat, mohl by ho mezitím vyměnit, a takový souběh popisuje CWE-367 [@cwe367].
+'''
+
+[[sections]]
+id = "refused"
+role = "evaluation"
+title = { en = "A refused library has already run", cs = "Odmítnutá knihovna už běžela" }
+[sections.text]
+en = '''
+The experiment builds a harmless library whose initialiser leaves a file. [tab:refused] shows after which commands the file was there, and whether the program named in the description ran.
+
+The first two rows are what the design is for: a list and a call without the switch open nothing. In the last two rows weapon refuses the call, exactly as it should, and the library ran all the same. Whoever reads only the refusal would think nothing happened. The [audit log](topic:audit-log) says more: the call stands in it with its beginning, and the error as its end.
+
+What the library did while it ran stands nowhere. weapon sees neither the files it opened nor its connections.
+'''
+cs = '''
+Experiment přeloží neškodnou knihovnu, jejíž inicializace zanechá soubor. [tab:refused] ukazuje, po kterých příkazech soubor vznikl a zda běžel program uvedený v popisu.
+
+První dva řádky jsou to, kvůli čemu je návrh takový: seznam ani volání bez přepínače nic neotevřou. V posledních dvou řádcích weapon volání odmítne, přesně jak má, a knihovna i tak běžela. Kdo by četl jen to odmítnutí, myslel by si, že se nestalo nic. [Auditní log](topic:audit-log) říká víc: volání v něm má svůj začátek a jako konec chybu.
+
+Co knihovna za svého běhu udělala, nestojí nikde. weapon nevidí soubory, které otevřela, ani její spojení.
+'''
+[sections.table]
+caption = { en = "What ran during each command, as the experiment found it", cs = "Co běželo při kterém příkazu, podle experimentu" }
+[sections.table.body]
+en = '''
+| Command | weapon | Library ran | Named program ran |
+|---|---|---|---|
+| The list | answers | no | no |
+| Call without elevated mode | refuses | no | no |
+| Call in elevated mode | runs | yes | yes |
+| The same, the file beside it says something else | refuses | yes | no |
+| The same, another interface version | refuses | yes | no |
+'''
+cs = '''
+| Příkaz | weapon | Knihovna běžela | Uvedený program běžel |
+|---|---|---|---|
+| Seznam | odpoví | ne | ne |
+| Volání bez režimu `elevated` | odmítne | ne | ne |
+| Volání v režimu `elevated` | spustí | ano | ano |
+| Totéž, vedle knihovny leží jiný popis | odmítne | ano | ne |
+| Totéž, jiná verze rozhraní | odmítne | ano | ne |
+'''
+
 [[sections]]
 id = "alternatives"
+role = "discussion"
 title = { en = "When to choose something else", cs = "Kdy zvolit něco jiného" }
 [sections.text]
 en = '''
-- To combine capabilities that exist, write a [Rhai pipeline](topic:rhai-pipelines).
-- To add one program, put a script into `scripts/`. Discovery will find it.
-- To add a tool with its own state or language, run it as a server and [federate it](topic:mcp-federation). It then stays in its own process.
+[tab:alternatives] puts the plugin beside its alternatives. Read by the third column, it is the worst place for foreign code. To combine capabilities that exist, write a [Rhai pipeline](topic:rhai-pipelines). To add one program, put a script into `scripts/`; discovery will find it. A tool with its own state or language runs as a server that weapon [joins](topic:mcp-federation). A pure calculation fits into a [library](topic:libraries).
 
-A plugin is right when a native library you trust brings its own list of capabilities, and that list is fixed: when it changes, the file beside the library has to be saved again.
+**The best objection.** If a plugin only names programs and the description must lie in a file anyway, the library is superfluous. The file alone would do, and no foreign code would run at all. We find this hard to answer. What the library adds is that its maker can change the list and the file notices it. For that weapon pays with the only foreign machine code in its process. A plugin is right when a native library you trust brings its own list, that list is fixed, and the library is there for other reasons too. A plugin built only to name programs is better written as scripts.
+
+**What would refute this paper.** A list, or a call without elevated mode, that opens a library. Or a library inside the examined tree that is opened in any mode.
 '''
 cs = '''
-- Chcete-li spojit schopnosti, které už existují, napište [pipeline v Rhai](topic:rhai-pipelines).
-- Chcete-li přidat jeden program, dejte skript do `scripts/`. Zjišťování ho najde.
-- Chcete-li přidat nástroj s vlastním stavem nebo jazykem, spusťte ho jako server a [připojte ho do federace](topic:mcp-federation). Zůstane pak ve vlastním procesu.
+[tab:alternatives] staví plugin vedle jeho alternativ. Podle třetího sloupce je pro cizí kód tím nejhorším místem. Chcete-li spojit schopnosti, které už existují, napište [pipeline v Rhai](topic:rhai-pipelines). Chcete-li přidat jeden program, dejte skript do `scripts/`, zjišťování ho najde. Nástroj s vlastním stavem nebo jazykem běží jako server, který weapon [připojí](topic:mcp-federation). Čistý výpočet se vejde do [knihovny](topic:libraries).
 
-Plugin je na místě, když nativní knihovna, které věříte, přináší vlastní seznam schopností a ten je stálý: když se změní, musí se soubor vedle knihovny uložit znovu.
+**Nejlepší námitka.** Když plugin jen jmenuje programy a popis musí tak jako tak ležet v souboru, je knihovna zbytečná. Stačil by samotný soubor a žádný cizí kód by neběžel. Těžko se na to odpovídá. Knihovna přidává to, že její tvůrce může seznam změnit a podle souboru se to pozná. weapon za to platí jediným cizím strojovým kódem ve svém procesu. Plugin je na místě, když nativní knihovna, které věříte, přináší vlastní seznam, ten je stálý a knihovna tu je i z jiných důvodů. Plugin postavený jen proto, aby jmenoval programy, je lepší napsat jako skripty.
+
+**Co by tento text vyvrátilo.** Seznam nebo volání bez režimu `elevated`, které knihovnu otevře. Nebo knihovna uvnitř zkoumaného stromu, která se otevře v kterémkoli režimu.
+'''
+[sections.table]
+caption = { en = "Four ways to use the work of others", cs = "Čtyři způsoby, jak využít cizí práci" }
+[sections.table.body]
+en = '''
+| Way | Where the foreign code runs | What it may do | Good for |
+|---|---|---|---|
+| Script or recipe | a process of its own | what your user may | one program |
+| Joined server | a process of its own, perhaps elsewhere | what its user may | a tool with state |
+| Library in WebAssembly | inside weapon, in a closed memory | compute and answer | a pure question |
+| Native plugin | inside weapon, in its memory | what weapon may | a native library that names its own tools |
+'''
+cs = '''
+| Způsob | Kde cizí kód běží | Co smí | K čemu se hodí |
+|---|---|---|---|
+| Skript nebo recept | ve vlastním procesu | co váš uživatel | jeden program |
+| Připojený server | ve vlastním procesu, třeba jinde | co jeho uživatel | nástroj se stavem |
+| Knihovna ve WebAssembly | uvnitř weaponu, v uzavřené paměti | počítat a odpovědět | čistá otázka |
+| Nativní plugin | uvnitř weaponu, v jeho paměti | co weapon | nativní knihovna, která jmenuje vlastní nástroje |
+'''
+
+[boundary]
+en = '''
+- **No signature is checked.** Trust in the folder is trust in everybody who can write there.
+- **A crash of the library is a crash of weapon.** Nothing isolates the two.
+- **A plugin cannot lower its danger.** All its capabilities are `high`, and [no rule of the configuration changes that](test:weapon-core/risk::tests::no_rule_lowers_a_native_plugin), so to use one plugin is to open elevated mode for everything.
+- **The description beside the library is written by you.** weapon compares it with the library only when the library is opened.
+- **The experiment uses a library that behaves.** It shows when foreign code runs and not what such code could do.
+'''
+cs = '''
+- **Podpis se neověřuje.** Věřit složce znamená věřit každému, kdo do ní smí zapisovat.
+- **Spadne-li knihovna, spadne weapon.** Nic je od sebe neodděluje.
+- **Plugin si nebezpečnost snížit nemůže.** Všechny jeho schopnosti mají stupeň `high` a [žádné pravidlo v konfiguraci to nezmění](test:weapon-core/risk::tests::no_rule_lowers_a_native_plugin), takže použít jediný plugin znamená otevřít režim `elevated` pro všechno.
+- **Popis vedle knihovny ukládáte vy.** weapon ho s knihovnou porovná, až když ji otevírá.
+- **Knihovna v experimentu se chová slušně.** Ukazuje, kdy cizí kód běží, ne co by takový kód mohl udělat.
+'''
+
+[outcome]
+en = '''
+No. What can be checked beforehand is where the library lies, what the file beside it says and whether its bytes are the same as last time. Whether its code is good is decided by whoever puts it into the folder. Pin the hash, keep the folder writable for as few as possible, and if the library only names programs, use scripts.
+'''
+cs = '''
+Ne. Předem jde zkontrolovat, kde knihovna leží, co říká soubor vedle ní a jestli má stejné bajty jako minule. Jestli je její kód dobrý, rozhoduje ten, kdo ji do složky dá. Připněte otisk, do složky nechte zapisovat co nejméně lidí, a pokud knihovna jen jmenuje programy, použijte skripty.
 '''

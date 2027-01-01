@@ -744,3 +744,45 @@ fn only_what_passed_the_tests_is_published() {
         assert!(told.iter().any(|t| t.contains(why)), "{to}: {told:?}");
     }
 }
+
+/// The compiler refuses unchecked code in every crate, and the one place that is let through is the file that
+/// opens native plugins.
+#[test]
+fn unsafe_code_is_refused_by_the_compiler_outside_one_file() {
+    let all = tracked();
+    let mut crates = 0;
+    for (file, text) in &all {
+        let Some(name) = file.strip_prefix("crates/") else {
+            continue;
+        };
+        if let Some(name) = name.strip_suffix("/Cargo.toml") {
+            let level = if name == "weapon-core" {
+                "deny"
+            } else {
+                "forbid"
+            };
+            let manifest: toml::Value = toml::from_str(text).expect(file);
+            assert_eq!(
+                manifest["lints"]["rust"]["unsafe_code"].as_str(),
+                Some(level),
+                "{file}"
+            );
+            crates += 1;
+        }
+    }
+    assert!(crates > 6, "only {crates} crates were read");
+    let sign = concat!("allow(", "unsafe_code");
+    let lets: Vec<_> = all
+        .iter()
+        .filter(|(f, t)| f.ends_with(".rs") && t.contains(sign))
+        .collect();
+    assert_eq!(lets.len(), 1);
+    let (file, text) = lets[0];
+    assert_eq!(file, "crates/weapon-core/src/lib.rs");
+    let next = text
+        .split(sign)
+        .nth(1)
+        .and_then(|after| after.lines().nth(1));
+    assert_eq!(text.matches(sign).count(), 1);
+    assert_eq!(next, Some("pub mod plugin_ffi;"));
+}

@@ -188,6 +188,25 @@ cs = [
 ]
 
 [[claim]]
+file = "site/i18n/topics/read-only-discovery.toml"
+en = [
+  "weapon found {host-inventory/weapon} of {host-inventory/present} entry points",
+  "builds a tree with {host-inventory/present} entry points",
+  "weapon reported {host-inventory/weapon}, all of them real. With a depth of six it reported {host-inventory/depth6}.",
+  "give {host-inventory/second}, of which {host-inventory/both} are in both lists",
+  "In all {quiet-reading/discover/entries} entries",
+  "did move {quiet-reading/discover/atime} access times",
+]
+cs = [
+  "našel weapon {host-inventory/weapon} z {host-inventory/present} vstupních bodů",
+  "postaví strom s {host-inventory/present} vstupními body",
+  "weapon jich uvedl {host-inventory/weapon}, všechny skutečné. S hloubkou šest jich uvedl {host-inventory/depth6}.",
+  "dávají {host-inventory/second} položek a {host-inventory/both} z nich je v obou seznamech",
+  "U všech {quiet-reading/discover/entries} položek",
+  "posunulo {quiet-reading/discover/atime} časů přístupu",
+]
+
+[[claim]]
 file = "site/i18n/topics/audit-log.toml"
 en = ["Of {invocation-log/requests} MCP requests in", "{invocation-log/leave_a_line} leave a line and {invocation-log/leave_none} leave none"]
 cs = ["Z {invocation-log/requests} požadavků MCP v", "řádek zanechá {invocation-log/leave_a_line} a {invocation-log/leave_none} ne"]
