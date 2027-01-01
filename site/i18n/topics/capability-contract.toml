@@ -178,7 +178,7 @@ A call arrives by `weapon invoke`, by `POST /invoke`, by the MCP tool `weapon_in
 4. **The process starts** with a list of arguments and no shell between, so a semicolon in an argument of a script or a binary [stays a character](test:weapon-core/capability::tests::execute_captures_output). [Variables that hold secrets of weapon are taken out of its environment](test:weapon-core/capability::tests::a_program_does_not_get_a_hidden_variable).
 5. **A second line** says how it ended.
 
-The order is held by types as well as by tests. The judgement returns a program that is ready to run, and a surface cannot make one itself; nor can it make the list of added arguments. The types stop forgetting, not intent: the function that starts a process is public, and code that hands it the program of a listed record passes the registry by. No surface does so today.
+The order is held by types as well as by tests. The judgement returns a program that is ready to run, and a surface cannot make one itself; nor can it make the list of added arguments. The function that starts the process is [closed to every other crate](src:crates/weapon-core/src/capability.rs): a surface that names it does not compile, and a documentation test holds the compiler to that. What stays open is the standard library of Rust. Whoever writes a surface can take the program of a listed record and start it with their own code.
 
 **A recipe is the awkward case.** `just` writes the arguments into the text of the recipe and gives that text to a shell. A recipe therefore gets **plain words** only: ASCII letters and digits and the characters `_-.,:/@+`, not empty and with no dash first. [A shell reads such a word as itself](test:weapon-core/capability::tests::a_plain_word_means_itself_in_a_shell). Any other word [is refused with a reason](test:weapon/http::tests::a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one), unless [exec mode](topic:exec-gate) is on and the caller shows its token; on the command line it is enough that the token is set. Whoever has that may run any command anyway.
 
@@ -204,7 +204,7 @@ Volání přijde přes `weapon invoke`, `POST /invoke`, nástroj MCP `weapon_inv
 4. **Proces se spustí** se seznamem argumentů a bez shellu mezi nimi, takže středník v argumentu skriptu či binárky [zůstane znakem](test:weapon-core/capability::tests::execute_captures_output). [Proměnné s tajnými údaji weaponu se do jeho prostředí nedostanou](test:weapon-core/capability::tests::a_program_does_not_get_a_hidden_variable).
 5. **Druhý řádek** řekne, jak to skončilo.
 
-Pořadí drží vedle testů i typy. Posouzení vrací program připravený ke spuštění a rozhraní ho samo vyrobit nemůže, stejně jako seznam přidaných argumentů. Typy brání zapomenutí, ne úmyslu: funkce, která spouští proces, je veřejná, a kód, který jí předá program ze záznamu v seznamu, registr obejde. Dnes to žádné rozhraní nedělá.
+Pořadí drží vedle testů i typy. Posouzení vrací program připravený ke spuštění a rozhraní ho samo vyrobit nemůže, stejně jako seznam přidaných argumentů. Funkce, která proces spouští, je [zavřená pro všechny ostatní knihovny](src:crates/weapon-core/src/capability.rs): rozhraní, které ji pojmenuje, se nepřeloží, a hlídá to test v dokumentaci kódu. Otevřená zůstává standardní knihovna Rustu. Kdo píše rozhraní, může vzít program ze záznamu v seznamu a spustit ho vlastním kódem.
 
 **Potíž je s receptem.** `just` vepíše argumenty do textu receptu a ten předá shellu. Recept proto dostane jen **prostá slova**: písmena a číslice ASCII a znaky `_-.,:/@+`, nikdy prázdné a bez pomlčky na začátku. [Shell takové slovo přečte přesně tak, jak je](test:weapon-core/capability::tests::a_plain_word_means_itself_in_a_shell). Každé jiné weapon [odmítne a řekne proč](test:weapon/http::tests::a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one), pokud není zapnutý [režim exec](topic:exec-gate) a volající nepředloží jeho token; na příkazové řádce stačí, že je token nastavený. Kdo ho má, smí stejně spustit libovolný příkaz.
 
@@ -335,7 +335,7 @@ Until December 2026 nothing consulted the level at all, and [the security review
 
 **A gap in time.** The files are read again for each call, and then the process is started, which reads them once more. Whoever can write to the workspace between the two reads changes what runs. This is the race of CWE-367 [@cwe367]. Only a saved Rhai script escapes it, because [the text that was judged is the text that runs](test:weapon-core/registry::tests::a_script_runs_as_it_was_read_when_it_was_judged). For everything else the gap is short and real.
 
-**What nothing proves.** The theorems speak of the danger level and of the expected definition. That every surface asks its two checks is shown by tests of the surfaces that exist. That no surface starts a process beside the registry was found by reading the callers.
+**What nothing proves.** The theorems speak of the danger level and of the expected definition. That every surface asks its two checks is shown by tests of the surfaces that exist. That no surface starts a listed capability with code of its own was found by reading. The compiler refuses only the function that weapon has for it.
 
 **What would refute this paper.** A call through the registry that begins although one of the seven conditions fails, or a surface that starts a listed capability without the registry.
 '''
@@ -348,7 +348,7 @@ Do prosince 2026 se na stupeň neptalo nic a [bezpečnostní rozbor](src:PAPER.m
 
 **Mezera v čase.** Soubory se při každém volání čtou znovu a pak se spustí proces, který je přečte ještě jednou. Kdo může mezi oběma čteními do workspace zapisovat, změní, co poběží. Je to souběh z CWE-367 [@cwe367]. Vyhne se mu jen uložený skript v Rhai, protože [běží přesně ten text, který byl posouzen](test:weapon-core/registry::tests::a_script_runs_as_it_was_read_when_it_was_judged). U všeho ostatního je mezera krátká, ale skutečná.
 
-**Co nedokazuje nic.** Věty mluví o stupni nebezpečnosti a o očekávané definici. Že každé rozhraní provede své dvě kontroly, ukazují testy těch rozhraní, která existují. Že žádné nespouští proces mimo registr, jsme zjistili čtením volajících.
+**Co nedokazuje nic.** Věty mluví o stupni nebezpečnosti a o očekávané definici. Že každé rozhraní provede své dvě kontroly, ukazují testy těch rozhraní, která existují. Že žádné nespouští schopnost ze seznamu vlastním kódem, jsme zjistili čtením. Překladač odmítá jen tu funkci, kterou na to weapon má.
 
 **Co by tento text vyvrátilo.** Volání přes registr, které začne, ačkoli jedna ze sedmi podmínek neplatí, nebo rozhraní, které schopnost ze seznamu spustí bez registru.
 '''
@@ -358,7 +358,7 @@ en = '''
 - **The registry is a gate for those who use it.** No switch stops a person at a shell from starting the recipe without weapon.
 - **A contract about calling says nothing about effects.** The record does not tell what a capability writes, sends or deletes.
 - **A program that a plugin names may itself be a shell.** weapon cannot see that; the capability is `high` for being a plugin.
-- **Checks in the surfaces rest on tests.** A new surface that nobody tests can forget them, and one that starts a process by itself avoids the registry too.
+- **Checks in the surfaces rest on tests.** A new surface that nobody tests can forget them, and one that starts a process with its own code avoids the registry too. The compiler cannot see that.
 - **The tools of a [joined server](topic:mcp-federation) have no such record.** They are judged by their declared effect and the operator's list.
 - **The example counts combinations, not events.** Nobody measured how often each check refuses a call in practice. Who is allowed what in an engagement is a question of its own, treated in [the paper on agents](use-case:audit-mcp-agent-reach).
 '''
@@ -366,7 +366,7 @@ cs = '''
 - **Registr je brána pro ty, kdo jí chodí.** Člověku u shellu žádný přepínač nezabrání spustit recept bez weaponu.
 - **Kontrakt o volání neříká nic o účincích.** Ze záznamu se nedozvíte, co schopnost zapíše, odešle nebo smaže.
 - **Program, který uvádí plugin, může být sám shell.** To weapon nepozná; schopnost má `high` už proto, že je z pluginu.
-- **Kontroly v rozhraních stojí na testech.** Nové rozhraní, které nikdo netestuje, na ně může zapomenout, a to, které si spustí proces samo, obejde i registr.
+- **Kontroly v rozhraních stojí na testech.** Nové rozhraní, které nikdo netestuje, na ně může zapomenout, a to, které spustí proces vlastním kódem, obejde i registr. Překladač to nepozná.
 - **Nástroje [připojeného serveru](topic:mcp-federation) takový záznam nemají.** Posuzují se podle deklarovaného účinku a seznamu správce.
 - **Příklad počítá kombinace, ne události.** Jak často která kontrola v praxi volání odmítne, nikdo neměřil. Kdo smí co v rámci zakázky, je samostatná otázka a věnuje se jí [článek o agentech](use-case:audit-mcp-agent-reach).
 '''

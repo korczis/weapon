@@ -15,7 +15,7 @@ const DEEP: usize = 24;
 pub mod mark {
     /// Text that is not known, within one word.
     pub const ONE: char = '\u{E001}';
-    /// Plain letters that a caller chooses: [`crate::capability::plain`] refuses a mark of the shell.
+    /// Plain letters that a caller chooses: [`crate::capability::PlainWord`] refuses a mark of the shell.
     pub const WORD: char = '\u{E002}';
     /// Text that is not known and may be any number of words.
     pub const MANY: char = '\u{E003}';
