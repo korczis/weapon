@@ -336,7 +336,7 @@ async function verified(sites, bad = [], options = {}) {
   let now = sites[0];
   const act = (argv, env = {}) => {
     did.push(argv.join(' '));
-    if (argv[1] !== 'scripts/verify-production.mjs') return 0;
+    if (argv[1] !== 'scripts/verify-production.mjs') return options.refuses === argv[1] ? 1 : 0;
     const judged = env.SERVED;
     // The next deploy lands while the suite runs.
     now = sites[sites.indexOf(judged) + 1] ?? judged;
@@ -355,6 +355,11 @@ test('production: the suite and the audit run on the tree that is served', async
   const broken = await verified([HEAD], [HEAD]);
   assert.equal(broken.code, 1);
   assert.match(broken.said, /refused, a{40} is served and did not pass/);
+  // What one of them refuses hides nothing of the others. Without the tree none of them is asked.
+  for (const [refuses, asks] of [['scripts/gates/domain.mjs', 5], ['scripts/gates/site-audit.mjs', 5], ['scripts/site-deps.sh', 2]]) {
+    const one = await verified([HEAD], [], { refuses });
+    assert.deepEqual([one.code, one.did.length], [1, asks], refuses);
+  }
 });
 
 test('production: a deploy during the check starts it again on the new tree, and only then', async () => {

@@ -43,6 +43,20 @@ code too and enforce it by `.ai/`.
 And: "vse propoj, spravne nastav https, htst, github pagges, ci.cdd, enforce, validae … coer with test … be strict",
 that is, connect everything, set HTTPS, HSTS, GitHub Pages and the pipeline right, enforce it, and cover it with tests.
 
+### Until the certificate holds both names
+
+On 2027-01-01 GitHub had not issued the certificate for `www.weaponized.dev` for some hours, so the check of
+production refused every deploy. Asked by AskUserQuestion on 2027-01-01, 03:40 CET, whether what is ready may go
+out meanwhile:
+
+> Certifikát pro www.weaponized.dev může GitHub vystavovat až den a do té doby bude produkční kontrola červená. Podle
+> tvého pravidla se další změna smí mergnout až po zelené kontrole. Mohou se zatím hotové změny vydávat dál, když
+> bude certifikát a vynucení HTTPS to jediné, co kontrola odmítne?
+
+Answer: **"Ano, jen s touto výjimkou (Recommended)"**: yes, with this one exception. The gate stays as strict as it
+is and stays red. The log is read whole after each deploy, and anything else it refuses stops the next one. The
+exception ends with the certificate.
+
 ## Decision
 
 - `base_url` in `site/config.toml` is the one source of the site's address, and `repository` in `Cargo.toml` that of the

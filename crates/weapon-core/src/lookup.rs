@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 
 use crate::audit::Audit;
 use crate::config::Config;
+use crate::document::ReadWith;
+use crate::providers::Program;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -58,15 +60,20 @@ pub struct Question<'a> {
 
 pub type Ask = Arc<dyn Fn(&Question) -> Result<Value, String> + Send + Sync>;
 
+/// Looks for the programs of the arsenal on this machine. It starts none.
+pub type Find = Arc<dyn Fn() -> Vec<Program> + Send + Sync>;
+
 /// Who runs the programs, and how many run now. The copies of a configuration share the number.
 #[derive(Clone, Default)]
 pub struct Lookups {
     ask: Option<Ask>,
+    find: Option<Find>,
+    read: Option<ReadWith>,
     running: Arc<AtomicUsize>,
 }
 
 /// One of the places, free again when it is dropped.
-struct Place<'a>(&'a AtomicUsize);
+pub(crate) struct Place<'a>(&'a AtomicUsize);
 
 impl Drop for Place<'_> {
     fn drop(&mut self) {
@@ -78,8 +85,40 @@ impl Lookups {
     pub fn new(ask: Ask) -> Self {
         Self {
             ask: Some(ask),
+            find: None,
+            read: None,
             running: Arc::default(),
         }
+    }
+
+    /// The same, with who looks for the programs.
+    pub fn finding(self, find: Find) -> Self {
+        let find = Some(find);
+        Self { find, ..self }
+    }
+
+    /// The same, with who starts the programs that read a document.
+    pub fn reading(self, read: ReadWith) -> Self {
+        let read = Some(read);
+        Self { read, ..self }
+    }
+
+    /// Who reads a document, and a place that is free again when it is dropped.
+    pub(crate) fn reader(&self, most: usize) -> Result<(&ReadWith, Place<'_>), String> {
+        let read = self.read.as_ref().ok_or("this weapon runs no programs")?;
+        Ok((read, self.room(most)?))
+    }
+
+    /// Every program of the arsenal, and whether it is on this machine now.
+    pub fn programs(&self) -> Vec<Program> {
+        self.find.as_ref().map_or_else(Vec::new, |find| find())
+    }
+
+    fn room(&self, most: usize) -> Result<Place<'_>, String> {
+        self.place(most).ok_or_else(|| match most {
+            0 => "`lookups` is 0 in the configuration, so no program is asked".into(),
+            _ => format!("{most} programs run already; ask again later"),
+        })
     }
 
     fn place(&self, most: usize) -> Option<Place<'_>> {
@@ -93,11 +132,7 @@ impl Lookups {
     pub fn ask(&self, question: &Question) -> Result<Value, String> {
         let ask = self.ask.as_ref().ok_or("this weapon runs no programs")?;
         let most = question.cfg.lookups;
-        let _place = self.place(most).ok_or_else(|| {
-            let why = match most {
-                0 => "`lookups` is 0 in the configuration, so no program is asked".into(),
-                _ => format!("{most} programs run already; ask again later"),
-            };
+        let _place = self.room(most).map_err(|why| {
             let detail = json!(question.asked);
             question
                 .audit

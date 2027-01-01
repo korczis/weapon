@@ -231,6 +231,15 @@ impl Engagement {
         ranges(&self.exclude).map(|_| ())
     }
 
+    /// Whether the file names an engagement that can be read and is not over. It permits nothing.
+    pub fn usable(path: &Path, now: DateTime<Utc>) -> Result<(), String> {
+        let read = Self::load(path).and_then(|e| e.readable().map(|()| e));
+        match read? {
+            e if e.expires <= now => Err(format!("it ended {}", e.expires)),
+            _ => Ok(()),
+        }
+    }
+
     /// Judge one action. Every limit of the engagement is asked before anything is sent.
     pub fn permit(&self, action: Action, now: DateTime<Utc>) -> Result<Permit, String> {
         let asked = ports(&action.ports)?;

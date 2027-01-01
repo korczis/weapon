@@ -12,10 +12,11 @@ use weapon_cases::case::{Artifact, Made, Method, Run};
 use weapon_cases::item::{self, Course, Holds, State, KINDS};
 use weapon_cases::pack::{self, PACKS};
 use weapon_cases::report::{clear, Language};
-use weapon_cases::{read, store, By, Case, Cases, Item, Opened, Outcome, Review};
+use weapon_cases::{document, read, store, By, Case, Cases, Item, Opened, Outcome, Review};
 
 use crate::audit::{Ending, Start};
 use crate::config::Config;
+use crate::document::Answered;
 use crate::operations::{hashed, object, text, Desk};
 
 /// The most entries, or lines of a text, of one page.
@@ -271,7 +272,7 @@ pub(crate) mod form {
                 "case": the_case(),
                 "artifact": text("The id of the artifact, such as a1"),
                 "reader": { "type": "string", "enum": read::readers(), "description":
-                    "How to read it: a mail, a table with a line of names, or the audit export of a service" },
+                    "How to read it. weapon itself reads a mail, a table with a line of names and the audit export of a service; programs on this machine read what a file says of itself (metadata), a PDF, a Word document, an OpenDocument text, a saved web page and the text in a picture (ocr)" },
                 "events": whole("How many of the events it finds also become statements for the timeline, the earliest first"),
             }),
             json!({ "case": "c-1-1", "artifact": "a1", "reader": "mail" }),
@@ -570,18 +571,34 @@ impl Desk<'_> {
                 read::readers().join(", ")
             ));
         }
+        let program = document::get(&asked.reader);
         self.change("read_evidence", &asked, |shelf| {
             let case = shelf.read(&asked.case)?;
             let from = case.artifact(&asked.artifact)?.clone();
             let began = store::now();
-            let found = read::read(&asked.reader, &shelf.bytes(&case, &asked.artifact)?)?;
+            let bytes = shelf.bytes(&case, &asked.artifact)?;
+            let (tool, made) = match program {
+                Some(document) => (
+                    document.told(),
+                    self.read_with(document, [&case.id, &from.id], &bytes)?,
+                ),
+                None => (
+                    format!("weapon {}", asked.reader),
+                    Answered {
+                        read: read::read(&asked.reader, &bytes)?,
+                        version: env!("CARGO_PKG_VERSION").into(),
+                        code: None,
+                    },
+                ),
+            };
+            let found = made.read;
             let run = Run {
                 id: String::new(),
-                tool: format!("weapon {}", asked.reader),
-                version: env!("CARGO_PKG_VERSION").into(),
+                tool,
+                version: made.version,
                 inputs: vec![from.id.clone()],
                 outcome: found.outcome,
-                code: None,
+                code: made.code,
                 began,
                 ended: store::now(),
                 scope: from.name.clone(),

@@ -36,6 +36,7 @@ use weapon_core::request::Invoke;
 use weapon_core::rhai_engine;
 use weapon_core::transport::Transport;
 use weapon_core::{Config, Registry};
+use weapon_flow::document;
 use weapon_flow::lookup;
 use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server, What};
 use weapon_flow::store::Request;
@@ -104,6 +105,8 @@ enum Command {
     },
     /// Every capability with its danger and the hash of what defines it, as JSON. Runs nothing.
     Manifest,
+    /// The programs, libraries and joined servers behind weapon and the state of each, as JSON. Asks nobody.
+    Providers,
     /// What was added, removed or changed since a manifest.
     Drift {
         /// A file with the output of `weapon manifest`.
@@ -498,6 +501,14 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
     let run = again.clone();
     cfg.asks = Lookups::new(Arc::new(move |question| {
         lookup::look_up(&run, question, lookup::LONGEST)
+    }))
+    .finding(Arc::new(|| {
+        let mut all = weapon_arsenal::programs(std::env::vars_os());
+        all.extend(document::programs(std::env::vars_os()));
+        all
+    }))
+    .reading(Arc::new(|reading| {
+        document::read(std::env::vars_os(), reading, document::LONGEST)
     }));
     for tool in catalog::TOOLS.iter().filter(|t| t.mode == Mode::Active) {
         let (own, again) = (cfg.clone(), again.clone());
@@ -668,6 +679,9 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
         }
         Command::Manifest => {
             operate(&cfg, "manifest", json!({}))?;
+        }
+        Command::Providers => {
+            operate(&cfg, "providers", json!({}))?;
         }
         Command::Drift { before, after } => {
             let mut input = json!({ "before": kept_manifest(&before)? });

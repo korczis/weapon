@@ -1,0 +1,100 @@
+# The programs that read a document, and how each is called. The bytes go in on stdin and the text comes out on
+# stdout. No path is ever given, and the arguments are these and no others.
+#
+# `starts` are the first bytes, in hexadecimal, of what a program may get. Without them any bytes will do.
+# Tesseract needs them: what it does not know as a picture it takes for a list of files, and opens those.
+
+[[program]]
+name = "exiftool"
+version = ["-ver"]
+about = "Reads what a file says of itself, such as its author, its dates and the program that wrote it"
+source = "https://exiftool.org/exiftool_pod.html"
+
+[[program]]
+name = "pdftotext"
+version = ["-v"]
+about = "Takes the text out of a PDF, page by page"
+source = "https://poppler.freedesktop.org/"
+
+[[program]]
+name = "tesseract"
+version = ["--version"]
+about = "Recognises the text in a picture"
+source = "https://tesseract-ocr.github.io/tessdoc/"
+
+[[program]]
+name = "pandoc"
+version = ["--version"]
+about = "Takes the text out of a Word document, an OpenDocument text or a saved web page"
+source = "https://pandoc.org/MANUAL.html"
+
+[[document]]
+id = "metadata"
+program = "exiftool"
+# `System` is what the file system says, and a pipe has nothing true to say there.
+args = ["-config", "", "-json", "-G1", "--System:all", "-"]
+gives = "metadata"
+name = "metadata.json"
+media = "application/json"
+limits = "What a file says of itself. It proves neither who made it, nor when, nor that it is genuine."
+
+[[document]]
+id = "pdf"
+program = "pdftotext"
+args = ["-layout", "-enc", "UTF-8", "-", "-"]
+starts = ["255044462d"]
+gives = "pages"
+name = "pages.txt"
+media = "text/plain"
+limits = "The text layer of the PDF. What is only in its pictures is not here."
+
+[[document]]
+id = "ocr"
+program = "tesseract"
+args = ["stdin", "stdout", "-l", "eng"]
+starts = ["89504e470d0a1a0a", "ffd8ff", "49492a00", "4d4d002a"]
+absent = "Failed loading language"
+gives = "pages"
+name = "recognised.txt"
+media = "text/plain"
+limits = "Recognised from a picture as English, so characters can be wrong. Compare it with the picture before it is cited."
+
+[[document]]
+id = "ocr_czech"
+program = "tesseract"
+args = ["stdin", "stdout", "-l", "ces+eng"]
+starts = ["89504e470d0a1a0a", "ffd8ff", "49492a00", "4d4d002a"]
+absent = "Failed loading language"
+gives = "pages"
+name = "recognised.txt"
+media = "text/plain"
+limits = "Recognised from a picture as Czech and English, so characters can be wrong. Compare it with the picture before it is cited."
+
+[[document]]
+id = "docx"
+program = "pandoc"
+args = ["+RTS", "-M512M", "-RTS", "--sandbox", "-f", "docx", "-t", "plain", "--wrap=none"]
+starts = ["504b0304"]
+gives = "text"
+name = "document.txt"
+media = "text/plain"
+limits = "The text without its pictures and its layout. Comments and tracked changes are left out: the changes are taken as accepted."
+
+[[document]]
+id = "odt"
+program = "pandoc"
+args = ["+RTS", "-M512M", "-RTS", "--sandbox", "-f", "odt", "-t", "plain", "--wrap=none"]
+starts = ["504b0304"]
+gives = "text"
+name = "document.txt"
+media = "text/plain"
+limits = "The text without its pictures and its layout."
+
+[[document]]
+id = "html"
+program = "pandoc"
+args = ["+RTS", "-M512M", "-RTS", "--sandbox", "-f", "html", "-t", "plain", "--wrap=none"]
+gives = "text"
+name = "document.txt"
+media = "text/plain"
+limits = "The text of the page as it was saved. Nothing it links to was opened, and its scripts did not run."

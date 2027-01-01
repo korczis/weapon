@@ -60,7 +60,7 @@ pub enum Case {
         #[arg(long, default_value_t = 0)]
         offset: usize,
     },
-    /// Read a mail, a table or an audit export into new artifacts.
+    /// Read a mail, a table, an audit export, a document or a picture into new artifacts.
     Read {
         case: String,
         artifact: String,

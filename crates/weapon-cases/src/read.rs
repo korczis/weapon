@@ -12,6 +12,7 @@ use mail_parser::{MessageParser, MimeHeaders};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use crate::document::documents;
 use crate::item::moment;
 use crate::outcome::Outcome;
 
@@ -80,10 +81,13 @@ pub struct Read {
     pub events: Vec<Event>,
 }
 
-/// The names of the readers: `mail`, `table` and those of the exports.
+/// The names of the readers: `mail`, `table`, those of the exports and the programs of [`crate::document`].
 pub fn readers() -> Vec<&'static str> {
     let own = ["mail", "table"].into_iter();
-    own.chain(EXPORTS.iter().map(|e| e.id.as_str())).collect()
+    let programs = documents().iter().map(|d| d.id.as_str());
+    own.chain(EXPORTS.iter().map(|e| e.id.as_str()))
+        .chain(programs)
+        .collect()
 }
 
 pub fn read(reader: &str, bytes: &[u8]) -> Result<Read, String> {
