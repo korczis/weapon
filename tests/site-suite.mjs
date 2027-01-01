@@ -251,9 +251,14 @@ async function landing(browser, l, env) {
   await steps('holds', 'fails', 'waits');
   await page.locator('#gate-token').fill('secret');
   await says('403');
+  await steps('holds', 'fails', 'waits');
+  await page.locator('[data-gate-make]').click();
+  const token = await page.locator('#gate-token').inputValue();
+  assert.match(token, /^[0-9a-f]{32}$/);
+  await says('403');
   await steps('holds', 'holds', 'fails');
   await gone(page.locator('[data-gate-record]'));
-  await page.locator('#gate-sent').fill('secret');
+  await page.locator('#gate-sent').fill(token);
   await says('200');
   await steps('holds', 'holds', 'holds');
   await shown(page.locator('[data-gate-record]'));
@@ -261,7 +266,8 @@ async function landing(browser, l, env) {
   const doors = await page.locator('#gate [x-data=gate]').evaluate((el, cases) => {
     const gate = window.Alpine.$data(el);
     return cases.map(({ in: { on, set, sent } }) => {
-      Object.assign(gate, { on, token: set ? 't' : '', sent: sent ? 't' : '' });
+      const long = 't'.repeat(32);
+      Object.assign(gate, { on, token: set ? long : '', sent: sent ? long : '' });
       return gate.answer === 'ok';
     });
   }, VECTORS.doors);

@@ -367,6 +367,7 @@ fn pretty(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::tests::TOKEN;
     use weapon_core::Config;
 
     /// Kept from a page, and why. A new tool stands here or is an operation.
@@ -678,11 +679,21 @@ mod tests {
     async fn exec_runs_with_the_token() {
         let mut cfg = (*state().cfg).clone();
         cfg.modes.exec = true;
-        cfg.exec_token = "secret".into();
-        let args = json!({"command":"printf ok","token":"secret"});
+        cfg.exec_token = TOKEN.into();
+        let args = json!({"command":"printf ok","token":TOKEN});
         let (text, is_error) = call_tool(&AppState::new(cfg), "weapon_exec", &args).await;
         assert!(!is_error);
         assert!(text.contains("\"ok\""), "got: {text}");
+    }
+
+    #[tokio::test]
+    async fn whoever_guessed_too_often_waits() {
+        use crate::app::tests::{guessed, with_a_recipe, MANY};
+        let state = with_a_recipe();
+        guessed(&state).await;
+        let args = json!({"command":"printf ok","token":TOKEN});
+        let (text, is_error) = call_tool(&state, "weapon_exec", &args).await;
+        assert!(is_error && text.contains(MANY), "{text}");
     }
 
     /// The site's lab answers these lines with its own model of `run` and `handle`.

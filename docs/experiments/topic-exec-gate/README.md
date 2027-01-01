@@ -6,7 +6,7 @@ Calculates the example of the topic [exec-gate](../../../site/i18n/topics/exec-g
 
 - in how many states of the flag, the configured token and the token shown each way to a shell opens;
 - the chance that guessing finds a token that was drawn evenly, by its length and its alphabet, for an
-  assumed speed and for a limit of failed attempts;
+  assumed speed and for the limit of wrong attempts, which is read from the source of weapon;
 - the most guesses that are needed when the time of a comparison shows each right sign.
 
 ```sh

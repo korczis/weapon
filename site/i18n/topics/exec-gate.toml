@@ -3,7 +3,7 @@
 
 lab = "gate"
 requires = ["capability-contract"]
-sources = ["crates/weapon-core/src/config.rs", "crates/weapon-core/src/secret.rs", "crates/weapon-core/src/registry.rs", "crates/weapon/src/app.rs", "lean/Weapon/Basic.lean", "docs/adr/0004-local-token-and-elevated-mode.md"]
+sources = ["crates/weapon-core/src/config.rs", "crates/weapon-core/src/secret.rs", "crates/weapon-core/src/registry.rs", "crates/weapon/src/app.rs", "lean/Weapon/Basic.lean", "lean/Weapon/Tries.lean", "docs/adr/0004-local-token-and-elevated-mode.md"]
 
 title = { en = "The exec gate: closed until opened twice", cs = "Brána exec: zavřená, dokud se neotevře dvakrát" }
 about = { en = "Arbitrary commands need a flag and a secret. What Lean proves about that rule, what the running code adds, and the path that goes around the token.", cs = "Libovolné příkazy vyžadují přepínač a tajemství. Co o tom pravidle dokazuje Lean, co přidává běžící kód a která cesta token obchází." }
@@ -11,10 +11,10 @@ keywords = { en = "access control, formal verification, complete mediation, bear
 
 [abstract]
 en = '''
-Calling a named recipe and running an arbitrary command are different powers. weapon offers the first by default and the second only when a flag is on and a token is set. That rule fits on one line and is proven in Lean 4. This paper asks how much the proof is worth to somebody who wants to keep others out of the shell. It states the theorem, lists the ways by which a caller reaches a shell, and compares what each of them asks with what was proven. An earlier version of one of them met the theorem in every state and still let in a caller who did not know the token. Today a value that only the token check hands out stands in every such way. A calculated example then shows what is left to the operator: weapon does not slow a guesser down, so the length of the token decides.
+Calling a named recipe and running an arbitrary command are different powers. weapon offers the first by default and the second only when a flag is on and a token is set. That rule fits on one line and is proven in Lean 4. This paper asks how much the proof is worth to somebody who wants to keep others out of the shell. It states the theorem, lists the ways by which a caller reaches a shell, and compares what each of them asks with what was proven. An earlier version of one of them met the theorem in every state and still let in a caller who did not know the token. Today a value that only the token check hands out stands in every such way. A calculated example then shows why weapon refuses a short token and makes whoever guesses wait: with both, guessing is no way in.
 '''
 cs = '''
-Zavolat pojmenovaný recept a spustit libovolný příkaz jsou různě velké pravomoci. weapon první nabízí ve výchozím stavu a druhou, jen když je zapnutý přepínač a nastavený token. Pravidlo se vejde na jeden řádek a je dokázané v Leanu 4. Text se ptá, jakou cenu má ten důkaz pro člověka, který chce ostatní do shellu nepustit. Uvádí větu, vypisuje cesty, kterými se volající k shellu dostane, a srovnává, co každá z nich chce, s tím, co je dokázané. Dřívější podoba jedné z nich větu splňovala v každém stavu, a přesto pustila dál volajícího, který token neznal. Dnes na každé takové cestě stojí hodnota, kterou vydá jen kontrola tokenu. Spočítaný příklad potom ukazuje, co zůstává na správci: weapon hádání nezpomaluje, takže rozhoduje délka tokenu.
+Zavolat pojmenovaný recept a spustit libovolný příkaz jsou různě velké pravomoci. weapon první nabízí ve výchozím stavu a druhou, jen když je zapnutý přepínač a nastavený token. Pravidlo se vejde na jeden řádek a je dokázané v Leanu 4. Text se ptá, jakou cenu má ten důkaz pro člověka, který chce ostatní do shellu nepustit. Uvádí větu, vypisuje cesty, kterými se volající k shellu dostane, a srovnává, co každá z nich chce, s tím, co je dokázané. Dřívější podoba jedné z nich větu splňovala v každém stavu, a přesto pustila dál volajícího, který token neznal. Dnes na každé takové cestě stojí hodnota, kterou vydá jen kontrola tokenu. Spočítaný příklad potom ukazuje, proč weapon odmítne krátký token a toho, kdo hádá, nechá čekat: s obojím dohromady hádání nikam nevede.
 '''
 
 [question]
@@ -34,8 +34,8 @@ en = "An inventory of the ways to a shell in weapon, with what each of them asks
 cs = "Přehled cest k shellu ve weaponu a toho, co která po volajícím chce ([fig:ways], [tab:ways])."
 
 [[contributions]]
-en = "A calculation of how far guessing gets against a token when nothing but its length stands in the way ([eq:guessing], [tab:length])."
-cs = "Výpočet, kam se dá dostat hádáním, když tokenu pomáhá jen jeho délka ([eq:guessing], [tab:length])."
+en = "A calculation of how far guessing gets against tokens of different lengths, with a limit of wrong attempts and without one ([eq:guessing], [tab:length])."
+cs = "Výpočet, kam se dá dostat hádáním u různě dlouhých tokenů, s omezením špatných pokusů a bez něj ([eq:guessing], [tab:length])."
 
 [evidence]
 en = '''
@@ -121,17 +121,17 @@ Hranice mezi posledními dvěma dělí seznam, který napsali vlastníci workspa
 id = "theorem"
 role = "model"
 title = { en = "The theorem", cs = "Věta" }
-formula = "execAllowed(c) ⇔ c.modes.exec = true ∧ c.execToken ≠ \"\""
+formula = "execAllowed(c) ⇔ c.modes.exec = true ∧ 32 ≤ |c.execToken|"
 [sections.text]
 en = '''
-The [Lean file](src:lean/Weapon/Basic.lean) proves [the equivalence](test:proofs/allowed_iff) of [eq:theorem] and its useful corollaries for every configuration *c*: [the default never allows exec](test:proofs/default_exec_off) whatever the token, [a disabled flag cannot be overridden](test:proofs/disabled_exec_stays_off) by any token, and [an empty token blocks](test:proofs/empty_token_blocks). Two conditions are asked for because each has its own failure. A flag alone is switched on by one careless line; a token alone would leave the feature waiting for a guess.
+The [Lean file](src:lean/Weapon/Basic.lean) proves [the equivalence](test:proofs/allowed_iff) of [eq:theorem] and its useful corollaries for every configuration *c*: [the default never allows exec](test:proofs/default_exec_off) whatever the token, [a disabled flag cannot be overridden](test:proofs/disabled_exec_stays_off) by any token, and [a token of fewer than 32 characters blocks](test:proofs/short_token_blocks), the empty one included. Two conditions are asked for because each has its own failure. A flag alone is switched on by one careless line; a token alone would leave the feature waiting for a guess.
 
 The theorem is about a model. That the Rust function decides in the same way is shown on [the cases that the model writes out](test:weapon-core/proof_cases::the_exec_gate_answers_as_its_model), and by reading for all others [@lean4].
 
 Look at what [eq:theorem] names: a flag and a configured token. The caller does not occur in it. What an operator means is a second rule with one more term, that the caller has **shown** that token. In the states where the configuration is open and the caller shows nothing, or something wrong, the two rules part.
 '''
 cs = '''
-[Soubor v Leanu](src:lean/Weapon/Basic.lean) dokazuje [ekvivalenci](test:proofs/allowed_iff), kterou uvádí [eq:theorem], a její užitečné důsledky pro každou konfiguraci *c*: [výchozí nastavení exec nikdy nedovolí](test:proofs/default_exec_off), ať je token jakýkoli, [vypnutý přepínač žádný token nepřebije](test:proofs/disabled_exec_stays_off) a [prázdný token blokuje](test:proofs/empty_token_blocks). Podmínky jsou dvě, protože každá selhává jinak. Samotný přepínač zapne jeden neopatrný řádek, samotný token by nechal funkci čekat na uhodnutí.
+[Soubor v Leanu](src:lean/Weapon/Basic.lean) dokazuje [ekvivalenci](test:proofs/allowed_iff), kterou uvádí [eq:theorem], a její užitečné důsledky pro každou konfiguraci *c*: [výchozí nastavení exec nikdy nedovolí](test:proofs/default_exec_off), ať je token jakýkoli, [vypnutý přepínač žádný token nepřebije](test:proofs/disabled_exec_stays_off) a [token kratší než 32 znaků blokuje](test:proofs/short_token_blocks), tedy i prázdný. Podmínky jsou dvě, protože každá selhává jinak. Samotný přepínač zapne jeden neopatrný řádek, samotný token by nechal funkci čekat na uhodnutí.
 
 Věta mluví o modelu. Že funkce v Rustu rozhoduje stejně, dokládají [případy, které model vypíše](test:weapon-core/proof_cases::the_exec_gate_answers_as_its_model), a pro všechny ostatní to zbývá přečíst v kódu [@lean4].
 
@@ -167,7 +167,7 @@ A rule is worth as much as the ways that ask it. We went backwards from the two 
 2. **A script**: `sh()` in a [pipeline](topic:rhai-pipelines), sent to a server or run in the terminal. [A saved script called by its name gets no shell](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments), whoever calls it.
 3. **A word of a recipe** that is no plain one.
 
-Each of them needs a value of the type [`Shell`](src:crates/weapon-core/src/secret.rs). It has no public field, and only the functions that ask the rule make one, so code that forgot to ask does not compile. For a server that function compares the token. For your own terminal it asks the flag and a token that is set, and [the command line needs no more](topic:command-line), because whoever types there has a shell already.
+Each of them needs a value of the type [`Shell`](src:crates/weapon-core/src/secret.rs). It has no public field, and only the functions that ask the rule make one, so code that forgot to ask does not compile. For a server that function compares the token. For your own terminal it asks the flag and a token that is long enough, and [the command line needs no more](topic:command-line), because whoever types there has a shell already.
 
 To open the gate, set both conditions outside the file that you share. The token is best made by a machine:
 
@@ -185,7 +185,7 @@ Pravidlo má takovou cenu, kolik cest se na něj ptá. Šli jsme pozpátku od dv
 2. **Skript**: `sh()` v [pipeline](topic:rhai-pipelines) poslané serveru nebo spuštěné v terminálu. [Uložený skript zavolaný jménem shell nedostane](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments), ať ho volá kdokoli.
 3. **Slovo pro recept**, které není prosté.
 
-Každá z nich potřebuje hodnotu typu [`Shell`](src:crates/weapon-core/src/secret.rs). Ta nemá veřejné pole a vytvoří ji jen funkce, které se na pravidlo zeptají, takže kód, který by se zeptat zapomněl, se nepřeloží. Pro server tato funkce porovnává token. Pro váš terminál se ptá na přepínač a na to, zda je token nastavený, a [víc příkazová řádka nechce](topic:command-line), protože kdo do ní píše, shell už má.
+Každá z nich potřebuje hodnotu typu [`Shell`](src:crates/weapon-core/src/secret.rs). Ta nemá veřejné pole a vytvoří ji jen funkce, které se na pravidlo zeptají, takže kód, který by se zeptat zapomněl, se nepřeloží. Pro server tato funkce porovnává token. Pro váš terminál se ptá na přepínač a na to, zda je nastavený dost dlouhý token, a [víc příkazová řádka nechce](topic:command-line), protože kdo do ní píše, shell už má.
 
 Chcete-li bránu otevřít, nastavte obě podmínky mimo soubor, který s někým sdílíte. Token ať raději vymyslí stroj:
 
@@ -252,18 +252,18 @@ role = "evaluation"
 title = { en = "What the code adds", cs = "Co přidává kód" }
 [sections.text]
 en = '''
-A flag that is on or off, a token that is set or not, and a caller who shows nothing, a wrong token or the right one give 12 states. [tab:ways] counts in how many of them each way opens. Everything that comes through a server opens in one state. The rule of the theorem, without a word about the caller, would open in three.
+A flag that is on or off, a token that is long enough or not, and a caller who shows nothing, a wrong token or the right one give 12 states. [tab:ways] counts in how many of them each way opens. Everything that comes through a server opens in one state. The rule of the theorem, without a word about the caller, would open in three.
 
 That the **caller** knows the token is [a separate comparison](test:weapon/app::tests::exec_disabled_and_bad_token_and_success) in the code, and the lab above models it as its third input. [It goes on to the last byte](src:crates/weapon-core/src/secret.rs), wherever the first difference stands; only the length of the token can show in the time. We did not measure the time.
 
-A refused attempt is answered [with 403 over HTTP](test:weapon/http::tests::exec_forbidden_without_token) and [leaves a `refused` line](test:weapon/app::tests::the_audit_and_doors_labs_agree) in the [audit log](topic:audit-log), with the command and the reason and without the token that was tried. Nothing slows down repeated guesses; the log only makes them visible. [Writing a line](test:benchmarks/audit_line) is timed in every build, so the cost of keeping each of them can be read below.
+A refused attempt is answered [with 403 over HTTP](test:weapon/http::tests::exec_forbidden_without_token) and [leaves a `refused` line](test:weapon/app::tests::the_audit_and_doors_labs_agree) in the [audit log](topic:audit-log), with the command and the reason and without the token that was tried. After ten wrong tokens within a minute [the caller waits](test:weapon/app::tests::wrong_tokens_count_together_and_the_wait_is_logged), and that refusal is logged as well. [Writing a line](test:benchmarks/audit_line) is timed in every build, so the cost of keeping each of them can be read below.
 '''
 cs = '''
-Přepínač zapnutý nebo vypnutý, token nastavený nebo ne a volající, který nepředloží nic, špatný token, nebo ten správný, to je dohromady 12 stavů. [tab:ways] počítá, v kolika z nich se která cesta otevře. Vše, co přichází přes server, v jediném. Pravidlo z věty, které o volajícím mlčí, by otevřelo ve třech.
+Přepínač zapnutý nebo vypnutý, token dost dlouhý nebo ne a volající, který nepředloží nic, špatný token, nebo ten správný, to je dohromady 12 stavů. [tab:ways] počítá, v kolika z nich se která cesta otevře. Vše, co přichází přes server, v jediném. Pravidlo z věty, které o volajícím mlčí, by otevřelo ve třech.
 
 Že token zná i **volající**, je [samostatné porovnání](test:weapon/app::tests::exec_disabled_and_bad_token_and_success) v kódu a laboratoř výše ho modeluje jako třetí vstup. [Projde vždy až do posledního bajtu](src:crates/weapon-core/src/secret.rs), ať je první rozdíl kdekoli, a z času se dá poznat nanejvýš délka tokenu. Čas jsme neměřili.
 
-Odmítnutý pokus dostane [přes HTTP odpověď 403](test:weapon/http::tests::exec_forbidden_without_token) a v [auditním logu](topic:audit-log) [zanechá řádek `refused`](test:weapon/app::tests::the_audit_and_doors_labs_agree) s příkazem a důvodem, ale bez tokenu, který někdo zkusil. Opakované hádání nic nezpomaluje, log ho jen zviditelní. [Zápis řádku](test:benchmarks/audit_line) se měří při každém sestavení, takže se níže dá přečíst, co stojí každý z nich uchovat.
+Odmítnutý pokus dostane [přes HTTP odpověď 403](test:weapon/http::tests::exec_forbidden_without_token) a v [auditním logu](topic:audit-log) [zanechá řádek `refused`](test:weapon/app::tests::the_audit_and_doors_labs_agree) s příkazem a důvodem, ale bez tokenu, který někdo zkusil. Po deseti špatných tokenech během minuty [musí volající počkat](test:weapon/app::tests::wrong_tokens_count_together_and_the_wait_is_logged) a v logu je i toto odmítnutí. [Zápis řádku](test:benchmarks/audit_line) se měří při každém sestavení, takže se níže dá přečíst, co stojí každý z nich uchovat.
 '''
 
 [[sections]]
@@ -292,38 +292,52 @@ role = "evaluation"
 title = { en = "Constructed example: guessing the token", cs = "Sestavený příklad: hádání tokenu" }
 [sections.text]
 en = '''
-Who can guess at all? Over HTTP a program that has the local token and lacks this one. Over MCP the assistant itself, or whatever text it is following. Assume 100 guesses a second for 30 days, which makes 259,200,000 guesses. [tab:length] puts that into [eq:guessing] for tokens that were drawn evenly. The last column is for a verifier that stops after 100 failures, the most that NIST allows unless it says otherwise [@sp800-63b].
+Who can guess at all? Over HTTP a program that has the local token and lacks this one. Over MCP the assistant itself, or whatever text it is following. Assume 100 guesses a second for 30 days, which makes 259,200,000 guesses. [tab:length] puts that into [eq:guessing] for tokens that were drawn evenly. The last column is for a guesser who has to wait as weapon makes them: ten wrong answers a minute are 432,000 in the same 30 days.
 
-weapon takes any token that is not empty, and it has no such limit. A short one is found. Eight small letters already leave the guesser a small chance, but words that people choose are not drawn evenly, and the table does not speak for them. The token of the command above is out of reach whether attempts are counted or not.
+Until January 2027 weapon took any token that was not empty and made nobody wait, and the first column applied. Two things have changed since.
 
-**Another assumption.** A hundred times the speed moves the third and the fourth row by a factor of a hundred, and the last one stays where it is. The choice of the token matters more than any estimate of the guesser.
+**A short token opens nothing.** Below [32 characters the gate stays closed](test:weapon/app::tests::a_short_token_opens_to_nobody), and the refusal names a command that makes a longer one. NIST demands a limit of failed attempts where a generated secret has less than 64 bits [@sp800-63b]. 32 hexadecimal digits hold 128. Weapon can only count the characters. It cannot see whether a machine or a person chose them.
+
+**Whoever guesses waits.** That is why the limit holds for long tokens too. All ways to the shell count together, and [no window of a minute holds more than ten answers to a wrong token](test:proofs/Tries.wrong_bounded). While a caller waits, [a right token gets the same answer as a wrong one](test:proofs/Tries.waiting_tells_nothing), or the limit would not hide which one it is. What is tried meanwhile does not count, so [the wait ends by itself](test:proofs/Tries.wait_ends).
+
+Such a limit can be turned against the owner, and NIST names that danger. A [caller with a token of their own](test:weapon-core/secret::tests::wrong_tokens_make_their_caller_wait_and_nobody_else) is therefore counted alone. All who show only the local token are one caller, and one of them who never stops guessing can keep the others waiting. The log shows it.
+
+**Another assumption.** A hundred times the speed moves the third and the fourth row of the first column by a factor of a hundred. The last column does not depend on the speed at all.
 '''
 cs = '''
-Kdo vůbec může hádat? Přes HTTP program, který má místní token, ale tento ne. Přes MCP sám asistent nebo text, kterým se právě řídí. Předpokládejme 100 pokusů za sekundu po 30 dní, tedy 259 200 000 pokusů. [tab:length] je dosazuje do [eq:guessing] pro tokeny, které někdo opravdu vylosoval. Poslední sloupec platí pro ověřujícího, který skončí po 100 neúspěších, což je nejvyšší počet, který NIST připouští, pokud neříká jinak [@sp800-63b].
+Kdo vůbec může hádat? Přes HTTP program, který má místní token, ale tento ne. Přes MCP sám asistent nebo text, kterým se právě řídí. Předpokládejme 100 pokusů za sekundu po 30 dní, tedy 259 200 000 pokusů. [tab:length] je dosazuje do [eq:guessing] pro tokeny, které někdo opravdu vylosoval. Poslední sloupec platí pro toho, kdo musí čekat tak, jak to chce weapon: deset špatných odpovědí za minutu je za stejných 30 dní 432 000 pokusů.
 
-weapon vezme každý token, který není prázdný, a žádný takový limit nemá. Krátký token se najde. Osm malých písmen dává hádajícímu jen malou šanci, jenže slova, která si lidé volí, vylosovaná nejsou a tabulka o nich nemluví. Token z příkazu výše je mimo dosah, ať se pokusy počítají, nebo ne.
+Do ledna 2027 weapon vzal každý token, který nebyl prázdný, a čekat nenechal nikoho, takže platil první sloupec. Od té doby se změnily dvě věci.
 
-**Jiný předpoklad.** Stonásobná rychlost posune třetí a čtvrtý řádek na stonásobek a poslední zůstane, kde je. Na volbě tokenu záleží víc než na jakémkoli odhadu toho, kdo hádá.
+**Krátký token nic neotevře.** Pod [32 znaků zůstává brána zavřená](test:weapon/app::tests::a_short_token_opens_to_nobody) a odmítnutí uvede příkaz, který vytvoří delší. NIST vyžaduje omezení neúspěšných pokusů tam, kde má vygenerované tajemství méně než 64 bitů [@sp800-63b]. 32 šestnáctkových číslic jich má 128. Weapon umí jen spočítat znaky. Jestli je vybral stroj, nebo člověk, nepozná.
+
+**Kdo hádá, čeká.** Proto limit platí i pro dlouhé tokeny. Všechny cesty k shellu se počítají dohromady a [žádná minuta neobsahuje víc než deset odpovědí na špatný token](test:proofs/Tries.wrong_bounded). Dokud volající čeká, [dostane správný token stejnou odpověď jako špatný](test:proofs/Tries.waiting_tells_nothing), jinak by limit neskrýval, který to je. Co zkusí mezitím, se nepočítá, takže [čekání samo skončí](test:proofs/Tries.wait_ends).
+
+Takový limit se dá obrátit proti majiteli a NIST na to nebezpečí upozorňuje. [Volající s vlastním tokenem](test:weapon-core/secret::tests::wrong_tokens_make_their_caller_wait_and_nobody_else) se proto počítá zvlášť. Všichni, kdo předkládají jen místní token, jsou jeden volající, a když jeden z nich hádat nepřestane, mohou kvůli němu čekat ostatní. V logu je to vidět.
+
+**Jiný předpoklad.** Stonásobná rychlost posune třetí a čtvrtý řádek prvního sloupce na stonásobek. Poslední sloupec na rychlosti vůbec nezávisí.
 '''
 [sections.table]
 caption = { en = "The chance that guessing finds an evenly drawn token", cs = "Pravděpodobnost, že hádání najde vylosovaný token" }
 [sections.table.body]
 en = '''
-| Token | After 30 days | After 100 attempts |
+| Token | 30 days without waiting | 30 days with the limit |
 |---|---:|---:|
-| 4 digits | 100 % | 1.0 % |
-| 8 digits | 100 % | 0.00010 % |
-| 8 small letters | 0.12 % | below 10⁻⁶ % |
+| 4 digits | 100 % | 100 % |
+| 8 digits | 100 % | 0.43 % |
+| 8 small letters | 0.12 % | 0.00021 % |
 | 8 letters and digits | 0.00012 % | below 10⁻⁶ % |
+| 32 hexadecimal digits | below 10⁻⁶ % | below 10⁻⁶ % |
 | 64 hexadecimal digits | below 10⁻⁶ % | below 10⁻⁶ % |
 '''
 cs = '''
-| Token | Po 30 dnech | Po 100 pokusech |
+| Token | 30 dní bez čekání | 30 dní s limitem |
 |---|---:|---:|
-| 4 číslice | 100 % | 1,0 % |
-| 8 číslic | 100 % | 0,00010 % |
-| 8 malých písmen | 0,12 % | pod 10⁻⁶ % |
+| 4 číslice | 100 % | 100 % |
+| 8 číslic | 100 % | 0,43 % |
+| 8 malých písmen | 0,12 % | 0,00021 % |
 | 8 písmen a číslic | 0,00012 % | pod 10⁻⁶ % |
+| 32 šestnáctkových číslic | pod 10⁻⁶ % | pod 10⁻⁶ % |
 | 64 šestnáctkových číslic | pod 10⁻⁶ % | pod 10⁻⁶ % |
 '''
 
@@ -361,7 +375,7 @@ en = '''
 - **The gate does not confine.** A command that has started has all the rights of your account. [weapon keeps its own tokens out of its environment](test:weapon-core/capability::tests::a_program_does_not_get_a_hidden_variable), but it can read any file that you can, a configuration with a token in it included.
 - **The type holds inside safe Rust.** Code marked `unsafe` in the same process, such as a [native plugin](topic:native-plugins), could go around it.
 - **The list of ways was made by reading.** The compiler makes sure that a way asks for the value. That no other function starts a shell was not proven.
-- **weapon does not judge the token.** It refuses an empty one and says nothing about a weak one.
+- **weapon counts the characters of the token and does not judge them.** A word repeated until it is long enough passes.
 - **The calculation leaves out what people do.** A token in a shared file, in the history of a shell or in a conversation is not guessed at all.
 - **Switch exec on only for as long as you need it.** No setting closes it again by itself.
 '''
@@ -370,7 +384,7 @@ cs = '''
 - **Brána nikoho neuzavírá.** Spuštěný příkaz má všechna práva vašeho účtu. [Vlastní tokeny mu weapon do prostředí nedá](test:weapon-core/capability::tests::a_program_does_not_get_a_hidden_variable), ale přečíst může každý soubor jako vy, i konfiguraci s tokenem.
 - **Typ platí uvnitř bezpečného Rustu.** Kód označený `unsafe` v témž procesu, třeba [nativní plugin](topic:native-plugins), by ho mohl obejít.
 - **Seznam cest vznikl čtením.** Překladač zajistí, že si cesta o hodnotu řekne. Že shell nespouští žádná další funkce, dokázané není.
-- **weapon token nehodnotí.** Prázdný odmítne, o slabém nic neřekne.
+- **weapon znaky tokenu počítá, ale nehodnotí.** Projde i slovo opakované, dokud není dost dlouhé.
 - **Výpočet vynechává to, co dělají lidé.** Token ve sdíleném souboru, v historii shellu nebo v konverzaci nikdo hádat nemusí.
 - **Režim exec zapínejte jen na dobu, kdy ho potřebujete.** Žádné nastavení ho samo zase nevypne.
 '''

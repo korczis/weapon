@@ -143,7 +143,7 @@ reactions (`Guard`), the origins of web pages (`Live`), the effect of a joined s
 an operation needs (`Tools`), the cap on a correlation's score
 (`Correlation`), the difference of two scans (`Findings`), a follow that goes on after a lost
 connection (`Follow`), how the danger of a capability is settled once its signs are given (`Danger`), the
-chain of the audit log (`Log`), the review of a case with what several runs say together (`Cases`), what a recipient may conclude from an export (`Evidence`), when a program of the arsenal starts (`Arsenal`), whose right is in force (`Who`), what the log tells of a provider (`Seen`), and what may be entered of the material of a case (`Handling`). The proofs are about the models. The cases of
+chain of the audit log (`Log`), the review of a case with what several runs say together (`Cases`), what a recipient may conclude from an export (`Evidence`), when a program of the arsenal starts (`Arsenal`), whose right is in force (`Who`), how long a caller waits who guesses the exec token (`Tries`), what the log tells of a provider (`Seen`), and what may be entered of the material of a case (`Handling`). The proofs are about the models. The cases of
 [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of them, and
 put to their Rust code, so a constant or a comparison that changes on one side fails. A model that
 shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)

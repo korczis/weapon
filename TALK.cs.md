@@ -1,4 +1,4 @@
-<!-- of: e602b72e -->
+<!-- of: b145f4a5 -->
 # Vývojářské prostředí jako zbraň
 
 *[English](TALK.md)*
@@ -101,7 +101,7 @@ volání `exec`.
 | --- | --- | --- |
 | `introspect` | zapnuto | zjistit, vypsat a popsat schopnosti, vidět připojené servery a zakázku; ve vypnutém stavu se odmítá |
 | `orchestrate` | zapnuto | spouštět schopnosti, Rhai a arzenál; ptát se knihovny; spolu s `introspect` vše s připojeným serverem |
-| `exec` | **vypnuto** | libovolný shell; navíc vyžaduje neprázdný token |
+| `exec` | **vypnuto** | libovolný shell; navíc vyžaduje token o nejméně 32 znacích |
 
 Čtvrtý přepínač vzešel z auditu v §6: `elevated` (vypnuto) povoluje schopnosti označené `High`,
 ty z nativních pluginů, aktivní program arzenálu nmap a každý recept nebo skript, v jehož textu je

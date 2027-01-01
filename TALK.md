@@ -100,7 +100,7 @@ its tools are called through `call` and `scan`, and two of its scans joined by `
 | --- | --- | --- |
 | `introspect` | on | discover, list, describe, and see joined servers and the engagement; refused when off |
 | `orchestrate` | on | run capabilities, Rhai and the arsenal; ask a library; with `introspect`, everything with a joined server |
-| `exec` | **off** | arbitrary shell; also requires a non-empty token |
+| `exec` | **off** | arbitrary shell; also requires a token of at least 32 characters |
 
 A fourth switch came out of the audit in §6: `elevated` (off) permits capabilities marked `High`,
 those of native plugins, the active program of the arsenal, nmap, and every recipe or script whose text shows a sign such as `git push` or `sudo`.

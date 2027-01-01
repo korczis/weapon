@@ -24,9 +24,9 @@ const REQUESTS = [
   ['invoke, does not exist', 'weapon_invoke', { id: 'nope' }],
   ['script that invokes', 'weapon_rhai', { script: `invoke("${ok}")` }],
   ['script that logs', 'weapon_rhai', { script: 'log("x")' }],
-  ['command, right token', 'weapon_exec', { command: 'true', token: 't' }],
+  ['command, right token', 'weapon_exec', { command: 'true', token: 'exec-token-of-thirty-two-letters' }],
   ['command, wrong token', 'weapon_exec', { command: 'true', token: 'x' }],
-  ['script command, right token', 'weapon_rhai', { script: 'sh("true")', token: 't' }],
+  ['script command, right token', 'weapon_rhai', { script: 'sh("true")', token: 'exec-token-of-thirty-two-letters' }],
   ['script command, wrong token', 'weapon_rhai', { script: 'sh("true")', token: 'x' }],
   ['script, syntax error', 'weapon_rhai', { script: 'let =' }],
   ['call, unknown server', 'weapon_call', { remote: 'r', tool: 't', args: {} }],
@@ -52,7 +52,7 @@ async function session(log) {
   const config = join(dir, 'weapon.toml');
   writeFileSync(config, [
     `root = ${JSON.stringify(join(dir, 'ws'))}`, `audit_log = ${JSON.stringify(log)}`,
-    'exec_token = "t"', '[modes]', 'introspect = true', 'orchestrate = true', 'exec = true', '',
+    'exec_token = "exec-token-of-thirty-two-letters"', '[modes]', 'introspect = true', 'orchestrate = true', 'exec = true', '',
   ].join('\n'));
   const server = spawn(weapon, ['--config', config, 'mcp'], { stdio: ['pipe', 'pipe', 'ignore'] });
   const answers = createInterface({ input: server.stdout })[Symbol.asyncIterator]();

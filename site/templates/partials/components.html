@@ -130,7 +130,7 @@
 {% component Gate(g, d) %}<form class="panel p-6 grid gap-6 lg:grid-cols-2" x-data="gate" @submit.prevent>
     <div class="space-y-5">
       <label class="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" class="peer sr-only" x-model="on" data-gate-flag><span class="relative h-6 w-11 shrink-0 rounded-full bg-neutral-quaternary-medium after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-neutral-primary after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-5" aria-hidden="true"></span><span class="font-medium text-heading">{{ g.flag }}</span></label>
-      <div><label for="gate-token" class="font-medium text-heading">{{ g.token }}</label><input id="gate-token" type="text" x-model="token" autocomplete="off" spellcheck="false" aria-describedby="gate-hint" class="control mt-2"><p id="gate-hint" class="mt-1 text-sm">{{ g.token_hint }}</p></div>
+      <div><label for="gate-token" class="font-medium text-heading">{{ g.token }}</label><input id="gate-token" type="text" x-model="token" autocomplete="off" spellcheck="false" aria-describedby="gate-hint" class="control mt-2"><p id="gate-hint" class="mt-1 text-sm">{{ g.token_hint }}</p><button type="button" class="btn mt-2 px-3 text-sm" @click="make()" data-gate-make>{{ g.make }}</button></div>
       <div><label for="gate-sent" class="font-medium text-heading">{{ g.sent }}</label><input id="gate-sent" type="text" x-model="sent" autocomplete="off" spellcheck="false" class="control mt-2"></div>
     </div>
     <div class="well flex flex-col" aria-live="polite">
@@ -140,7 +140,7 @@
         {% for k in ["holds", "fails", "waits"] %}<strong x-show="step({{ at }}) === '{{ k }}'" x-cloak>{{ g[k] }}</strong>{% endfor %}</li>{% endfor %}</ol>
       <div class="mt-auto border-t-2 p-4" :class="answer === 'ok' ? 'border-success-subtle bg-success-soft' : 'border-danger-subtle bg-danger-soft'">
       <p class="mark">{{ g.answer }}</p>
-      <output for="gate-token gate-sent" class="mt-1 block text-lg font-semibold text-heading" data-gate-answer>{% for a in ["off", "unset", "wrong", "ok"] %}<span x-show="answer === '{{ a }}'"{% if a != "off" %} x-cloak{% endif %}>{{ g[a] }}</span>{% endfor %}</output>
+      <output for="gate-token gate-sent" class="mt-1 block text-lg font-semibold text-heading" data-gate-answer>{% for a in ["off", "unset", "short", "wrong", "ok"] %}<span x-show="answer === '{{ a }}'"{% if a != "off" %} x-cloak{% endif %}>{{ g[a] }}</span>{% endfor %}</output>
       <div x-show="answer === 'ok'" x-cloak class="mt-3" data-gate-record><p>{{ g.record }}</p><div class="mt-2">{{<Code b={g.block} d={d} />}}</div></div>
       </div>
     </div>

@@ -146,6 +146,17 @@ def walk (g : Guard) (events : List (Nat × Nat)) :
       ⟨(last + wait, stepLog g depth (last + wait) state), .event reached (Nat.le_add_right ..)⟩)
     ⟨(0, [], []), .start⟩
 
+/-- What a caller hears who shows these tokens, each so long after the one before, with the proof that
+`Tries.Shown` speaks of the memory. What is answered is a wait, or whether the token was right. -/
+def heard (g : Guard) (shown : List (Bool × Nat)) : List Json :=
+  let start : { at_ : Nat × List Nat × List Nat // Tries.Shown g at_.1 at_.2 } := ⟨(0, [], []), .start⟩
+  (shown.foldl (init := (start, [])) fun (⟨(last, state), h⟩, told) (right, later) =>
+    let now := last + later
+    let hears := match Tries.answer g now right state.1 with
+      | some right => toJson right
+      | none => toJson (Tries.wait g now state.1)
+    (⟨(now, Tries.after g now right state), .token right h (Nat.le_add_right _ _)⟩, told ++ [hears])).2
+
 /-- The chain after some tries to make it one longer, with the proof that it is a `Chain`. -/
 def grow (g : Guard) : Nat → { at_ : Nat × Nat // Chain g at_.1 at_.2 }
   | 0 => ⟨(0, 1), .first⟩
@@ -270,7 +281,8 @@ def questions : List Question := [
       | "orchestrate" => return toJson defaultModes.orchestrate
       | _ => return toJson defaultModes.exec },
   { name := "exec"
-    cases := [true, false].flatMap fun on => ["", " ", "secret"].map fun token =>
+    cases := [true, false].flatMap fun on =>
+      ["", " ", "secret", "exec-token-of-thirty-one-letter", "exec-token-of-thirty-two-letters"].map fun token =>
       json% { "on": $(on), "token": $(token) }
     answer := fun case => do
       let modes := { defaultModes with exec := ← field Bool case "on" }
@@ -513,6 +525,17 @@ def questions : List Question := [
       let g : Guard := ⟨← field Nat case "most", ← field Nat case "limit", ← field Nat case "window"⟩
       let ⟨(last, _, log), _⟩ := walk g (← ranges case "events")
       return json% { "log": $(log), "inside": $((kept g last log).length) } },
+  { name := "tries"
+    cases :=
+      let wrong := fun n later => List.replicate n (false, later)
+      let histories : List (List (Bool × Nat)) := [[], [(true, 0)], wrong 9 0 ++ [(true, 0), (false, 0), (true, 5)],
+        wrong 10 0 ++ [(true, 0), (true, 59999), (true, 1)], wrong 12 1000 ++ [(false, 48000), (true, 1000), (true, 0)],
+        wrong 10 6000 ++ [(true, 5999), (false, 1), (true, 0), (true, 6000)]]
+      histories.map toJson
+    answer := fun case => do
+      let shown : List (Bool × Nat) ← fromJson? case
+      let g : Guard := ⟨0, 10, 60000⟩
+      return toJson (heard g shown) },
   { name := "chain"
     cases := [0, 1, 4].flatMap fun most => [0, 1, 3, 4, 5, 9].map fun tries =>
       json% { "most": $(most), "tries": $(tries) }

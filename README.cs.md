@@ -1,4 +1,4 @@
-<!-- of: 47055093 -->
+<!-- of: d25dc534 -->
 # weapon
 
 *[English](README.md)*
@@ -178,7 +178,8 @@ nebo obsahuje neznámý klíč, skončí. Relativní cesta v něm vychází ze s
 a `rhai_dir` vycházejí z `root`. git ignoruje `weapon.toml` i `engagement.toml`.
 Z prostředí ho přebíjejí `WEAPON_ROOT`, `WEAPON_MODULES_DIR`, `WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`,
 `WEAPON_EXEC` a `WEAPON_ELEVATED`. Recepty potřebují just 1.36 nebo novější.
-Režim `exec` navíc vyžaduje `WEAPON_EXEC_TOKEN` (nikdy ho neukládejte do verzovaného souboru).
+Režim `exec` navíc vyžaduje `WEAPON_EXEC_TOKEN` (nikdy ho neukládejte do verzovaného souboru) o nejméně 32 znacích;
+vytvoří ho `openssl rand -hex 16`. Po deseti špatných během minuty musí volající počkat.
 `WEAPON_ELEVATED` povolí schopnosti se stupněm `high`. Oba přepínače umějí režim jen zapnout.
 Berou `1`, `true`, `yes` nebo `on`, malými písmeny. Proměnná, kterou weapon nedokáže přečíst, třeba
 `WEAPON_ELEVATED=TRUE`, ho zastaví s chybou, která proměnnou jmenuje.
@@ -378,7 +379,7 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   s náhradou za každý program, kterého se ptají). Benchmark knihovny potřebuje `WEAPON_WAVEGLASS_SURVEY`, a když se
   přeskočí, jako v CI, řekne to.
 - **Důkazy v Lean4** — `just lean` sestaví `lean/`. Dokázaná je bezpečnostní brána režimu exec (`execAllowed` neplatí,
-  dokud není přepínač zapnutý *a* token neprázdný). Brána rozsahu skenu (`lean/Weapon/Egress.lean`) dokazuje, že se
+  dokud není přepínač zapnutý *a* token nemá aspoň 32 znaků). Brána rozsahu skenu (`lean/Weapon/Egress.lean`) dokazuje, že se
   požadavek povolí, jen když leží v rozsahu, vejde se do rozpočtu, nevypršel a souhlasí jeho nonce, a že se ve všech
   ostatních případech odmítne. `Exclusion.lean` dokazuje, že program dostane přesně ty adresy cíle, které neobsahuje
   žádná výjimka, a `Flow.lean`, že flow předává jen povolené hostitele a žádného dvakrát. Rozdíl dvou skenů
@@ -392,7 +393,7 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   že žádný příznak neotevře nástroj, který o sobě říká, že sahá mimo svůj server, `Log.lean`, co řetěz auditního logu
   ukáže a co nemůže, `Danger.lean`, jak se z nalezených podezřelých příkazů určí nebezpečí schopnosti a že se změněná definice
   zase zavře, `Arsenal.lean`, že dotaz nikdy nespustí program, který něco vysílá, `Who.lean`, že oprávnění agenta končí
-  s oprávněním jeho člověka, `Seen.lean`, že se o poskytovateli řekne, že odpověděl, jen když skončil běh, který se ho ptal, `Handling.lean`, že potvrzení následuje až po předání, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
+  s oprávněním jeho člověka, `Tries.lean`, že žádná minuta neobsahuje víc než deset odpovědí na špatný token pro exec, `Seen.lean`, že se o poskytovateli řekne, že odpověděl, jen když skončil běh, který se ho ptal, `Handling.lean`, že potvrzení následuje až po předání, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
 - **Veřejný a čistý** — do repozitáře se neukládají žádná vaše data; `scripts/lockfile-public.sh`
   odmítne každý zdroj mimo crates.io a veřejný registr npm.
 - **Ukázka od začátku do konce, otestovaná** — `just demo` projde celý postup proti vygenerované syntetické laboratoři;

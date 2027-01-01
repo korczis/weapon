@@ -239,6 +239,7 @@ pub(crate) async fn exec(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::tests::TOKEN;
     // The tests build requests; the handlers read them.
     use axum::{body::Body, http::Request};
     use tower::ServiceExt;
@@ -857,11 +858,22 @@ mod tests {
     async fn exec_runs_with_the_token() {
         let mut cfg = (*test_state().cfg).clone();
         cfg.modes.exec = true;
-        cfg.exec_token = "secret".into();
+        cfg.exec_token = TOKEN.into();
         let body = json!({"command":"printf ok"});
-        let (st, b) = post(AppState::new(cfg), "/exec", body, Some("secret")).await;
+        let (st, b) = post(AppState::new(cfg), "/exec", body, Some(TOKEN)).await;
         assert_eq!(st, StatusCode::OK);
         assert_eq!(b["stdout"], "ok");
+    }
+
+    #[tokio::test]
+    async fn whoever_guessed_too_often_waits() {
+        use crate::app::tests::{guessed, with_a_recipe, MANY};
+        let state = with_a_recipe();
+        guessed(&state).await;
+        let body = json!({"command":"printf ok"});
+        let (st, b) = post(state, "/exec", body, Some(TOKEN)).await;
+        assert!(!st.is_success());
+        assert!(b["error"].as_str().unwrap().starts_with(MANY), "{b}");
     }
 
     #[tokio::test]

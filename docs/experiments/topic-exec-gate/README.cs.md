@@ -1,4 +1,4 @@
-<!-- of: 9f3e8c93 -->
+<!-- of: 9946a953 -->
 # Brána exec: sestavený příklad, spočítaný znovu
 
 *[English](README.md)*
@@ -7,7 +7,7 @@ Počítá příklad tématu [exec-gate](../../../site/i18n/topics/exec-gate.toml
 
 - v kolika stavech přepínače, nastaveného a předloženého tokenu se která cesta k shellu otevře;
 - pravděpodobnost, že hádání najde vylosovaný token, podle jeho délky a abecedy, pro předpokládanou rychlost
-  a pro omezený počet neúspěšných pokusů;
+  a pro omezený počet špatných pokusů, který se čte ze zdrojového kódu weaponu;
 - kolik pokusů nejvýš stačí, když trvání porovnání prozradí každý správný znak.
 
 ```sh

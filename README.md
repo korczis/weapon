@@ -179,7 +179,8 @@ path in it starts at the folder of the file, except `modules_dir` and `rhai_dir`
 `root`. git ignores both `weapon.toml` and `engagement.toml`.
 `WEAPON_ROOT`, `WEAPON_MODULES_DIR`, `WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`,
 `WEAPON_EXEC` and `WEAPON_ELEVATED` override it from the environment. Recipes need just 1.36 or newer.
-`exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file).
+`exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file) of at least 32 characters;
+`openssl rand -hex 16` makes one. After ten wrong ones within a minute a caller has to wait.
 `WEAPON_ELEVATED` permits capabilities marked `high`. Both switches only turn a mode on.
 They take `1`, `true`, `yes` or `on`, in small letters. A variable that weapon cannot read, such as
 `WEAPON_ELEVATED=TRUE`, stops it with an error that names the variable.
@@ -392,7 +393,7 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   operations, with a stand-in for each program that they ask). The benchmark of the library needs
   `WEAPON_WAVEGLASS_SURVEY` and says so when it is skipped, as in CI.
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
-  (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
+  (`execAllowed` is off unless the flag is on *and* the token has at least 32 characters), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
   only when contained in scope, in budget, unexpired and nonce-matching, and
   refused every other way. `Exclusion.lean` proves that a program is handed exactly the addresses of the
@@ -409,7 +410,7 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   opens a tool which says it reaches outside its server, `Log.lean` what the chain of the audit log
   shows and what it cannot, `Danger.lean` how the danger of a capability is settled once its signs are given
   and that a changed definition closes again, `Arsenal.lean` that a lookup never starts a program that sends, `Who.lean` that an agent's
-  right ends with that of its person, `Seen.lean` that a provider is told to have answered only when a run that asked it ended, `Handling.lean` that a receipt follows its handover, and `Live.lean` proves that a request which names
+  right ends with that of its person, `Tries.lean` that no minute holds more than ten answers to a wrong exec token, `Seen.lean` that a provider is told to have answered only when a run that asked it ended, `Handling.lean` that a receipt follows its handover, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.

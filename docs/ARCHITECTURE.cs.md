@@ -1,4 +1,4 @@
-<!-- of: 6eff22de -->
+<!-- of: ba86fcc8 -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -140,7 +140,7 @@ Lean dokazuje modely těchto rozhodnutí, v [`lean/Weapon/`](../lean/Weapon): re
 (`Exclusion`), stroje, které jeden skener předá dalšímu (`Flow`), meze reakcí (`Guard`), původ webových
 stránek (`Live`), účinek nástroje připojeného serveru a režimy, které operace potřebuje (`Tools`), strop skóre
 korelace (`Correlation`), rozdíl dvou skenů (`Findings`), sledování, které pokračuje po přerušeném spojení
-(`Follow`), to, jak se z nalezených znaků určí nebezpečí schopnosti (`Danger`), řetěz auditního logu (`Log`), revize případu s tím, co říká několik běhů dohromady (`Cases`), to, co smí příjemce vyvodit z exportu (`Evidence`), kdy se spustí program arzenálu (`Arsenal`), čí oprávnění platí (`Who`), co log říká o poskytovateli (`Seen`) a co se smí zapsat o materiálu případu (`Handling`). Důkazy jsou o modelech. Případy v
+(`Follow`), to, jak se z nalezených znaků určí nebezpečí schopnosti (`Danger`), řetěz auditního logu (`Log`), revize případu s tím, co říká několik běhů dohromady (`Cases`), to, co smí příjemce vyvodit z exportu (`Evidence`), kdy se spustí program arzenálu (`Arsenal`), čí oprávnění platí (`Who`), jak dlouho čeká ten, kdo hádá token pro exec (`Tries`), co log říká o poskytovateli (`Seen`) a co se smí zapsat o materiálu případu (`Handling`). Důkazy jsou o modelech. Případy v
 [`tests/proof-cases.json`](../tests/proof-cases.json) píší modely, každý z nich, a předkládají se jejich kódu
 v Rustu, takže konstanta nebo porovnání, které se změní jen na jedné straně, neprojde. Model, který žádný
 případ nesdílí, se odmítne. U `Egress` navíc [vyčerpávající porovnání](experiments/scope-gate/README.cs.md) pouští

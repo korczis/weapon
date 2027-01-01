@@ -31,7 +31,15 @@ for (const [en, cs, rule] of [
 }
 
 // 2. Guessing. A token of L signs drawn evenly from an alphabet of A, and a guesser who never repeats one.
-const [PER_SECOND, DAYS, LIMIT] = [100, 30, 100];
+// The bounds are read from the source, so that the paper speaks of the real ones.
+const source = (file, name) => Number(fs.readFileSync(new URL(`../../../crates/weapon-core/src/${file}`, import.meta.url), 'utf8')
+  .match(new RegExp(`const ${name}: \\w+ = ([\\d_]+);`))[1].replaceAll('_', ''));
+const [WRONG, WINDOW, SHORTEST] = [source('secret.rs', 'WRONG'), source('secret.rs', 'WINDOW_MS') / 1000, source('config.rs', 'SHORTEST')];
+const [PER_SECOND, DAYS] = [100, 30];
+const limited = (WRONG * 86400 * DAYS) / WINDOW;
+both('the limited guesser', `${grouped(limited)} in the same ${DAYS} days`, `za stejných ${DAYS} dní ${spaced(grouped(limited))} pokusů`);
+both('the shortest token', `Below [${SHORTEST} characters`, `Pod [${SHORTEST} znaků`);
+both('its bits', `${SHORTEST} hexadecimal digits hold ${SHORTEST * 4}`, `${SHORTEST} šestnáctkových číslic jich má ${SHORTEST * 4}`);
 const tries = PER_SECOND * 86400 * DAYS;
 both('the assumed guesser', `${PER_SECOND} guesses a second for ${DAYS} days, which makes ${grouped(tries)} guesses`,
   `${PER_SECOND} pokusů za sekundu po ${DAYS} dní, tedy ${spaced(grouped(tries))} pokusů`);
@@ -47,13 +55,13 @@ for (const [en, cs, letters, length] of [
   ['8 digits', '8 číslic', 10, 8],
   ['8 small letters', '8 malých písmen', 26, 8],
   ['8 letters and digits', '8 písmen a číslic', 62, 8],
+  ['32 hexadecimal digits', '32 šestnáctkových číslic', 16, 32],
   ['64 hexadecimal digits', '64 šestnáctkových číslic', 16, 64],
 ]) {
   const all = letters ** length;
-  const [much, little] = [share(tries, all), share(LIMIT, all)];
+  const [much, little] = [share(tries, all), share(limited, all)];
   both(en, `| ${en} | ${much} | ${little} |`, `| ${cs} | ${czech(much)} | ${czech(little)} |`);
 }
-same('the same by counting, for 4 digits', Array.from({ length: 1e4 }, (_, n) => n).filter((n) => n < LIMIT).length / 1e4 === LIMIT / 1e4, '100 of 10,000');
 
 // 3. What a comparison that stops at the first difference gives to somebody who reads its time without error.
 both('sign by sign', `at most ${16 * 64} guesses`, `nejvýš ${spaced(grouped(16 * 64)).replace('1 024', '1024')} pokusů`);

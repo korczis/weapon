@@ -261,7 +261,7 @@ fn nothing_else_gets_the_secret_of_a_joined_program() {
         let mut asked = weapon(&config, &args);
         let asked = asked.env("PATH", &path).env("INNER_TOKEN", "s3cret-value");
         // Without a token the exec mode stays off.
-        let asked = asked.env("WEAPON_EXEC_TOKEN", "opens");
+        let asked = asked.env("WEAPON_EXEC_TOKEN", "exec-token-of-thirty-two-letters");
         let out = asked.env("SHOWN", "yes").output().unwrap();
         let told = format!("{out:?}");
         assert!(

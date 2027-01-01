@@ -66,11 +66,15 @@
   ],
   "exec": [
     {"in":{"on":true,"token":""},"out":false},
-    {"in":{"on":true,"token":" "},"out":true},
-    {"in":{"on":true,"token":"secret"},"out":true},
+    {"in":{"on":true,"token":" "},"out":false},
+    {"in":{"on":true,"token":"secret"},"out":false},
+    {"in":{"on":true,"token":"exec-token-of-thirty-one-letter"},"out":false},
+    {"in":{"on":true,"token":"exec-token-of-thirty-two-letters"},"out":true},
     {"in":{"on":false,"token":""},"out":false},
     {"in":{"on":false,"token":" "},"out":false},
-    {"in":{"on":false,"token":"secret"},"out":false}
+    {"in":{"on":false,"token":"secret"},"out":false},
+    {"in":{"on":false,"token":"exec-token-of-thirty-one-letter"},"out":false},
+    {"in":{"on":false,"token":"exec-token-of-thirty-two-letters"},"out":false}
   ],
   "effect": [
     {"in":{"allowed":true,"open_world":"true","operator":"read","read_only":"true"},"out":{"effect":"emit","runs":false}},
@@ -1689,6 +1693,14 @@
     {"in":{"events":[[3,0],[0,9],[3,1],[1,0],[0,10],[0,100]],"limit":3,"most":2,"window":0},"out":{"inside":0,"log":[9,10,20,120]}},
     {"in":{"events":[[3,0],[0,9],[3,1],[1,0],[0,10],[0,100]],"limit":3,"most":2,"window":5},"out":{"inside":1,"log":[9,10,20,120]}},
     {"in":{"events":[[3,0],[0,9],[3,1],[1,0],[0,10],[0,100]],"limit":3,"most":2,"window":10},"out":{"inside":1,"log":[9,10,20,120]}}
+  ],
+  "tries": [
+    {"in":[],"out":[]},
+    {"in":[[true,0]],"out":[true]},
+    {"in":[[false,0],[false,0],[false,0],[false,0],[false,0],[false,0],[false,0],[false,0],[false,0],[true,0],[false,0],[true,5]],"out":[false,false,false,false,false,false,false,false,false,true,false,59995]},
+    {"in":[[false,0],[false,0],[false,0],[false,0],[false,0],[false,0],[false,0],[false,0],[false,0],[false,0],[true,0],[true,59999],[true,1]],"out":[false,false,false,false,false,false,false,false,false,false,60000,1,true]},
+    {"in":[[false,1000],[false,1000],[false,1000],[false,1000],[false,1000],[false,1000],[false,1000],[false,1000],[false,1000],[false,1000],[false,1000],[false,1000],[false,48000],[true,1000],[true,0]],"out":[false,false,false,false,false,false,false,false,false,false,50000,49000,1000,true,true]},
+    {"in":[[false,6000],[false,6000],[false,6000],[false,6000],[false,6000],[false,6000],[false,6000],[false,6000],[false,6000],[false,6000],[true,5999],[false,1],[true,0],[true,6000]],"out":[false,false,false,false,false,false,false,false,false,false,1,false,6000,true]}
   ],
   "chain": [
     {"in":{"most":0,"tries":0},"out":1},

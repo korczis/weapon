@@ -160,6 +160,8 @@ fn facts() -> Value {
         "mib": constant(&reader, "LARGEST") });
     all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"),
         "patience": constant(&flow, "PATIENCE") });
+    let config = read("crates/weapon-core/src/config.rs");
+    all["token"] = json!({ "shortest": constant(&config, "SHORTEST") });
     let desk = read("crates/weapon-core/src/operations.rs");
     all["rehearsal"] = json!({ "firings": constant(&desk, "FIRINGS"),
         "seconds": constant(&desk, "REHEARSAL"), "each": constant(&desk, "ONE_FIRING") });
@@ -364,12 +366,17 @@ fn a_theorem_that_a_text_names_exists_and_rests_on_what_it_says() {
         2
     );
 
-    // A name in code marks with an underscore is a theorem, or it stands somewhere in the sources.
+    // A name in code marks with an underscore is a theorem, or it stands somewhere in the sources, also as
+    // the variant that serde writes that way.
     let folders = ["lean/Weapon", "crates/weapon-core/src", "crates/weapon/src"];
     let sources = folders
         .iter()
         .flat_map(|f| names(f).into_iter().map(move |n| format!("{f}/{n}")));
     let sources: String = sources.map(|f| read(&f)).collect();
+    let variant = |name: &str| -> String {
+        let big = |part: &str| part[..1].to_uppercase() + &part[1..];
+        name.split('_').map(big).collect()
+    };
     let mut gone = Vec::new();
     for file in [
         "PAPER.md",
@@ -383,7 +390,9 @@ fn a_theorem_that_a_text_names_exists_and_rests_on_what_it_says() {
         let named = named.filter(|n| n.contains('_') && n.chars().all(word));
         gone.extend(
             named
-                .filter(|n| !sources.contains(*n))
+                .filter(|n| {
+                    !sources.contains(*n) && !sources.contains(&format!("    {},\n", variant(n)))
+                })
                 .map(|n| format!("{file}: `{n}`")),
         );
     }

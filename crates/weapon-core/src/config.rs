@@ -24,6 +24,9 @@ use weapon_cases::who::{Kind, Who};
 /// Why no shell opens to anybody, and what the operator sets for one.
 pub const NO_EXEC: &str = "exec mode is disabled; it takes `exec = true` under `[modes]` of the configuration or WEAPON_EXEC=1, and a token in WEAPON_EXEC_TOKEN";
 
+/// Why it is off although a token is set. [`SHORTEST`] has the reason.
+pub const SHORT_TOKEN: &str = "exec mode stays closed, because its token is shorter than 32 characters; `openssl rand -hex 16` makes one that is long enough";
+
 /// How the operator opens what is marked `high`. It follows what [`Modes::permit`] says.
 pub const ELEVATE: &str = "To open all that is high for one start, set WEAPON_ELEVATED=1; for every start, write `elevated = true` under `[modes]` of the configuration.";
 
@@ -525,8 +528,10 @@ impl RemoteMcp {
     }
 }
 
-/// The fewest characters of a token of a principal. 32 hexadecimal digits hold 128 random bits.
-const SHORTEST: usize = 32;
+/// The fewest characters of the exec token and of a token of a principal. 32 hexadecimal digits hold 128
+/// random bits. NIST SP 800-63B-4 asks for a limit of attempts where a generated secret has less than 64, and
+/// the exec token has one all the same ([`crate::secret::Tries`]): a text does not show how it was made.
+pub const SHORTEST: usize = 32;
 
 /// A person, a service or an agent that weapon can tell from others by a token of their own. It opens the
 /// same doors as the local token.
@@ -1098,9 +1103,19 @@ impl Config {
         known.map(Some).ok_or_else(|| nobody.into())
     }
 
-    /// True when exec mode is both enabled and protected by a non-empty token.
+    /// Why no shell opens to anybody, or nothing when exec mode is on and its token is long enough.
+    pub fn exec_closed(&self) -> Option<&'static str> {
+        let long = self.exec_token.reveal().chars().count();
+        match long {
+            _ if !self.modes.exec => Some(NO_EXEC),
+            0 => Some(NO_EXEC),
+            1..SHORTEST => Some(SHORT_TOKEN),
+            _ => None,
+        }
+    }
+
     pub fn exec_allowed(&self) -> bool {
-        self.modes.exec && self.exec_token.is_set()
+        self.exec_closed().is_none()
     }
 }
 
@@ -1428,7 +1443,11 @@ mod tests {
         let mut cfg = Config::default();
         cfg.modes.exec = true;
         assert!(!cfg.exec_allowed());
-        cfg.exec_token = "secret".into();
+        assert_eq!(cfg.exec_closed(), Some(NO_EXEC));
+        cfg.exec_token = "é".repeat(SHORTEST - 1).into();
+        assert_eq!(cfg.exec_closed(), Some(SHORT_TOKEN));
+        assert!(SHORT_TOKEN.contains(&format!("than {SHORTEST} characters")));
+        cfg.exec_token = "é".repeat(SHORTEST).into();
         assert!(cfg.exec_allowed());
     }
 
@@ -1442,7 +1461,7 @@ mod tests {
         std::env::set_var("WEAPON_BIND", "0.0.0.0:9");
         std::env::set_var("WEAPON_MODULES_DIR", "mods");
         std::env::set_var("WEAPON_EXEC", "yes");
-        std::env::set_var("WEAPON_EXEC_TOKEN", "tok");
+        std::env::set_var("WEAPON_EXEC_TOKEN", "exec-token-of-thirty-two-letters");
         std::env::set_var("WEAPON_ELEVATED", "1");
         std::env::set_var("WEAPON_LOCAL_TOKEN", "door");
         std::env::set_var("WEAPON_MAX_DEPTH", "7");
@@ -1454,7 +1473,7 @@ mod tests {
         assert_eq!(cfg.bind, "0.0.0.0:9");
         assert_eq!(cfg.modules_dir, PathBuf::from("mods"));
         assert!(cfg.modes.exec);
-        assert_eq!(cfg.exec_token.reveal(), "tok");
+        assert_eq!(cfg.exec_token.reveal(), "exec-token-of-thirty-two-letters");
         assert!(cfg.modes.elevated);
         assert_eq!(cfg.local_token.reveal(), "door");
         assert_eq!(cfg.max_depth, 7);

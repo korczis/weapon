@@ -264,7 +264,7 @@ en = '''
 | Control | Evidence | Remaining gap |
 |---|---|---|
 | Exec is off by default | theorem, unit test | match of model and code |
-| The shell needs the right token over HTTP, MCP and `/live` | type `Shell`, tests on both paths | not proven; on the command line `sh()` needs only exec mode and a token that is set, which nobody has to show |
+| The shell needs the right token over HTTP, MCP and `/live` | type `Shell`, tests on both paths | not proven; on the command line `sh()` needs only exec mode and a token that is long enough, which nobody has to show |
 | A scan stays in the engagement | theorems, single constructor, tests | ports, offline mode and the merging of ranges are not modelled; IPv6 is refused |
 | Requests that name a foreign page are refused | theorems, test over all documented routes | other local programs were outside it (F1); they now need a token except to read, which is tested and not proven; a plain GET that names no page passes and only reads |
 | No call without a log line | tests with an unwritable log | the search for a lost scan and the cancellation of a job go on even without the log |
@@ -276,7 +276,7 @@ cs = '''
 | Opatření | Doklady | Zbývající mezera |
 |---|---|---|
 | Exec je ve výchozím stavu vypnutý | věta, jednotkový test | shoda modelu a kódu |
-| Shell přes HTTP, MCP a `/live` vyžaduje správný token | typ `Shell`, testy na obou cestách | není dokázáno; na příkazové řádce stačí `sh()` režim exec a nastavený token, který nikdo nemusí předložit |
+| Shell přes HTTP, MCP a `/live` vyžaduje správný token | typ `Shell`, testy na obou cestách | není dokázáno; na příkazové řádce stačí `sh()` režim exec a dost dlouhý token, který nikdo nemusí předložit |
 | Sken zůstane v zakázce | věty, jediný konstruktor, testy | porty, režim bez vysílání a slučování rozsahů v modelu nejsou, IPv6 se odmítá |
 | Požadavky, které uvádějí cizí stránku, se odmítají | věty, test přes všechny dokumentované cesty | jiné místní programy pravidlo nezahrnovalo (F1); dnes potřebují token na všechno kromě čtení, což je otestováno, ne dokázáno; prostý GET, který stránku neuvádí, projde a jen čte |
 | Bez řádku v logu není volání | testy s logem, do něhož nejde psát | hledání ztraceného skenu a zrušení úlohy proběhnou i bez logu |

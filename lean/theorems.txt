@@ -168,6 +168,16 @@ Weapon.Tools.unnamed_never_asks: propext
     Weapon.Tools.unnamed_never_asks (r d : Option Bool) (o : Option Tools.Effect) : Tools.asks r d o false = false
 Weapon.Tools.writer_never_asks: propext
     Weapon.Tools.writer_never_asks (r d : Option Bool) (o : Option Tools.Effect) (named : Bool) (h : r ≠ some true) : Tools.asks r d o named = false
+Weapon.Tries.shown_reached: none
+    Weapon.Tries.shown_reached (g : Guard) {last : Nat} {state : List Nat × List Nat} (h : Tries.Shown g last state) : ∃ before, before ≤ last ∧ Reached g before state
+Weapon.Tries.wait_ends: Quot.sound, propext
+    Weapon.Tries.wait_ends (g : Guard) {now t : Nat} {recent : List Nat} (most : recent.length ≤ g.limit) (one : t ∈ recent) (past : t + g.window ≤ now) : admits g 0 now recent
+Weapon.Tries.waiting_is_not_counted: propext
+    Weapon.Tries.waiting_is_not_counted (g : Guard) (now : Nat) (right : Bool) (state : List Nat × List Nat) (h : ¬admits g 0 now state.fst) : Tries.after g now right state = state
+Weapon.Tries.waiting_tells_nothing: propext
+    Weapon.Tries.waiting_tells_nothing (g : Guard) (now : Nat) (recent : List Nat) (h : ¬admits g 0 now recent) : Tries.answer g now true recent = Tries.answer g now false recent
+Weapon.Tries.wrong_bounded: Quot.sound, propext
+    Weapon.Tries.wrong_bounded (g : Guard) {last : Nat} {state : List Nat × List Nat} (h : Tries.Shown g last state) {now : Nat} (later : last ≤ now) : (kept g now state.snd).length ≤ g.limit
 Weapon.Who.an_agent_ends_with_its_person: Classical.choice, Quot.sound, propext
     Weapon.Who.an_agent_ends_with_its_person (all : List Who.Principal) (now last : Nat) (agent : Who.Asks) (p : Who.Principal) (here : p ∈ all) (acts : agent.actsFor = some p.id) (ends : p.ends = some last) (over : last ≤ now) : Who.inForce all now (some agent) = false
 Weapon.Who.an_end_is_final: Classical.choice, Quot.sound, propext
@@ -176,12 +186,12 @@ Weapon.Who.only_their_own_end_refuses: Classical.choice, Quot.sound, propext
     Weapon.Who.only_their_own_end_refuses (all : List Who.Principal) (now : Nat) (who : Who.Asks) (over : Who.inForce all now (some who) = false) : ∃ p, p ∈ all ∧ (p.id = who.id ∨ who.actsFor = some p.id) ∧ ∃ last, p.ends = some last ∧ last ≤ now
 Weapon.after_sound: Classical.choice, Quot.sound, propext
     Weapon.after_sound (ok : Nat → Prop) [DecidablePred ok] (l : Line) (h : Happens) (s : (∀ (x : Nat), x ∈ l.known → ok x) ∧ l.known.Nodup) : (∀ (x : Nat), x ∈ (Line.after ok l h).known → ok x) ∧ (Line.after ok l h).known.Nodup
-Weapon.allowed_iff: propext
-    Weapon.allowed_iff (c : Config) : execAllowed c = true ↔ c.modes.exec = true ∧ c.execToken.isEmpty = false
-Weapon.allowed_implies_flag: propext
+Weapon.allowed_iff: Classical.choice, Quot.sound, propext
+    Weapon.allowed_iff (c : Config) : execAllowed c = true ↔ c.modes.exec = true ∧ shortest ≤ c.execToken.length
+Weapon.allowed_implies_flag: Classical.choice, Quot.sound, propext
     Weapon.allowed_implies_flag (c : Config) (h : execAllowed c = true) : c.modes.exec = true
-Weapon.allowed_implies_token: propext
-    Weapon.allowed_implies_token (c : Config) (h : execAllowed c = true) : c.execToken.isEmpty = false
+Weapon.allowed_implies_token: Classical.choice, Quot.sound, propext
+    Weapon.allowed_implies_token (c : Config) (h : execAllowed c = true) : shortest ≤ c.execToken.length
 Weapon.batch_stays_in_engagement: Classical.choice, Quot.sound, propext
     Weapon.batch_stays_in_engagement (t : Token) (r : Request) (now : Nat) (hp : permits t r now) (holes : List Range) (all : List Happens) (batch : List Nat) (hb : batch ∈ (Line.run (allowed r.ranges holes) all).begun) (x : Nat) (hx : x ∈ batch) : ∃ g, g ∈ t.ranges ∧ holds g x
 Weapon.batch_stays_inside: Classical.choice, Quot.sound, propext
@@ -200,12 +210,10 @@ Weapon.cut_exact: Classical.choice, Quot.sound, propext
     Weapon.cut_exact (r h : Range) (x : Nat) : among (cut r h) x ↔ holds r x ∧ ¬holds h x
 Weapon.deadline_exceeded_refused: Quot.sound, propext
     Weapon.deadline_exceeded_refused (t : Token) (r : Request) (now : Nat) (h : t.deadline < r.deadline) : ¬permits t r now
-Weapon.default_exec_off: propext
+Weapon.default_exec_off: Classical.choice, Quot.sound, propext
     Weapon.default_exec_off (t : String) : execAllowed { modes := defaultModes, execToken := t } = false
-Weapon.disabled_exec_stays_off: propext
+Weapon.disabled_exec_stays_off: Classical.choice, Quot.sound, propext
     Weapon.disabled_exec_stays_off (c : Config) (h : c.modes.exec = false) : execAllowed c = false
-Weapon.empty_token_blocks: propext
-    Weapon.empty_token_blocks (c : Config) (h : c.execToken.isEmpty = true) : execAllowed c = false
 Weapon.excluded_address_unplanned: none
     Weapon.excluded_address_unplanned (scope excluded planned : List Range) (h : covers scope excluded planned) (e : Range) (he : e ∈ excluded) (x : Nat) (hx : holds e x) (p : Range) : p ∈ planned → ¬holds p x
 Weapon.excluded_never_handed: Classical.choice, Quot.sound, propext
@@ -280,6 +288,8 @@ Weapon.share_is_positive: propext
     Weapon.share_is_positive (rate steps : Nat) (hs : 0 < steps) (hr : steps ≤ rate) : 0 < rate / steps
 Weapon.shares_fit: propext
     Weapon.shares_fit (rate steps : Nat) : steps * (rate / steps) ≤ rate
+Weapon.short_token_blocks: Classical.choice, Quot.sound, propext
+    Weapon.short_token_blocks (c : Config) (h : c.execToken.length < shortest) : execAllowed c = false
 Weapon.step_bounded: Quot.sound, propext
     Weapon.step_bounded (g : Guard) (depth now : Nat) (recent : List Nat) (h : recent.length ≤ g.limit) : (step g depth now recent).length ≤ g.limit
 Weapon.without_exact: Classical.choice, Quot.sound, propext

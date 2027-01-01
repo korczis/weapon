@@ -45,7 +45,7 @@ engagement = ""
 # (whois, dig, subfinder, gau, dnstwist) and those that read a document for a case. 0: none.
 # lookups = 4
 
-# Exec also needs a non-empty token, supplied out of band.
+# Exec also needs a token of at least 32 characters, supplied out of band; `openssl rand -hex 16` makes one.
 # Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
 # exec_token = ""
 
