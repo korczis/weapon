@@ -20,6 +20,7 @@ import * as done from '../scripts/gates/done.mjs';
 import * as existence from '../scripts/gates/existence.mjs';
 import * as production from '../scripts/gates/production.mjs';
 import * as operations from '../scripts/gates/operations.mjs';
+import * as regions from '../scripts/gates/regions.mjs';
 import * as proofs from '../scripts/gates/proofs.mjs';
 import * as rules from '../scripts/gates/rules.mjs';
 import * as generated from '../scripts/gates/generated.mjs';
@@ -95,11 +96,12 @@ test('no gate and no baseline stands outside these tests', () => {
   const own = readFileSync(import.meta.filename, 'utf8');
   const files = readdirSync(join(ROOT, 'scripts/gates')).sort();
   for (const file of files.filter((f) => f.endsWith('.mjs'))) assert.ok(own.includes(`from '../scripts/gates/${file}';`), `no test imports ${file}`);
-  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), [...Object.keys(baseline.SEEDS), existence.LIST, generated.LIST, operations.LIST].sort());
+  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), [...Object.keys(baseline.SEEDS), existence.LIST, generated.LIST, operations.LIST, regions.LIST].sort());
   // The floor of the Rust coverage has no switch either.
   const floor = readFileSync(join(ROOT, 'scripts/coverage.sh'), 'utf8');
   assert.match(floor, /--fail-under-lines 100 /);
   assert.doesNotMatch(floor, /WEAPON_/);
+  assert.match(floor, /^node scripts\/gates\/regions\.mjs "\$\{parts\}"$/m);
 });
 
 test('a baseline entry needs every field, and stands once', () => {
@@ -1423,4 +1425,89 @@ test('operations: a word in a test is no use of an operation', () => {
   for (const door of Object.keys(calls)) for (const text of ['let look = "look";', 'assert!(why.contains("open"))', 'file.open("case")']) {
     for (const o of [one, verb]) assert.equal(operations.asks(door, o, text), false, `${door}: ${text}`);
   }
+});
+
+const PARTS = {
+  'crates/a/src/lib.rs': `#[cfg(test)]
+mod cases;
+fn of(x: u8) -> Result<u8, u8> {
+    let y = ask(x)?;
+    Ok(if y > 1 { "č"; y } else { 0 })
+}
+#[cfg(test)]
+mod tests {
+    fn never() {}
+}
+`,
+  'crates/a/src/cases.rs': 'fn never() {}\n',
+  'crates/a/tests/a.rs': 'fn never() {}\n',
+};
+/** What the compiler would report: each region as its line, its columns, how often it ran, its file and its kind. */
+function reported(root, ...all) {
+  const files = Object.keys(PARTS).map((file) => join(root, file));
+  const regions = all.map(([line, from, to, count, file = 0, kind = 0, last = line]) => [line, from, last, to, count, file, 0, kind]);
+  write(root, { 'target/regions.json': JSON.stringify({ data: [{ functions: [{ filenames: files, regions }] }] }) });
+  return join(root, 'target/regions.json');
+}
+const ARM_RAN_NOT = [4, 19, 20, 0];
+const ELSE_RAN_NOT = [5, 35, 40, 0];
+const ELSE = { file: 'crates/a/src/lib.rs', line: 'Ok(if y > 1 { "č"; y } else { 0 })' };
+const listing = (own = {}) => JSON.stringify({ reason: 'It hands the error on.', arms: { [ELSE.file]: 1 }, lines: [{ ...ELSE, reason: 'No caller asks for less.' }], ...own });
+/** A repository whose main lists `main`, or has no list, and whose tree lists `own`. */
+function partly(own, main) {
+  const root = folder({ 'x.txt': '', ...PARTS, ...(main ? { [regions.LIST]: main } : {}) });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'before'));
+  write(root, { [regions.LIST]: own, 'y.txt': '' });
+  commit(root, 'after');
+  return root;
+}
+const parted = async (root, all, ...options) => heard(() => regions.main([reported(root, ...all), ...options], root));
+
+test('regions: what no copy ran is found, and only in the product', async () => {
+  const root = partly(listing());
+  const other = [
+    [4, 13, 19, 3], // it ran
+    [5, 11, 12, 0], [5, 11, 12, 1], // one copy ran it
+    [5, 1, 9, 0, 0, 2], // no code
+    [9, 5, 18, 0], [1, 1, 5, 0, 1], [1, 1, 5, 0, 2], // tests
+  ];
+  const good = await parted(root, [ARM_RAN_NOT, ELSE_RAN_NOT, ...other]);
+  assert.deepEqual(good, { code: 0, said: 'regions: OK; 1 arms of `?` and 1 other lines ran in no test' });
+  // Two parts of a line are one entry, and one that goes over several lines is known by its first.
+  assert.equal((await parted(root, [ARM_RAN_NOT, ELSE_RAN_NOT, [5, 24, 25, 0], [5, 20, 2, 0, 0, 0, 6]])).code, 0);
+});
+
+test('regions: what is not listed is refused, and what ran is told', async () => {
+  const bare = partly(listing({ arms: {}, lines: [] }));
+  const { code, said } = await parted(bare, [ARM_RAN_NOT, ELSE_RAN_NOT]);
+  assert.equal(code, 1);
+  assert.match(said, /refused, crates\/a\/src\/lib\.rs: 1 arms of `\?` ran in no test, and 0 are listed/);
+  assert.match(said, /refused, crates\/a\/src\/lib\.rs:5: a part of it ran in no test: Ok\(if y/);
+  const root = partly(listing());
+  const all = await parted(root, []);
+  assert.equal(all.code, 0);
+  assert.match(all.said, /can leave the list: crates\/a\/src\/lib\.rs: 0 arms of `\?` instead of 1\n.*can leave the list: crates\/a\/src\/lib\.rs: Ok\(if y/);
+  assert.equal((await parted(root, [], '--write')).code, 0);
+  const { arms, lines, reason } = JSON.parse(readFileSync(join(root, regions.LIST), 'utf8'));
+  assert.deepEqual([arms, lines, reason], [{}, [], 'It hands the error on.']);
+  // Writing lowers a number and never raises one.
+  write(root, { [regions.LIST]: listing({ arms: { [ELSE.file]: 1, 'crates/a/src/gone.rs': 2 } }) });
+  assert.equal((await parted(root, [ARM_RAN_NOT, [4, 19, 20, 0, 0, 0, 4], ELSE_RAN_NOT], '--write')).code, 0);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, regions.LIST), 'utf8')).arms, { [ELSE.file]: 1 });
+});
+
+test('regions: an entry has a reason and its line, and the list only shrinks', async () => {
+  const both = [ARM_RAN_NOT, ELSE_RAN_NOT];
+  const why = async (own, main) => (await parted(partly(own, main), both)).said;
+  assert.match(await why(listing({ lines: [ELSE] })), /y } else { 0 }\): no reason/);
+  assert.match(await why(listing({ reason: '' })), /the arms of `\?` have no reason/);
+  const moved = { ...ELSE, line: 'Ok(y)', reason: 'x' };
+  const gone = { ...moved, file: 'crates/a/src/gone.rs' };
+  const said = await why(listing({ lines: [{ ...ELSE, reason: 'x' }, moved, gone] }));
+  assert.match(said, /lib\.rs: Ok\(y\): the file does not hold this line any more[\s\S]*gone\.rs: Ok\(y\): the file does not hold/);
+  const less = await why(listing(), listing({ arms: {}, lines: [] }));
+  assert.match(less, /lists 1 arms of `\?`, and the base commit 0: it only shrinks/);
+  assert.match(less, /lists 1 lines, and the base commit 0: it only shrinks/);
+  assert.doesNotMatch(await why(listing(), listing()), /refused/);
 });

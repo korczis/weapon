@@ -866,6 +866,13 @@ mod tests {
             .expect("an answer while the script runs");
         assert_eq!(first["id"], 2);
         writes(&s).await;
+        // Nobody asked number 9, so nothing ends by its name.
+        client
+            .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 9 } }))
+            .await;
+        client.send(json!({ "id": 2, "method": "ping" })).await;
+        assert_eq!(client.answer().await.unwrap()["id"], 2);
+        assert!(!crate::app::tests::rests(&s).await, "it ended");
         client
             .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 1 } }))
             .await;

@@ -298,6 +298,14 @@ mod tests {
         assert!(why.is_none() && rest == Rest::Done);
     }
 
+    /// A run that failed before it began waits for no word and leaves the output alone.
+    #[test]
+    fn a_run_that_failed_at_once_is_not_waited_for() {
+        let (_to, inbox) = channel();
+        let (why, rest) = wait(None, &inbox, None, Some("no turn".into()));
+        assert!(why.as_deref() == Some("no turn") && rest == Rest::Done);
+    }
+
     #[test]
     fn a_kill_that_failed_is_told() {
         let me = rustix::process::getpid();

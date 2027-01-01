@@ -13,6 +13,9 @@
 #      native_plugin.rs builds a good one, and all parsing lives in plugin.rs,
 #      which is fully tested.
 # Benchmarks are not production code and are excluded too.
+#
+# Then the parts inside the covered lines: scripts/gates/regions.mjs refuses one that no test ran and
+# that scripts/gates/regions.json does not list.
 set -euo pipefail
 
 IGNORE='(crates/weapon/src/main\.rs|crates/weapon-core/src/plugin_ffi\.rs|/benches/)'
@@ -32,3 +35,7 @@ cargo llvm-cov --workspace \
         awk '/^Uncovered/ { rest = 1 } rest || $1 == "Filename" || (/%/ && $9 > 0)'
     exit "${status}"
 }
+
+parts="${CARGO_TARGET_DIR:-target}/regions.json"
+cargo llvm-cov report --json --ignore-filename-regex "${IGNORE}" --output-path "${parts}"
+node scripts/gates/regions.mjs "${parts}"

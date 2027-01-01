@@ -917,7 +917,7 @@ impl Reader {
         let (mut word, mut bare) = (Word::new(), String::new());
         while let Some(c) = self.peek() {
             let part = match c {
-                '<' | '>' if self.see("<(") || self.see(">(") => {
+                _ if self.see("<(") || self.see(">(") => {
                     self.next();
                     self.next();
                     Some(self.inside(false, true))
