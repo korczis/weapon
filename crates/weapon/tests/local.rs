@@ -256,7 +256,15 @@ fn a_local_program_is_reached_from_the_command_line_only() {
             "only from the command line",
         ),
         (
-            &["--guarded", "--kept", &keeping, "arsenal", "local", "jq", "filter=."],
+            &[
+                "--guarded",
+                "--kept",
+                &keeping,
+                "arsenal",
+                "local",
+                "jq",
+                "filter=.",
+            ],
             "runs for nobody but the one",
         ),
         (
