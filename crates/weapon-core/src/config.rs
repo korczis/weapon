@@ -147,6 +147,13 @@ pub struct RemoteMcp {
     /// a server that publishes anything else is not used.
     #[serde(default)]
     pub contract: String,
+    /// The tools the operator looked at, each with the hash that `weapon tools` tells. One that changes
+    /// since waits again, and so does one that is new.
+    #[serde(default, skip_serializing)]
+    pub approved: BTreeMap<String, String>,
+    /// Whether a tool that nobody looked at waits, or runs by what is said of its effect.
+    #[serde(default)]
+    pub new_tools: NewTools,
     /// Folders with the server's own programs. They are listed and never run by `invoke`,
     /// so that a scan goes through the server and its gate.
     #[serde(default)]
@@ -167,6 +174,17 @@ pub struct RemoteMcp {
     /// program that others share keeps the time of the entry. It is not a setting.
     #[serde(skip)]
     pub hurry: Option<u64>,
+}
+
+/// What happens to a tool that stands neither in `approved` nor under `contract`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NewTools {
+    /// It is listed and not called.
+    #[default]
+    Wait,
+    /// It is called, when its effect allows it. For a server whose next tool you would approve unread.
+    Run,
 }
 
 /// One scanner of a flow.
@@ -441,6 +459,8 @@ impl Default for RemoteMcp {
             effects: BTreeMap::new(),
             passive: Vec::new(),
             contract: String::new(),
+            approved: BTreeMap::new(),
+            new_tools: NewTools::default(),
             sources: Vec::new(),
             scan: None,
             steps: Vec::new(),
@@ -455,6 +475,9 @@ impl RemoteMcp {
     /// the entries of the configuration: the tokens they name are weapon's own.
     pub(crate) fn one_way(&self, all: &[Self]) -> Result<(), String> {
         let wrong = |why: &str| Err(format!("the server {} {why}", self.name));
+        if self.name.contains('/') {
+            return wrong("has a slash in its name, and the id of a tool is server/tool");
+        }
         match (self.url.is_empty(), self.command.is_empty()) {
             (false, false) => {
                 return wrong("names both `url` and `command`; keep the one it is reached by")

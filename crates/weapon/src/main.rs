@@ -25,6 +25,7 @@ use serde_json::json;
 use weapon_arsenal::{catalog, Asked, Mode};
 use weapon_core::audit::{Audit, Start};
 use weapon_core::capability::CapabilityKind;
+use weapon_core::catalogue::to_approve;
 use weapon_core::config::RemoteMcp;
 use weapon_core::engagement::Engagement;
 use weapon_core::jobs;
@@ -131,6 +132,30 @@ enum Command {
     Tools {
         /// The server's name in the configuration.
         remote: String,
+        /// Print the lines that approve the tools which wait or have changed, for you to read and to
+        /// paste into the configuration. Nothing is written.
+        #[arg(long)]
+        approve: bool,
+    },
+    /// Search the tools of the joined servers that may be called.
+    FindTools {
+        /// Words that the id or the description of a tool holds, all of them.
+        words: Vec<String>,
+        /// Only this server.
+        #[arg(long)]
+        remote: Option<String>,
+        /// Also the tools that may not be called, such as those that wait for your decision.
+        #[arg(long)]
+        all: bool,
+        /// `next` of the page before.
+        #[arg(long, default_value_t = 0)]
+        after: usize,
+    },
+    /// Read the whole contract of a few tools.
+    ReadTools {
+        /// Their ids, as `weapon find-tools` shows them: server/tool.
+        #[arg(required = true)]
+        tools: Vec<String>,
     },
     /// Call a tool of a federated MCP server.
     Call {
@@ -437,6 +462,45 @@ fn operate(
     name: &str,
     input: serde_json::Value,
 ) -> anyhow::Result<serde_json::Value> {
+    let answer = answer(cfg, name, input)?;
+    say(&serde_json::to_string_pretty(&answer)?);
+    Ok(answer)
+}
+
+/// The tools of one server, all pages as one.
+fn every_tool(cfg: &Config, remote: &str) -> anyhow::Result<serde_json::Value> {
+    let page = |after: &serde_json::Value| {
+        answer(cfg, "tools", json!({ "remote": remote, "after": after }))
+    };
+    let mut all = page(&json!(0))?;
+    while !all["next"].is_null() {
+        let more = page(&all["next"])?;
+        if more["contract"] != all["contract"] {
+            anyhow::bail!("{remote} changed its tools while they were read; ask once more");
+        }
+        let tools = more["tools"].as_array().cloned().unwrap_or_default();
+        all["tools"].as_array_mut().expect("a list").extend(tools);
+        all["next"] = more["next"].clone();
+    }
+    Ok(all)
+}
+
+/// The lines that approve what waits, as they belong into the entry of the server.
+fn approving(all: &serde_json::Value) -> String {
+    let waits = |t: &&serde_json::Value| t["decision"] == "waits" || t["decision"] == "changed";
+    let tools = all["tools"].as_array().into_iter().flatten();
+    let tools: Vec<_> = tools.filter(waits).cloned().collect();
+    match tools.is_empty() {
+        true => "# No tool waits for a decision.".into(),
+        false => format!(
+            "# Read each line before you keep it; the words after `#` are the server's own.\n[federation.approved]\n{}",
+            to_approve(&tools).trim_end()
+        ),
+    }
+}
+
+/// Run an operation of weapon.
+fn answer(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result<serde_json::Value> {
     let (audit, caller) = (log(cfg), "cli");
     // Whoever ends the command ends this process too.
     let gone = Default::default();
@@ -449,9 +513,7 @@ fn operate(
     };
     let run = || desk.run(name, input);
     let answer = tokio::task::block_in_place(run).map_err(|why| with_file(cfg, why));
-    let answer = answer.map_err(anyhow::Error::msg)?;
-    say(&serde_json::to_string_pretty(&answer)?);
-    Ok(answer)
+    answer.map_err(anyhow::Error::msg)
 }
 
 /// Print each event as a line of JSON until the job is over; how it ended goes to stderr.
@@ -790,8 +852,25 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                 end.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?
             );
         }
-        Command::Tools { remote } => {
-            operate(&cfg, "tools", json!({ "remote": remote }))?;
+        Command::Tools { remote, approve } => {
+            let told = every_tool(&cfg, &remote)?;
+            match approve {
+                true => say(&approving(&told)),
+                false => say(&serde_json::to_string_pretty(&told)?),
+            }
+        }
+        Command::FindTools {
+            words,
+            remote,
+            all,
+            after,
+        } => {
+            let input =
+                json!({ "words": words.join(" "), "remote": remote, "all": all, "after": after });
+            operate(&cfg, "find_tools", input)?;
+        }
+        Command::ReadTools { tools } => {
+            operate(&cfg, "read_tools", json!({ "tools": tools }))?;
         }
         Command::Call { remote, tool, json } => {
             let input = json!({ "remote": remote, "tool": tool, "args": json });

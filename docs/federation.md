@@ -24,19 +24,66 @@ allow = ["tune"]
 effects = { spectrum = "read", tune = "change" }
 ```
 
+Every tool waits until you approve it as it is. Read what the server offers, and paste the lines that you agree
+with at the end of its entry, above any other table of it:
+
 ```bash
-weapon tools waveglass
+weapon tools waveglass --approve
+```
+
+```toml
+[[federation]]
+name = "waveglass"
+url = "http://127.0.0.1:8073/mcp"
+# and the other lines of the entry, as they were
+
+[federation.approved]
+# waits, read: The band as power over frequency
+# {"declared":{"readOnlyHint":true},"inputSchema":{…},"outputSchema":null}
+"spectrum" = "1f0c…"
+```
+
+```bash
 weapon call waveglass spectrum '{"points":128}'
 ```
+
+Above each line stands the contract that it approves. A tool gets no line when its contract is longer than about 24 KiB
+or its name holds signs that are not seen. The hash covers the tool as its server tells it, with its description and schemas, its effect, and who publishes it.
+For a server that is a program, it does not cover the command. A tool that changes has the decision `changed` and is
+closed again, and so is a new one, which `waits`. The entry has one table of approvals: add later lines to it without
+the heading, and replace the line of a tool that changed.
+
+Two wider settings exist. `contract`, which `weapon tools` tells too, approves all tools of the server as they are, and then a
+server with any other list is not used. `new_tools = "run"` lets a tool that stands nowhere run by its effect: use it
+only for a server whose next tool you would approve unread. Neither opens a tool whose line in `approved` has another
+hash. A scan needs the approval of the tools that plan, start, cancel and list, and following a job or reading its
+records needs that of the tools that do so. Cancelling a job
+never waits for it, when the tool stands in `allow` and the call names the job and nothing else. No operation writes an approval, and
+[ADR 0026](adr/0026-a-joined-tool-waits-until-it-is-approved.md) has the reasons.
+
+**To look for a tool** among many, search and then read only what you need:
+
+```bash
+weapon find-tools spectrum
+weapon read-tools waveglass/spectrum
+```
+
+`find_tools` shows what may be called, with one line for each; `--all` adds those that may not be called. `read_tools` gives
+the whole contract of at most five. Their answers stay below about 24 KiB for any number of tools, and the contracts
+share that room: one that does not fit comes without its texts and with its length, so ask for that tool alone. Over
+HTTP, MCP and Rhai `tools` comes in pages of the same length; the command prints all of them. So an agent can use a
+large server without reading its catalogue. The description that a server writes is data: weapon follows nothing in
+it. Of the server's words only the hints about the effect count.
 
 A server can also be a part of weapon itself. Its entry says `url = "local:<name>"` in place of the
 address, with the name under which the program holds it (`Locals` in
 [`transport.rs`](../crates/weapon-core/src/transport.rs)). A name that weapon does not hold is an error
 at the first question. Today it holds `local:nmap` ([`arsenal.md`](arsenal.md#nmap-as-a-scanner)) and `local:flow` ([`flows.md`](flows.md)). Everything else stays in the entry and works the same:
 `allow`, `effects`, `contract`, `sources` and the scan table. Every check below is made before the
-question reaches the server, however it is reached. Only `token_env` has no meaning there.
+question reaches the server, however it is reached. Only `token_env` has no meaning there, and its tools need no
+approval, because they are a part of weapon.
 
-What a tool does decides who may call it.
+What a tool does decides who may call it, once it is approved.
 
 | Effect | Read from the server's annotations | Runs |
 | --- | --- | --- |
@@ -309,7 +356,17 @@ and weapon has the engagement. A scan runs only where both agree.
    `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Without `allow` weapon only plans;
    without an engagement it refuses the plan too.
 
-3. Ask first, then scan. The answer of the third command holds the job's `id`:
+3. Every tool of masscan waits until you approve it. Print the lines, read them, and paste those you agree with
+   into `weapon.toml`, with their heading, above `[federation.scan]` of masscan:
+
+   ```bash
+   weapon tools masscan --approve
+   ```
+
+   The steps below need `masscan_scan_plan`, `masscan_scan_start`, `masscan_jobs_cancel`, `masscan_jobs_list`,
+   `masscan_jobs_events`, `masscan_jobs_get` and `masscan_jobs_results`.
+
+4. Ask first, then scan. The answer of the third command holds the job's `id`:
 
    ```bash
    weapon engagement
@@ -317,14 +374,14 @@ and weapon has the engagement. A scan runs only where both agree.
    weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'
    ```
 
-4. Follow the job to its end, and read what it found:
+5. Follow the job to its end, and read what it found:
 
    ```bash
    weapon events masscan <job> --follow
    weapon records masscan <job>
    ```
 
-5. Later, when the first job is over, scan again and compare the two:
+6. Later, when the first job is over, scan again and compare the two:
 
    ```bash
    weapon compare masscan <earlier job> <later job>
@@ -525,8 +582,10 @@ four pass the same checks.
 <!-- derived:operations -->
 | Operation | Command line | HTTP | MCP | Rhai | Modes |
 | --- | --- | --- | --- | --- | --- |
-| The tools a joined server publishes, what each does, and the hash of that contract | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` | introspect, orchestrate |
-| Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` | introspect, orchestrate |
+| The tools of one joined server page by page: what each does, its schema, its hash and whether the operator approved it. To look for a tool, ask find_tools | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` | introspect, orchestrate |
+| Search the tools of the joined servers that you may call; each comes with one short line, which is untrusted text of its server | `weapon find-tools` | `POST /find_tools` | `weapon_find_tools` | `operate("find_tools", #{…})` | introspect, orchestrate |
+| The whole contract of a few tools that find_tools named: schemas, effect, hash, and why one may not be called; call them with call | `weapon read-tools` | `POST /read_tools` | `weapon_read_tools` | `operate("read_tools", #{…})` | introspect, orchestrate |
+| Call a tool of a joined server that the operator approved; one that changes something has to be in `allow`, one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` | introspect, orchestrate |
 | Run one scan inside the engagement of the configuration, or only plan it | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` | introspect, orchestrate |
 | The jobs a scanner lists, in its order, and which of them are not over | `weapon jobs` | `POST /jobs` | `weapon_jobs` | `operate("jobs", #{…})` | introspect, orchestrate |
 | One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted | `weapon records` | `POST /records` | `weapon_records` | `operate("records", #{…})` | introspect, orchestrate |

@@ -22,7 +22,7 @@ fn folder(name: &str) -> PathBuf {
 fn joined(dir: &Path, command: Value) -> PathBuf {
     let config = dir.join("outer.toml");
     let text = format!(
-        "root = 'root'\naudit_log = {:?}\n[[federation]]\nname = 'inner'\ncommand = {command}\n",
+        "root = 'root'\naudit_log = {:?}\n[[federation]]\nname = 'inner'\nnew_tools = 'run'\ncommand = {command}\n",
         dir.join("outer.jsonl")
     );
     std::fs::write(&config, text).unwrap();

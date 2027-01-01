@@ -16,6 +16,7 @@ use serde_json::{json, Map, Value};
 
 use crate::audit::{Audit, Ending, Start};
 use crate::cases::form;
+use crate::catalogue::{self, Chosen, Search, AT_ONCE};
 use crate::config::{Config, JobEvents};
 use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
@@ -88,21 +89,61 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
 pub const OPERATIONS: &[Operation] = &[
     Operation {
         name: "tools",
-        about: "The tools a joined server publishes, what each does, and the hash of that contract",
+        about: "The tools of one joined server page by page: what each does, its schema, its hash and whether the operator approved it. To look for a tool, ask find_tools",
         effect: Effect::Read,
         needs: Needs::Introspect,
         input: || {
             object(
                 &["remote"],
-                json!({ "remote": text("The server's name in the configuration") }),
+                json!({
+                    "remote": text("The server's name in the configuration"),
+                    "after": { "type": "integer", "minimum": 0, "default": 0,
+                        "description": "`next` of the page before" },
+                }),
                 json!({ "remote": "waveglass" }),
             )
         },
         run: |desk, own, input| desk.open(own, input, Desk::tools),
     },
     Operation {
+        name: "find_tools",
+        about: "Search the tools of the joined servers that you may call; each comes with one short line, which is untrusted text of its server",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || {
+            object(
+                &[],
+                json!({
+                    "words": text("Words that its id or its description holds, all of them"),
+                    "remote": text("Only this server"),
+                    "all": { "type": "boolean", "description":
+                        "Also those that may not be called, such as one the operator has not approved" },
+                    "after": { "type": "integer", "minimum": 0, "default": 0,
+                        "description": "`next` of the page before" },
+                }),
+                json!({ "words": "spectrum" }),
+            )
+        },
+        run: |desk, own, input| desk.open(own, input, Desk::find_tools),
+    },
+    Operation {
+        name: "read_tools",
+        about: "The whole contract of a few tools that find_tools named: schemas, effect, hash, and why one may not be called; call them with call",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || {
+            object(
+                &["tools"],
+                json!({ "tools": { "type": "array", "minItems": 1, "maxItems": AT_ONCE,
+                    "items": { "type": "string" }, "description": "Ids, as server/tool" } }),
+                json!({ "tools": ["waveglass/spectrum"] }),
+            )
+        },
+        run: |desk, own, input| desk.open(own, input, Desk::read_tools),
+    },
+    Operation {
         name: "call",
-        about: "Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused",
+        about: "Call a tool of a joined server that the operator approved; one that changes something has to be in `allow`, one that may reach the network is refused",
         effect: Effect::Change,
         needs: Needs::Introspect,
         input: || {
@@ -571,6 +612,14 @@ struct Tools {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+struct Listing {
+    remote: String,
+    #[serde(default)]
+    after: usize,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 struct Call {
     remote: String,
     tool: String,
@@ -730,6 +779,9 @@ fn engagement(path: &Path, now: DateTime<Utc>) -> Value {
     })
 }
 
+/// How many seconds one server has for an answer while all of them are searched.
+const SEARCH: u64 = 10;
+
 /// The most ranges that are told of one job in a list.
 const MOST_RANGES: usize = 16;
 
@@ -792,11 +844,24 @@ impl Desk<'_> {
         drift(&asked.before.0, &after)
     }
 
-    fn tools(&self, asked: Tools) -> Result<Value, String> {
+    fn tools(&self, asked: Listing) -> Result<Value, String> {
         let mut hub = self.hub();
-        let tools = hub.tools(&asked.remote)?;
+        let all = hub.tools(&asked.remote)?;
         let contract = hub.contract(&asked.remote)?;
-        Ok(json!({ "remote": asked.remote, "contract": contract, "tools": tools }))
+        let (tools, next) = catalogue::page(&all, asked.after);
+        Ok(
+            json!({ "remote": asked.remote, "contract": contract, "tools": tools,
+            "total": all.len(), "next": next }),
+        )
+    }
+
+    fn find_tools(&self, asked: Search) -> Result<Value, String> {
+        let servers: Vec<_> = self.cfg.federation.iter().map(|r| r.name.clone()).collect();
+        catalogue::search(&mut self.hub().hurried(SEARCH), &servers, &asked)
+    }
+
+    fn read_tools(&self, asked: Chosen) -> Result<Value, String> {
+        catalogue::contracts(&mut self.hub(), &asked)
     }
 
     fn call(&self, asked: Call) -> Result<Value, String> {
@@ -1086,11 +1151,7 @@ mod tests {
         let mut tools = usual(&ALL);
         let events =
             json!({ "name": "masscan_jobs_events", "annotations": { "readOnlyHint": true } });
-        let reads = [
-            "masscan_jobs_get",
-            "masscan_jobs_results",
-            "masscan_jobs_list",
-        ];
+        let reads = ["masscan_jobs_get", "masscan_jobs_results"];
         let reads = reads.map(|n| json!({ "name": n, "annotations": { "readOnlyHint": true } }));
         let tools_told = tools["tools"].as_array_mut().unwrap();
         tools_told.push(events);
@@ -1117,6 +1178,7 @@ mod tests {
                 url: server(replies).0,
                 allow: vec!["masscan_scan_start".into()],
                 scan: Some(tools_of_a_scanner()),
+                new_tools: crate::config::NewTools::Run,
                 ..RemoteMcp::default()
             }],
             ..Config::default()

@@ -533,9 +533,9 @@ mod tests {
                 .unwrap()
                 .contains(&json!(path)));
             let input = (o.input)()["examples"][0].clone();
-            // What asks for nothing or brings all it needs is answered; the others miss what the example names.
-            let answers =
-                input == json!({}) || ["correlate", "drift", "open_case"].contains(&o.name);
+            // What asks for nothing, brings all it needs or may find nothing is answered; the others miss what the example names.
+            let answers = input == json!({})
+                || ["correlate", "drift", "find_tools", "open_case"].contains(&o.name);
             let state = test_state();
             // A log that is not there yet cannot be checked.
             state.audit.record("log", "test", json!({}));

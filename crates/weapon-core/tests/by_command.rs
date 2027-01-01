@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use rustix::process::{test_kill_process, Pid};
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
+use weapon_core::config::NewTools;
 use weapon_core::program::{MOST_LINES, STARTS, WINDOW_MINUTES};
 use weapon_core::remote::{Caller, Hub};
 use weapon_core::{Config, Registry, RemoteMcp};
@@ -68,6 +69,7 @@ impl Desk {
             // Only a test about this time sets one that runs out. No busy machine reaches this one.
             timeout_seconds: 300,
             folder: dir.clone(),
+            new_tools: NewTools::Run,
             ..RemoteMcp::default()
         };
         let cfg = Config {

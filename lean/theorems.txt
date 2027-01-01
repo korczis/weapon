@@ -26,6 +26,16 @@ Weapon.Cases.verified_was_authorized_and_performed: propext
     Weapon.Cases.verified_was_authorized_and_performed (been : List Cases.State) (h : Cases.went (Cases.State.verified :: been) = true) : Cases.State.authorized ∈ been ∧ Cases.State.performed ∈ been
 Weapon.Cases.what_went_before: propext
     Weapon.Cases.what_went_before (been : List Cases.State) (s : Cases.State) : Cases.went (s :: been) = true → (s = Cases.State.authorized → Cases.State.reviewed ∈ been) ∧ (s = Cases.State.performed → Cases.State.authorized ∈ been) ∧ (s = Cases.State.unverified ∨ s = Cases.State.verified → Cases.State.authorized ∈ been ∧ Cases.State.performed ∈ been)
+Weapon.Catalogue.changed_is_closed: propext
+    Weapon.Catalogue.changed_is_closed (e : Catalogue.Entry) (seen now : Nat) (own : e.own = false) (was : e.approved = some seen) (other : seen ≠ now) : (Catalogue.decide e now).opens = false
+Weapon.Catalogue.more_fits: Quot.sound, propext
+    Weapon.Catalogue.more_fits (left : Nat) (sizes : List Nat) : (List.take (Catalogue.more left sizes) sizes).sum ≤ left
+Weapon.Catalogue.new_is_closed: propext
+    Weapon.Catalogue.new_is_closed (e : Catalogue.Entry) (now : Nat) (own : e.own = false) (none_ : e.approved = none) (pinned : e.pinned = false) (run : e.run = false) : (Catalogue.decide e now).opens = false
+Weapon.Catalogue.page_moves_on: Quot.sound, propext
+    Weapon.Catalogue.page_moves_on (room size : Nat) (rest : List Nat) : 0 < Catalogue.fitting room (size :: rest)
+Weapon.Catalogue.shown_fits: Quot.sound, propext
+    Weapon.Catalogue.shown_fits (room size : Nat) (rest : List Nat) (first : size ≤ room) : (List.take (Catalogue.fitting room (size :: rest)) (size :: rest)).sum ≤ room
 Weapon.Correlation.base_le_cap: none
     Weapon.Correlation.base_le_cap (modelMatch : Bool) : Correlation.base modelMatch ≤ Correlation.cap
 Weapon.Correlation.penalty_mono: propext

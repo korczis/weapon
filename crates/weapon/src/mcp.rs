@@ -445,6 +445,8 @@ mod tests {
             names.split_off(5),
             [
                 "weapon_tools",
+                "weapon_find_tools",
+                "weapon_read_tools",
                 "weapon_jobs",
                 "weapon_records",
                 "weapon_engagement",
@@ -782,7 +784,7 @@ mod tests {
             assert_eq!(last_refusal(&s, "scan")["remote"], "masscan");
             let (said, _) = call_tool(&s, "weapon_tools", &json!({ "remote": "masscan" })).await;
             assert!(said.ends_with("mode is disabled"), "{said}");
-            assert_eq!(last_refusal(&s, "tools"), json!({ "remote": "masscan" }));
+            assert_eq!(last_refusal(&s, "tools")["remote"], "masscan");
         }
     }
 

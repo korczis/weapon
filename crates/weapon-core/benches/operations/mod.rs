@@ -156,6 +156,14 @@ fn neighbours(c: &mut Criterion) {
     c.bench_function("operation_tools_200", |b| {
         b.iter(|| ask(&cfg, "tools", &whole))
     });
+    let words = json!({ "words": "tool_199" });
+    c.bench_function("operation_find_tools_200", |b| {
+        b.iter(|| ask(&cfg, "find_tools", &words))
+    });
+    let id = json!({ "tools": ["m/tool_199"] });
+    c.bench_function("operation_read_tools_200", |b| {
+        b.iter(|| ask(&cfg, "read_tools", &id))
+    });
     c.bench_function("operation_call_10000_values", |b| {
         b.iter(|| ask(&cfg, "call", &much))
     });

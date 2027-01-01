@@ -653,7 +653,7 @@ fn what_a_server_did_is_kept_or_the_loss_is_told() {
     let server = place.0.join("bin/server");
     let config = place.0.join("weapon.toml");
     let mut text = std::fs::read_to_string(&config).unwrap();
-    text += &format!("[[federation]]\nname = 'inner'\ncommand = [{server:?}]\n");
+    text += &format!("[[federation]]\nname = 'inner'\nnew_tools = 'run'\ncommand = [{server:?}]\n");
     // Nobody to ask is no failure of the export.
     text = text.replace("command = ['elsewhere/witness']\n", "");
     std::fs::write(&config, text).unwrap();
