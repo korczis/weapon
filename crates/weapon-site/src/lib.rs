@@ -181,7 +181,7 @@ fn with_registers(text: &str, root: &Path) -> Result<String, String> {
         register.remove("least");
     }
     service.insert("registers".into(), registers.into());
-    toml::to_string(&service).map_err(|e| format!("{}: {e}", path.display()))
+    Ok(service.to_string())
 }
 
 /// What every article still lacks to be a paper, as JSON. scripts/gates/papers.mjs compares it with
