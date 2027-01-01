@@ -420,11 +420,8 @@ mod tests {
             asked["held"] = held;
             send(&mut c, asked).await;
             let end = word(&mut c).await;
-            assert_eq!(
-                (&end["lost"], &end["unsure"]),
-                (&json!(lost), &json!(unsure)),
-                "{end}"
-            );
+            let told = (&end["lost"], &end["unsure"]);
+            assert_eq!(told, (&json!(lost), &json!(unsure)), "{end}");
         }
         clear(&root);
     }

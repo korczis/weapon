@@ -275,11 +275,10 @@ fn a_following_that_breaks_off_says_where_to_go_on() {
     );
 
     joined(scanner());
-    let mut unread = follow("0");
-    let unread = unread.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut unread = unread.spawn().unwrap();
-    drop(unread.stdout.take());
-    let out = unread.wait_with_output().unwrap();
+    // Nobody reads from the beginning, so it does not matter which of the two is faster.
+    let (reader, nobody) = std::io::pipe().unwrap();
+    drop(reader);
+    let out = follow("0").stdout(nobody).output().unwrap();
     let said = String::from_utf8(out.stderr).unwrap();
     assert!(
         out.status.success() && !said.contains("interrupted"),

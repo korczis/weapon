@@ -1776,10 +1776,8 @@ mod tests {
             )
         };
         let why = ask(3).unwrap_err();
-        assert!(
-            why.contains("3 questions") && why.contains("allows 2"),
-            "{why}"
-        );
+        let told = ["3 questions", "allows 2"].map(|w| why.contains(w));
+        assert_eq!(told, [true, true], "{why}");
         assert!(!cfg.audit_log.exists(), "nothing was asked");
         assert_eq!(ask(2).unwrap().as_array().unwrap().len(), 2);
         std::fs::remove_dir_all(dir).unwrap();

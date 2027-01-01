@@ -336,6 +336,16 @@ pub(crate) mod tests {
             .1
             .starts_with("The program that recorded noted no lost packet."));
 
+        // One count is enough to know it; an interface with neither leaves the question open.
+        for (by_system, says) in [(Some(0), "noted no lost"), (None, "does not tell whether")] {
+            let one = Lost {
+                by_system,
+                ..Lost::default()
+            };
+            let told = told(PLAIN, "", Some(vec![one])).unwrap();
+            assert!(told.outcome().1.contains(says));
+        }
+
         let cut = told(CUT, CUT_ERR, None).unwrap();
         assert!(cut.cut_short && cut.outcome().0 == Outcome::Partial);
         let empty = told(EMPTY, "", None).unwrap();

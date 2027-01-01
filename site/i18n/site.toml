@@ -13,6 +13,27 @@ http = { same = "HTTP" }
 mcp = { same = "MCP" }
 exec = { same = "Exec" }
 
+# What the papers write the same in both languages: borrowed words, a version and the letters of
+# formulas. A name in a figure says so where it stands.
+[borrowed]
+words = [
+  { same = "Cargo" },
+  { same = "Existence" },
+  { same = "Pipeline" },
+  { same = "Token" },
+  { same = "flow" },
+  { same = "held" },
+  { same = "just 1.36" },
+  { same = "lockfile" },
+  { same = "loopback" },
+  { same = "nonce" },
+  { same = "now" },
+  { same = "pᵢ" },
+  { same = "rate" },
+  { same = "server" },
+  { same = "silent" },
+]
+
 [ui]
 lang_name = { en = "English", cs = "Čeština" }
 other_lang = { en = "Česky", cs = "English" }

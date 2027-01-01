@@ -127,7 +127,9 @@ pub fn faults(built: &BTreeMap<String, String>, same: &[String]) -> Vec<String> 
                 None => out.push(format!("{path}: no page in `{other}`")),
                 Some(twin) if lang == LANGS[0].0 => {
                     for text in page.said.intersection(&twin.said) {
-                        if !same.contains(text) {
+                        // The text below a graph joins the names it shows with commas.
+                        let known = |term: &str| same.iter().any(|s| s == term);
+                        if !known(text) && !text.split(", ").all(known) {
                             out.push(format!("{path}: same text in both languages: “{text}”"));
                         }
                     }

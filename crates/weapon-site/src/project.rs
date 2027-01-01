@@ -167,7 +167,11 @@ pub fn files(
         llms.push_str(&site.llms(&entries, &told, &cases, &suites));
     }
     let servers = caps.iter().filter(|c| c["kind"] == "mcp_server");
-    let terms = words.same.iter().chain(&about.same).map(String::as_str);
+    let papers = records.iter().flat_map(|(_, all)| all.values());
+    let terms = words.same.iter().chain(&about.same);
+    let terms = terms
+        .chain(papers.flat_map(|w| &w.same))
+        .map(String::as_str);
     let same: Vec<&str> = terms.chain(servers.map(|c| s(c, "name"))).collect();
     out.push(("data/same.json".into(), json!(same).to_string()));
     out.push(("static/data/capabilities.json".into(), pretty(&json!(caps))));
