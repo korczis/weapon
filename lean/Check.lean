@@ -209,6 +209,40 @@ def act (name : String) (to : Bool := false) (of : Option Nat := none) (days : B
     (intact : Bool := true) : Json :=
   json% { "act": $(name), "to": $(to), "of": $(of), "days": $(days), "intact": $(intact) }
 
+/-- A place as the program writes it, such as `a1#L2-3`, beside what it says. -/
+def placed (text : String) (artifact : Nat) (place : Cases.Place) : String × Cases.Cite :=
+  (text, ⟨artifact, place⟩)
+
+/-- The places that the cases cite. -/
+def places : List (String × Cases.Cite) := [
+  placed "a1" 1 .whole, placed "a2" 2 .whole, placed "a3" 3 .whole, placed "a4" 4 .whole, placed "a5" 5 .whole,
+  placed "a0" 0 .whole, placed "a1#L1" 1 (.lines 1 1), placed "a1#L2" 1 (.lines 2 2),
+  placed "a1#L1-3" 1 (.lines 1 3), placed "a1#L3" 1 (.lines 3 3), placed "a1#L2-4" 1 (.lines 2 4),
+  placed "a1#L4" 1 (.lines 4 4), placed "a1#P1" 1 (.page 1), placed "a1#P2" 1 (.page 2),
+  placed "a2#P1" 2 (.page 1), placed "a2#P2" 2 (.page 2), placed "a2#P3" 2 (.page 3), placed "a2#P4" 2 (.page 4),
+  placed "a2#L1" 2 (.lines 1 1), placed "a3#L1" 3 (.lines 1 1), placed "a4#L1" 4 (.lines 1 1)]
+
+def placeNamed (text : String) : Except String Cases.Cite :=
+  match places.find? (·.1 == text) with
+  | some (_, cite) => return cite
+  | none => throw s!"no place {text}"
+
+/-- The case they are cited in: three lines, three pages, a picture, and a text that was changed afterwards. -/
+def shelf : List Json := [
+  json% { "by": "lines", "holds": [true, false, true], "intact": true },
+  json% { "by": "pages", "holds": [true, false, true], "intact": true },
+  json% { "by": "none", "holds": [], "intact": true },
+  json% { "by": "lines", "holds": [true], "intact": false }]
+
+/-- A text of lines is one page, and a text of pages without a line break is one line. -/
+def artifactOf (one : Json) : Except String Cases.Artifact := do
+  let holds ← field (List Bool) one "holds"
+  let intact ← field Bool one "intact"
+  match ← field String one "by" with
+  | "lines" => return { intact, text := true, lines := holds, pages := [holds.any id] }
+  | "pages" => return { intact, text := true, lines := [holds.any id], pages := holds }
+  | _ => return { intact, text := false, lines := [], pages := [] }
+
 /-- The entries of a case, with the proof that each of them is `Sound`. -/
 abbrev Entered :=
   { log : List Handling.Entry // ∀ place x, log[place]? = some x → Handling.Sound log place x }
@@ -317,6 +351,17 @@ def questions : List Question := [
         modes := { defaultModes with orchestrate := ← field Bool case "orchestrate" }
         elevated := ← field Bool case "elevated" }
       return json% { "starts": $(Arsenal.starts run), "looked_up": $(Arsenal.starts (Arsenal.lookedUp run)) } },
+  { name := "cited"
+    cases :=
+      let one := places.flatMap fun (place, _) => [([place], []), (["a1"], [place])]
+      let more : List (List String × List String) :=
+        [([], []), ([], ["a1"]), ([], ["a5"]), (["a1#L1", "a1#L4"], []), (["a1#L1", "a2#P3"], ["a1#L3"])]
+      (one ++ more).flatMap fun (supports, contradicts) => [true, false].map fun needs =>
+        json% { "case": $(shelf), "needs": $(needs), "supports": $(supports), "contradicts": $(contradicts) }
+    answer := fun case => do
+      let shelf ← (← field (List Json) case "case").mapM artifactOf
+      let cites := fun name => do (← field (List String) case name).mapM placeNamed
+      return toJson (Cases.accepted shelf (← field Bool case "needs") (← cites "supports") (← cites "contradicts")) },
   { name := "handling"
     cases :=
       let given := act "handed_over" (to := true)

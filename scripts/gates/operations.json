@@ -53,9 +53,7 @@
       "en": "It parses formats of others, such as mail. A model of a parser would repeat the parser, so tests with real forms hold it.",
       "cs": "Rozebírá cizí formáty, například poštu. Model rozboru by jen opakoval rozbor, proto ho drží testy se skutečnými tvary." } } },
     "source": { "theorems": ["Weapon.Cases.a_part_never_becomes_the_whole", "Weapon.Cases.nothing_needs_all"] },
-    "state": { "reasons": { "theorems": {
-      "en": "It looks whether the cited place exists, which is a look into a list. That no statement passes with a place that is gone is held by tests only.",
-      "cs": "Podívá se, zda citované místo existuje, tedy do seznamu. Že neprojde výrok s místem, které není, drží jen testy." } } },
+    "state": { "theorems": ["Weapon.Cases.accepted_cites_what_is_there", "Weapon.Cases.a_missing_line_refuses", "Weapon.Cases.a_missing_artifact_refuses"] },
     "review": { "theorems": ["Weapon.Cases.a_judgement_stays", "Weapon.Cases.verified_was_authorized_and_performed", "Weapon.Evidence.an_agent_is_no_second_person"] },
     "report": { "theorems": ["Weapon.Cases.a_part_never_becomes_the_whole", "Weapon.Cases.nothing_needs_all", "Weapon.Evidence.two_were_verified"] },
     "gather": { "theorems": ["Weapon.Arsenal.a_lookup_sends_nothing", "Weapon.Tools.open_world_never_runs"] },

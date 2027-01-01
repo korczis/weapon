@@ -131,7 +131,7 @@ model on those cases, not on all.
 | `evidence` | 4 | 1 | 1 | 1 | `operation_evidence_200_lines` | none: It shows the lines of a stored text, page by page. It decides nothing. |
 | `read_evidence` | 2 | 2 | 1 | 2 | `operation_read_evidence_1000_lines` | none: It parses formats of others, such as mail. A model of a parser would repeat the parser, so tests with real forms hold it. |
 | `source` | 2 | 1 | 2 | 1 | `operation_source_200_statements` | `Weapon.Cases.a_part_never_becomes_the_whole`, `Weapon.Cases.nothing_needs_all` |
-| `state` | 1 | 2 | 2 | 2 | `operation_state_200_statements` | none: It looks whether the cited place exists, which is a look into a list. That no statement passes with a place that is gone is held by tests only. |
+| `state` | 1 | 2 | 2 | 2 | `operation_state_200_statements` | `Weapon.Cases.accepted_cites_what_is_there`, `Weapon.Cases.a_missing_line_refuses`, `Weapon.Cases.a_missing_artifact_refuses` |
 | `review` | 2 | 1 | 1 | 1 | `operation_review_200_statements` | `Weapon.Cases.a_judgement_stays`, `Weapon.Cases.verified_was_authorized_and_performed`, `Weapon.Evidence.an_agent_is_no_second_person` |
 | `report` | 2 | 1 | 1 | 1 | `operation_report_200_statements` | `Weapon.Cases.a_part_never_becomes_the_whole`, `Weapon.Cases.nothing_needs_all`, `Weapon.Evidence.two_were_verified` |
 | `gather` | 4 | 1 | 1 | 1 | `operation_gather_1000_lines` | `Weapon.Arsenal.a_lookup_sends_nothing`, `Weapon.Tools.open_world_never_runs` |

@@ -1562,7 +1562,11 @@
      "name": "operation_state_200_statements"
     }
    ],
-   "theorems": []
+   "theorems": [
+    "Weapon.Cases.accepted_cites_what_is_there",
+    "Weapon.Cases.a_missing_line_refuses",
+    "Weapon.Cases.a_missing_artifact_refuses"
+   ]
   },
   {
    "name": "review",
@@ -1952,10 +1956,6 @@
   "read_evidence.theorems": {
    "en": "It parses formats of others, such as mail. A model of a parser would repeat the parser, so tests with real forms hold it.",
    "cs": "Rozebírá cizí formáty, například poštu. Model rozboru by jen opakoval rozbor, proto ho drží testy se skutečnými tvary."
-  },
-  "state.theorems": {
-   "en": "It looks whether the cited place exists, which is a look into a list. That no statement passes with a place that is gone is held by tests only.",
-   "cs": "Podívá se, zda citované místo existuje, tedy do seznamu. Že neprojde výrok s místem, které není, drží jen testy."
   },
   "witness.benchmark": {
    "en": "Nearly all of its time is the program of the witness and `ssh-keygen`, which checks the signature. weapon's own share is reading the case, which the benchmark of `case` measures.",

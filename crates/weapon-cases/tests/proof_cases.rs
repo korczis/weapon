@@ -161,6 +161,57 @@ fn whose_eyes_a_review_had_is_what_the_model_says() {
     });
 }
 
+/// The statements go into a real case with a text of lines, one of pages, bytes that are no text, and a text
+/// that somebody changes on the disk.
+#[test]
+fn a_statement_is_accepted_as_its_model_says() {
+    use weapon_cases::Cases;
+    let root = std::env::temp_dir().join(format!("weapon-cited-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let shelf = Cases::new(&root);
+    asked("cited", |case| {
+        let opened = json!({ "title": "t", "question": "q", "client": "c", "synthetic": true });
+        let opened = serde_json::from_value(opened).unwrap();
+        let id = shelf.open(opened, "test").unwrap().id;
+        for (n, one) in case["case"].as_array().unwrap().iter().enumerate() {
+            let held = one["holds"].as_array().unwrap().iter();
+            // The number keeps the artifacts apart: the same bytes are entered once.
+            let held = held.map(|h| match h == true {
+                true => format!("text {n}"),
+                false => " ".into(),
+            });
+            let bytes = match one["by"].as_str().unwrap() {
+                "lines" => held
+                    .map(|line| line + "\n")
+                    .collect::<String>()
+                    .into_bytes(),
+                "pages" => held
+                    .map(|page| page + "\u{c}")
+                    .collect::<String>()
+                    .into_bytes(),
+                _ => vec![0xff],
+            };
+            let new = json!({ "name": "n", "media": "m", "source": "s" });
+            let new = serde_json::from_value(new).unwrap();
+            shelf.add(&id, new, &bytes, "test").unwrap();
+            if one["intact"] == false {
+                let hash = &shelf.read(&id).unwrap().artifacts[n].sha256;
+                std::fs::write(root.join(&id).join("objects").join(hash), "text").unwrap();
+            }
+        }
+        let kind = if case["needs"] == true {
+            "observation"
+        } else {
+            "question"
+        };
+        let said = json!({ "kind": kind, "text": "x", "by": "b",
+            "supports": case["supports"], "contradicts": case["contradicts"] });
+        let said: Item = serde_json::from_value(said).unwrap();
+        shelf.say(&id, said, "test").is_ok().into()
+    });
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 /// The entries go into a real case, whose artifact is changed on the disk where the case of the model says so.
 #[test]
 fn what_happened_to_the_material_is_entered_as_its_model_says() {

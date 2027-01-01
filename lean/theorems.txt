@@ -4,12 +4,20 @@ Weapon.Arsenal.nothing_more_opens_a_lookup: propext
     Weapon.Arsenal.nothing_more_opens_a_lookup (r : Arsenal.Run) (granted elevated : Bool) : Arsenal.starts (Arsenal.lookedUp { mode := r.mode, limits := r.limits, granted := granted, modes := r.modes, elevated := elevated }) = Arsenal.starts (Arsenal.lookedUp r)
 Weapon.Cases.a_judgement_stays: propext
     Weapon.Cases.a_judgement_stays (t : Cases.State) : Cases.judges Cases.State.confirmed t = false ∧ Cases.judges Cases.State.rejected t = false
+Weapon.Cases.a_missing_artifact_refuses: Quot.sound, propext
+    Weapon.Cases.a_missing_artifact_refuses (case : List Cases.Artifact) (needs : Bool) (supports contradicts : List Cases.Cite) (c : Cases.Cite) (cited : c ∈ supports ++ contradicts) (gone : ∀ (a : Cases.Artifact), Cases.numbered case c.artifact = some a → a.intact = false) : Cases.accepted case needs supports contradicts = false
+Weapon.Cases.a_missing_line_refuses: Quot.sound, propext
+    Weapon.Cases.a_missing_line_refuses (case : List Cases.Artifact) (needs : Bool) (supports contradicts : List Cases.Cite) (c : Cases.Cite) (cited : c ∈ supports ++ contradicts) (first last n : Nat) (place : c.place = Cases.Place.lines first last) (low : first ≤ n) (high : n ≤ last) (gone : ∀ (a : Cases.Artifact), Cases.numbered case c.artifact = some a → Cases.numbered a.lines n = none) : Cases.accepted case needs supports contradicts = false
 Weapon.Cases.a_part_never_becomes_the_whole: Classical.choice, Quot.sound, propext
     Weapon.Cases.a_part_never_becomes_the_whole (all : List Cases.Outcome) (one : Cases.Outcome) (h : one ∈ all) (part : one.whole = false) : (Cases.together all).whole = false
+Weapon.Cases.accepted_cites_what_is_there: Quot.sound, propext
+    Weapon.Cases.accepted_cites_what_is_there (case : List Cases.Artifact) (needs : Bool) (supports contradicts : List Cases.Cite) (h : Cases.accepted case needs supports contradicts = true) (c : Cases.Cite) (cited : c ∈ supports ++ contradicts) : ∃ a, Cases.numbered case c.artifact = some a ∧ a.intact = true ∧ (∀ (first last : Nat), c.place = Cases.Place.lines first last → ∀ (n : Nat), first ≤ n → n ≤ last → (Cases.numbered a.lines n).isSome = true) ∧ ∀ (n : Nat), c.place = Cases.Place.page n → Cases.numbered a.pages n = some true
 Weapon.Cases.answered_is_complete: propext
     Weapon.Cases.answered_is_complete (s : Cases.Stands) (h : Cases.ending s = Cases.End.answered) : s.decided = true ∧ s.cannotDecide = false ∧ s.left = 0
 Weapon.Cases.nothing_needs_all: Quot.sound, propext
     Weapon.Cases.nothing_needs_all (all : List Cases.Outcome) (w : (Cases.together all).whole = true) (n : (Cases.together all).found = false) : all ≠ [] ∧ ∀ (one : Cases.Outcome), one ∈ all → one.whole = true ∧ one.found = false
+Weapon.Cases.numbered_there: Quot.sound, propext
+    Weapon.Cases.numbered_there {α : Type} (all : List α) (n : Nat) (low : 1 ≤ n) (high : n ≤ all.length) : (Cases.numbered all n).isSome = true
 Weapon.Cases.performed_was_authorized: propext
     Weapon.Cases.performed_was_authorized (been : List Cases.State) (h : Cases.went (Cases.State.performed :: been) = true) : Cases.State.authorized ∈ been
 Weapon.Cases.undecided_says_why: propext
