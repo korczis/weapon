@@ -1022,6 +1022,13 @@ impl Desk<'_> {
         })?)?;
         let mut answers = Vec::new();
         for question in &asked.questions {
+            // Each has its fuel, and their number has no bound: a caller who left asks for no more.
+            if !self.waited() {
+                return Err(format!(
+                    "the library was not asked: {}",
+                    crate::chain::ALONE
+                ));
+            }
             let detail = json!({ "library": name, "question": question });
             let begun = self.audit.begin(Start::Library, self.caller, detail);
             let begun =
@@ -1618,6 +1625,38 @@ mod tests {
         assert!(run(&cfg, "library", twice)
             .unwrap_err()
             .contains("disabled"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn nobody_waits_so_the_next_question_is_not_asked() {
+        let dir = dir("library-gone");
+        let bytes = library::module(&library::FROM_ZERO, &library::answers("{\"ok\":7}"), false);
+        let mut entry = library::entry(&bytes);
+        entry.path = dir.join("l.wasm");
+        std::fs::write(&entry.path, &bytes).unwrap();
+        let cfg = Config {
+            libraries: vec![entry],
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let mut desk = Desk {
+            cfg: &cfg,
+            audit: Audit::new(&cfg.audit_log),
+            caller: "test",
+            gone: Arc::default(),
+            until: Some(Instant::now()),
+        };
+        let asked = json!({ "name": "l", "questions": [{ "q": 1 }] });
+        let late = desk.run("library", asked.clone()).unwrap_err();
+        assert!(late.contains("time for it is over"), "{late}");
+        desk.until = None;
+        desk.gone.store(true, Ordering::Relaxed);
+        assert_eq!(desk.run("library", asked.clone()).unwrap_err(), late);
+        // Nothing was asked, so nothing is in the log.
+        assert!(!cfg.audit_log.exists());
+        desk.gone.store(false, Ordering::Relaxed);
+        desk.run("library", asked).unwrap();
         std::fs::remove_dir_all(dir).unwrap();
     }
 
