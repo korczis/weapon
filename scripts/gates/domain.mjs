@@ -1,5 +1,6 @@
 // The domain of the site, asked from outside: where DNS leads, who holds the certificate, and that nobody
-// reads the site unencrypted. The check of production runs it on every deploy, before the browser suite.
+// reads the site unencrypted. The check of production runs it on every deploy, before the browser suite,
+// and .github/workflows/domain.yml every day.
 //
 //   node scripts/gates/domain.mjs     exit 0 all of it holds, 1 refused
 //
@@ -11,7 +12,8 @@
 //   - a page over http:// that does not lead to the same page over https://;
 //   - a certificate that is not trusted, names another host or ends within DAYS;
 //   - a browser that would ask over http:// first. Pages lets nobody set a header, so HSTS rests on the list
-//     inside the browsers, which holds the whole of `.dev`. A real browser is asked whether it does.
+//     inside the browsers, which holds the whole of `.dev`. Google Chrome is asked whether it does: the
+//     Chromium of the browser suite is built without the list and would say no for every domain.
 
 import { Resolver } from 'node:dns/promises';
 import { connect } from 'node:tls';
@@ -120,11 +122,9 @@ export async function main(ask = world, start = undefined, { looks = 5, pause = 
   }
 }
 
-/** The browser of the suite. It is loaded here, because no other gate needs one. */
+/** Google Chrome of the machine; without one the gate refuses. It is loaded here, because no other gate needs it. */
 export async function browser(load = (name) => import(name)) {
-  const { chromium } = await load('playwright-core');
-  const { launch } = await load('../../tests/site-suite.mjs');
-  return launch(chromium);
+  return (await load('playwright-core')).chromium.launch({ channel: 'chrome' });
 }
 
 if (process.argv[1]?.endsWith('/domain.mjs')) process.exitCode = await main(world, browser);
