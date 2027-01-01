@@ -1562,3 +1562,13 @@ by = "A. Metwally, D. Agrawal, A. El Abbadi, 2005"
 work = "Duplicate detection in click streams"
 venue = "International Conference on World Wide Web"
 href = "https://doi.org/10.1145/1060745.1060753"
+[johnson]
+by = "S. M. Johnson, 1954"
+work = "Optimal two- and three-stage production schedules with setup times included"
+venue = "Naval Research Logistics Quarterly"
+href = "https://doi.org/10.1002/nav.3800010110"
+[lzr]
+by = "L. Izhikevich, R. Teixeira, Z. Durumeric, 2021"
+work = "LZR: Identifying Unexpected Internet Services"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity21/presentation/izhikevich"
