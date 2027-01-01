@@ -1,13 +1,14 @@
 //! The process that owns the program.
 
+use std::fs::File;
 use std::io::{self, BufReader, Read, Write};
 use std::os::fd::AsFd;
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
@@ -16,9 +17,10 @@ use chrono::{DateTime, Utc};
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::json;
 use tokio::signal::unix::{signal, SignalKind};
-use weapon_arsenal::{Cleared, Parser, Run};
+use weapon_arsenal::{catalog, Cleared, Mode, Parser, Plan, Run};
 use weapon_core::audit::{After, Ending};
 
+use crate::input::{feed, take};
 use crate::pipe::{line, Pipe};
 use crate::turn::{started, Turn};
 use crate::{apart, hear_end, hear_signals, settle, tell, trouble, BoxEvent, Channel, Rest, Word};
@@ -34,29 +36,34 @@ const TICK: Duration = Duration::from_millis(200);
 /// command line is in its arguments, so the shell does not interpret it.
 const GATE: &str = r#"read -r go && exec "$@" </dev/null"#;
 
+/// The same for a local program. What comes after the line is its input, and it gets no environment, not
+/// even what the shell adds.
+const LOCAL: &str = r#"read -r go && exec /usr/bin/env -i "$@""#;
+
 /// Run what was cleared and print what happens. The end is in the log before this returns the
 /// exit code. Must be called inside a tokio runtime with threads, and with the wire of
 /// [`crate::follow`] as its input. The turn of an active program is held until
 /// the program is killed.
 pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
-    let (wire, home) = prepare(&to).map_err(|e| format!("not started: {e}"))?;
+    let fed = cleared.plan().input.is_some();
+    let (wire, home, input) = prepare(&to, fed).map_err(|e| format!("not started: {e}"))?;
     let run = cleared.begin(Utc::now())?;
     // Whoever has to write the end in the place of this process names that line.
     say(&wire, &format!("begun {}", run.begun.line()));
     let (over, short) = (Arc::default(), Arc::default());
-    let mut child = None;
+    let (mut child, (open, opened)) = (None, channel());
     let started = start(
         &run,
         &home,
         &mut child,
+        (opened, input),
         (&over, &short),
         (&wire, to),
         turn.as_ref(),
     );
-    let gate = child.as_mut().and_then(|c| c.stdin.take());
     let early = started.err().as_ref().map(ToString::to_string);
-    let (why, rest) = wait(run.limit, &inbox, gate, early);
+    let (why, rest) = wait(run.limit, &inbox, Some(open), early);
     let (code, trouble) = child.map_or((None, None), |child| kill(child, &wire));
     if let (None, Some(turn)) = (&trouble, &turn) {
         // Left there, it names a process that is gone, which holds nobody back.
@@ -66,7 +73,10 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     drop(turn);
     over.store(true, Ordering::SeqCst);
     let end = match (why, trouble) {
-        (None, None) => BoxEvent::Exited { code },
+        (None, None) => BoxEvent::Exited {
+            code,
+            means: means(&run.plan, code),
+        },
         (why, trouble) => {
             let all: Vec<_> = why.into_iter().chain(trouble).collect();
             let why = all.join("; ");
@@ -81,7 +91,7 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     // process is killed now, takes the output for cut.
     let read = settle(&inbox, rest);
     // One that failed says why, and that its output is short as well is no news.
-    let ended = matches!(end, BoxEvent::Exited { code: Some(0) });
+    let ended = matches!(end, BoxEvent::Exited { code: Some(0), .. });
     let short = short.get().filter(|_| ended).copied();
     let missing = if read { short } else { Some(UNREAD) };
     if let Some(why) = missing {
@@ -94,9 +104,16 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
         &missing.map_or("whole".into(), |why| format!("cut {why}")),
     );
     Ok(match end {
-        BoxEvent::Exited { code } => code.unwrap_or(1),
+        BoxEvent::Exited { code, .. } => code.unwrap_or(1),
         _ => 1,
     })
+}
+
+/// What the code of a local program means. The others say it by what they found.
+fn means(plan: &Plan, code: Option<i32>) -> Option<&'static str> {
+    let tool = catalog::get(plan.tool).ok()?;
+    code.filter(|_| plan.mode == Mode::Local)
+        .and_then(|code| tool.means(code))
 }
 
 /// Tell the first process something. When it is gone, the wire says so by itself.
@@ -114,8 +131,9 @@ impl Drop for Home {
 }
 
 /// Everything that can fail before the start is logged: the signals, the wire from the first
-/// process, and an empty home for the program, so that it finds no configuration.
-fn prepare(to: &Sender<Word>) -> io::Result<(UnixStream, Home)> {
+/// process with the input that a program is `fed`, and an empty home for the program, so that it finds no
+/// configuration.
+fn prepare(to: &Sender<Word>, fed: bool) -> io::Result<(UnixStream, Home, Option<File>)> {
     hear_signals(to)?;
     // A guard that stands still would guard nothing. Listening replaces the signal's effect.
     for quiet in [Signal::TSTP, Signal::TTIN, Signal::TTOU] {
@@ -124,6 +142,8 @@ fn prepare(to: &Sender<Word>) -> io::Result<(UnixStream, Home)> {
     let wire = UnixStream::from(io::stdin().as_fd().try_clone_to_owned()?);
     // Anything else, such as a terminal, could not answer.
     wire.peer_addr()?;
+    // It lies there already, before anything that the thread below reads.
+    let input = fed.then(|| take(&wire)).transpose()?;
     let (mut from, to) = (wire.try_clone()?, to.clone());
     let hear = move || {
         while from.read_exact(&mut [0]).is_ok() {
@@ -137,7 +157,7 @@ fn prepare(to: &Sender<Word>) -> io::Result<(UnixStream, Home)> {
     // The program works in this folder, where a relative path would mean something else.
     let home = std::path::absolute(std::env::temp_dir())?.join(name);
     std::fs::DirBuilder::new().mode(0o700).create(&home)?;
-    Ok((wire, Home(home)))
+    Ok((wire, Home(home), input))
 }
 
 /// Start the gate of the program and the threads around it.
@@ -145,12 +165,17 @@ fn start(
     run: &Run,
     home: &Home,
     child: &mut Option<Child>,
+    (opened, input): (Receiver<()>, Option<File>),
     (over, short): (&Arc<AtomicBool>, &Arc<OnceLock<&'static str>>),
     (wire, to): (&UnixStream, Sender<Word>),
     turn: Option<&Turn>,
 ) -> io::Result<()> {
     let mut command = Command::new("/bin/sh");
-    command.args(["-c", GATE, "sh", &run.plan.program]);
+    let gate = match run.plan.mode {
+        Mode::Local => LOCAL,
+        _ => GATE,
+    };
+    command.args(["-c", gate, "sh", &run.plan.program]);
     command.args(&run.plan.argv).current_dir(&home.0);
     command
         .env_clear()
@@ -159,18 +184,39 @@ fn start(
     command.stdin(Stdio::piped()).stdout(Stdio::piped());
     let child = child.insert(command.stderr(Stdio::piped()).process_group(0).spawn()?);
     hear_end(child, to.clone())?;
+    let (gate, stop) = (child.stdin.take(), to.clone());
+    apart(move || {
+        // Without the word nothing is written, and the shell reads the end.
+        let mut gate = gate.filter(|_| opened.recv().is_ok());
+        let fed = gate.as_mut().map_or(Ok(()), |gate| {
+            let _ = gate.write_all(b"\n");
+            input.map_or(Ok(()), |mut input| feed(&mut input, gate))
+        });
+        // Told before the program sees an end that is none.
+        let why = fed
+            .err()
+            .map(|e| format!("stopped, its input cannot be read: {e}"));
+        let _ = why.map(|why| stop.send(Word::Stop(why)));
+    })?;
     turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)))?;
     // With its start: a number can belong to another program by the time somebody reads this.
     let born = started(Pid::from_child(child))?.ok_or(io::ErrorKind::NotFound)?;
     say(wire, &format!("group {} {born}", child.id()));
     let (plan, pid, log) = (run.plan.clone(), child.id(), run.begun.line().clone());
     let (mut parser, short) = (Parser::of(&plan), Arc::clone(short));
+    let room = Room {
+        left: run.most.unwrap_or(u64::MAX).into(),
+        most: run.most.unwrap_or(u64::MAX),
+        to: to.clone(),
+    };
     let out = child.stdout.take().map(|out| Pipe::new(out, over));
     let err = child.stderr.take().map(|err| Pipe::new(err, over));
     apart(move || {
         let told = tell(&BoxEvent::Started { plan, pid, log }).and_then(|()| {
-            let remarks = std::thread::Builder::new().spawn(|| remarks(err))?;
-            results(out, &mut parser)?;
+            let room = Arc::new(room);
+            let same = Arc::clone(&room);
+            let remarks = std::thread::Builder::new().spawn(move || remarks(err, &same))?;
+            results(out, &mut parser, &room)?;
             // Nobody else sets it.
             let _ = parser.missing().map(|why| short.set(why));
             remarks.join().unwrap_or(Ok(()))?;
@@ -193,9 +239,38 @@ fn read(told: io::Result<()>) -> Word {
 
 type From<T> = Option<Pipe<T>>;
 
-fn results(from: From<std::process::ChildStdout>, parser: &mut Parser) -> io::Result<()> {
+/// How much a program may still write, on both ways together.
+struct Room {
+    left: AtomicU64,
+    most: u64,
+    to: Sender<Word>,
+}
+
+impl Room {
+    fn take(&self, text: &str) -> io::Result<()> {
+        // Its end of the line counts as well.
+        let more = text.len() as u64 + 1;
+        let less = |left: u64| left.checked_sub(more);
+        let took = self
+            .left
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, less);
+        took.map(drop).map_err(|_| {
+            let why = format!("it wrote more than {} MiB", self.most >> 20);
+            // Said here, since the thread that fails may be the one nobody waits for yet.
+            let _ = self.to.send(Word::Cut(format!("stopped, {why}")));
+            io::Error::other(why)
+        })
+    }
+}
+
+fn results(
+    from: From<std::process::ChildStdout>,
+    parser: &mut Parser,
+    room: &Room,
+) -> io::Result<()> {
     let mut from = BufReader::new(from.ok_or(io::ErrorKind::NotFound)?);
     while let Some(text) = line(&mut from)? {
+        room.take(&text)?;
         for finding in parser.push(&text) {
             tell(&BoxEvent::Finding { finding })?;
         }
@@ -205,9 +280,10 @@ fn results(from: From<std::process::ChildStdout>, parser: &mut Parser) -> io::Re
     Ok(())
 }
 
-fn remarks(from: From<std::process::ChildStderr>) -> io::Result<()> {
+fn remarks(from: From<std::process::ChildStderr>, room: &Room) -> io::Result<()> {
     let mut from = BufReader::new(from.ok_or(io::ErrorKind::NotFound)?);
     while let Some(text) = line(&mut from)? {
+        room.take(&text)?;
         let channel = Channel::Stderr;
         tell(&BoxEvent::Line { channel, text })?;
     }
@@ -215,12 +291,12 @@ fn remarks(from: From<std::process::ChildStderr>) -> io::Result<()> {
 }
 
 /// Wait for the end of the program, or for a reason to stop it, unless there is one already. Also
-/// gives back what is to be done about the rest of the output. Nothing is read or written here, except the one
-/// line that opens the gate.
+/// gives back what is to be done about the rest of the output. Nothing is read or written here; a word opens
+/// the gate.
 fn wait(
     limit: Option<(u64, DateTime<Utc>)>,
     inbox: &Receiver<Word>,
-    mut gate: Option<ChildStdin>,
+    mut gate: Option<Sender<()>>,
     mut why: Option<String>,
 ) -> (Option<String>, Rest) {
     let failed = why.is_some();
@@ -232,7 +308,7 @@ fn wait(
             Ok(Word::Cut(asked)) => (why, rest) = (Some(asked), Rest::Done),
             Ok(Word::Ended) => break,
             Ok(Word::Told) => rest = Rest::Done,
-            Ok(Word::Go) => drop(gate.take().map(|mut gate| gate.write_all(b"\n"))),
+            Ok(Word::Go) => drop(gate.take().map(|gate| gate.send(()))),
             // Nothing for this loop was said, so it is a look at the clocks.
             _ => {
                 let over = past(limit, started.elapsed(), Utc::now());

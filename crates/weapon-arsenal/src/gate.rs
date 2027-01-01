@@ -9,14 +9,14 @@
 use std::ffi::OsString;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use serde_json::json;
 use weapon_core::audit::{Audit, Begun, Start};
 use weapon_core::config::ELEVATE;
 use weapon_core::engagement::{Action, Engagement, Permit, Planned};
 use weapon_core::Config;
 
-use crate::catalog::{get, none_excluded, Mode, Plan, Tool};
+use crate::catalog::{get, none_excluded, Mode, Plan, Tool, Wrapped};
 use crate::surroundings::{find, passed};
 use crate::target::{written, Target};
 
@@ -28,7 +28,31 @@ pub struct Asked {
     pub target: String,
     /// What an active program may do at most. A passive one takes none.
     pub limits: Option<Limits>,
+    /// What a local program works on. Only the command `arsenal local` hands it over, so nobody else
+    /// reaches such a program.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub given: Option<Values>,
 }
+
+/// What the one at the command line gives a local program.
+#[derive(Debug, Clone, Serialize)]
+pub struct Values {
+    /// Each with its name. The log of a refusal holds the names alone, because a value can hold a
+    /// password.
+    #[serde(serialize_with = "names")]
+    pub values: Vec<(String, String)>,
+    /// The run is stopped after this long, and never later than after [`LONGEST`].
+    pub seconds: u64,
+}
+
+fn names<S: Serializer>(values: &[(String, String)], to: S) -> Result<S::Ok, S::Error> {
+    to.collect_seq(values.iter().map(|(name, _)| name))
+}
+
+/// The longest a local program runs, in seconds. Nobody permits it a time, and a filter can loop.
+pub const LONGEST: u64 = 60;
+/// The most bytes it may write.
+const LARGEST: u64 = 16 << 20;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Limits {
@@ -48,6 +72,8 @@ pub struct Cleared {
     plan: Plan,
     /// What the engagement permits; a passive program needs nothing.
     permit: Option<Permit>,
+    /// How many seconds a local program has.
+    local: Option<u64>,
     env: Vec<(String, String)>,
     audit: Audit,
     caller: String,
@@ -61,10 +87,42 @@ pub struct Run {
     pub env: Vec<(String, String)>,
     /// How long it may take, and when that is over.
     pub limit: Option<(u64, DateTime<Utc>)>,
+    /// The most bytes it may write.
+    pub most: Option<u64>,
     pub audit: Audit,
     pub caller: String,
     /// Its line in the log, which waits for its end.
     pub begun: Begun,
+}
+
+/// Whether the configuration lets this program run.
+fn allowed(cfg: &Config, tool: &Tool) -> Result<(), String> {
+    cfg.may_run()?;
+    let permitted = cfg.modes.permit(tool.id, tool.danger());
+    permitted.map_err(|why| format!("{why}. {ELEVATE}"))
+}
+
+/// A local program has no target, no network and no permit: what it works on comes with the command.
+fn local(cfg: &Config, tool: &Tool, asked: &Asked) -> Result<Plan, String> {
+    allowed(cfg, tool)?;
+    let given = asked.given.as_ref().ok_or_else(|| {
+        format!(
+            "`{0}` runs only from the command line of this machine: weapon arsenal local {0} NAME=VALUE",
+            tool.id
+        )
+    })?;
+    if !asked.target.is_empty() || asked.limits.is_some() {
+        return Err(format!("`{}` takes no target and no limits", tool.id));
+    }
+    if !(1..=LONGEST).contains(&given.seconds) {
+        return Err(format!("`{}` runs 1 to {LONGEST} seconds", tool.id));
+    }
+    let given: Vec<_> = given
+        .values
+        .iter()
+        .map(|(name, value)| (&**name, &**value))
+        .collect();
+    Wrapped::plan(tool, None, &given, None)
 }
 
 fn judge(
@@ -74,15 +132,14 @@ fn judge(
     limits: Option<&Limits>,
     now: DateTime<Utc>,
 ) -> Result<(Plan, Option<Permit>), String> {
-    cfg.may_run()?;
-    let permitted = cfg.modes.permit(tool.id, tool.danger());
-    permitted.map_err(|why| format!("{why}. {ELEVATE}"))?;
+    allowed(cfg, tool)?;
     let limits = match (tool.mode, limits) {
-        (Mode::Passive, None) if matches!(&parts, Target::Ranges(r) if r.len() > 1) => {
+        // `clear` asks no local one here, and its plan refuses a target.
+        (Mode::Passive | Mode::Local, None) if matches!(&parts, Target::Ranges(r) if r.len() > 1) => {
             return Err(format!("`{}` takes one target", tool.id))
         }
-        (Mode::Passive, None) => return Ok((tool.plan(&parts, None)?, None)),
-        (Mode::Passive, Some(_)) => {
+        (Mode::Passive | Mode::Local, None) => return Ok((tool.plan(&parts, None)?, None)),
+        (Mode::Passive | Mode::Local, Some(_)) => {
             return Err(format!(
                 "`{}` is passive and takes no limits; leave out ports, rate, seconds and exclude",
                 tool.id
@@ -142,21 +199,36 @@ pub fn clear(
     now: DateTime<Utc>,
     vars: impl IntoIterator<Item = (OsString, OsString)>,
 ) -> Result<Cleared, String> {
-    let (tool, target) = (get(&asked.tool)?, Target::parts(&asked.target)?);
-    // Only its host would be asked, and what stands behind it left out without a word.
+    let tool = get(&asked.tool)?;
     let judged = match tool.mode {
-        Mode::Active if asked.target.contains("://") => {
-            Err(format!("`{}` takes IPv4 addresses, not a URL", tool.id))
+        Mode::Local => local(cfg, tool, asked).map(|plan| (plan, None)),
+        _ if asked.given.is_some() => Err(format!(
+            "`{}` takes a target: weapon arsenal run {0} TARGET",
+            tool.id
+        )),
+        mode => {
+            let target = Target::parts(&asked.target)?;
+            // Only its host would be asked, and what stands behind it left out without a word.
+            match mode {
+                Mode::Active if asked.target.contains("://") => {
+                    Err(format!("`{}` takes IPv4 addresses, not a URL", tool.id))
+                }
+                _ => judge(cfg, tool, target, asked.limits.as_ref(), now),
+            }
         }
-        _ => judge(cfg, tool, target, asked.limits.as_ref(), now),
     };
     let (mut plan, permit) =
         judged.map_err(|why| audit.refuse("arsenal", caller, json!(asked), why))?;
-    let env = passed(vars);
+    let mut env = passed(vars);
     plan.program = find(tool.program, &env)?;
+    if tool.mode == Mode::Local {
+        // A filter of jq can read every variable, and whoever wrote it may be somebody else.
+        env.clear();
+    }
     Ok(Cleared {
         plan,
         permit,
+        local: asked.given.as_ref().map(|given| given.seconds),
         env,
         audit,
         caller: caller.into(),
@@ -176,7 +248,7 @@ impl Cleared {
             self.audit
                 .refuse("arsenal", &self.caller, json!(self.plan), why)
         })?;
-        let seconds = permit.map(|p| p.action().seconds);
+        let seconds = permit.map(|p| p.action().seconds).or(self.local);
         let detail = json!({
             "plan": self.plan,
             "engagement": permit.map(Permit::reference),
@@ -188,6 +260,7 @@ impl Cleared {
         Ok(Run {
             // The permit was asked just now, so the sum is a time and before the engagement ends.
             limit: seconds.map(|s| (s, now + TimeDelta::seconds(s as i64))),
+            most: self.local.map(|_| LARGEST),
             plan: self.plan,
             env: self.env,
             audit: self.audit,
@@ -220,7 +293,7 @@ mod tests {
                      expires = '2030-01-02T00:00:00Z'";
         std::fs::write(dir.join("engagement.toml"), grant).unwrap();
         std::fs::create_dir(dir.join("bin")).unwrap();
-        for program in ["nmap", "whois"] {
+        for program in ["nmap", "whois", "jq"] {
             let file = dir.join("bin").join(program);
             std::fs::write(&file, "").unwrap();
             let runs = std::fs::Permissions::from_mode(0o755);
@@ -246,6 +319,7 @@ mod tests {
             tool: "nmap".into(),
             target: "192.0.2.0/29".into(),
             limits: None,
+            given: None,
         };
         change(&mut asked, &mut limits);
         asked.limits = Some(limits);
@@ -257,6 +331,20 @@ mod tests {
             tool: "whois".into(),
             target: "example.com".into(),
             limits: None,
+            given: None,
+        }
+    }
+
+    fn jq(given: &[(&str, &str)]) -> Asked {
+        let given = given.iter().map(|(n, v)| (n.to_string(), v.to_string()));
+        Asked {
+            tool: "jq".into(),
+            target: String::new(),
+            limits: None,
+            given: Some(Values {
+                values: given.collect(),
+                seconds: LONGEST,
+            }),
         }
     }
 
@@ -273,7 +361,8 @@ mod tests {
         lines.collect()
     }
 
-    /// Both programs are asked with the limits of the case, and then as a lookup asks them: without any.
+    /// One program of each mode is asked with the limits and values of the case, and then as a lookup asks
+    /// it: without any.
     #[test]
     fn a_program_starts_as_its_model_says() {
         let all = include_str!("../../../tests/proof-cases.json");
@@ -288,15 +377,79 @@ mod tests {
                 let (granted, other) = ("192.0.2.0/29", "198.51.100.0/29");
                 a.target = if is("granted") { granted } else { other }.into();
             });
-            if !is("active") {
-                (asked.tool, asked.target) = (whois().tool, whois().target);
+            match case["in"]["mode"].as_str().unwrap() {
+                "passive" => (asked.tool, asked.target) = (whois().tool, whois().target),
+                "local" => (asked.tool, asked.target) = (jq(&[]).tool, String::new()),
+                _ => {}
             }
             asked.limits = asked.limits.filter(|_| is("limits"));
+            asked.given = jq(&[("filter", ".")]).given.filter(|_| is("given"));
             let starts = ask(&cfg, &asked).is_ok();
-            asked.limits = None;
+            (asked.limits, asked.given) = (None, None);
             let told = json!({ "starts": starts, "looked_up": ask(&cfg, &asked).is_ok() });
             assert_eq!(told, case["out"], "{case}");
         }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_local_program_runs_only_with_values_and_without_an_environment() {
+        let (dir, mut cfg) = desk("local");
+        // It needs no engagement and no elevated mode.
+        (cfg.engagement, cfg.modes.elevated) = (PathBuf::new(), false);
+        let run = ask(&cfg, &jq(&[("filter", ".a")])).unwrap();
+        let run = run.begin(at(NOW)).unwrap();
+        assert!(run.env.is_empty());
+        assert_eq!(run.limit, Some((60, at("2030-01-01T00:01:00Z"))));
+        assert_eq!(run.most, Some(16 << 20));
+        let first = &log(&cfg)[0];
+        assert_eq!(first["detail"]["seconds"], 60);
+        let plan = &first["detail"]["plan"];
+        assert!(plan["target"].is_null() && plan["input"] == "-", "{plan}");
+        let program = dir.join("bin/jq").display().to_string();
+        assert_eq!(plan["program"], program);
+
+        let secret = [("filter", "-secret"), ("secret\n", "secret")];
+        let as_others = Asked {
+            given: None,
+            target: "example.com".into(),
+            ..jq(&[])
+        };
+        let with_target = Asked {
+            target: "example.com".into(),
+            ..jq(&[("filter", ".")])
+        };
+        let passive = Asked {
+            given: jq(&[]).given,
+            ..whois()
+        };
+        let timed = |seconds| {
+            let mut asked = jq(&[("filter", ".")]);
+            asked.given.as_mut().unwrap().seconds = seconds;
+            asked
+        };
+        for (asked, wanted) in [
+            (timed(0), "runs 1 to 60 seconds"),
+            (timed(61), "runs 1 to 60 seconds"),
+            (as_others, "only from the command line"),
+            (with_target, "no target and no limits"),
+            (passive, "takes a target"),
+            (jq(&secret[..1]), "as `filter`"),
+            (jq(&secret), r"no parameter `secret\n`"),
+        ] {
+            let why = ask(&cfg, &asked).unwrap_err();
+            assert!(why.contains(wanted), "{why} / {wanted}");
+            assert!(!why.contains("-secret"), "{why}");
+        }
+        let log = log(&cfg);
+        assert_eq!(log.len(), 8);
+        // The names of what was given, and no value.
+        let request = &log[7]["detail"]["request"];
+        assert_eq!(request["given"]["values"], json!(["filter", "secret\n"]));
+        assert!(!log[6].to_string().contains("-secret"));
+        cfg.modes.orchestrate = false;
+        let why = ask(&cfg, &jq(&[("filter", ".")])).unwrap_err();
+        assert!(why.contains("orchestrate"), "{why}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

@@ -108,7 +108,7 @@ model on those cases, not on all.
 <!-- operations -->
 | Operation | command | http | mcp | rhai | benchmark | theorems |
 | --- | --- | --- | --- | --- | --- | --- |
-| `tools` | 7 | 4 | 6 | 3 | `operation_tools_200` | none: It repeats what the server publishes and hashes it. It decides nothing of its own. |
+| `tools` | 8 | 4 | 6 | 3 | `operation_tools_200` | none: It repeats what the server publishes and hashes it. It decides nothing of its own. |
 | `call` | 6 | 4 | 4 | 3 | `operation_call_10000_values` | `Weapon.Tools.open_world_never_runs`, `Weapon.Tools.operator_never_lowers`, `Weapon.Tools.silence_emits` |
 | `scan` | 11 | 3 | 5 | 3 | `operation_scan_without_1000_addresses` | `Weapon.contained_in_budget_permits`, `Weapon.out_of_scope_refused`, `Weapon.expired_refused`, `Weapon.rate_exceeded_refused` |
 | `jobs` | 8 | 1 with the neighbours | 1 with the neighbours | 1 with the neighbours | `operation_jobs_1000` | none: It copies the pages of the scanner's list and stops after a fixed number of them. Only a test holds that bound. |
@@ -118,7 +118,7 @@ model on those cases, not on all.
 | `events` | 5 | 1 with the neighbours | 1 with the neighbours | 1 with the neighbours | `operation_events_page_of_500` | `Weapon.Follow.kept_is_the_stretch`, `Weapon.Follow.resumed_is_whole` |
 | `compare` | 2 | 1 with the neighbours | 1 with the neighbours | 1 with the neighbours | `operation_compare_1000_and_1000` | `Weapon.Findings.disjoint`, `Weapon.Findings.rebuilds`, `Weapon.Findings.told_all`, `Weapon.Findings.told_once`, `Weapon.Findings.read_whole` |
 | `library` | 1 with the neighbours | 3 | 2 | 2 | `operation_library_100_questions` | none: What a module may reach is decided by the WebAssembly runtime, which is not ours. weapon compares one hash and refuses a module with imports, and tests hold both. |
-| `lookup` | 3 | 1 | 1 | 2 | `operation_lookup_1000_lines` | `Weapon.Arsenal.a_lookup_sends_nothing`, `Weapon.Arsenal.nothing_more_opens_a_lookup`, `Weapon.Tools.unnamed_never_asks`, `Weapon.Tools.writer_never_asks`, `Weapon.Tools.raised_never_asks` |
+| `lookup` | 4 | 2 | 2 | 3 | `operation_lookup_1000_lines` | `Weapon.Arsenal.a_lookup_sends_nothing`, `Weapon.Arsenal.nothing_more_opens_a_lookup`, `Weapon.Tools.unnamed_never_asks`, `Weapon.Tools.writer_never_asks`, `Weapon.Tools.raised_never_asks` |
 | `correlate` | 1 | 1 | 1 | 1 | none: It compares two sightings of a fixed size and adds up a few numbers. Nothing in it grows. | `Weapon.Correlation.score_le_cap`, `Weapon.Correlation.score_antitone_in_gap` |
 | `react` | 1 with the neighbours | 2 | 2 | 1 with the neighbours | `operation_react_500_events` | `Weapon.firings_bounded`, `Weapon.chain_bounded` |
 | `audit` | 6 | 1 | 1 | 1 | `operation_audit_10000_lines` | `Weapon.Log.no_break_is_whole`, `Weapon.Log.a_held_hash_fixes_what_it_covers`, `Weapon.Log.a_changed_line_is_found` |

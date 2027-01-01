@@ -19,15 +19,30 @@ use crate::parse::{self, Parser, Reader};
 use crate::surroundings::{find, passed};
 use crate::target::{blocks, without, written, Target};
 
-/// Whether a program sends anything to its target.
+/// Whether a program sends anything to its target. Another crate has to say what it does with a mode
+/// that it does not know.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum Mode {
     /// It asks registries, archives or the configured name server. weapon has it send the target
     /// nothing, and the target may still be asked: `docs/arsenal.md` says when.
     Passive,
     /// It sends packets to the target.
     Active,
+    /// It has no target and sends nothing. It works on what the one at the command line gives it.
+    Local,
+}
+
+impl Mode {
+    /// Every mode.
+    pub const ALL: [Self; 3] = [Self::Passive, Self::Active, Self::Local];
+
+    /// Whether a caller over HTTP, MCP or Rhai may ask a program of this mode by itself. Only a mode
+    /// that is named here is open, so a new one is closed until somebody decides (ADR 0017, ADR 0027).
+    pub fn answers_callers(self) -> bool {
+        self == Self::Passive
+    }
 }
 
 /// One piece of a command line.
@@ -101,11 +116,11 @@ pub struct Described {
 pub trait Wrapped {
     fn describe(&self) -> Described;
 
-    /// The command line for a target and the values a caller gives. Networks, ports and rate come
+    /// The command line for a target, which a local program has none of, and the values a caller gives. Networks, ports and rate come
     /// only from what was permitted, without the excluded addresses.
     fn plan(
         &self,
-        target: &Target,
+        target: Option<&Target>,
         given: Given,
         permitted: Option<&Action>,
     ) -> Result<Plan, String>;
@@ -119,14 +134,22 @@ pub trait Wrapped {
 pub struct Plan {
     pub tool: &'static str,
     pub mode: Mode,
-    pub target: Target,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<Target>,
     /// What an active program may touch, the excluded addresses left out.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub networks: Vec<String>,
     /// Where it was found; its name alone until then.
     pub program: String,
     pub argv: Vec<String>,
+    /// The file whose content the program gets on its stdin, or [`STDIN`]. Nothing for one that gets no
+    /// input.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input: Option<String>,
 }
+
+/// The input of a program is what weapon itself gets on its stdin.
+pub const STDIN: &str = "-";
 
 use Arg::{Fixed, Takes};
 
@@ -196,10 +219,48 @@ const RATE: Param = Param {
     ..TARGET
 };
 
+/// What jq works on. Without it, it is what weapon gets on its stdin.
+const INPUT: Param = Param {
+    name: "input",
+    kind: Kind::InFile,
+    source: Source::Caller,
+    spelling: Spelling::Stdin,
+    required: false,
+    help: Words {
+        en: "The file to read; without it, what comes on stdin",
+        cs: "Soubor, který se má číst; bez něj to, co přijde na stdin",
+    },
+    ..TARGET
+};
+
+const FILTER: Param = Param {
+    name: "filter",
+    kind: Kind::Filter,
+    spelling: Spelling::Positional,
+    required: true,
+    help: Words {
+        en: "What to do with each JSON value, in the language of jq",
+        cs: "Co udělat s každou hodnotou JSON, v jazyce jq",
+    },
+    ..INPUT
+};
+
+/// An option of jq that is on or off.
+const fn switch(name: &'static str, word: &'static str, help: Words) -> Arg {
+    Takes(Param {
+        name,
+        kind: Kind::Flag,
+        spelling: Spelling::Switch(word),
+        help,
+        ..INPUT
+    })
+}
+
 /// The options left out were compared with the help of whois of macOS 26, dig 9.10.6, subfinder
-/// 2.17.0, dnstwist 20250130 and nmap 7.993. Exit codes above 0 were seen on them, except 8 of dig, which
-/// is in its manual. gau was not installed: its entry follows its published source.
-pub const TOOLS: [Tool; 6] = [
+/// 2.17.0, dnstwist 20250130, nmap 7.993 and jq 1.8.2 and 1.7.1. Exit codes above 0 were seen on them. A dig
+/// that cannot open the file of `-f` is not listed, since weapon never gives one: this dig ended with 10, and by
+/// the source of BIND 9.18 and 9.20 those end with 8. gau was not installed: its entry follows its published source.
+pub const TOOLS: [Tool; 7] = [
     Tool {
         id: "whois",
         program: "whois",
@@ -270,10 +331,6 @@ pub const TOOLS: [Tool; 6] = [
             Exit {
                 code: Some(1),
                 means: "It did not understand its command line",
-            },
-            Exit {
-                code: Some(8),
-                means: "It could not open the file of questions",
             },
             Exit {
                 code: Some(9),
@@ -621,6 +678,133 @@ pub const TOOLS: [Tool; 6] = [
         ],
         reader: parse::nmap,
     },
+    Tool {
+        id: "jq",
+        program: "jq",
+        mode: Mode::Local,
+        about: "What a filter makes of JSON, one value a line",
+        // `-L` names the empty folder it works in, so that it finds no module. After `--` no word is an
+        // option; jq before 1.7 refuses that command line.
+        args: &[
+            Fixed("-c"),
+            Fixed("--unbuffered"),
+            Fixed("-L"),
+            Fixed("."),
+            switch(
+                "raw-output",
+                "-r",
+                Words {
+                    en: "Write a text without its quotes and escapes",
+                    cs: "Text vypsat bez uvozovek a zpětných lomítek",
+                },
+            ),
+            switch(
+                "raw-input",
+                "-R",
+                Words {
+                    en: "Take each line of the input as a text, not as JSON",
+                    cs: "Brát každý řádek vstupu jako text, ne jako JSON",
+                },
+            ),
+            switch(
+                "slurp",
+                "-s",
+                Words {
+                    en: "Take all of the input as one list",
+                    cs: "Brát celý vstup jako jeden seznam",
+                },
+            ),
+            switch(
+                "null-input",
+                "-n",
+                Words {
+                    en: "Run the filter once, on `null`; `inputs` in it reads the input",
+                    cs: "Spustit filtr jednou, nad `null`; vstup v něm čte `inputs`",
+                },
+            ),
+            switch(
+                "sort-keys",
+                "-S",
+                Words {
+                    en: "Sort the keys of each object",
+                    cs: "Seřadit klíče každého objektu",
+                },
+            ),
+            switch(
+                "exit-status",
+                "-e",
+                Words {
+                    en: "Say by the exit code whether the last value is false, null or missing",
+                    cs: "Říct návratovým kódem, zda je poslední hodnota false, null nebo chybí",
+                },
+            ),
+            Fixed("--"),
+            Takes(FILTER),
+            Takes(INPUT),
+        ],
+        gives: &[Gives {
+            name: "line",
+            kind: Kind::Text,
+        }],
+        exits: &[
+            Exit {
+                code: Some(0),
+                means: "It ended by itself",
+            },
+            Exit {
+                code: Some(1),
+                means: "With `exit-status`: the last value is false or null",
+            },
+            Exit {
+                code: Some(2),
+                means:
+                    "It did not understand its command line; jq before 1.7 does not know this one",
+            },
+            Exit {
+                code: Some(3),
+                means: "It does not understand the filter",
+            },
+            Exit {
+                code: Some(4),
+                means: "With `exit-status`: the filter gave no value",
+            },
+            Exit {
+                code: Some(5),
+                means: "The input is not JSON, or the filter failed on it",
+            },
+            Exit {
+                code: None,
+                means: "The filter chose this code with `halt_error`, or the program failed",
+            },
+        ],
+        leaves_out: &[
+            LeftOut {
+                flags: "-f --from-file --library-path --slurpfile --rawfile",
+                why: "It reads another file than the input you name",
+            },
+            LeftOut {
+                flags: "--arg --argjson --args --jsonargs",
+                why: "It takes a name with a value, or any number of values; that needs a \
+                      parameter of its own and is not built. A value can stand in the filter or \
+                      in the input",
+            },
+            LeftOut {
+                flags: "--stream --stream-errors",
+                why: "It takes values apart while it reads them; that needs a parameter of its \
+                      own and is not built",
+            },
+            LeftOut {
+                flags: "-j --join-output --raw-output0 --seq -a --ascii-output -C \
+                        --color-output -M --monochrome-output --tab --indent",
+                why: "It changes the form of the output, which stays one value a line",
+            },
+            LeftOut {
+                flags: "-h --help -V --version --build-configuration",
+                why: "It tells of the program and not of the input",
+            },
+        ],
+        reader: parse::unread,
+    },
 ];
 
 /// Every program with whether it can be started from here, in the environment it would get from `vars`.
@@ -630,11 +814,13 @@ pub fn programs(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<Pro
         name: tool.id,
         about: tool.about,
         active: tool.mode == Mode::Active,
+        local: tool.mode == Mode::Local,
         leaves: match tool.mode {
             Mode::Active => "packets, to the addresses the engagement permits",
             Mode::Passive => {
                 "the name or address asked about, to registries, archives or name servers"
             }
+            Mode::Local => "nothing; it works on what you give it, on the command line only",
         },
         danger: tool.danger(),
         missing: find(tool.program, &env).err(),
@@ -654,6 +840,7 @@ impl Tool {
     /// An active program is `high`, so it also waits for elevated mode.
     pub fn danger(&self) -> Danger {
         match self.mode {
+            Mode::Local => Danger::Low,
             Mode::Passive => Danger::Medium,
             Mode::Active => Danger::High,
         }
@@ -661,10 +848,11 @@ impl Tool {
 
     /// The command line for a target and nothing else from the caller, as the gate asks for it.
     pub fn plan(&self, target: &Target, permitted: Option<&Action>) -> Result<Plan, String> {
-        Wrapped::plan(self, target, &[], permitted)
+        Wrapped::plan(self, Some(target), &[], permitted)
     }
 
-    fn params(&self) -> Vec<&Param> {
+    /// What it takes, in the order of its command line.
+    pub fn params(&self) -> Vec<&'static Param> {
         let param = |arg: &'static Arg| match arg {
             Fixed(_) => None,
             Takes(param) => Some(param),
@@ -677,6 +865,12 @@ impl Tool {
         param::schema(&self.params())
     }
 
+    /// What an exit code of this program means.
+    pub fn means(&self, code: i32) -> Option<&'static str> {
+        let of = |code| self.exits.iter().find(|exit| exit.code == code);
+        of(Some(code)).or(of(None)).map(|exit| exit.means)
+    }
+
     /// The command line with its blanks, for a reader.
     fn template(&self) -> String {
         let mut words = vec![self.program.to_string()];
@@ -684,10 +878,13 @@ impl Tool {
             match arg {
                 Fixed(word) => words.push(word.to_string()),
                 Takes(param) => {
-                    if let Spelling::Flag(flag) = param.spelling {
-                        words.push(flag.into());
+                    let name = param.name.to_uppercase();
+                    match param.spelling {
+                        Spelling::Flag(flag) => words.extend([flag.into(), name]),
+                        Spelling::Positional => words.push(name),
+                        Spelling::Switch(word) => words.push(format!("[{word}]")),
+                        Spelling::Stdin => words.extend(["<".into(), name]),
                     }
-                    words.push(param.name.to_uppercase());
                 }
             }
         }
@@ -697,8 +894,12 @@ impl Tool {
 
 impl Wrapped for Tool {
     fn describe(&self) -> Described {
-        let pointed =
-            |p: &&Param| matches!(p.source, Source::Target | Source::Permit(Limit::Networks));
+        let pointed = |p: &&Param| match p.source {
+            Source::Target | Source::Permit(Limit::Networks) => true,
+            // A program without a target works on what it is given.
+            Source::Caller => self.mode == Mode::Local && p.kind != Kind::Flag,
+            Source::Permit(_) => false,
+        };
         let params = self.params();
         Described {
             id: self.id,
@@ -714,14 +915,17 @@ impl Wrapped for Tool {
 
     fn plan(
         &self,
-        target: &Target,
+        target: Option<&Target>,
         given: Given,
         permitted: Option<&Action>,
     ) -> Result<Plan, String> {
         let networks = match (target, permitted) {
-            (Target::Ranges(ranges), Some(action)) => networks(ranges, action)?,
+            (Some(Target::Ranges(ranges)), Some(action)) => networks(ranges, action)?,
             _ => Vec::new(),
         };
+        if self.mode == Mode::Local && target.is_some() {
+            return Err(format!("`{}` takes no target", self.id));
+        }
         let params = self.params();
         param::check(self.id, &params, given)?;
         let limit = |limit: Limit| {
@@ -732,27 +936,32 @@ impl Wrapped for Tool {
                 Limit::Rate => vec![action.rate.to_string()],
             })
         };
-        let mut argv = Vec::new();
+        let (mut argv, mut input) = (Vec::new(), None);
         for arg in self.args {
             match arg {
                 Fixed(word) => argv.push(word.to_string()),
                 Takes(param) => {
                     let values = match param.source {
-                        Source::Target => vec![target.to_string()],
+                        Source::Target => target.iter().map(ToString::to_string).collect(),
                         Source::Caller => param::given(param, &params, given),
                         Source::Permit(which) => limit(which)?,
                     };
                     argv.extend(param.spell(self.id, &values)?);
+                    if param.spelling == Spelling::Stdin {
+                        let named = values.first().map(|value| param.read(self.id, value));
+                        input = Some(named.transpose()?.unwrap_or(STDIN.into()));
+                    }
                 }
             }
         }
         Ok(Plan {
             tool: self.id,
             mode: self.mode,
-            target: target.clone(),
+            target: target.cloned(),
             networks,
             program: self.program.into(),
             argv,
+            input,
         })
     }
 
@@ -811,6 +1020,7 @@ pub fn table() -> String {
         let mode = match tool.mode {
             Mode::Passive => "passive",
             Mode::Active => "active",
+            Mode::Local => "local",
         };
         let (id, about) = (tool.id, tool.about);
         out += &format!("| `{id}` | {mode} | {about} | `{}` |\n", tool.template());
@@ -869,7 +1079,7 @@ mod tests {
         }
         assert_eq!(
             get("nope").unwrap_err(),
-            "the arsenal has no `nope`; it has whois, dig, subfinder, gau, dnstwist, nmap"
+            "the arsenal has no `nope`; it has whois, dig, subfinder, gau, dnstwist, nmap, jq"
         );
     }
 
@@ -956,7 +1166,8 @@ mod tests {
                 ],
             ),
         ];
-        for tool in &TOOLS {
+        // That of jq is made of what a caller gives: `jq_gets_one_word_and_no_path`.
+        for tool in TOOLS.iter().filter(|t| t.mode != Mode::Local) {
             assert!(lines.iter().any(|(id, ..)| *id == tool.id), "{}", tool.id);
         }
         for (id, target, argv) in lines {
@@ -1008,7 +1219,95 @@ mod tests {
         ..SKIP
     };
 
-    /// No program of the arsenal takes a value from a caller yet, so this one does.
+    #[test]
+    fn jq_gets_one_word_and_no_path() {
+        let jq = get("jq").unwrap();
+        let plan = |given: Given| Wrapped::plan(jq, None, given, None);
+        let told = plan(&[("filter", ".a | -1")]).unwrap();
+        let line = ["-c", "--unbuffered", "-L", ".", "--", ".a | -1"];
+        assert_eq!(
+            (told.argv, told.input),
+            (line.map(String::from).into(), Some(STDIN.into()))
+        );
+        let all = [
+            ("exit-status", "true"),
+            ("filter", ". as $x | `id`; $(id)"),
+            ("input", "/a b.json"),
+            ("null-input", "true"),
+            ("raw-input", "true"),
+            ("raw-output", "true"),
+            ("slurp", "true"),
+            ("sort-keys", "false"),
+        ];
+        let told = plan(&all).unwrap();
+        let line = "-c --unbuffered -L . -r -R -s -n -e -- . as $x | `id`; $(id)";
+        assert_eq!(told.argv.join(" "), line);
+        assert_eq!(
+            (told.input.as_deref(), told.target),
+            (Some("/a b.json"), None)
+        );
+        assert_eq!(jq.describe().takes, [Kind::Filter, Kind::InFile]);
+        for (given, wanted) in [
+            (&[][..], "`jq` needs `filter`"),
+            (&[("filter", "--from-file=/etc/hosts")], "as `filter`"),
+            (&[("filter", "import \"a\" as $a; $a")], "as `filter`"),
+            (&[("filter", "."), ("input", "-")], "as `input`"),
+            (&[("filter", "."), ("filter", ".a")], "takes `filter` once"),
+            (
+                &[("filter", "."), ("from-file", "x")],
+                "no parameter `from-file`",
+            ),
+            (
+                &[("filter", "."), ("slurp", "maybe")],
+                "takes `true` or `false` as `slurp`",
+            ),
+        ] {
+            let why = plan(given).unwrap_err();
+            assert!(why.contains(wanted), "{why} / {wanted}");
+        }
+        let name = Target::parse("example.com").unwrap();
+        let why = jq.plan(&name, None).unwrap_err();
+        assert_eq!(why, "`jq` takes no target");
+        let why = Wrapped::plan(get("dig").unwrap(), None, &[], None);
+        assert_eq!(why.unwrap_err(), "`dig` needs `name`");
+        let schema = jq.schema();
+        assert_eq!(schema["required"], json!(["filter"]));
+        assert_eq!(schema["properties"]["slurp"]["type"], "boolean");
+    }
+
+    #[test]
+    fn an_exit_code_is_explained() {
+        let jq = get("jq").unwrap();
+        for (code, wanted) in [
+            (0, "ended by itself"),
+            (1, "last value is false or null"),
+            (2, "its command line"),
+            (3, "understand the filter"),
+            (4, "gave no value"),
+            (5, "is not JSON"),
+            (77, "`halt_error`"),
+        ] {
+            assert!(jq.means(code).unwrap().contains(wanted), "{code}");
+        }
+        assert_eq!(MODEL.means(0), None);
+    }
+
+    /// A new mode does not compile here until it stands in the list, and then it is asked.
+    #[test]
+    fn a_caller_reaches_only_the_passive_mode() {
+        let place = |mode| match mode {
+            Mode::Passive => 0,
+            Mode::Active => 1,
+            Mode::Local => 2,
+        };
+        for (n, mode) in Mode::ALL.into_iter().enumerate() {
+            assert_eq!(place(mode), n);
+            assert_eq!(mode.answers_callers(), n == 0, "{mode:?}");
+        }
+    }
+
+    /// No program of the arsenal has a default, a bound or two values that exclude each other, so this
+    /// one does.
     const MODEL: Tool = Tool {
         id: "model",
         program: "model",
@@ -1030,7 +1329,7 @@ mod tests {
 
     fn model(given: Given) -> Result<String, String> {
         let name = Target::parse("example.com").unwrap();
-        let plan = Wrapped::plan(&MODEL, &name, given, Some(&action()));
+        let plan = Wrapped::plan(&MODEL, Some(&name), given, Some(&action()));
         plan.map(|plan| plan.argv.join(" "))
     }
 
@@ -1088,7 +1387,7 @@ mod tests {
     fn no_caller_names_the_networks_the_ports_or_the_rate() {
         let (tool, target) = (get("nmap").unwrap(), Target::parse("192.0.2.6").unwrap());
         for name in ["networks", "ports", "rate"] {
-            let why = Wrapped::plan(tool, &target, &[(name, "1")], Some(&action()));
+            let why = Wrapped::plan(tool, Some(&target), &[(name, "1")], Some(&action()));
             let why = why.unwrap_err();
             assert!(why.ends_with("only from what was permitted"), "{why}");
         }

@@ -1774,6 +1774,7 @@ mode = { en = "Refused: orchestrate mode is off.", cs = "Odmítnuto: režim orch
 url = { en = "Refused: a target is a host name or an address. A URL can hold a password, so it is not repeated.", cs = "Odmítnuto: cíl je název hostitele nebo adresa. URL může obsahovat heslo, proto se neopakuje." }
 closed = { en = "Refused: the configuration lets no program run.", cs = "Odmítnuto: konfigurace nedovolí spustit žádný program." }
 active = { en = "Refused: this program sends packets to its target. Use `scan` for it, which keeps to the engagement.", cs = "Odmítnuto: tento program posílá pakety na cíl. Pro sken použijte `scan`, který se drží zakázky." }
+local = { en = "Refused: this program runs only from the command line: `weapon arsenal local jq`.", cs = "Odmítnuto: tento program běží jen z příkazového řádku: `weapon arsenal local jq`." }
 target_bad = { en = "Refused: this is neither a host name nor IPv4 addresses.", cs = "Odmítnuto: tohle není název hostitele ani adresy IPv4." }
 name = { en = "Refused: this program takes a host name.", cs = "Odmítnuto: tento program bere jen název hostitele." }
 

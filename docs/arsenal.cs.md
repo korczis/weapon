@@ -1,4 +1,4 @@
-<!-- of: fcc44980 -->
+<!-- of: c2b7c580 -->
 # Arzenál: programy, které weapon spouští na tomto stroji
 
 *[English](arsenal.md)*
@@ -9,6 +9,7 @@ spouští program nainstalovaný přímo tady, třeba nmap, a průběžně hlás
 ```sh
 weapon arsenal tools                       # tabulka níže
 weapon arsenal run whois example.com       # pasivní program
+weapon arsenal local jq filter=.name input=people.json   # místní program
 ```
 
 Aktivní program, tedy takový, který posílá pakety na cíl, od vás nejdřív potřebuje dvě věci: režim elevated
@@ -56,6 +57,7 @@ některý chybí, je to chyba, i s `--plan`.
 | `gau` | pasivní | Adresy stránek, které znají webové archivy | `gau NAME` |
 | `dnstwist` | pasivní | Registrované domény, které vypadají podobně jako dané jméno | `dnstwist --registered --format csv NAME` |
 | `nmap` | aktivní | Otevřené porty TCP tak, že se na ně připojí | `nmap -sT -n -Pn --disable-arp-ping -p PORTS --max-rate RATE -oX - NETWORKS` |
+| `jq` | místní | Co filtr udělá z JSON, každá hodnota na svém řádku | `jq -c --unbuffered -L . [-r] [-R] [-s] [-n] [-S] [-e] -- FILTER < INPUT` |
 <!-- /derived -->
 
 Tabulka se odvozuje z `TOOLS` v souboru
@@ -66,15 +68,17 @@ Tabulka se odvozuje z `TOOLS` v souboru
   jmenných serverů cíle, a `whois` jde za odkazem registru na server se záznamem, který může provozovat
   držitel adres. To druhé plyne z toho, jak whois funguje; nezkoušelo se to.
 - **Aktivní** programy posílají pakety na cíl.
+- **Místní** programy nemají cíl a nic neposílají. Pracují s tím, co jim dáte, a to jen z příkazového řádku:
+  viz [jq nad tím, co mu dáte](#jq-nad-tím-co-mu-dáte).
 
 ## Co běh potřebuje
 
-| Kontrola | Pasivní | Aktivní |
-| --- | --- | --- |
-| `modes.orchestrate` je zapnutý | ano | ano |
-| `modes.elevated` je zapnutý, protože program má stupeň `high` | ne | ano |
-| Porty, rychlost a doba jsou zadané a spolu s adresami leží v rozsahu zakázky | ne | ano |
-| Začátek lze zapsat do auditního logu | ano | ano |
+| Kontrola | Pasivní | Aktivní | Místní |
+| --- | --- | --- | --- |
+| `modes.orchestrate` je zapnutý | ano | ano | ano |
+| `modes.elevated` je zapnutý, protože program má stupeň `high` | ne | ano | ne |
+| Porty, rychlost a doba jsou zadané a spolu s adresami leží v rozsahu zakázky | ne | ano | ne |
+| Začátek lze zapsat do auditního logu | ano | ano | ano |
 
 Zakázka je soubor, který určuje `weapon.toml`, tentýž, podle kterého se řídí `weapon scan`
 ([`engagement.example.toml`](../engagement.example.toml)). Žádná volba příkazu `arsenal` neukáže na jiný.
@@ -112,6 +116,8 @@ soubor. Proto se spouští
   (`/bin/sh`, který program zdrží, dokud nesmí začít, přidá `PWD`, `SHLVL` a `_`);
 - s prázdnou složkou místo domovské, konfigurační i pracovní; po běhu se smaže.
 
+Místní program dostane méně: žádnou proměnnou a žádnou domovskou složku.
+
 **Vaše konfigurace ani klíče k API se nepoužijí**, a to ani u pasivních programů: subfinder a gau se ptají
 jen zdrojů, které klíč nechtějí. Proxy nastavená v prostředí se také nepoužije.
 
@@ -121,9 +127,48 @@ domovskou složku účtu i bez `HOME` a může číst své tabulky jmen v `~/.nm
 výstupu. Soubor, který byl v shellu otevřený bez close-on-exec, zůstane otevřený i programu, stejně jako
 u každého jiného příkazu.
 
+## jq nad tím, co mu dáte
+
+```sh
+weapon arsenal local jq filter=.name input=people.json
+cat people.json | weapon arsenal local jq 'filter=.age > 17' exit-status=true
+```
+
+Každá hodnota se píše jako `NAME=VALUE`. Bez `input` si weapon vezme vlastní stdin:
+
+<!-- derived:jq-cs -->
+| Hodnota | Nutná | Co to je |
+| --- | --- | --- |
+| `raw-output` | ne | Text vypsat bez uvozovek a zpětných lomítek |
+| `raw-input` | ne | Brát každý řádek vstupu jako text, ne jako JSON |
+| `slurp` | ne | Brát celý vstup jako jeden seznam |
+| `null-input` | ne | Spustit filtr jednou, nad `null`; vstup v něm čte `inputs` |
+| `sort-keys` | ne | Seřadit klíče každého objektu |
+| `exit-status` | ne | Říct návratovým kódem, zda je poslední hodnota false, null nebo chybí |
+| `filter` | ano | Co udělat s každou hodnotou JSON, v jazyce jq |
+| `input` | ne | Soubor, který se má číst; bez něj to, co přijde na stdin |
+<!-- /derived -->
+
+Každý výsledek jq je událost `line`, jakmile je na světě, i když vstup ještě přichází.
+
+- **Vstup.** weapon soubor otevře a předá jeho obsah. Cestu se jq nedozví a složka se odmítne. Stejně tak
+  terminál na stdin, kde byste vy čekali na jq a jq na vás; `</dev/null` mu nedá nic.
+- **Filtr** je jeden řádek, nejvýš 4096 bajtů. Ten, který začíná na `-`, se odmítne, takže pište `(-1)`. Odmítne se
+  i ten, který začíná slovem `import`, `include` nebo `module`, protože umí přečíst kterýkoli váš soubor. `env` je
+  ve filtru prázdné.
+- **Konec.** Běh se zastaví po 60 sekundách, s `--seconds` i dřív, a po 16 MiB výstupu. Paměť omezená není.
+- **Návratový kód** je ten od jq a `means` v události `exited` říká, co znamená: 0 skončil sám, 2 nerozuměl
+  svému příkazu, 3 filtr není platný, 5 vstup není JSON nebo na něm filtr selhal. S `exit-status` znamená 1, že
+  poslední hodnota je false nebo null, a 4, že žádná nebyla. Filtr si může zvolit vlastní kód pomocí `halt_error`.
+  Když běh zastavil weapon, je kód 1 a událost je `failed`.
+- **Log** obsahuje filtr a seznam procesů ho ukáže i jiným uživatelům tohoto stroje. Heslo do něj nepatří.
+
+Je potřeba jq 1.7 nebo novější; starší příkaz odmítne. Přes HTTP, MCP ani Rhai se místního programu nikdo nezeptá.
+Proč, a co z jq tu chybí, říká [ADR 0027](adr/0027-a-local-program-runs-from-the-command-line-only.md).
+
 ## Kdo ho zastaví
 
-`weapon arsenal run` jsou dva procesy. Ten, který spustíte, jen předává výstup. Spustí weapon znovu jako
+`weapon arsenal run` i `weapon arsenal local` jsou vždy dva procesy. Ten, který spustíte, jen předává výstup. Spustí weapon znovu jako
 hlídače, který běh posoudí, vlastní skupinu procesů programu a tu skupinu ukončí,
 
 - když vyprší čas, i když výstup nikdo nečte,
@@ -230,7 +275,7 @@ Plán počítá sám weapon: nmapu se neptá, co by udělal. Posuzuje se příka
 
 `lookup` se zeptá jednoho pasivního programu na jeden cíl a počká na odpověď: `weapon lookup whois example.com`,
 `POST /lookup`, nástroj MCP `weapon_lookup` a `operate("lookup", …)` ve skriptu. Aktivní program se tu
-odmítá; nmap se používá jako skener v rozsahu zakázky.
+odmítá; nmap se používá jako skener v rozsahu zakázky. Odmítá se i místní.
 
 - Potřebuje `orchestrate` a přes HTTP i místní token. Běh se posuzuje a loguje jako u
   `weapon arsenal run`, i s tím, kdo se ptal.
