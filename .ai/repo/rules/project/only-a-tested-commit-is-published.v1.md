@@ -27,7 +27,8 @@ a name in a comment stood for a check or a test that was gone.
 - A step that holds a gate runs gates and nothing else, without `if` and `continue-on-error`, in a shell
   that stops at an error. A check that is added goes into `.ai/repo/ci/gates.yaml` in the same commit.
 - `ci-model.mjs` lists what a workflow may hold beside its gates: variables with their values, shells,
-  runners, actions, setup lines. A new one is a line in that list. `ci.yml` is the only workflow. Every line
+  runners, actions, setup lines. A new one is a line in that list. `ci.yml` is the only workflow that
+  tests and publishes; `domain.yml` asks the domain once a day and writes nothing. Every line
   of the workflow, of its action and of `gates.yaml` is read by its place, and one that no reading takes is
   refused. A job is there because a gate names it.
 - `at-finish` belongs to the gate `done` alone. Every other gate runs in its job or its hook.
