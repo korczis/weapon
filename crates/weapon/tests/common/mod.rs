@@ -21,6 +21,8 @@ use weapon_core::audit::Audit;
 use weapon_core::config::{Config, NewTools, RemoteMcp};
 use weapon_core::remote::Hub;
 
+pub mod desk;
+
 pub struct Neighbour {
     pub child: Child,
     pub dir: PathBuf,

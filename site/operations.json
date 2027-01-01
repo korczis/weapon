@@ -1083,6 +1083,11 @@
    "name": "lookup",
    "command": [
     {
+     "file": "crates/weapon/tests/git.rs",
+     "name": "a_read_of_git_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",
      "neighbours": false
@@ -1105,6 +1110,11 @@
    ],
    "http": [
     {
+     "file": "crates/weapon/tests/git.rs",
+     "name": "a_read_of_git_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",
      "neighbours": false
@@ -1117,6 +1127,11 @@
    ],
    "mcp": [
     {
+     "file": "crates/weapon/tests/git.rs",
+     "name": "a_read_of_git_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",
      "neighbours": false
@@ -1128,6 +1143,11 @@
     }
    ],
    "rhai": [
+    {
+     "file": "crates/weapon/tests/git.rs",
+     "name": "a_read_of_git_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
     {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",

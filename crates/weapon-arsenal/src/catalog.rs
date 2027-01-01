@@ -1,6 +1,6 @@
 //! The programs of the arsenal, as data. One engine runs them all, so a new one is an entry
 //! here: what it takes and gives, its command line, and the reader of its output from
-//! [`crate::parse`]. `tests/conformance.rs` holds every entry to the same questions.
+//! [`crate::parse`]. Those of git stand in `git.rs`. `tests/conformance.rs` holds every entry to the same questions.
 //!
 //! An active entry has to hand its program every limit an engagement sets: a test refuses one
 //! that does not. Handing a limit over is not enough, the program also has to keep to it and read
@@ -14,6 +14,7 @@ use weapon_core::engagement::Action;
 use weapon_core::providers::Program;
 use weapon_core::{Danger, Ipv4Range};
 
+use crate::git;
 use crate::param::{self, Given, Kind, Limit, Param, Source, Spelling, Words};
 use crate::parse::{self, Parser, Reader};
 use crate::surroundings::{find, passed};
@@ -88,6 +89,9 @@ pub struct Tool {
     pub mode: Mode,
     pub about: &'static str,
     pub args: &'static [Arg],
+    /// The variables it gets, each as `NAME=VALUE`. Only a local program has any: every other one gets
+    /// those of [`crate::surroundings`].
+    pub env: &'static [&'static str],
     pub gives: &'static [Gives],
     pub exits: &'static [Exit],
     /// As the help of the program names them.
@@ -142,6 +146,9 @@ pub struct Plan {
     /// Where it was found; its name alone until then.
     pub program: String,
     pub argv: Vec<String>,
+    /// The whole environment of a local program.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub env: Vec<&'static str>,
     /// The file whose content the program gets on its stdin, or [`STDIN`]. Nothing for one that gets no
     /// input.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -252,16 +259,18 @@ const SWITCH: Param = Param {
 };
 
 /// The options left out were compared with the help of whois of macOS 26, dig 9.10.6, subfinder
-/// 2.17.0, dnstwist 20250130, nmap 7.993 and jq 1.8.2 and 1.7.1. Exit codes above 0 were seen on them. A dig
-/// that cannot open the file of `-f` is not listed, since weapon never gives one: this dig ended with 10, and by
-/// the source of BIND 9.18 and 9.20 those end with 8. gau was not installed: its entry follows its published source.
-pub const TOOLS: [Tool; 7] = [
+/// 2.17.0, dnstwist 20250130, nmap 7.993 and jq 1.8.2 and 1.7.1, and those of git with the manual of 2.56.1.
+/// Exit codes above 0 were seen on them. A dig that cannot open the file of `-f` is not listed, since weapon
+/// never gives one: this dig ended with 10, and by the source of BIND 9.18 and 9.20 those end with 8. gau was
+/// not installed: its entry follows its published source.
+pub const TOOLS: [Tool; 13] = [
     Tool {
         id: "whois",
         program: "whois",
         mode: Mode::Passive,
         about: "Who registered a domain or an address, from the registry",
         args: &[Takes(TARGET)],
+        env: &[],
         gives: &[Gives {
             name: "line",
             kind: Kind::Text,
@@ -313,6 +322,7 @@ pub const TOOLS: [Tool; 7] = [
                 ..NAME
             }),
         ],
+        env: &[],
         gives: &[Gives {
             name: "line",
             kind: Kind::Text,
@@ -391,6 +401,7 @@ pub const TOOLS: [Tool; 7] = [
                 ..NAME
             }),
         ],
+        env: &[],
         gives: &[Gives {
             name: "subdomain",
             kind: Kind::Host,
@@ -460,6 +471,7 @@ pub const TOOLS: [Tool; 7] = [
         mode: Mode::Passive,
         about: "Addresses of pages that web archives know",
         args: &[Takes(NAME)],
+        env: &[],
         gives: &[Gives {
             name: "known-url",
             kind: Kind::Url,
@@ -520,6 +532,7 @@ pub const TOOLS: [Tool; 7] = [
             Fixed("csv"),
             Takes(NAME),
         ],
+        env: &[],
         gives: &[Gives {
             name: "lookalike-domain",
             kind: Kind::Host,
@@ -583,6 +596,7 @@ pub const TOOLS: [Tool; 7] = [
             Fixed("-"),
             Takes(NETWORKS),
         ],
+        env: &[],
         gives: &[
             Gives {
                 name: "open-port",
@@ -743,6 +757,7 @@ pub const TOOLS: [Tool; 7] = [
             Takes(FILTER),
             Takes(INPUT),
         ],
+        env: &[],
         gives: &[Gives {
             name: "line",
             kind: Kind::Text,
@@ -806,6 +821,12 @@ pub const TOOLS: [Tool; 7] = [
         ],
         reader: parse::unread,
     },
+    git::LOG,
+    git::SHOW,
+    git::DIFF,
+    git::FILES,
+    git::BLAME,
+    git::REFS,
 ];
 
 /// Every program with whether it can be started from here, in the environment it would get from `vars`.
@@ -883,6 +904,7 @@ impl Tool {
                     match param.spelling {
                         Spelling::Flag(flag) => words.extend([flag.into(), name]),
                         Spelling::Positional => words.push(name),
+                        Spelling::Behind(mark) => words.push(format!("{mark}{name}")),
                         Spelling::Switch(word) => words.push(format!("[{word}]")),
                         Spelling::Stdin => words.extend(["<".into(), name]),
                     }
@@ -962,6 +984,7 @@ impl Wrapped for Tool {
             networks,
             program: self.program.into(),
             argv,
+            env: self.env.to_vec(),
             input,
         })
     }
@@ -1080,7 +1103,8 @@ mod tests {
         }
         assert_eq!(
             get("nope").unwrap_err(),
-            "the arsenal has no `nope`; it has whois, dig, subfinder, gau, dnstwist, nmap, jq"
+            "the arsenal has no `nope`; it has whois, dig, subfinder, gau, dnstwist, nmap, jq, git-log, \
+             git-show, git-diff, git-files, git-blame, git-refs"
         );
     }
 
@@ -1167,7 +1191,8 @@ mod tests {
                 ],
             ),
         ];
-        // That of jq is made of what a caller gives: `jq_gets_one_word_and_no_path`.
+        // That of jq is made of what a caller gives: `jq_gets_one_word_and_no_path`, and
+        // those of git are in `git.rs`.
         for tool in TOOLS.iter().filter(|t| t.mode != Mode::Local) {
             assert!(lines.iter().any(|(id, ..)| *id == tool.id), "{}", tool.id);
         }
@@ -1322,6 +1347,7 @@ mod tests {
             Takes(RATE),
             Takes(NAME),
         ],
+        env: &[],
         gives: &[],
         exits: &[],
         leaves_out: &[],

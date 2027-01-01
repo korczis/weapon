@@ -39,6 +39,12 @@ pub enum Kind {
     Filter,
     /// The whole path of a file whose content the program gets. It never learns the path.
     InFile,
+    /// The whole path of a folder, which the program learns.
+    Folder,
+    /// One commit of a repository of git. See [`revision`].
+    Revision,
+    /// The same, or a file in it after a colon.
+    Object,
     /// `true` or `false`.
     Flag,
 }
@@ -62,7 +68,9 @@ impl Kind {
             Self::Int => text.parse::<u64>().ok().map(|number| number.to_string()),
             Self::Text => Some(text.into()),
             Self::Filter => filter(text),
-            Self::InFile => Some(std::path::absolute(text).ok()?.to_str()?.into()),
+            Self::InFile | Self::Folder => Some(std::path::absolute(text).ok()?.to_str()?.into()),
+            Self::Revision => revision(text).then(|| text.into()),
+            Self::Object => revision(text.split(':').next()?).then(|| text.into()),
             Self::Flag => ["true", "false"].contains(&text).then(|| text.into()),
         }
     }
@@ -81,6 +89,11 @@ impl Kind {
                  `include` or `module`"
             }
             Self::InFile => "the path of a file that does not begin with `-`",
+            Self::Folder => "the path of a folder that does not begin with `-`",
+            Self::Revision => {
+                "one commit, such as `HEAD~2`, a branch, a tag or a hash, and no range"
+            }
+            Self::Object => "one commit, or a file in it such as `HEAD:README.md`",
             Self::Flag => "`true` or `false`",
         }
     }
@@ -97,6 +110,22 @@ fn filter(text: &str) -> Option<String> {
     let first = text.split(|c| !word(c)).next().unwrap_or_default();
     let loads = ["module", "import", "include"].contains(&first);
     (!loads && text.len() <= LONGEST).then(|| text.into())
+}
+
+/// Whether a text can only name one commit. git takes `^a` and `a..b` for more than one or for none, and
+/// `git blame` without a commit reads the work tree through the filters of the repository. `:a` reads
+/// the index, and a path that begins with `/` is no ref.
+fn revision(text: &str) -> bool {
+    let odd = |c: char| c.is_whitespace() || ":*?[\\".contains(c);
+    let parent = |rest: &str| {
+        let next = rest.chars().next();
+        next.is_none_or(|c| c.is_ascii_digit() || c == '^' || c == '~')
+    };
+    !text.is_empty()
+        && !text.starts_with(['^', '/'])
+        && !text.contains(odd)
+        && !text.contains("..")
+        && text.split('^').skip(1).all(parent)
 }
 
 fn host(text: &str) -> Option<String> {
@@ -135,6 +164,8 @@ pub enum Spelling {
     Flag(&'static str),
     /// By itself.
     Positional,
+    /// By itself, right behind this mark.
+    Behind(&'static str),
     /// This word when the value is `true`, and nothing otherwise.
     Switch(&'static str),
     /// Not at all: the program gets the content of this file on its stdin, or what weapon itself
@@ -217,6 +248,7 @@ impl Param {
             match self.spelling {
                 Spelling::Flag(flag) => words.extend([flag.into(), value]),
                 Spelling::Positional => words.push(value),
+                Spelling::Behind(mark) => words.push(format!("{mark}{value}")),
                 Spelling::Switch(word) if value == "true" => words.push(word.into()),
                 Spelling::Switch(_) | Spelling::Stdin => {}
             }
@@ -348,7 +380,7 @@ pub(crate) fn schema(params: &[&Param]) -> Value {
 mod tests {
     use super::*;
 
-    const EVERY: [Kind; 10] = [
+    const EVERY: [Kind; 13] = [
         Kind::Host,
         Kind::Networks,
         Kind::Target,
@@ -358,6 +390,9 @@ mod tests {
         Kind::Text,
         Kind::Filter,
         Kind::InFile,
+        Kind::Folder,
+        Kind::Revision,
+        Kind::Object,
         Kind::Flag,
     ];
 
@@ -383,6 +418,12 @@ mod tests {
             ),
             (Kind::Filter, "importer", "importer"),
             (Kind::InFile, "/a b.json", "/a b.json"),
+            (Kind::Folder, "/a b", "/a b"),
+            (Kind::Revision, "HEAD^^2~3", "HEAD^^2~3"),
+            (Kind::Revision, "v1^", "v1^"),
+            (Kind::Revision, "main", "main"),
+            (Kind::Object, "HEAD", "HEAD"),
+            (Kind::Object, "HEAD:a b..c^@", "HEAD:a b..c^@"),
             (Kind::Flag, "true", "true"),
         ] {
             let read = kind.read(text).unwrap();
@@ -452,6 +493,14 @@ mod tests {
                     &".".repeat(4097),
                 ],
             ),
+            (
+                Kind::Revision,
+                &[
+                    "^a", "a..b", "a...b", "a^@", "a^!", "a^-", "a^{/x}", ":a", ":/x", "HEAD:a",
+                    "/a", "a b", "a*",
+                ],
+            ),
+            (Kind::Object, &[":a", ":0:a", "^a:b", "a..b:c", ":"]),
             (Kind::Flag, &["yes", "1", "True"]),
         ] {
             for text in texts {
@@ -465,6 +514,7 @@ mod tests {
         let here = std::env::current_dir().unwrap().join("a.json");
         let here = here.to_str().unwrap();
         assert_eq!(Kind::InFile.read("a.json").as_deref(), Some(here));
+        assert_eq!(Kind::Folder.read("a.json").as_deref(), Some(here));
         assert_eq!(Kind::Filter.read(&"a".repeat(4096)).unwrap().len(), LONGEST);
     }
 

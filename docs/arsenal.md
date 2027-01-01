@@ -9,6 +9,7 @@ runs a program that is installed here, such as nmap, and tells what it does whil
 weapon arsenal tools                       # the table below
 weapon arsenal run whois example.com       # a passive program
 weapon arsenal local jq filter=.name input=people.json   # a local program
+weapon arsenal local git-log repo=some/clone              # another one
 ```
 
 An active program, one that sends packets to its target, needs two things of you first: elevated mode, and
@@ -57,6 +58,12 @@ an error, also with `--plan`.
 | `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
 | `nmap` | active | Open TCP ports, by connecting to them | `nmap -sT -n -Pn --disable-arp-ping -p PORTS --max-rate RATE -oX - NETWORKS` |
 | `jq` | local | What a filter makes of JSON, one value a line | `jq -c --unbuffered -L . [-r] [-R] [-s] [-n] [-S] [-e] -- FILTER < INPUT` |
+| `git-log` | local | The commits of a repository, one a line: hash, time, author and subject | `git --no-lazy-fetch -C REPO log --format=%H%x09%cI%x09%an%x09%s --no-show-signature --fixed-strings --max-count COUNT --author AUTHOR --grep MESSAGE [--first-parent] --end-of-options AT ^WITHOUT -- PATH` |
+| `git-show` | local | One commit with its message and the files it changed, or one file as it was | `git --no-lazy-fetch -C REPO show --pretty=fuller --date=iso-strict --no-show-signature --no-notes --no-mailmap --diff-merges=dense-combined --no-ext-diff --no-textconv --no-color --submodule=short -O/dev/null --numstat [-p] --end-of-options WHAT -- PATH` |
+| `git-diff` | local | What changed between two commits, with the added and removed lines of each file | `git --no-lazy-fetch -C REPO diff --no-ext-diff --no-textconv --no-color --submodule=short -O/dev/null --numstat [-p] --end-of-options ^FROM TO -- PATH` |
+| `git-files` | local | The files of a commit, one a line: mode, type, hash and path | `git --no-lazy-fetch -C REPO ls-tree -r --end-of-options AT PATH` |
+| `git-blame` | local | Each line of a file with the commit, author and time that it comes from | `git --no-lazy-fetch -C REPO blame --no-textconv --date=iso-strict AT -- FILE` |
+| `git-refs` | local | The branches, tags and other refs of a repository, one a line: hash, type and name | `git --no-lazy-fetch -C REPO for-each-ref --format=%(objectname)%09%(objecttype)%09%(refname) --end-of-options UNDER` |
 <!-- /derived -->
 
 The table is derived from `TOOLS` in
@@ -69,7 +76,8 @@ The table is derived from `TOOLS` in
   not tried.
 - **Active** programs send packets to the target.
 - **Local** programs have no target and send nothing. They work on what you give them, on the command line only:
-  see [jq, on what you give it](#jq-on-what-you-give-it).
+  see [jq, on what you give it](#jq-on-what-you-give-it) and
+  [git, on a repository you do not trust](#git-on-a-repository-you-do-not-trust).
 
 ## What a run needs
 
@@ -118,7 +126,8 @@ nmap, and a configuration file can do the same. So it starts with
 - an empty folder as its home, its configuration folder and its working directory, which is removed
   after the run.
 
-A local program gets less: no variable at all, and no home.
+A local program gets less: no variable of yours and no home. jq gets no variable at all, and git only those that
+weapon sets to shut it in.
 
 **Your own configuration and API keys are not used**, by the passive programs either: subfinder and
 gau ask only the sources that need no key. A proxy set in the environment is not used.
@@ -168,6 +177,61 @@ Each result of jq is an event `line` as soon as it is there, also while the inpu
 
 jq 1.7 or newer is needed; an older one refuses the command line. Nobody asks a local program over HTTP, MCP or Rhai.
 [ADR 0027](adr/0027-a-local-program-runs-from-the-command-line-only.md) says why, and what of jq is left out.
+
+## git, on a repository you do not trust
+
+```sh
+weapon arsenal local git-log repo=some/clone count=20
+weapon arsenal local git-diff repo=some/clone from=v1.0 to=main patch=true
+weapon arsenal local git-show repo=some/clone what=HEAD:README.md
+```
+
+A repository that somebody sent you is input like any other, but git takes orders from it: its configuration and its
+attributes can name programs, and a plain `git log` starts one of them to check a signature. These six reads start
+none, fetch nothing and change nothing.
+
+<!-- derived:git -->
+| Read | Value | Needed | What it is |
+| --- | --- | --- | --- |
+| all | `repo` | no | The folder of the repository, or one inside it; without it, the folder you are in |
+| `git-log` | `count` | no | How many commits at most; without it, 100 |
+| `git-log` | `author` | no | Only commits with this text in the name or address of the author |
+| `git-log` | `message` | no | Only commits with this text in the message |
+| `git-log` | `first-parent` | no | Follow only the first parent of a merge |
+| `git-log` | `at` | no | The commit to start from: a hash, a branch, a tag or `HEAD~2`; without it, `HEAD` |
+| `git-log` | `without` | no | Leave out what this commit already holds, such as `main` |
+| `git-log` | `path` | no | Only this file or folder, as the repository names it; it can be given more than once |
+| `git-show` | `patch` | no | Show the changed lines too, not only how many there are in each file |
+| `git-show` | `what` | no | The commit or tag, or a file in a commit as `HEAD:README.md`; without it, `HEAD` |
+| `git-show` | `path` | no | Only this file or folder, as the repository names it; it can be given more than once |
+| `git-diff` | `patch` | no | Show the changed lines too, not only how many there are in each file |
+| `git-diff` | `from` | yes | The commit to compare with, the older one as a rule |
+| `git-diff` | `to` | no | The commit that is compared; without it, `HEAD` |
+| `git-diff` | `path` | no | Only this file or folder, as the repository names it; it can be given more than once |
+| `git-files` | `at` | no | The commit whose files are listed; without it, `HEAD` |
+| `git-files` | `path` | no | Only this file or folder, as the repository names it; it can be given more than once |
+| `git-blame` | `at` | no | The commit in which the file is read; without it, `HEAD` |
+| `git-blame` | `file` | yes | The file, as the repository names it |
+| `git-refs` | `under` | no | Only refs under this name, such as `refs/tags`; it can be given more than once |
+<!-- /derived -->
+
+- **What is closed.** The programs for signatures, comparisons, conversions and merges, the pager, the hooks, the file
+  monitor and every way to a remote. Your own configuration of git is not read either. A part that a partial clone
+  lacks stays missing.
+- **What is not there.** `status`, `ls-files` and a comparison with the work tree or the index. git starts the filters
+  of the repository for the work tree, no switch stops that, and only to read a split index changes the time of
+  its file. So nothing here tells of changes that are not committed.
+- **Values.** A revision names one commit: `main..side`, `^main` and `:file` are refused. Leave out what `main`
+  already holds with `without=main`. A path, an author and a message are texts and no patterns.
+- **What stays open.** A repository can keep its objects, its work tree or a part of its configuration in
+  another folder, as a linked work tree does. git follows that and reads there, as you; it has no switch against it.
+  So a repository can show you another one of yours. Look at the output before you pass it on.
+- **The end** is the same as for jq: 60 seconds and 16 MiB.
+- **The exit code** is the one of git: 0 it ended by itself, 128 it gave up, because this is no repository, it belongs to
+  another user or lacks what was asked for, 129 it did not understand its command line.
+
+git 2.45 or newer is needed; an older one ends with 129 before it looks at the repository.
+[ADR 0028](adr/0028-git-only-reads-and-trusts-no-repository.md) names the switch for each of these.
 
 ## Who stops it
 

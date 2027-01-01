@@ -263,7 +263,7 @@
     if (/[^A-Za-z0-9._/-]/.test(target) || target.length > 253) return { refused: 'url' };
     if (!lookups) return { refused: 'closed' };
     const line = PROGRAMS[tool];
-    if (!line) return { refused: tool === 'jq' ? 'local' : 'active' };
+    if (!line) return { refused: tool === 'jq' || tool.startsWith('git-') ? 'local' : 'active' };
     const addresses = range(target);
     const labels = target.split('.');
     const name = !/^\d/.test(labels.at(-1))

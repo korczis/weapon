@@ -1,4 +1,4 @@
-<!-- of: 08256cfd -->
+<!-- of: c541153f -->
 # weapon
 
 *[English](README.md)*
@@ -104,7 +104,8 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   požádal, dokud nevyprší jeho čas nebo ho někdo nezastaví. Programy se spouštějí bez vašeho prostředí, konfigurace
   a klíčů k API. Pasivní programy, jako whois a dig, zakázku nepotřebují a s `weapon lookup` se na ně
   dá ptát i přes HTTP, MCP a Rhai. jq žádný cíl nemá: `weapon arsenal local jq filter=.name input=people.json` pracuje
-  s vaším vlastním souborem, jen z příkazového řádku, a nic jiného filtr nepřečte. Vše i s mezemi:
+  s vaším vlastním souborem, jen z příkazového řádku, a nic jiného filtr nepřečte. Nemá ho ani git: `weapon arsenal local git-log repo=some/clone` a pět
+  dalších čtení nespustí žádný program, který si repozitář jmenuje. Vše i s mezemi:
   [`docs/arsenal.md`](docs/arsenal.cs.md).
 - **Skenery za sebou.** Flow předává hostitele, které najde masscan, nmapu, zatímco masscan ještě běží. Nález nic
   neotevírá: jen vybírá hostitele z těch, o které jste požádali (`lean/Weapon/Flow.lean`), a každá úloha spotřebuje
