@@ -1,3 +1,6 @@
+# The numbers of the example are calculated by docs/experiments/topic-read-only-discovery/run.mjs; the measured
+# ones are held by docs/claims.toml.
+
 lab = "recipes"
 preset = '''
 set shell := ["bash", "-c"]
@@ -16,86 +19,363 @@ serve root=".":
     python3 -m http.server
 '''
 requires = ["capability-contract"]
-sources = ["crates/weapon-core/src/discovery.rs", "crates/weapon-core/src/capability.rs", "crates/weapon-core/benches/discovery.rs"]
+sources = ["crates/weapon-core/src/discovery.rs", "crates/weapon-core/src/justfile.rs", "crates/weapon-core/src/signs.rs", "crates/weapon-core/src/plugin.rs", "crates/weapon-core/benches/discovery.rs", "docs/adr/0013-danger-follows-the-text.md"]
+
 title = { en = "Discovery that only reads: static analysis", cs = "Zjišťování, které jen čte: statická analýza" }
 about = { en = "How weapon turns justfiles, Cargo manifests and scripts into a list of capabilities without running them, and what a reading of the text alone must miss.", cs = "Jak weapon udělá z justfile, manifestů Cargo a skriptů seznam schopností, aniž je spustí, a co pouhému čtení textu nutně unikne." }
+keywords = { en = "static analysis, soundness, build recipes, shell scripts, inventory, identifier collision", cs = "statická analýza, úplnost, sestavovací recepty, skripty pro shell, soupis, kolize identifikátorů" }
+
 [abstract]
 en = '''
-Discovery answers one question: what can be run here? weapon answers it by reading files, not by asking the tools that own them. That keeps the act of looking free of side effects, and it costs precision: a pattern over text is an approximation of the tool's own parser. This page describes the approximation, shows where it errs, and says how a native plugin is known without being opened.
+What can be run here? weapon answers by reading files and runs none of them. Looking therefore changes nothing that was examined, and it costs precision: a pattern over text only approximates the parser of the tool that owns the file. This paper asks whether such a list can at least err on the safe side. It looks at four properties separately: whether an entry is there, how many arguments it takes, how dangerous it is and which name it gets. For arguments and danger the answer is mostly yes, since doubt there leads to a refusal. For missing entries it is no: a list cannot name what its rules do not look for. On a constructed host weapon found 15 of 24 entry points and reported none that did not exist. A calculated example shows how equal folder names hide entries, and when that matters.
 '''
 cs = '''
-Zjišťování odpovídá na jedinou otázku: co se tu dá spustit? weapon na ni odpovídá čtením souborů, neptá se nástrojů, kterým patří. Samotné dívání tak nemá vedlejší účinky, platí se za to ale přesností: vzor nad textem je jen přiblížením parseru, který má nástroj sám. Tato stránka přiblížení popisuje, ukazuje, kde se mýlí, a říká, jak weapon pozná nativní plugin, aniž ho otevře.
+Co se tu dá spustit? weapon odpovídá tak, že soubory čte a žádný z nich nespouští. Dívání proto na zkoumaných věcech nic nezmění a platí se za to přesností: vzor nad textem se parseru nástroje, kterému soubor patří, jen přibližuje. Text se ptá, zda se takový seznam dokáže mýlit aspoň na bezpečnou stranu. Zvlášť si všímá čtyř vlastností: zda položka v seznamu je, kolik bere argumentů, jak je nebezpečná a jaké dostane jméno. U argumentů a nebezpečnosti zní odpověď většinou ano, protože pochybnost tam vede k odmítnutí. U chybějících položek zní ne: seznam nemůže jmenovat to, co jeho pravidla nehledají. Na sestaveném stroji našel weapon 15 z 24 vstupních bodů a neuvedl žádný, který neexistuje. Spočítaný příklad ukazuje, jak položky schovají stejná jména složek a kdy na tom záleží.
 '''
+
+[question]
+en = '''
+Can a list of what can be run, made without running anything, be built so that its mistakes fall on the safe side?
+'''
+cs = '''
+Dá se seznam toho, co jde spustit, sestavit bez jediného spuštění tak, aby jeho chyby padaly na bezpečnou stranu?
+'''
+
+[[contributions]]
+en = "A division of the question into four properties of an entry, each with what weapon does when the text leaves it in doubt and what it says about that ([tab:properties])."
+cs = "Rozdělení otázky na čtyři vlastnosti položky, u každé s tím, co weapon udělá, když ji text nechává v pochybnosti, a co o tom řekne ([tab:properties])."
+[[contributions]]
+en = "The pattern by which a recipe is recognised, and the rule for its arguments that prefers a refused call to a second recipe ([eq:pattern])."
+cs = "Vzor, podle kterého se pozná recept, a pravidlo pro jeho argumenty, které dá přednost odmítnutému volání před druhým receptem ([eq:pattern])."
+[[contributions]]
+en = "The expected number of entries that equal names hide, calculated for even and uneven names ([eq:collide], [tab:names])."
+cs = "Očekávaný počet položek, které schovají stejná jména, spočítaný pro rovnoměrná i nerovnoměrná jména ([eq:collide], [tab:names])."
+
+[evidence]
+en = '''
+The example of colliding names is constructed: the distributions are invented, and [a script calculates them and compares them with this text](test:experiments/topic-read-only-discovery). The counts of found entries and the footprint come from two experiments that run the real program on a tree built for the purpose. That tree contains the losses we knew of, so its ratios describe the tree and not a typical repository. The rest is read from the source, its tests and its proofs at the revision that this page names.
+'''
+cs = '''
+Příklad s kolizí jmen je sestavený: rozdělení jsou vymyšlená a [skript je spočítá a porovná s tímto textem](test:experiments/topic-read-only-discovery). Počty nalezených položek a stopa na disku pocházejí ze dvou experimentů, které pouštějí skutečný program nad stromem vyrobeným k tomu účelu. Ten strom obsahuje ztráty, o kterých jsme věděli, takže jeho poměry popisují jen jej, a ne typický repozitář. Zbytek se opírá o zdrojový kód, testy a důkazy v revizi, kterou uvádí tato stránka.
+'''
+
+[situation]
+en = '''
+Somebody clones a repository they did not write and wants to know what it can do. The obvious way is to ask the tools: the command runner for its recipes, the package manager for its programs. But that starts programs over files that a stranger wrote, in the very moment when nobody knows yet what the files contain.
+
+The other way is to read. A reader needs none of the tools installed and leaves the files as they were. What a reader gives up is certainty. A command runner knows its own language with every exception; somebody who reads from outside knows the part they have learned.
+
+A list that is made in this way will have mistakes. What matters is where they fall, and whether the list says so.
+'''
+cs = '''
+Někdo si naklonuje repozitář, který nepsal, a chce vědět, co umí. Nabízí se zeptat se nástrojů: spouštěče příkazů na recepty, správce balíčků na programy. Tím se ale nad soubory od cizího člověka spouštějí programy, a to zrovna ve chvíli, kdy ještě nikdo neví, co v souborech je.
+
+Druhá možnost je číst. Kdo čte, nepotřebuje mít žádný z těch nástrojů nainstalovaný a soubory nechá, jak byly. Vzdává se ale jistoty. Spouštěč příkazů zná svůj jazyk se všemi výjimkami, kdežto ten, kdo čte zvenku, zná tu část, kterou se naučil.
+
+Takový seznam bude mít chyby. Záleží na tom, kam padnou a zda to seznam řekne.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Limits of reading.** Rice proved that no non-trivial property of the sets that programs enumerate can be decided for every program [@rice]. "Does this script do harm?" is such a question, so any reader of scripts has to choose its mistakes. Livshits and co-authors observe that practical analyses of whole programs deliberately leave out parts of a language, and they ask the authors to name those parts [@soundiness]. This paper tries to do that for discovery.
+
+**Shell as an object of study.** Greenberg and Blatt gave the POSIX shell a formal semantics that can be executed, and compared it with seven shells [@smoosh]. Mazurak and Zdancewic looked for bugs in bash scripts by abstract interpretation; they promise neither to find every bug nor to report only real ones [@abash]. Rahman, Parnin and Williams searched infrastructure scripts for security smells and found that these can stay for years [@smells]. weapon has a humbler aim than any of them. It reads the words of a command and asks whether it knows them.
+
+**Inventories.** Manadhata and Wing propose to measure the attack surface of a system, so that two versions can be compared [@surface-metric]. An inventory of entry points is the raw material for that, and its gaps pass into everything that is built on it.
+
+**Looking without running.** POSIX lets a library run its initialisation when it is opened [@dlopen]. To ask a plugin what it offers by opening it means to run it.
+'''
+cs = '''
+**Meze čtení.** Rice dokázal, že žádnou netriviální vlastnost množin, které programy vypisují, nelze rozhodnout pro každý program [@rice]. „Uškodí tento skript?“ je právě taková otázka, takže kdo skripty čte, musí si své chyby vybrat. Livshits a spoluautoři si všímají, že praktické analýzy celých programů části jazyka záměrně vynechávají, a chtějí, aby je autoři jmenovali [@soundiness]. O to se tento text u zjišťování pokouší.
+
+**Shell jako předmět zkoumání.** Greenberg a Blatt dali shellu podle POSIX formální sémantiku, kterou lze spustit, a porovnali ji se sedmi shelly [@smoosh]. Mazurak a Zdancewic hledali chyby ve skriptech pro bash abstraktní interpretací; neslibují, že najdou každou, ani že ohlásí jen skutečné [@abash]. Rahman, Parnin a Williams hledali bezpečnostní prohřešky ve skriptech pro infrastrukturu a zjistili, že v nich mohou zůstat celé roky [@smells]. weapon má cíl skromnější než kdokoli z nich. Přečte slova příkazu a ptá se, zda je zná.
+
+**Soupisy.** Manadhata a Wingová navrhují plochu útoku systému měřit, aby se daly porovnat dvě verze [@surface-metric]. Soupis vstupních bodů je k tomu surovinou a jeho mezery přejdou do všeho, co na něm stojí.
+
+**Dívat se a nespouštět.** POSIX dovoluje, aby knihovna při otevření provedla svou inicializaci [@dlopen]. Zeptat se pluginu, co nabízí, tím, že ho otevřeme, tedy znamená spustit ho.
+'''
+
+[[sections]]
+id = "properties"
+role = "model"
+title = { en = "Four ways to be wrong", cs = "Čtyři způsoby, jak se zmýlit" }
+[sections.text]
+en = '''
+An entry of the list claims four things: there is something here that can be run, it takes so many arguments, it is this dangerous, and this is its name. Each claim can be wrong in two directions, and only one of them is safe. [tab:properties] says which direction weapon prefers.
+
+**Existence** has no safe direction that a reader could choose. What the rules do not look for is missing. [`manifest`](op:manifest) says in general terms where it did not look: the depth, the skipped folders, files of another kind. It cannot name an entry it does not know. Only one kind of gap is told by name: [a file or folder that could not be read is named](test:weapon-core/manifest::tests::a_file_that_cannot_be_read_is_named), because a file that nobody read is something other than a file with nothing in it.
+
+**Danger** leans to the high side, but not everywhere. A text with a listed sign is `high`, and [so is one that weapon cannot follow](test:weapon-core/justfile::tests::every_line_is_understood_or_a_sign). Otherwise it is `medium`, and [without the operator's word nothing is ever `low`](test:proofs/Danger.nothing_is_low_by_itself). Code in a language that weapon does not read is the exception. It is named in `unread_code` and [is no sign by itself](test:proofs/Danger.unread_code_is_no_sign), so a program in Python or Rust stays `medium` until the operator closes it by a rule.
+
+What happens with the level at a call is described in [the contract of a capability](topic:capability-contract).
+'''
+cs = '''
+Položka seznamu tvrdí čtyři věci: je tu něco, co se dá spustit, bere to tolik argumentů, je to takto nebezpečné a jmenuje se to takto. Každé z těch tvrzení může být mylné dvěma směry a jen jeden z nich je bezpečný. Který z nich weapon volí, říká [tab:properties].
+
+**Existence** nemá bezpečný směr, který by si čtenář mohl zvolit. Co pravidla nehledají, chybí. [`manifest`](op:manifest) obecně řekne, kam se nedíval: hloubku, přeskočené složky, soubory jiného druhu. Položku, o které neví, jmenovat nemůže. Jménem uvede jen jeden druh mezery: [soubor nebo složku, které se nepodařilo přečíst](test:weapon-core/manifest::tests::a_file_that_cannot_be_read_is_named), protože soubor, který nikdo nečetl, je něco jiného než soubor, ve kterém nic není.
+
+**Nebezpečnost** se kloní k vyššímu stupni, ale ne všude. Text s příkazem ze seznamu má `high` a [stejně tak text, který weapon nedokáže sledovat](test:weapon-core/justfile::tests::every_line_is_understood_or_a_sign). Jinak má `medium` a [bez slova správce nemá nikdy nic `low`](test:proofs/Danger.nothing_is_low_by_itself). Výjimkou je kód v jazyce, který weapon nečte. Jmenuje ho pole `unread_code` a [sám o sobě znakem není](test:proofs/Danger.unread_code_is_no_sign), takže program v Pythonu nebo Rustu zůstane na `medium`, dokud ho správce pravidlem nezavře.
+
+Co se stupněm udělá volání, popisuje [kontrakt schopnosti](topic:capability-contract).
+'''
+[sections.table]
+caption = { en = "What weapon does when a text leaves a property in doubt", cs = "Co weapon udělá, když text nechává vlastnost v pochybnosti" }
+[sections.table.body]
+en = '''
+| Property | In doubt | The price | Does the list say so |
+|---|---|---|---|
+| Existence | the entry is missing | a gap in the review | `manifest` names the unread files, and the rest only in general |
+| Arguments | fewer, often none | calls that the tool would accept are refused | by the refusal |
+| Danger of a shell text | `high` | harmless scripts wait for the operator | `why` names the place |
+| Danger of other code | `medium` | harm in it is not seen | `unread_code` names the program |
+| Name | the first entry keeps it | the second cannot be called | `manifest` lists it under `hidden` |
+'''
+cs = '''
+| Vlastnost | V pochybnosti | Cena | Řekne to seznam |
+|---|---|---|---|
+| Existence | položka chybí | mezera v posouzení | `manifest` jmenuje nepřečtené soubory, zbytek jen obecně |
+| Argumenty | méně, často žádný | odmítnou se volání, která by nástroj přijal | řekne to odmítnutí |
+| Nebezpečnost textu pro shell | `high` | neškodné skripty čekají na správce | místo jmenuje `why` |
+| Nebezpečnost jiného kódu | `medium` | škodu v něm nikdo nevidí | program jmenuje `unread_code` |
+| Jméno | nechá si ho první položka | druhou nejde zavolat | `manifest` ji uvede v `hidden` |
+'''
+
+[[sections]]
+id = "pattern"
+role = "model"
+title = { en = "A recipe is a pattern", cs = "Recept je vzor" }
+formula = '^@?name(\s+[*+]?\$?parameter(\s*=\s*default)?)*\s*:(?:$|[^=])'
+[sections.text]
+en = '''
+A line is the header of a recipe when it matches [eq:pattern], shown here with words in place of the character classes. Before the comparison every string, command and parenthesis is folded into one word, so a default may hold colons and equals signs. A string or a header that continues over several lines is read as one. The name must not be one of the reserved words `set`, `export`, `alias`, `import` and `mod`. [An assignment stays out](test:weapon-core/discovery::tests::finds_just_recipes_but_not_assignments) because its colon is followed by an equals sign.
+
+The header also says [how many arguments the recipe takes](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). weapon [refuses a word too many](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), because `just` would [run it as a second recipe](use-case:audit-mcp-agent-reach).
+
+Where the text leaves that number uncertain, weapon [passes fewer arguments](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) rather than one too many. It passes none to a recipe marked `[arg(…)]`, none to a recipe written only for other systems, such as `[linux]` on a Mac, because the name may belong to an imported recipe or a module there, and none to any recipe of a file with a string that holds code. Of two recipes with one name the smaller number counts. As a second barrier weapon calls `just --one`, which refuses to start two recipes at once and needs just 1.36 or newer.
+'''
+cs = '''
+Řádek je hlavičkou receptu, když odpovídá [eq:pattern], kde jsou místo tříd znaků slova. Před porovnáním se každý řetězec, příkaz a závorka složí do jednoho slova, takže výchozí hodnota může obsahovat dvojtečky i rovnítka. Řetězec nebo hlavička přes několik řádků se čte jako jeden celek. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. [Přiřazení se vyloučí samo](test:weapon-core/discovery::tests::finds_just_recipes_but_not_assignments), protože po jeho dvojtečce následuje rovnítko.
+
+Hlavička také říká, [kolik argumentů recept bere](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). Slovo navíc [weapon odmítne](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), protože `just` by ho [spustil jako druhý recept](use-case:audit-mcp-agent-reach).
+
+Kde text tento počet neurčuje jistě, [předá weapon argumentů raději méně](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) než o jeden víc. Žádný nedostane recept s označením `[arg(…)]` ani recept určený jen pro jiné systémy, třeba `[linux]` na Macu, protože totéž jméno tam může patřit importovanému receptu nebo modulu. Žádný nedostane ani recept ze souboru, v němž některý řetězec obsahuje kód. U dvou receptů stejného jména platí menší počet. Jako druhou pojistku volá weapon `just --one`, který odmítne spustit dva recepty najednou a vyžaduje just 1.36 nebo novější.
+'''
+
+[[sections]]
+id = "collide"
+role = "model"
+title = { en = "Equal names hide entries", cs = "Stejná jména schovají položky" }
+formula = "lost(n) = n − Σᵢ ( 1 − (1 − pᵢ)ⁿ )"
+[sections.text]
+en = '''
+The identifier of a recipe is made from the module, the name of the folder it lies in and its own name. A script takes the module and the name of its file. Two folders called `api` in different places, each with a recipe `test`, therefore give one identifier. The list keeps the entry it found first.
+
+How many are lost? Suppose *n* folders hold a recipe of the same name, and each folder is called by the *i*-th of the usual names with the chance *pᵢ*, independently of the others. A name is in use with the chance 1 − (1 − *pᵢ*)ⁿ. The list keeps one entry for each name in use, so [eq:collide] gives the number it loses on average.
+'''
+cs = '''
+Identifikátor receptu se skládá z modulu, jména složky, ve které leží, a jeho vlastního jména. U skriptu je to modul a jméno souboru. Dvě složky `api` na různých místech, každá s receptem `test`, tak dají jeden identifikátor. V seznamu zůstane položka, která se našla první.
+
+Kolik se jich ztratí? Mějme *n* složek s receptem téhož jména a každá ať nese *i*-té z obvyklých jmen s pravděpodobností *pᵢ*, nezávisle na ostatních. Jméno je použité s pravděpodobností 1 − (1 − *pᵢ*)ⁿ. Seznam si nechá za každé použité jméno jednu položku, takže [eq:collide] udává, kolik jich v průměru ztratí.
+'''
+
 [[sections]]
 id = "walk"
+role = "method"
 title = { en = "The walk through the tree", cs = "Průchod stromem" }
 [sections.text]
 en = '''
-The walk starts at the configured root and descends to a bounded depth, four levels by default. It skips directories that hold products rather than sources, such as `.git`, `target` and `node_modules`. [Three kinds of file](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) matter:
+Discovery follows [fig:walk]. It starts at the configured root and descends to a bounded depth, four levels by default. It skips directories that hold products rather than sources, such as `.git`, `target` and `node_modules`. [Three kinds of file](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) matter:
 
 - a `justfile` contributes its recipes [@just];
 - a `Cargo.toml` contributes its binary targets: the declared ones, or the package's name when `src/main.rs` exists [@cargo-targets];
 - a file ending in `.sh`, `.bash`, `.mjs` or `.js` counts when one of its parent folders is called `scripts`, `bin` or `tools`.
 
-Submodules under `external/` are walked on their own, so that each capability [names the module it came from](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module). Outside this walk, each `.rhai` file in `.weapon/scripts` is listed as well.
+Submodules under `external/` are walked on their own, so that each capability [names the module it came from](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module). Outside this walk, each `.rhai` file in `.weapon/scripts` is listed as well, and a [native plugin](topic:native-plugins) is known [from the description beside its library](test:weapon-core/plugin::tests::a_library_is_described_by_the_file_beside_it_and_is_not_opened). The library is opened only when one of its capabilities is called in elevated mode, and [only from a folder that you name](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) and that lies outside the workspace.
+
+The files may come from somebody who wants to hold the reader up. So they are bounded in size, [a pipe with the name of a justfile is not waited for](test:weapon-core/discovery::tests::a_pipe_with_the_name_of_a_justfile_holds_nobody_up), and [what lies outside the tree is not read](test:weapon-core/discovery::tests::what_lies_outside_the_tree_is_not_read), even when a link leads there.
+
+**To repeat it** on a workspace of your own:
+
+```sh
+weapon --root . list
+weapon --root . discover > list.json
+weapon --root . manifest > before.json
+```
+
+`list` is the quick look: [it finds the same entries and judges none](test:weapon-core/discovery::tests::a_list_of_names_finds_the_same_and_shows_nothing_as_harmless), so it shows each one as `high`. `discover` prints the records with their danger and its reasons. [`manifest`](op:manifest) adds the hashes and says what it leaves out: `hidden` and `unread_files` by name, the depth and the skipped folders in `looked`, and the rest in the sentences of `not_covered`.
 '''
 cs = '''
-Průchod začíná v nastaveném kořeni a sestupuje do omezené hloubky, ve výchozím stavu čtyř úrovní. Přeskakuje složky, v nichž jsou výsledky, a ne zdroje, například `.git`, `target` a `node_modules`. Zajímají ho [tři druhy souborů](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found):
+Zjišťování postupuje podle [fig:walk]. Začíná v nastaveném kořeni a sestupuje do omezené hloubky, ve výchozím stavu čtyř úrovní. Přeskakuje složky, v nichž jsou výsledky, a ne zdroje, například `.git`, `target` a `node_modules`. Zajímají ho [tři druhy souborů](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found):
 
 - `justfile` přispívá svými recepty [@just];
 - `Cargo.toml` přispívá binárními cíli: těmi, které deklaruje, nebo názvem balíčku, pokud existuje `src/main.rs` [@cargo-targets];
 - soubor s příponou `.sh`, `.bash`, `.mjs` nebo `.js` se počítá, když se některá z nadřazených složek jmenuje `scripts`, `bin` nebo `tools`.
 
-Submoduly ve složce `external/` se procházejí zvlášť, takže každá schopnost [uvádí modul, ze kterého pochází](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module). Mimo tento průchod se uvádí i každý soubor `.rhai` ve složce `.weapon/scripts`.
+Submoduly ve složce `external/` se procházejí zvlášť, takže každá schopnost [uvádí modul, ze kterého pochází](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module). Mimo tento průchod se uvádí i každý soubor `.rhai` ve složce `.weapon/scripts` a [nativní plugin](topic:native-plugins) zná weapon [z popisu vedle jeho knihovny](test:weapon-core/plugin::tests::a_library_is_described_by_the_file_beside_it_and_is_not_opened). Knihovna se otevře, až když se v režimu elevated zavolá některá její schopnost, a to [jen ze složky, kterou uvedete](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) a která leží mimo workspace.
+
+Soubory mohou být od někoho, kdo chce čtenáře zdržet. Proto mají omezenou velikost, [na rouru pojmenovanou jako justfile se nečeká](test:weapon-core/discovery::tests::a_pipe_with_the_name_of_a_justfile_holds_nobody_up) a [co leží mimo strom, se nečte](test:weapon-core/discovery::tests::what_lies_outside_the_tree_is_not_read), ani když tam vede odkaz.
+
+**Kdo si to chce zopakovat** na vlastním workspace:
+
+```sh
+weapon --root . list
+weapon --root . discover > list.json
+weapon --root . manifest > before.json
+```
+
+`list` je rychlý pohled: [najde tytéž položky a žádnou neposuzuje](test:weapon-core/discovery::tests::a_list_of_names_finds_the_same_and_shows_nothing_as_harmless), takže u každé ukáže `high`. `discover` vypíše záznamy se stupněm nebezpečnosti a jeho důvody. [`manifest`](op:manifest) přidá otisky a řekne, co vynechává: `hidden` a `unread_files` jménem, hloubku a přeskočené složky v poli `looked` a zbytek větami v poli `not_covered`.
 '''
+[sections.figure]
+caption = { en = "From files to a list. The tools that own the files are never asked, and no library is opened", cs = "Od souborů k seznamu. Nástrojů, kterým soubory patří, se nikdo neptá a žádná knihovna se neotevírá" }
+nodes = [
+  { id = "files", kind = "surface", label = { en = "Files of the workspace", cs = "Soubory workspace" } },
+  { id = "beside", kind = "surface", label = { en = "Description beside a library", cs = "Popis vedle knihovny" } },
+  { id = "walk", kind = "core", label = { en = "Bounded walk", cs = "Omezený průchod" } },
+  { id = "pattern", kind = "core", label = { en = "Names and arguments", cs = "Jména a argumenty" } },
+  { id = "signs", kind = "core", label = { en = "Signs in the text", cs = "Znaky v textu" } },
+  { id = "rules", kind = "defense", label = { en = "Rules of the operator", cs = "Pravidla správce" } },
+  { id = "list", kind = "surface", label = { en = "List of capabilities", cs = "Seznam schopností" } },
+  { id = "gaps", kind = "defense", label = { en = "Hidden and unread", cs = "Schované a nepřečtené" } },
+]
+edges = [
+  ["files", "walk", "default"],
+  ["walk", "pattern", "default"],
+  ["pattern", "signs", "default"],
+  ["beside", "signs", "default"],
+  ["signs", "rules", "default"],
+  ["rules", "list", "default"],
+  ["walk", "gaps", "defense"],
+  ["list", "gaps", "defense"],
+]
+legend.defense = { en = "what the list does not cover", cs = "co seznam nepokrývá" }
+
 [[sections]]
-id = "pattern"
-title = { en = "A recipe is a pattern", cs = "Recept je vzor" }
-formula = '^@?name(\s+[*+]?\$?parameter(\s*=\s*default)?)*\s*:(?:$|[^=])'
+id = "names"
+role = "evaluation"
+title = { en = "Constructed example: folders with one name", cs = "Sestavený příklad: složky stejného jména" }
 [sections.text]
 en = '''
-A line is a recipe header when it matches the expression above, shown here with words in place of the character classes. Before the comparison every string, command and parenthesis is folded into one word, so a default may hold colons and equals signs. A string or a header that continues over several lines is read as one. The name must not be one of the reserved words `set`, `export`, `alias`, `import` and `mod`. Everything else in the file plays no part in finding a recipe; the bodies are read for its danger and its hash.
+[tab:names] evaluates [eq:collide]. In the third column every name is equally likely. In the fourth the *i*-th name is *i* times rarer than the first, which is an assumption about how people name things and not a measurement.
 
-An assignment stays out because its colon is followed by an equals sign. The header also says [how many arguments the recipe takes](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). weapon [refuses a word too many](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), because `just` would [run it as a second recipe](use-case:audit-mcp-agent-reach).
+With twenty folders and a hundred names, 1.8 entries of twenty are lost, and 6.1 with uneven names. The size of the vocabulary helps less than one would hope, since the few popular names collide anyway: a list of a hundred folders over a thousand uneven names loses 37.0 of them.
 
-Where the text leaves that number uncertain, weapon [passes fewer arguments](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) rather than one too many. It passes none to a recipe marked `[arg(…)]`, none to a recipe written only for other systems, such as `[linux]` on a Mac, because the name may belong to an imported recipe or a module there, and none to any recipe of a file with a string that holds code. Of two recipes with one name the smaller number counts. As a second barrier weapon calls `just --one`, which refuses to start two recipes at once and needs just 1.36 or newer. The price is that some calls `just` would accept are refused.
+A small repository hardly notices. A folder with many checked-out projects does, and there the remedy is to read each project with a root of its own. An identifier made from the whole path would lose nothing. It would be longer, and it would change whenever a folder is moved.
 
-Until the end of 2026 the expression accepted no default value at all, and this repository's own `discover`, `serve` and `mcp` were missing from the [list of capabilities](topic:capability-contract) that the site is built from. A [measurement on a constructed host](use-case:inventory-host-reachability) showed how much was lost.
+The first entry wins, and the other is not silent: [`manifest` names the file it came from](test:weapon-core/manifest::tests::the_same_tree_gives_the_same_bytes_wherever_it_lies) under `hidden`, while `list` and `discover` do not. The two can differ in danger, so a hidden entry deserves the same look as a listed one.
 '''
 cs = '''
-Řádek je hlavičkou receptu, když odpovídá výrazu výše, v němž jsou místo tříd znaků slova. Před porovnáním se každý řetězec, příkaz a závorka složí do jednoho slova, takže výchozí hodnota může obsahovat dvojtečky i rovnítka. Řetězec nebo hlavička přes několik řádků se čte jako jeden celek. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. Vše ostatní v souboru na nalezení receptu nemá vliv; těla se čtou kvůli jeho nebezpečnosti a otisku.
+[tab:names] vyčísluje [eq:collide]. Ve třetím sloupci je každé jméno stejně pravděpodobné. Ve čtvrtém je *i*-té jméno *i*krát vzácnější než první, což je předpoklad o tom, jak lidé věci pojmenovávají, a ne měření.
 
-Přiřazení se vyloučí samo, protože po jeho dvojtečce následuje rovnítko. Hlavička také říká, [kolik argumentů recept bere](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). Slovo navíc [weapon odmítne](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), protože `just` by ho [spustil jako druhý recept](use-case:audit-mcp-agent-reach).
+Při dvaceti složkách a stovce jmen se ztratí z dvaceti položek 1,8, u nerovnoměrných jmen 6,1. Větší zásoba jmen pomůže méně, než by člověk čekal, protože těch několik oblíbených se srazí tak jako tak: seznam ze sta složek nad tisícem nerovnoměrných jmen jich ztratí 37,0.
 
-Kde text tento počet neurčuje jistě, [předá weapon argumentů raději méně](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) než o jeden víc. Žádný nedostane recept s označením `[arg(…)]` ani recept určený jen pro jiné systémy, třeba `[linux]` na Macu, protože totéž jméno tam může patřit importovanému receptu nebo modulu. Žádný nedostane ani recept ze souboru, v němž některý řetězec obsahuje kód. U dvou receptů stejného jména platí menší počet. Jako druhou pojistku volá weapon `just --one`, který odmítne spustit dva recepty najednou a vyžaduje just 1.36 nebo novější. Platí se za to tím, že weapon odmítne i některá volání, která by `just` přijal.
+Malý repozitář si toho skoro nevšimne. Složka s mnoha naklonovanými projekty ano a tam pomůže číst každý projekt s vlastním kořenem. Identifikátor z celé cesty by neztratil nic. Byl by ale delší a změnil by se při každém přesunu složky.
 
-Do konce roku 2026 výraz výchozí hodnotu vůbec nepřipouštěl a v [seznamu schopností](topic:capability-contract), z něhož je web sestaven, chyběly i `discover`, `serve` a `mcp` z tohoto repozitáře. Kolik se tím ztrácelo, ukázalo [měření na sestaveném stroji](use-case:inventory-host-reachability).
+Vyhrává první položka a ta druhá nezmizí potichu: [`manifest` uvede soubor, ze kterého pochází](test:weapon-core/manifest::tests::the_same_tree_gives_the_same_bytes_wherever_it_lies), v poli `hidden`, zatímco `list` a `discover` ji neukážou. Obě se mohou lišit stupněm nebezpečnosti, takže schovaná položka si zaslouží stejný pohled jako ta v seznamu.
 '''
+[sections.table]
+caption = { en = "Entries lost on average when each folder holds a recipe of the same name", cs = "Kolik položek se v průměru ztratí, když je v každé složce recept téhož jména" }
+[sections.table.body]
+en = '''
+| Folders | Names | Lost, names equally common | Lost, names uneven |
+|---:|---:|---:|---:|
+| 5 | 100 | 0.1 | 0.5 |
+| 20 | 100 | 1.8 | 6.1 |
+| 100 | 100 | 36.6 | 58.6 |
+| 5 | 1,000 | 0.0 | 0.3 |
+| 20 | 1,000 | 0.2 | 3.5 |
+| 100 | 1,000 | 4.8 | 37.0 |
+'''
+cs = '''
+| Složek | Jmen | Ztratí se, jména rovnoměrná | Ztratí se, jména nerovnoměrná |
+|---:|---:|---:|---:|
+| 5 | 100 | 0,1 | 0,5 |
+| 20 | 100 | 1,8 | 6,1 |
+| 100 | 100 | 36,6 | 58,6 |
+| 5 | 1 000 | 0,0 | 0,3 |
+| 20 | 1 000 | 0,2 | 3,5 |
+| 100 | 1 000 | 4,8 | 37,0 |
+'''
+
 [[sections]]
-id = "errors"
-title = { en = "Two kinds of error", cs = "Dva druhy chyb" }
+id = "observed"
+role = "evaluation"
+title = { en = "What the real program finds and touches", cs = "Co skutečný program najde a čeho se dotkne" }
 [sections.text]
 en = '''
-Any static reading can err in two ways. It can **miss** what exists, such as a recipe from an imported file, and it can **report** what does not, for instance a recipe meant for another operating system. For an inventory of an attack surface the first error is the worse one: a capability that is absent from the list is also absent from the review.
+**Found and missed.** [One experiment](test:experiments/host-inventory) builds a tree with 24 entry points that were listed by hand. weapon reported 15, all of them real. With a depth of six it reported 16. The names that `just` prints for the same tree give 10, of which 8 are in both lists. So each way found something the other did not, and together they still missed some. What follows from two overlapping lists is the subject of [the paper on the inventory](use-case:inventory-host-reachability).
 
-There is a third, quieter loss. An identifier is built from the module, the name of the containing folder and the recipe; for a script, from the module and the file name. Two folders with the same name in different places therefore collide, and only the first capability found is kept.
+**Touched.** [Another experiment](test:experiments/quiet-reading) compares the tree before and after. In all 38 entries the content, the size and the time of the last change stayed as they were. Reading did move 12 access times. In a sandbox that forbids network, writing and new processes, discovery gave the same number of records, so it needs none of the three. That part ran on macOS only. Whether reading stays unnoticed is asked in [the paper on reading a live host](use-case:quiet-preassessment).
 
-The danger beside each capability is a reading of the same kind. It is help for you, taken from the text, and no boundary. **Medium** means that weapon found no listed sign in a text it could follow, which is no proof that the text does no harm. A program weapon does not know, or code in a language it does not read, is named in `unread_code`. What does hold a call back is the [exec token](topic:exec-gate), elevated mode and the engagement.
+**Judged.** A table of a few hundred short texts holds the signs, [each text with the mark it has to get and the reason](test:weapon-core/danger_cases::every_text_of_the_table_has_its_mark_and_its_reason). It guards against a change of the rules. It was written by the people who wrote the rules, so it does not show how the rules do on scripts of others.
+
+**Speed.** A walk that takes long is a walk that people skip. [A benchmark follows discovery on a workspace of fifty crates](test:benchmarks/discover_50_crates).
 '''
 cs = '''
-Každé statické čtení se může mýlit dvěma způsoby. Může **přehlédnout**, co existuje, třeba recept z importovaného souboru, a může **ohlásit**, co neexistuje, třeba recept určený pro jiný operační systém. U soupisu plochy útoku je horší první chyba: schopnost, která chybí v seznamu, chybí i při jeho kontrole.
+**Nalezené a přehlédnuté.** [Jeden experiment](test:experiments/host-inventory) postaví strom s 24 vstupními body, které byly sepsány ručně. weapon jich uvedl 15, všechny skutečné. S hloubkou šest jich uvedl 16. Jména, která pro týž strom vypíše `just`, dávají 10 položek a 8 z nich je v obou seznamech. Každý způsob tedy našel něco, co druhý ne, a ani dohromady nenašly všechno. Co z dvou překrývajících se seznamů plyne, rozebírá [článek o soupisu](use-case:inventory-host-reachability).
 
-Je tu i třetí, tišší ztráta. Identifikátor se skládá z modulu, názvu nadřazené složky a receptu, u skriptu z modulu a názvu souboru. Dvě stejně pojmenované složky na různých místech se proto střetnou a zůstane jen schopnost, která se našla jako první.
+**Dotčené.** [Druhý experiment](test:experiments/quiet-reading) porovnává strom před čtením a po něm. U všech 38 položek zůstal obsah, velikost i čas poslední změny stejný. Čtení ale posunulo 12 časů přístupu. V sandboxu, který zakazuje síť, zápis a nové procesy, dalo zjišťování stejný počet záznamů, takže nepotřebuje nic z toho. Tato část běžela jen na macOS. Zda čtení zůstane nepozorované, zkoumá [článek o čtení živého stroje](use-case:quiet-preassessment).
 
-Stejným čtením vzniká i stupeň nebezpečnosti u každé schopnosti. Je to pomůcka pro vás odvozená z textu, ne hranice. **Střední** znamená, že weapon v textu, který dokázal sledovat, nenašel žádný znak ze svého seznamu. Není to důkaz, že text nic nepokazí. Program, který weapon nezná, a kód v jazyce, který nečte, jmenuje pole `unread_code`. Volání doopravdy zadrží [token pro exec](topic:exec-gate), režim elevated a dohodnutý rozsah zakázky.
+**Posouzené.** Znaky drží tabulka s několika sty krátkými texty, [každý s označením, které má dostat, a s důvodem](test:weapon-core/danger_cases::every_text_of_the_table_has_its_mark_and_its_reason). Chrání před nechtěnou změnou pravidel. Psali ji ti, kdo psali pravidla, takže neukazuje, jak si pravidla vedou na cizích skriptech.
+
+**Rychlost.** Průchod, který trvá dlouho, lidé vynechávají. [Zjišťování na workspace s padesáti crates sleduje benchmark](test:benchmarks/discover_50_crates).
 '''
+
 [[sections]]
-id = "exception"
-title = { en = "A library is known from its description", cs = "Knihovnu zná weapon z popisu" }
+id = "ask"
+role = "discussion"
+title = { en = "The objection: why not ask the tool", cs = "Námitka: proč se nezeptat nástroje" }
 [sections.text]
 en = '''
-Discovery runs nothing: no recipe, no binary, no script and no [native plugin](topic:native-plugins). Loading a library would run its code, so discovery reads the description that lies beside it. A library is opened only when one of its capabilities is called in elevated mode, and [only from a folder that you name](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) in the configuration and that lies outside the workspace, with links followed. The files under examination are never run.
+A tool knows its own files best. `just` prints the names of its recipes, imported ones included, and weapon does not list the imported ones. In the experiment above `just` named two recipes that weapon did not: one below the depth, and one hidden by an equal name. Copying a parser badly looks like a poor trade.
+
+For recipes the objection is right about precision. We keep to reading for three reasons. Asking starts a program over files nobody has examined yet. It needs the tool to be installed, in a version that understands the file. And it answers only for its own format: no tool lists the scripts in a folder. Whoever trusts the tree should ask `just` as well and compare, which is the second list of the experiment.
+
+**How large the loss can be** shows in the history of weapon. Until the end of 2026 the pattern accepted no default value at all, and this repository's own `discover`, `serve` and `mcp` were missing from the [list of capabilities](topic:capability-contract) that the site is built from. The list looked complete, because nothing in it can say that the pattern is too narrow.
+
+**The high side has a price too.** A label that is high for most entries tells nobody where to look. The [record of that decision](src:docs/adr/0013-danger-follows-the-text.md) accepts this and names the remedy: teach the reader more commands, and never let a text pass that it could not read.
+
+**What nothing proves.** The theorems begin where a sign was found or not found. That the table of signs is complete, and that weapon reads a command as the shell does, is stated nowhere and held by examples only.
+
+**What would refute this paper.** A recipe that gets more arguments than its header takes, a text that weapon could not follow and that is listed as `medium` without a word about it, or a program started while the list is made.
 '''
 cs = '''
-Zjišťování nic nespouští: žádný recept, binárku, skript ani [nativní plugin](topic:native-plugins). Načtení knihovny by spustilo její kód, proto zjišťování čte popis, který leží vedle ní. Knihovna se otevře, až když se v režimu elevated zavolá některá její schopnost, a to [jen ze složky, kterou uvedete](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) v konfiguraci a která leží mimo workspace, i po sledování odkazů. Zkoumané soubory se nikdy nespustí.
+Nástroj zná své soubory nejlíp. `just` vypíše jména svých receptů i s importovanými a ty weapon v seznamu nemá. V experimentu výše uvedl `just` dva recepty, které weapon neuvedl: jeden ležel pod nastavenou hloubkou a druhý schovalo stejné jméno. Špatně napodobovat cizí parser vypadá jako mizerný obchod.
+
+U receptů má námitka pravdu, pokud jde o přesnost. U čtení zůstáváme ze tří důvodů. Kdo se ptá, spouští program nad soubory, které ještě nikdo neprohlédl. Potřebuje mít nástroj nainstalovaný, a to ve verzi, která souboru rozumí. A nástroj odpoví jen za svůj formát: skripty ve složce nevypíše žádný. Kdo stromu věří, ať se `just` zeptá také a seznamy porovná, což je druhý seznam z experimentu.
+
+**Jak velká ztráta může být**, ukazuje historie weaponu. Do konce roku 2026 vzor výchozí hodnotu vůbec nepřipouštěl a v [seznamu schopností](topic:capability-contract), z něhož je web sestaven, chyběly i `discover`, `serve` a `mcp` z tohoto repozitáře. Seznam přitom vypadal úplný, protože nic v něm nemůže říct, že je vzor příliš úzký.
+
+**I vyšší stupeň něco stojí.** Označení, které má většina položek, nikomu neřekne, kam se podívat. [Záznam o tom rozhodnutí](src:docs/adr/0013-danger-follows-the-text.md) to přijímá a uvádí nápravu: naučit čtečku víc příkazů a nikdy nepustit text, který přečíst nedokázala.
+
+**Co nedokazuje nic.** Věty začínají tam, kde se znak našel, nebo nenašel. Že je tabulka znaků úplná a že weapon čte příkaz stejně jako shell, netvrdí žádná z nich a drží to jen příklady.
+
+**Co by tento text vyvrátilo.** Recept, který dostane víc argumentů, než jeho hlavička bere, text, který weapon nedokázal sledovat a který má v seznamu `medium` bez jediného slova o tom, nebo program spuštěný, když seznam vzniká.
+'''
+
+[boundary]
+en = '''
+- **The list is a lower bound.** Recipes of an imported file, modules of `just`, programs that Cargo infers from `src/bin`, scripts in other languages or other folders and everything below the depth are missing. `manifest` names these only as kinds, `list` and `discover` not at all.
+- **`medium` is not "harmless".** It means that no listed sign was found in a text weapon could follow.
+- **The danger level is no boundary.** What holds a call back is elevated mode, and for a raw command the [exec token](topic:exec-gate). An engagement limits scans; it does not limit your own recipes and scripts.
+- **An entry need not work.** A recipe is listed even when the program it calls is not installed.
+- **The measured ratios belong to one constructed tree**, and the distributions of names are invented. We have no measurement over many repositories.
+'''
+cs = '''
+- **Seznam je dolní mez.** Chybějí v něm recepty z importovaného souboru, moduly `just`, programy, které Cargo odvodí ze `src/bin`, skripty v jiných jazycích nebo složkách a všechno pod nastavenou hloubkou. `manifest` je uvádí jen jako druhy, `list` a `discover` vůbec.
+- **`medium` neznamená „neškodné“.** Znamená, že se v textu, který weapon dokázal sledovat, nenašel žádný znak ze seznamu.
+- **Stupeň nebezpečnosti není hranice.** Volání zadrží režim elevated a přímý příkaz [token pro exec](topic:exec-gate). Dohodnutá zakázka omezuje skeny, vaše vlastní recepty a skripty ne.
+- **Položka nemusí fungovat.** Recept je v seznamu, i když program, který volá, není nainstalovaný.
+- **Naměřené poměry patří jednomu sestavenému stromu** a rozdělení jmen jsou vymyšlená. Měření přes mnoho repozitářů nemáme.
+'''
+
+[outcome]
+en = '''
+The answer is no for the list as a whole and yes for two of its four properties. When the text is in doubt, weapon takes fewer arguments and the higher danger, and a wrong guess then costs a refused call. An entry that is missing cannot be steered, because a reader does not know what they did not look for. So use the list as what it is: a good start that runs nothing, to be compared with a second list before anybody says that there is nothing else.
+'''
+cs = '''
+Pro seznam jako celek zní odpověď ne, pro dvě z jeho čtyř vlastností ano. Když je text na pochybách, bere weapon méně argumentů a vyšší stupeň a mylný odhad pak stojí jen odmítnuté volání. Položku, která chybí, usměrnit nejde, protože čtenář neví, co nehledal. Berte tedy seznam jako to, čím je: dobrý začátek, při kterém se nic nespustí, a než někdo řekne, že nic dalšího není, má se porovnat s druhým seznamem.
 '''
