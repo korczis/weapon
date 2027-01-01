@@ -1522,3 +1522,18 @@ by = "H. Thimbleby, P. Cairns, 2010"
 work = "Reducing number entry errors: solving a widespread, serious problem"
 venue = "Journal of the Royal Society Interface"
 href = "https://doi.org/10.1098/rsif.2010.0112"
+[active-rules]
+by = "A. Aiken, J. M. Hellerstein, J. Widom, 1995"
+work = "Static analysis techniques for predicting the behavior of active database rules"
+venue = "ACM Transactions on Database Systems"
+href = "https://doi.org/10.1145/202106.202107"
+[ifttt]
+by = "M. Surbatovich, J. Aljuraidan, L. Bauer, A. Das, L. Jia, 2017"
+work = "Some Recipes Can Do More Than Spoil Your Appetite: Analyzing the Security and Privacy Risks of IFTTT Recipes"
+venue = "International Conference on World Wide Web"
+href = "https://doi.org/10.1145/3038912.3052709"
+[metastable]
+by = "L. Huang, M. Magnusson, A. B. Muralikrishna, S. Estyak, R. Isaacs, A. Aghayev, T. Zhu, A. Charapko, 2022"
+work = "Metastable Failures in the Wild"
+venue = "USENIX Symposium on Operating Systems Design and Implementation"
+href = "https://www.usenix.org/conference/osdi22/presentation/huang-lexiang"
