@@ -25,6 +25,13 @@ pub struct Signed {
     pub signature: String,
 }
 
+const UNWRITTEN: &str = "the export was not written";
+
+/// What went wrong, with what it means here.
+fn because<T, E: std::fmt::Display>(what: &str, told: Result<T, E>) -> Result<T, String> {
+    told.map_err(|e| format!("{what}: {e}"))
+}
+
 impl Cases {
     /// The statements of witnesses that the case keeps, the oldest first.
     pub fn statements(&self, id: &str) -> Result<Vec<Signed>, String> {
@@ -35,7 +42,7 @@ impl Cases {
             Some(read(n, "txt.sig").map(|signature| Signed { words, signature }))
         });
         let all: io::Result<_> = each.collect();
-        all.map_err(|e| format!("a statement of a witness: {e}"))
+        because("a statement of a witness", all)
     }
 
     /// Keep a statement whose signature was checked. The same one is kept once. Gives its number.
@@ -51,7 +58,7 @@ impl Cases {
             .and_then(|()| put(&folder, &format!("{n}.txt.sig"), new.signature.as_bytes()))
             // The words make it a statement, so they come last.
             .and_then(|()| put(&folder, &format!("{n}.txt"), new.words.as_bytes()));
-        written.map_err(|e| format!("the statement was not kept: {e}"))?;
+        because("the statement was not kept", written)?;
         Ok(n)
     }
 
@@ -66,8 +73,7 @@ impl Cases {
             case.artifact(id)?;
         }
         let own = self.folder(&case.id)?;
-        let journal = std::fs::read(own.join("journal.jsonl"));
-        let journal = journal.map_err(|e| format!("the journal: {e}"))?;
+        let journal = because("the journal", std::fs::read(own.join("journal.jsonl")))?;
         // Somebody may have added a line meanwhile.
         let whole: Vec<_> = journal
             .split_inclusive(|b| *b == b'\n')
@@ -101,7 +107,7 @@ impl Cases {
             }
             Ok(())
         };
-        write().map_err(|e| format!("the export was not written: {e}"))?;
+        because(UNWRITTEN, write())?;
         let mut out = Vec::new();
         for artifact in &case.artifacts {
             if let Some(why) = left_out.get(&artifact.id) {
@@ -109,8 +115,8 @@ impl Cases {
                 continue;
             }
             let bytes = self.bytes(case, &artifact.id)?;
-            put(&unnamed.join("objects"), &artifact.sha256, &bytes)
-                .map_err(|e| format!("the export was not written: {e}"))?;
+            let put = put(&unnamed.join("objects"), &artifact.sha256, &bytes);
+            because(UNWRITTEN, put)?;
         }
         let manifest = json!({ "form": FORM, "case": case.id, "lines": case.lines, "head": case.head, "made": now(),
             "statements": (1..=statements.len()).collect::<Vec<_>>(), "left_out": out });
@@ -120,7 +126,7 @@ impl Cases {
             format!("{manifest:#}\n").as_bytes(),
         )
         .and_then(|()| std::fs::rename(&unnamed, exports.join(&to)));
-        named.map_err(|e| format!("the export was not written: {e}"))?;
+        because(UNWRITTEN, named)?;
         Ok(exports.join(to))
     }
 }

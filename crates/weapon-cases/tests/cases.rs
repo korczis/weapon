@@ -893,4 +893,7 @@ fn an_export_is_whole_or_is_not_there() {
     case.head = hash(b"another past");
     let why = shelf.cases.export(&case, &BTreeMap::new()).unwrap_err();
     assert!(why.contains("not the one that was read"), "{why}");
+    std::fs::remove_file(shelf.journal(&id)).unwrap();
+    let why = shelf.cases.export(&case, &BTreeMap::new()).unwrap_err();
+    assert!(why.starts_with("the journal: "), "{why}");
 }

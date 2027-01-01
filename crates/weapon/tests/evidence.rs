@@ -629,6 +629,8 @@ fn half_a_statement_is_refused() {
     let ask = json!({ "case": c, "statement": "x" });
     std::fs::write(&file, format!("operate(\"witness\", parse_json(`{ask}`))")).unwrap();
     let out = place.command(ANN).arg("rhai").arg(file).output().unwrap();
+    let why = place.refused(&["witness", &c, "--signed", "nowhere"]);
+    assert!(why.contains("nowhere.sig: "), "{why}");
     assert!(!out.status.success());
     assert!(String::from_utf8(out.stderr)
         .unwrap()
@@ -680,4 +682,12 @@ fn what_a_server_did_is_kept_or_the_loss_is_told() {
     program(&server, &gone);
     let why = place.refused(&["gather", &c, "call", &call("weapon_no_such_tool")]);
     assert!(why.contains("and the case did not keep that"), "{why}");
+    // One that did answer is no failure: its answer is shown, and that nobody kept it.
+    let c = place.open();
+    let journal = place.0.join("audit.jsonl.cases").join(&c);
+    let gone = format!("rm -f {:?}\n{real}", journal.join("journal.jsonl"));
+    program(&server, &gone);
+    let told = place.case(ANN, &["gather", &c, "call", &call("weapon_summary")]);
+    assert!(told["kept"]["error"].is_string(), "{told:#}");
+    assert!(told["answer"].to_string().contains("modes"), "{told:#}");
 }

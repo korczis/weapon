@@ -186,6 +186,11 @@ pub(crate) fn confirmed(shelf: &Cases, case: &Case) -> Result<Value, String> {
     ))
 }
 
+/// What went wrong, with what it means here.
+fn because<T, E: std::fmt::Display>(what: &str, told: Result<T, E>) -> Result<T, String> {
+    told.map_err(|e| format!("{what}: {e}"))
+}
+
 /// A folder of this user alone that ends with its use.
 struct Aside(PathBuf);
 
@@ -201,7 +206,7 @@ impl Aside {
 
     fn put(&self, name: &str, text: &str) -> Result<PathBuf, String> {
         let path = self.0.join(name);
-        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        because(name, std::fs::write(&path, text))?;
         Ok(path)
     }
 }
@@ -225,7 +230,7 @@ fn said(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(|e| e.to_string())?;
+    let mut child = because("it does not start", command.spawn())?;
     let _ = child
         .stdin
         .take()
@@ -244,7 +249,7 @@ fn said(
     const LATE: &str =
         "it did not answer in time, and whether it signed is not known; asking again is safe";
     let end = loop {
-        match child.try_wait().map_err(|e| e.to_string())? {
+        match because("its end is not known", child.try_wait())? {
             Some(end) => break end,
             None if Instant::now() >= until || gone.load(Ordering::Relaxed) => {
                 let _ = child.kill();
@@ -455,7 +460,7 @@ impl Desk<'_> {
         if line != Some(&told.head) {
             return Err(format!("line {} of the case has another hash", told.lines));
         }
-        let aside = Aside::new().map_err(|e| format!("a folder for the check: {e}"))?;
+        let aside = because("a folder for the check", Aside::new())?;
         let signature = aside.put("signature", &signed.signature)?;
         let signers = aside.put("signers", &signer(&known.name, &known.key))?;
         match checked(&signature, &signed.words, &told.by, &signers)? {
@@ -474,9 +479,7 @@ impl Desk<'_> {
     fn ask_witness(&self, witness: &Witness, words: &str) -> Result<String, String> {
         let path = std::env::var("PATH").unwrap_or_default();
         let program = crate::program::find(&witness.command[0], &path)?;
-        let real = PathBuf::from(&program)
-            .canonicalize()
-            .map_err(|e| format!("{program}: {e}"))?;
+        let real = because(&program, PathBuf::from(&program).canonicalize())?;
         if self
             .cfg
             .examined()
@@ -529,7 +532,7 @@ impl Desk<'_> {
                 false => Vec::new(),
             };
             let folder = shelf.export(&case, &out)?;
-            let aside = Aside::new().map_err(|e| format!("a folder for the check: {e}"))?;
+            let aside = because("a folder for the check", Aside::new())?;
             let signers: String = self.cfg.witnesses.iter().map(|w| signer(&w.name, &w.key)).collect();
             let signers = aside.put("signers", &signers)?;
             let told = verify(&folder, &Reference { head: None, signers: Some(&signers) });
@@ -574,6 +577,13 @@ mod tests {
             assert!(why.contains("whether it signed is not known"), "{why}");
             assert!(began.elapsed() < Duration::from_secs(5));
         }
+        let nobody = said(
+            Command::new("/nowhere"),
+            "",
+            Duration::ZERO,
+            &AtomicBool::new(false),
+        );
+        assert!(nobody.unwrap_err().starts_with("it does not start: "));
         // One that leaves a child behind with its words still says that it refused.
         assert_eq!(ask("sleep 9 & exit 1", false).unwrap_err(), "it refused: ");
     }

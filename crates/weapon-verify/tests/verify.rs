@@ -695,3 +695,47 @@ fn a_file_without_an_end_is_not_read_whole() {
     let told = verify(&dir.0, &Reference::default());
     said(&told, Verdict::Broken, "it is too long");
 }
+
+/// What is missing on the machine of a witness or a recipient is named, and is no verdict.
+#[test]
+fn what_is_missing_is_named() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let (dir, keys) = (folder(), folder());
+    let hashes = export(&dir.0, &entries());
+    let own = key(&keys.0, "own");
+    sign(&dir.0, &own, &stood(4, &hashes[3]));
+    let list = signers(&keys.0, "witness", &own);
+    let run = |words: &[&str], input: &[u8]| {
+        let mut run = Command::new(env!("CARGO_BIN_EXE_weapon-verify"));
+        run.args(words).env("PATH", "").stdin(Stdio::piped());
+        let mut run = run
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let _ = run.stdin.take().unwrap().write_all(input);
+        let out = run.wait_with_output().unwrap();
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let at = dir.0.to_str().unwrap();
+    let told = run(&[at, "--signers", list.to_str().unwrap()], b"");
+    assert!(told.contains("was not checked: ssh-keygen: "), "{told}");
+    let witness = |memory: &Path, input: &[u8]| {
+        let (own, memory) = (own.to_str().unwrap(), memory.to_str().unwrap());
+        run(
+            &["witness", "--by", "w", "--key", own, "--memory", memory],
+            input,
+        )
+    };
+    let asked = stood(4, &hashes[3]).text();
+    let told = witness(&keys.0.join("memory"), asked.as_bytes());
+    assert!(told.contains("ssh-keygen: "), "{told}");
+    let told = witness(&own.join("below"), asked.as_bytes());
+    assert!(told.contains("the memory "), "{told}");
+    let told = witness(&keys.0.join("memory"), &[0xff]);
+    assert!(told.contains("UTF-8"), "{told}");
+    change(&dir.0, "manifest.json", |_| "{".into());
+    let told = run(&["statement", at, "--by", "me"], b"");
+    assert!(told.contains("EOF"), "{told}");
+}
