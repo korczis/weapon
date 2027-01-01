@@ -310,8 +310,8 @@ while :; do /bin/sleep 1; done";
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-/// The lines for prismatic are read as they stand, and open nothing. Nobody is asked: no test here has
-/// its real server.
+/// The lines for prismatic are read as they stand, and open nothing. What its real server
+/// answered is played in `passive.rs`.
 #[test]
 fn the_lines_for_prismatic_open_no_tool() {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../federation/prismatic.toml");
@@ -319,4 +319,5 @@ fn the_lines_for_prismatic_open_no_tool() {
     let entry = &cfg.federation[0];
     assert_eq!((cfg.federation.len(), &*entry.name), (1, "prismatic"));
     assert!(entry.allow.is_empty() && entry.effects.is_empty() && entry.scan.is_none());
+    assert!(entry.passive.is_empty());
 }

@@ -1187,6 +1187,42 @@ fn what_is_refused_makes_no_job() {
     assert!(!desk.0.join("audit.jsonl.jobs").exists() && !desk.0.join("pid").exists());
 }
 
+/// The operator hears which file has ended and since when. A caller of a server hears since when, and
+/// no path of this machine.
+#[test]
+fn an_ended_engagement_is_named_to_the_operator_only() {
+    let desk = Desk::new("ended", LONG);
+    desk.federate();
+    let file = desk.0.join("engagement.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.replace("2999-", "2001-")).unwrap();
+    let why = "the engagement has expired: it ended 2001-01-01 00:00:00 UTC; when the client \
+               agrees to a new end, write it as `expires`";
+    let whole = format!("{why}; the file is {}", file.display());
+    let out = desk.command(5).output().unwrap();
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(!out.status.success() && said.contains(&whole), "{said}");
+    let said = desk.scan(5).unwrap_err();
+    assert!(said.contains(&whole), "{said}");
+
+    let said = desk.job(5).unwrap_err();
+    assert!(
+        said.contains(why) && !said.contains("the file is"),
+        "{said}"
+    );
+    let action: Value = serde_json::from_str(&action(5)).unwrap();
+    let ask = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params":
+        { "name": "weapon_scan", "arguments": { "remote": "nmap", "action": action } } });
+    let mut mcp = desk.weapon(&["mcp"]);
+    let mcp = mcp.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn();
+    let mut mcp = mcp.unwrap();
+    writeln!(mcp.stdin.take().unwrap(), "{ask}").unwrap();
+    let out = mcp.wait_with_output().unwrap();
+    let told: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(told["result"]["content"][0]["text"], why);
+    assert!(!desk.0.join("pid").exists(), "nothing started");
+}
+
 #[test]
 fn many_jobs_of_many_engagements_end_as_they_should() {
     std::thread::scope(|s| {

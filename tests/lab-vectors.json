@@ -96,7 +96,7 @@
   ],
   "audit": [
     { "in": "invoke", "out": [["invoke", { "args": [], "id": "local-root-just-test" }], ["end", { "exit": 0 }]] },
-    { "in": "unknown", "out": [["refused", { "asked": "invoke", "request": { "args": [], "id": "no-such-id" }, "why": "unknown capability: no-such-id" }]] },
+    { "in": "unknown", "out": [["refused", { "asked": "invoke", "request": { "args": [], "id": "no-such-id" }, "why": "unknown capability: no-such-id; `weapon list` shows those there are" }]] },
     { "in": "script", "out": [["rhai.invoke", { "args": [], "id": "local-root-just-test" }], ["end", { "exit": 0 }]] },
     { "in": "exec_ok", "out": [["exec", { "command": "uname" }], ["end", { "exit": 0 }]] },
     { "in": "exec_bad", "out": [["refused", { "asked": "exec", "request": { "command": "uname" }, "why": "invalid or missing exec token" }]] },

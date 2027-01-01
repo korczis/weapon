@@ -196,6 +196,16 @@ One line of JSON for each record, in [`audit.rs`](../crates/weapon-core/src/audi
   set back. One check runs at a time in a server, and it ends when its caller goes or the time of its script is over. With `--hash` or `--line` it also says whether the log still holds a line that you noted,
   and from which line on nothing before that one has changed. It exits 0 when the chain is whole, 1 when it is
   broken, the noted line is not held or the log cannot be read, and 3 when no line has a number or some cannot be read.
+- **`weapon audit --witness`** has each `[[witness]]` with a `command` sign the number of lines and the hash of the last,
+  with the statement, the program and the check of a case ([ADR 0023](adr/0023-an-export-is-verified-without-weapon.md)).
+  Without a `case`, the operation `witness` does the same on the other surfaces, and `--signed FILE` takes a text that
+  somebody signed by hand. The statements lie beside the log in `<audit_log>.statements`. `audit` then tells
+  the last line that one of them `confirmed`, by whom, when and how many lines came `after`. One that the log
+  contradicts is told in `denied`, the state is `broken`, and nobody is asked to sign that log again. Only statements with the right
+  signature count. A witness that is away is told and stops nothing.
+- **Moving the log away.** Its name in a statement is the hash of the first line of its chain. A new file is thus another log, and no
+  witness says that the old one became shorter. Move `<audit_log>.statements` with the old file to check it later.
+  Until then `audit` counts the logs that the statements there are about in `other_logs`. Whoever rewrites the log from the first line makes another log too. It has no confirmation, and nothing contradicts it.
 
 **What it does not show.** Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and
 a changed last line do not show. Whoever can write the file can do each of these, and the chain is whole after the next call or says `none`:
@@ -205,7 +215,7 @@ a changed last line do not show. Whoever can write the file can do each of these
 - take the numbers off all lines, so that the log looks like one from before the chain. `none` therefore means not
   checked, and has an exit code of its own.
 
-Note `last.hash` from time to time where they cannot write (it is null for a line without a salt, whose hash could
+Have a witness sign, or note `last.hash` from time to time where they cannot write (it is null for a line without a salt, whose hash could
 give away what stands in it), or send the lines to another machine. There is no key,
 because it would lie beside the file.
 
@@ -252,4 +262,5 @@ What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 - Typed boxes joined by wires in a visual editor.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.
-- Lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).
+- A contract of its own for lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).
+  A lookup of a joined server is open since ADR [0020](adr/0020-a-joined-lookup-is-named.md).

@@ -21,7 +21,7 @@ use serde_json::json;
 
 use crate::audit::{Audit, Begun, Ending, Programs, Start};
 use crate::capability::{execute_raw, InvokeResult};
-use crate::config::{Config, Modes, ScriptLimits};
+use crate::config::{Config, Modes, ScriptLimits, NO_EXEC};
 use crate::operations::{Desk, OPERATIONS};
 use crate::registry::{Call, Registry, Saved};
 use crate::request::{Invoke, Request, UNREAD};
@@ -697,8 +697,7 @@ fn run_here(
         h.end.goes_on()?;
         let detail = json!({ "command": command });
         let Some(shell) = &h.shell else {
-            let why = "exec mode is disabled (set modes.exec and an exec token)".into();
-            return Err(h.refuse("rhai.sh", detail, why));
+            return Err(h.refuse("rhai.sh", detail, NO_EXEC.into()));
         };
         h.call(
             Start::ScriptShell,

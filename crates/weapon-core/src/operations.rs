@@ -507,7 +507,7 @@ pub const OPERATIONS: [Operation; 32] = [
     },
     Operation {
         name: "witness",
-        about: "Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds",
+        about: "Have a witness elsewhere sign how many lines a case or the audit log has and the hash of the last, or take what somebody signed. A witness learns nothing of what stands in them",
         effect: Effect::Emit,
         needs: Needs::Introspect,
         input: evidence::form::attest,
@@ -759,7 +759,7 @@ impl Desk<'_> {
     }
 
     /// Whether somebody still waits for the answer.
-    fn waited(&self) -> bool {
+    pub(crate) fn waited(&self) -> bool {
         let late = self.until.is_some_and(|until| Instant::now() >= until);
         !late && !self.gone.load(Ordering::Relaxed)
     }
@@ -996,9 +996,17 @@ impl Desk<'_> {
             (Some(_), _) => return Err("`hash` is a SHA-256 in 64 hex digits".into()),
             (None, line) => line.map(|line| crate::chain::hash_of(&line)),
         };
-        let told = self.audit.check(noted.as_deref(), &|| self.waited());
-        let told = told.map_err(|e| format!("the audit log cannot be checked: {e}"))?;
-        Ok(json!(told))
+        let (told, kept) = self.read_log(noted.as_deref(), None)?;
+        let mut answer = json!(told);
+        for (key, value) in self
+            .vouched(&told, &kept)?
+            .as_object()
+            .into_iter()
+            .flatten()
+        {
+            answer[key] = value.clone();
+        }
+        Ok(answer)
     }
 
     fn library(&self, asked: Ask) -> Result<Value, String> {

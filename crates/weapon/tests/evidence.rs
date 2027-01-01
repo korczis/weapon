@@ -865,3 +865,267 @@ fn the_way_of_the_material_is_the_same_through_every_door() {
         );
     }
 }
+
+impl Place {
+    fn audit(&self, more: &[&str]) -> (Option<i32>, Value) {
+        let out = self.command(ANN).arg("audit").args(more).output().unwrap();
+        let told = serde_json::from_slice(&out.stdout);
+        let told = told.unwrap_or_else(|_| json!(String::from_utf8_lossy(&out.stderr)));
+        (out.status.code(), told)
+    }
+
+    fn log(&self) -> String {
+        std::fs::read_to_string(self.0.join("audit.jsonl")).unwrap()
+    }
+}
+
+/// The log as somebody would write it anew who wants one line of it to say something else.
+fn chained_anew(log: &str, line: usize) -> String {
+    let (mut anew, mut last) = (String::new(), None);
+    for (at, text) in log.lines().enumerate() {
+        let mut one: Value = serde_json::from_str(text).unwrap();
+        if at + 1 == line {
+            one["caller"] = json!("somebody else");
+        }
+        if let Some(last) = last {
+            one["prev"] = json!(last);
+        }
+        let text = format!("{one}\n");
+        last = Some(weapon_cases::journal::hash(text.as_bytes()));
+        anew += &text;
+    }
+    anew
+}
+
+#[test]
+fn the_audit_log_is_confirmed_by_a_witness_on_every_surface() {
+    let place = place("log");
+    place.open();
+    assert_eq!(place.audit(&[]).1["confirmed"], json!(null));
+    let (code, told) = place.audit(&["--witness"]);
+    assert_eq!(
+        (code, &told["witnesses"][0]["witness"]),
+        (Some(0), &json!("far-away")),
+        "{told}"
+    );
+    let lines = told["lines"].as_u64().unwrap();
+    // The end of the asking came after what was signed, and the answer counts it.
+    let wanted =
+        json!({ "lines": lines, "by": "far-away", "at": "2026-12-31T21:00:00Z", "after": 1 });
+    assert_eq!(place.audit(&[]).1["confirmed"], wanted);
+    let mut serve = place.command("");
+    serve.arg("serve");
+    let doors = Doors {
+        place: &place,
+        server: common::serving(serve),
+        cases: Default::default(),
+    };
+    for ask in [
+        &|name: &str| doors.http(name, json!({})) as Result<Value, String>,
+        &|name: &str| doors.mcp(name, &json!({})),
+        &|name: &str| doors.rhai(name, &json!({})),
+    ] as [&dyn Fn(&str) -> Result<Value, String>; 3]
+    {
+        let signed = ask("witness").unwrap();
+        assert_eq!(signed["log"], told["log"], "{signed}");
+        let seen = ask("audit").unwrap()["confirmed"].take();
+        assert_eq!(
+            (&seen["lines"], &seen["by"]),
+            (&signed["lines"], &json!("far-away")),
+            "{seen}"
+        );
+    }
+
+    // Anybody can verify it by hand, with the public key that they have from elsewhere.
+    let by_hand = "set -e
+        words=audit.jsonl.statements/1.txt
+        ssh-keygen -Y verify -n weapon-checkpoint -f \"$SIGNERS\" -I far-away -s $words.sig < $words
+        n=$(sed -n 's/^lines //p' $words)
+        test \"$(head -n $n audit.jsonl | tail -n 1 | shasum -a 256 | cut -c1-64)\" = \"$(sed -n 's/^head //p' $words)\"";
+    let mut shell = Command::new("/bin/sh");
+    shell
+        .args(["-c", by_hand])
+        .current_dir(&place.0)
+        .env("SIGNERS", place.signers());
+    assert!(shell.output().unwrap().status.success());
+}
+
+#[test]
+fn a_log_that_contradicts_its_witness_is_refused_by_name() {
+    let place = place("denied");
+    place.open();
+    place.open();
+    assert_eq!(place.audit(&["--witness"]).0, Some(0));
+    let log = place.log();
+    let signed = log.lines().count() - 1;
+    let put = |text: &str| std::fs::write(place.0.join("audit.jsonl"), text).unwrap();
+    // Its chain is whole again both times, so only the witness shows it.
+    let cut: String = log.split_inclusive('\n').take(2).collect();
+    for (text, why) in [
+        (cut, format!("the log had {signed} lines and now has 2")),
+        (
+            chained_anew(&log, 3),
+            format!("line {signed} of the log was another one"),
+        ),
+    ] {
+        put(&text);
+        let (code, told) = place.audit(&[]);
+        assert_eq!(
+            (code, &told["state"], &told["breaks"]["count"]),
+            (Some(1), &json!("broken"), &json!(0)),
+            "{told}"
+        );
+        assert_eq!(
+            (&told["denied"]["by"], &told["denied"]["why"]),
+            (&json!("far-away"), &json!(why))
+        );
+        let (code, told) = place.audit(&["--witness"]);
+        assert_eq!(code, Some(1));
+        assert!(
+            told.as_str()
+                .unwrap()
+                .contains("`far-away` signed otherwise: "),
+            "{told}"
+        );
+    }
+    // A line that was only changed breaks the chain, and nobody is asked to sign that.
+    put(&log.replacen("\"caller\":\"cli\"", "\"caller\":\"CLI\"", 1));
+    std::fs::remove_dir_all(place.0.join("audit.jsonl.statements")).unwrap();
+    let (code, told) = place.audit(&["--witness"]);
+    assert_eq!(code, Some(1));
+    assert!(
+        told.as_str()
+            .unwrap()
+            .contains("the chain of the log is not whole"),
+        "{told}"
+    );
+}
+
+#[test]
+fn a_witness_that_is_away_leaves_an_unconfirmed_time_and_stops_nothing() {
+    let place = place("away");
+    place.open();
+    assert_eq!(place.audit(&["--witness"]).0, Some(0));
+    std::fs::remove_file(place.0.join("elsewhere/witness")).unwrap();
+    let (code, told) = place.audit(&["--witness"]);
+    assert_eq!(code, Some(1));
+    assert!(told["witnesses"][0]["error"].is_string(), "{told}");
+    place.open();
+    let (code, told) = place.audit(&[]);
+    // One end, the two lines of the failed asking and the two of the case.
+    assert_eq!(
+        (code, &told["confirmed"]["after"]),
+        (Some(0), &json!(5)),
+        "{told}"
+    );
+
+    // A text beside the log that nobody signed says nothing for it and nothing against it.
+    let kept = place.0.join("audit.jsonl.statements");
+    let words = std::fs::read_to_string(kept.join("1.txt")).unwrap();
+    for (n, lines) in [(2, 1), (3, 99)] {
+        let other = words.lines().map(|l| {
+            if l.starts_with("lines ") {
+                format!("lines {lines}\n")
+            } else {
+                format!("{l}\n")
+            }
+        });
+        std::fs::write(kept.join(format!("{n}.txt")), other.collect::<String>()).unwrap();
+        std::fs::copy(kept.join("1.txt.sig"), kept.join(format!("{n}.txt.sig"))).unwrap();
+    }
+    let strange = words
+        .replace("by far-away", "by nobody")
+        .replace("lines ", "lines 7");
+    std::fs::write(kept.join("4.txt"), strange).unwrap();
+    // The newest one says what the log says, and its signature belongs to another text.
+    std::fs::write(
+        kept.join("5.txt"),
+        words.replace("T21:00:00Z", "T22:00:00Z"),
+    )
+    .unwrap();
+    std::fs::copy(kept.join("1.txt.sig"), kept.join("5.txt.sig")).unwrap();
+    std::fs::copy(kept.join("1.txt.sig"), kept.join("4.txt.sig")).unwrap();
+    assert_eq!(place.audit(&[]).1["confirmed"], told["confirmed"]);
+    assert_eq!(place.audit(&[]).0, Some(0));
+}
+
+#[test]
+fn a_log_that_was_moved_away_keeps_its_statements_and_the_new_one_has_its_own() {
+    let place = place("moved");
+    place.open();
+    let first = place.audit(&["--witness"]).1;
+    std::fs::rename(place.0.join("audit.jsonl"), place.0.join("audit.1.jsonl")).unwrap();
+    place.open();
+    let (code, told) = place.audit(&[]);
+    assert_eq!(
+        (code, &told["confirmed"], &told["other_logs"]),
+        (Some(0), &json!(null), &json!(1)),
+        "{told}"
+    );
+
+    // The client signs the new one by hand, and a statement of the old one is not taken for it.
+    let receipt = place.0.join("elsewhere/log.txt");
+    let head = told["last"]["hash"].as_str().unwrap();
+    let sign = |log: &str, lines: &Value, head: &str| {
+        let words = format!("weapon-checkpoint/1\nby the-client\ncase {log}\nlines {lines}\nhead {head}\nat 2027-01-01T08:00:00Z\n");
+        std::fs::write(&receipt, words).unwrap();
+        let _ = std::fs::remove_file(receipt.with_extension("txt.sig"));
+        let mut sign = Command::new("ssh-keygen");
+        sign.args(["-q", "-Y", "sign", "-n", "weapon-checkpoint", "-f"])
+            .arg(place.0.join("elsewhere/client"))
+            .arg(&receipt);
+        assert!(sign.output().unwrap().status.success());
+        place.audit(&["--signed", receipt.to_str().unwrap()])
+    };
+    let old = first["log"].as_str().unwrap();
+    let (code, why) = sign(old, &json!(1), head);
+    assert!(
+        code == Some(1) && why.as_str().unwrap().contains("about another log"),
+        "{why}"
+    );
+    let line = place.log().lines().next().unwrap().to_string() + "\n";
+    let name = format!("log-{}", weapon_cases::journal::hash(line.as_bytes()));
+    let (code, why) = sign(&name, &json!(1), head);
+    assert!(
+        code == Some(1)
+            && why
+                .as_str()
+                .unwrap()
+                .contains("line 1 of the log has another hash"),
+        "{why}"
+    );
+    let (code, taken) = sign(&name, &told["lines"], head);
+    assert_eq!(
+        (code, &taken["confirmed"]["by"]),
+        (Some(0), &json!("the-client")),
+        "{taken}"
+    );
+
+    // The old one is checked under its new name once its statements lie beside it.
+    std::fs::rename(
+        place.0.join("audit.jsonl.statements"),
+        place.0.join("audit.1.jsonl.statements"),
+    )
+    .unwrap();
+    let config = place.0.join("weapon.toml");
+    let text = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, text.replace("'audit.jsonl'", "'audit.1.jsonl'")).unwrap();
+    assert_eq!(place.audit(&[]).1["confirmed"]["lines"], first["lines"]);
+}
+
+#[test]
+fn nobody_is_asked_when_the_asking_cannot_be_written() {
+    let place = place("unwritable");
+    place.open();
+    let log = place.0.join("audit.jsonl");
+    let mut rights = std::fs::metadata(&log).unwrap().permissions();
+    rights.set_readonly(true);
+    std::fs::set_permissions(&log, rights).unwrap();
+    let (code, told) = place.audit(&["--witness"]);
+    assert_eq!(code, Some(1));
+    assert!(
+        told.as_str().unwrap().contains("nobody was asked, because"),
+        "{told}"
+    );
+    assert!(!place.0.join("audit.jsonl.statements").exists());
+}

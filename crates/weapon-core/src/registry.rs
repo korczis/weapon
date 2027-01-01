@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::audit::Programs;
 use crate::capability::{execute, Capability, CapabilityKind, Extra, Invocation, InvokeResult};
-use crate::config::{Config, Modes};
+use crate::config::{Config, Modes, ELEVATE};
 use crate::definition::{is_hash, text_of};
 use crate::discovery;
 use crate::request::Invoke;
@@ -33,6 +33,11 @@ impl Filter {
             query: word("query").map(String::from),
         })
     }
+}
+
+/// What anybody hears, on every surface, who asks for a capability that is not there.
+pub fn unknown(id: &str) -> String {
+    format!("unknown capability: {id}; `weapon list` shows those there are")
 }
 
 /// A call that was judged and may be made. Whoever has one writes the call to the audit log and then
@@ -211,7 +216,7 @@ impl Registry {
     ) -> Result<Call<'_>, String> {
         let Invoke { id, args, expect } = asked;
         let known = self.get(id);
-        let known = known.ok_or_else(|| format!("unknown capability: {id}"))?;
+        let known = known.ok_or_else(|| unknown(id))?;
         let (cap, text) = discovery::again(&self.cfg, known)?;
         if let Some(wanted) = expect {
             expected(&cap, wanted)?;
@@ -285,7 +290,7 @@ fn closed(cap: &Capability, why: &str) -> String {
             made.sha256, cap.id
         ),
     };
-    format!("{why}: {signs}. To open all that is high for one start, set WEAPON_ELEVATED=1.{one}")
+    format!("{why}: {signs}. {ELEVATE}{one}")
 }
 
 /// What a test runs: judged, and then made.
@@ -421,7 +426,10 @@ mod tests {
         let modes = Modes::default();
         for (id, wanted) in [
             ("a-just", "descriptive only"),
-            ("does-not-exist", "unknown capability: does-not-exist"),
+            (
+                "does-not-exist",
+                "unknown capability: does-not-exist; `weapon list` shows those there are",
+            ),
             ("saved", "saved is a script"),
         ] {
             let why = invoke(&r, &modes, id).unwrap_err();
@@ -575,7 +583,7 @@ mod tests {
         let now = sha(&Registry::discover(&tree.0), "local-root-just-a");
         let one = format!("To open this one alone, as it is now, give it a `level`, a `why` and `sha256 = \"{now}\"` under `[danger.\"local-root-just-a\"]` in the configuration.");
         let why = why.strip_suffix(&one).expect("the whole rule");
-        assert_eq!(why, "capability `local-root-just-a` is marked high danger and needs elevated mode (modes.elevated): line 2: `git push` changes something on another machine. To open all that is high for one start, set WEAPON_ELEVATED=1. ");
+        assert_eq!(why, "capability `local-root-just-a` is marked high danger and needs elevated mode: line 2: `git push` changes something on another machine. To open all that is high for one start, set WEAPON_ELEVATED=1; for every start, write `elevated = true` under `[modes]` of the configuration. ");
         let why = invoke(&reg, &modes, "local-a-sh").unwrap_err();
         assert!(why.contains("line 1: `sudo`"), "{why}");
         std::fs::remove_file(tree.0.root.join("scripts/a.sh")).unwrap();

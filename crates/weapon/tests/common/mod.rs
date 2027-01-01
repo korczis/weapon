@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use serde_json::{json, Value};
 use weapon_core::audit::Audit;
 use weapon_core::config::{Config, RemoteMcp};
 use weapon_core::remote::Hub;
@@ -213,4 +214,132 @@ pub fn cutting(url: &str, word: &'static str, cut: Cut) -> (String, Arc<AtomicUs
         }
     });
     (own, lost)
+}
+
+/// A server on a free port that gives `answer` to each request. It ends with the test.
+pub fn recorded(answer: impl Fn(&Value) -> Value + Send + 'static) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut reader = BufReader::new(stream.unwrap());
+            let (mut line, mut length) = (String::new(), 0);
+            while reader.read_line(&mut line).unwrap() > 2 {
+                let lower = line.to_lowercase();
+                if let Some(n) = lower.strip_prefix("content-length:") {
+                    length = n.trim().parse().unwrap();
+                }
+                line.clear();
+            }
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            let asked: Value = serde_json::from_slice(&body).unwrap();
+            let told = json!({ "jsonrpc": "2.0", "id": asked["id"], "result": answer(&asked) });
+            let told = told.to_string();
+            let head = "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close";
+            let length = told.len();
+            let whole = format!("{head}\r\ncontent-length: {length}\r\n\r\n{told}");
+            reader.into_inner().write_all(whole.as_bytes()).unwrap();
+        }
+    });
+    url
+}
+
+/// weapon itself, as an operator runs it: one configuration, the real binary, four ways in.
+pub struct Weapon {
+    pub config: PathBuf,
+    pub dir: PathBuf,
+    pub url: String,
+    /// Ends with this value.
+    _server: Served,
+}
+
+impl Weapon {
+    pub fn command(config: &PathBuf) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_weapon"));
+        command
+            .arg("--config")
+            .arg(config)
+            .current_dir(config.parent().unwrap());
+        command
+    }
+
+    /// Start the server whose configuration stands in `dir`.
+    pub fn serve(dir: PathBuf) -> Self {
+        let config = dir.join("weapon.toml");
+        let mut serve = Self::command(&config);
+        serve.arg("serve");
+        let server = serving(serve);
+        let url = server.url.clone();
+        Self {
+            config,
+            dir,
+            url,
+            _server: server,
+        }
+    }
+
+    pub fn cli(&self, words: &[&str]) -> Result<Value, String> {
+        let out = Self::command(&self.config).args(words).output().unwrap();
+        if !out.status.success() {
+            return Err(String::from_utf8(out.stderr).unwrap());
+        }
+        serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())
+    }
+
+    pub fn http(&self, name: &str, input: &Value) -> Result<Value, String> {
+        let asked = ureq::post(&format!("{}/{name}", self.url));
+        match asked.set("authorization", "Bearer local").send_json(input) {
+            Ok(answer) => answer.into_json().map_err(|e| e.to_string()),
+            Err(ureq::Error::Status(_, answer)) => {
+                let told: Value = answer.into_json().unwrap();
+                Err(told["error"].as_str().unwrap().into())
+            }
+            Err(e) => panic!("{e}"),
+        }
+    }
+
+    pub fn mcp(&self, name: &str, input: &Value) -> Result<Value, String> {
+        let mut server = Self::command(&self.config);
+        server
+            .arg("mcp")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        let mut server = server.spawn().unwrap();
+        let ask = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": format!("weapon_{name}"), "arguments": input } });
+        writeln!(server.stdin.take().unwrap(), "{ask}").unwrap();
+        let out = server.wait_with_output().unwrap();
+        let told: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let text = told["result"]["content"][0]["text"].as_str().unwrap();
+        if told["result"]["isError"] == true {
+            return Err(text.into());
+        }
+        serde_json::from_str(text).map_err(|e| e.to_string())
+    }
+
+    pub fn rhai(&self, name: &str, input: &Value) -> Result<Value, String> {
+        let asked = format!("parse_json(`{input}`)");
+        let script = format!("#{{ told: operate(\"{name}\", {asked}) }}.to_json()");
+        let answer = self.http("rhai", &json!({ "script": script }))?;
+        let text = answer["result"].as_str().unwrap();
+        let mut answer: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        Ok(answer["told"].take())
+    }
+
+    /// The same question through every door.
+    pub fn everywhere(
+        &self,
+        name: &str,
+        input: &Value,
+        words: &[&str],
+    ) -> [Result<Value, String>; 4] {
+        [
+            self.cli(words),
+            self.http(name, input),
+            self.mcp(name, input),
+            self.rhai(name, input),
+        ]
+    }
 }

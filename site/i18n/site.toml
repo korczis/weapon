@@ -312,14 +312,14 @@ topic = "mcp-server"
 label = { en = "AI agent, over MCP", cs = "AI agent přes MCP" }
 text = { en = "JSON-RPC 2.0 over standard input and output. The agent lists the tools and calls them. A scan it asks for starts only inside the scope you wrote down.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup. Agent nástroje vypíše a volá. Sken, o který požádá, se spustí jen v rozsahu, který jste zapsali." }
 lang = "sh"
-code = "weapon mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
+code = "# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon --root . mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
 [[surfaces.tabs]]
 id = "http"
 topic = "http-openapi"
 label = { en = "Program, over HTTP", cs = "Program přes HTTP" }
 text = { en = "An OpenAPI 3 document and Swagger UI at `/swagger`. It listens on loopback and refuses a call that names a foreign web page as its origin. A read without `Origin` is answered; anything but a read needs the token the server makes at its start.", cs = "Dokument OpenAPI 3 a Swagger UI na `/swagger`. Poslouchá na loopbacku a odmítá volání, které jako svůj původ uvádí cizí webovou stránku. Čtení bez hlavičky `Origin` projde, všechno ostatní vyžaduje token, který si server při startu vytvoří." }
 lang = "sh"
-code = "weapon serve\n\ncurl http://127.0.0.1:8787/capabilities\ncurl -H \"authorization: Bearer $(cat .weapon/local-token)\" \\\n  -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
+code = "# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon --root . serve\n\n# in another terminal, in the same folder\ncurl http://127.0.0.1:8787/capabilities\ncurl -H \"authorization: Bearer $(cat .weapon/local-token)\" \\\n  -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
 [[surfaces.tabs]]
 id = "rhai"
 topic = "rhai-pipelines"
@@ -393,7 +393,7 @@ eyebrow = { en = "Install", cs = "Instalace" }
 title = { en = "Run it on your own repository", cs = "Spusťte ho na vlastním repozitáři" }
 lead = { en = "The first two commands build it from source. The third lists your tools and runs none of them.", cs = "První dva příkazy ho přeloží ze zdrojového kódu. Třetí vypíše vaše nástroje a žádný nespustí." }
 lang = "sh"
-code = "git clone https://github.com/korczis/weaponized\ncargo install --path weaponized/crates/weapon\nweapon --root ~/project list"
+code = "git clone https://github.com/korczis/weaponized\ncargo install --locked --path weaponized/crates/weapon\nweapon --root ~/project list"
 primary = { en = "Get the source", cs = "Získat zdrojový kód" }
 [[start.more]]
 topic = "command-line"
@@ -1314,7 +1314,7 @@ review = { cs = "Posoudí výrok nebo posune opatření dál. Co už bylo posouz
 report = { cs = "Napíše zprávu o případu: u každého výroku zdroj, co je s ním v rozporu, co nikdo neposoudil a co chybí", of = "7c316279" }
 gather = { cs = "Spustí pro případ call nebo lookup a celou odpověď v něm uloží i s během, kontraktem a tím, co se o ní neví. Odpovědi nevěřte", of = "f2594d29" }
 handle = { cs = "Zapíše, co se s podklady případu stalo: znovu ověřeny, zkopírovány, předány, převzaty, drženy déle, nebo zničena kopie", of = "b9addc99" }
-witness = { cs = "Nechá svědka jinde podepsat, kolik má případ řádků a jaký hash má poslední, nebo přijme, co podepsal příjemce. O obsahu se svědek nedozví nic", of = "1193f4fb" }
+witness = { cs = "Nechá svědka jinde podepsat, kolik má případ nebo auditní log řádků a jaký hash má poslední, nebo přijme, co někdo podepsal. O obsahu se svědek nedozví nic", of = "378cd332" }
 export_case = { cs = "Zapíše případ do složky, kterou příjemce ověří bez weaponu. Originály v ní jsou beze změny, se všemi jmény a tajnými údaji; nejdřív se zeptá každého svědka", of = "72536919" }
 forget_case = { cs = "Nadobro smaže případ se vším, co obsahuje. Musíte zopakovat jeho název", of = "dcb58c3d" }
 [labs.console.labels]

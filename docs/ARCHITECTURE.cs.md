@@ -1,4 +1,4 @@
-<!-- of: 390f30ba -->
+<!-- of: 89cc9ab2 -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -195,6 +195,17 @@ Jeden řádek JSON na každý záznam, v [`audit.rs`](../crates/weapon-core/src/
   nebo `--line` řekne i to, zda log pořád obsahuje řádek, který jste si poznamenali, a od kterého řádku se před ním
   nic nezměnilo. Skončí s 0, když je řetěz celý, s 1, když je přerušený, poznamenaný řádek v logu není nebo log nejde
   přečíst, a s 3, když nemá číslo žádný řádek nebo některé nejdou přečíst.
+- **`weapon audit --witness`** nechá každý `[[witness]]` s polem `command` podepsat počet řádků a otisk posledního, a to
+  stejným prohlášením, programem a kontrolou jako u případu ([ADR 0023](adr/0023-an-export-is-verified-without-weapon.md)).
+  Na ostatních rozhraních dělá totéž operace `witness` bez pole `case` a `--signed FILE` převezme text, který někdo podepsal ručně.
+  Prohlášení leží vedle logu v `<audit_log>.statements`. `audit` pak řekne, který poslední řádek některé z nich potvrzuje
+  (`confirmed`), kdo a kdy ho podepsal a kolik řádků přibylo potom (`after`). Prohlášení, kterému log odporuje, uvede v
+  `denied`, stav je `broken` a takový log už nikdo podepsat nedostane. Počítají se jen prohlášení se správným podpisem. Nedostupného svědka odpověď uvede a nic
+  se kvůli němu nezastaví.
+- **Odložení logu.** V prohlášení se log jmenuje podle otisku prvního řádku svého řetězu. Nový soubor je tedy jiný log a žádný svědek
+  neřekne, že se ten starý zkrátil. Ke starému souboru přesuňte i `<audit_log>.statements`, ať ho jde později zkontrolovat. Do té
+  doby `audit` v `other_logs` uvádí, o kolika jiných lozích tam prohlášení leží. Kdo log přepíše od prvního řádku, vyrobí také jiný log: nemá potvrzení
+  a nic mu neodporuje.
 
 **Co neukáže.** Bez otisku poznamenaného jinde se nepozná uříznutý konec, smazaný soubor, přepsaný soubor ani změněný
 poslední řádek. Kdo smí do souboru psát, dokáže všechno z toho a řetěz je po dalším volání celý, nebo říká `none`:
@@ -204,7 +215,7 @@ poslední řádek. Kdo smí do souboru psát, dokáže všechno z toho a řetěz
 - sebrat čísla všem řádkům, takže log vypadá jako z doby před řetězem. `none` proto znamená nezkontrolováno a má
   vlastní návratový kód.
 
-Čas od času si poznamenejte `last.hash` tam, kam nemohou psát (u řádku bez soli je null, protože jeho otisk by mohl
+Nechte log podepsat svědkem nebo si čas od času poznamenejte `last.hash` tam, kam nemohou psát (u řádku bez soli je null, protože jeho otisk by mohl
 prozradit, co v něm stojí), nebo posílejte řádky na jiný stroj. Klíč tu není, protože by ležel vedle souboru.
 
 - Řádek se předá systému a nevynucuje se jeho zápis na disk. Při výpadku proudu se mohou poslední řádky ztratit
@@ -249,4 +260,5 @@ Co odmítá který krok, je v [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 - Typované boxy propojené dráty ve vizuálním editoru.
 - Výchozí hodnoty, jednotky a konflikty parametrů ve schématech operací.
 - Příkazová řádka odvozená z operací.
-- Dotazy do veřejných rejstříků, navržené v ADR [0005](adr/0005-osint-tool-contract.md).
+- Vlastní smlouva pro dotazy do veřejných rejstříků, navržená v ADR [0005](adr/0005-osint-tool-contract.md).
+  Dotaz přes připojený server je otevřený od ADR [0020](adr/0020-a-joined-lookup-is-named.md).

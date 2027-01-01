@@ -21,6 +21,12 @@ use crate::secret::Secret;
 use crate::transport::Locals;
 use weapon_cases::who::{Kind, Who};
 
+/// Why no shell opens to anybody, and what the operator sets for one.
+pub const NO_EXEC: &str = "exec mode is disabled; it takes `exec = true` under `[modes]` of the configuration or WEAPON_EXEC=1, and a token in WEAPON_EXEC_TOKEN";
+
+/// How the operator opens what is marked `high`. It follows what [`Modes::permit`] says.
+pub const ELEVATE: &str = "To open all that is high for one start, set WEAPON_ELEVATED=1; for every start, write `elevated = true` under `[modes]` of the configuration.";
+
 /// Which exposure modes the server offers.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -52,7 +58,7 @@ impl Modes {
     pub fn permit(&self, id: &str, danger: Danger) -> Result<(), String> {
         if danger == Danger::High && !self.elevated {
             return Err(format!(
-                "capability `{id}` is marked high danger and needs elevated mode (modes.elevated)"
+                "capability `{id}` is marked high danger and needs elevated mode"
             ));
         }
         Ok(())
@@ -133,6 +139,10 @@ pub struct RemoteMcp {
     /// server says, and never lowers it.
     #[serde(default)]
     pub effects: BTreeMap<String, Effect>,
+    /// Tools that ask a public source and may be called, although a third party learns the question.
+    /// Only one of which its server says that it reads and destroys nothing.
+    #[serde(default)]
+    pub passive: Vec<String>,
     /// The hash of the tools the operator looked at (`weapon tools` tells it). When it is set,
     /// a server that publishes anything else is not used.
     #[serde(default)]
@@ -429,6 +439,7 @@ impl Default for RemoteMcp {
             description: String::new(),
             allow: Vec::new(),
             effects: BTreeMap::new(),
+            passive: Vec::new(),
             contract: String::new(),
             sources: Vec::new(),
             scan: None,
@@ -886,52 +897,48 @@ impl Config {
             }
             None => Config::default(),
         };
-        cfg.apply_env();
+        cfg.apply_env().map_err(anyhow::Error::msg)?;
         cfg.principals_fit().map_err(anyhow::Error::msg)?;
         cfg.root = expand_tilde(&cfg.root);
         Ok(cfg)
     }
 
-    /// Apply `WEAPON_*` environment overrides in place.
-    pub fn apply_env(&mut self) {
-        if let Ok(v) = std::env::var("WEAPON_ROOT") {
-            self.root = PathBuf::from(v);
+    /// Apply `WEAPON_*` environment overrides in place. One that cannot be read is an error. It names
+    /// the variable and never repeats the value, since a token may stand in the wrong one.
+    pub fn apply_env(&mut self) -> Result<(), String> {
+        if let Some(v) = std::env::var_os("WEAPON_ROOT") {
+            self.root = v.into();
         }
-        if let Ok(v) = std::env::var("WEAPON_BIND") {
+        if let Some(v) = env_text("WEAPON_BIND")? {
             self.bind = v;
         }
-        if let Ok(v) = std::env::var("WEAPON_MODULES_DIR") {
-            self.modules_dir = PathBuf::from(v);
+        if let Some(v) = std::env::var_os("WEAPON_MODULES_DIR") {
+            self.modules_dir = v.into();
         }
-        if env_flag("WEAPON_EXEC") {
-            self.modes.exec = true;
-        }
-        if let Ok(v) = std::env::var("WEAPON_EXEC_TOKEN") {
+        self.modes.exec |= env_flag("WEAPON_EXEC")?;
+        if let Some(v) = env_text("WEAPON_EXEC_TOKEN")? {
             self.exec_token = v.into();
         }
-        if env_flag("WEAPON_ELEVATED") {
-            self.modes.elevated = true;
-        }
-        if let Ok(v) = std::env::var("WEAPON_LOCAL_TOKEN") {
+        self.modes.elevated |= env_flag("WEAPON_ELEVATED")?;
+        if let Some(v) = env_text("WEAPON_LOCAL_TOKEN")? {
             self.local_token = v.into();
         }
-        for one in self
-            .principals
-            .iter_mut()
-            .filter(|p| !p.token_env.is_empty())
-        {
-            if let Ok(v) = std::env::var(&one.token_env) {
+        let named = self.principals.iter_mut();
+        for one in named.filter(|p| !p.token_env.is_empty()) {
+            if let Some(v) = env_text(&one.token_env)? {
                 one.token = v.into();
             }
         }
-        if let Ok(v) = std::env::var("WEAPON_LIVE_ORIGINS") {
+        if let Some(v) = env_text("WEAPON_LIVE_ORIGINS")? {
             self.live_origins = v.split_whitespace().map(String::from).collect();
         }
-        if let Ok(v) = std::env::var("WEAPON_MAX_DEPTH") {
-            if let Ok(n) = v.parse() {
-                self.max_depth = n;
-            }
+        if let Some(v) = env_text("WEAPON_MAX_DEPTH")? {
+            let depth = v.parse();
+            self.max_depth = depth.map_err(|_| {
+                "WEAPON_MAX_DEPTH cannot be read; it takes a whole number, such as 4"
+            })?;
         }
+        Ok(())
     }
 
     /// How this server is asked for a scan, when it is a scanner.
@@ -1074,7 +1081,7 @@ impl Config {
     /// Who runs this process, for the command line and for `weapon mcp`: the one whose token stands in
     /// WEAPON_TOKEN. A token that is nobody's is an error, or the work would be noted without a name.
     pub fn myself(&self) -> Result<Option<Who>, String> {
-        let shown = std::env::var("WEAPON_TOKEN").unwrap_or_default();
+        let shown = env_text("WEAPON_TOKEN")?.unwrap_or_default();
         self.of_token(&shown)
     }
 
@@ -1093,6 +1100,25 @@ impl Config {
     }
 }
 
+/// The text of a variable, if it is set.
+pub(crate) fn env_text(key: &str) -> Result<Option<String>, String> {
+    let text = std::env::var_os(key).map(|v| v.into_string());
+    text.transpose()
+        .map_err(|_| format!("{key} cannot be read; it takes text in UTF-8"))
+}
+
+/// Whether a variable turns its mode on. Only the four words do, as they are written here: another
+/// spelling opens nothing and is an error.
+fn env_flag(key: &str) -> Result<bool, String> {
+    match env_text(key)?.as_deref() {
+        Some("1" | "true" | "yes" | "on") => Ok(true),
+        None | Some("" | "0" | "false" | "no" | "off") => Ok(false),
+        Some(_) => Err(format!(
+            "{key} cannot be read; it takes 1, true, yes or on, in small letters, to turn the mode on, and 0, false, no or off to leave it as the configuration has it"
+        )),
+    }
+}
+
 fn secrets(federation: &[RemoteMcp]) -> Vec<String> {
     let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN", "WEAPON_TOKEN"].map(String::from);
     let remote = federation
@@ -1101,13 +1127,6 @@ fn secrets(federation: &[RemoteMcp]) -> Vec<String> {
     own.into_iter()
         .chain(remote.filter(|name| !name.is_empty()))
         .collect()
-}
-
-fn env_flag(key: &str) -> bool {
-    matches!(
-        std::env::var(key).ok().as_deref(),
-        Some("1") | Some("true") | Some("yes") | Some("on")
-    )
 }
 
 /// Best-effort home directory from the environment (no extra dependency).
@@ -1425,7 +1444,7 @@ mod tests {
         std::env::set_var("WEAPON_MAX_DEPTH", "7");
         std::env::set_var("WEAPON_LIVE_ORIGINS", "https://a.example https://b.example");
         let mut cfg = Config::default();
-        cfg.apply_env();
+        cfg.apply_env().unwrap();
         assert_eq!(cfg.root, PathBuf::from("/tmp/wr"));
         assert_eq!(cfg.live_origins, ["https://a.example", "https://b.example"]);
         assert_eq!(cfg.bind, "0.0.0.0:9");
@@ -1456,29 +1475,88 @@ mod tests {
         let _g = ENV_LOCK.lock().unwrap();
         for v in ["1", "true", "yes", "on"] {
             std::env::set_var("WEAPON_FLAG_TEST", v);
-            assert!(env_flag("WEAPON_FLAG_TEST"), "{v} should be truthy");
+            assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(true), "{v}");
         }
-        std::env::set_var("WEAPON_FLAG_TEST", "off");
-        assert!(!env_flag("WEAPON_FLAG_TEST"));
+        for v in ["", "0", "false", "no", "off"] {
+            std::env::set_var("WEAPON_FLAG_TEST", v);
+            assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(false), "{v}");
+        }
         std::env::remove_var("WEAPON_FLAG_TEST");
-        assert!(!env_flag("WEAPON_FLAG_TEST"));
-        // A bad numeric max depth is ignored.
-        std::env::set_var("WEAPON_MAX_DEPTH", "not-a-number");
-        let mut cfg = Config::default();
-        let before = cfg.max_depth;
+        assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(false));
+    }
+
+    #[test]
+    fn a_principal_gets_the_token_of_its_variable() {
+        let _g = ENV_LOCK.lock().unwrap();
         // A person without a variable, one whose variable is not set, and one who can show a token.
         let named = ["", "WEAPON_TEST_NOBODY", "WEAPON_TEST_ANN"].map(|name| {
             format!("[[principal]]\nid = 'a'\nkind = 'person'\ntoken_env = '{name}'\n")
         });
-        let read: Config = toml::from_str(&named.concat()).unwrap();
-        cfg.principals = read.principals;
+        let mut cfg: Config = toml::from_str(&named.concat()).unwrap();
         std::env::set_var("WEAPON_TEST_ANN", "token-of-ann");
-        cfg.apply_env();
+        let read = cfg.apply_env();
         std::env::remove_var("WEAPON_TEST_ANN");
+        read.unwrap();
         let shown: Vec<_> = cfg.principals.iter().map(|p| p.token.reveal()).collect();
         assert_eq!(shown, ["", "", "token-of-ann"]);
-        assert_eq!(cfg.max_depth, before);
-        std::env::remove_var("WEAPON_MAX_DEPTH");
+    }
+
+    /// A switch in another spelling opens nothing, and nobody is left to believe that it did. The
+    /// value is not repeated: it can be a token in the wrong variable.
+    #[test]
+    fn a_variable_that_cannot_be_read_is_named_and_its_value_is_not() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let read = |key: &str, value: &std::ffi::OsStr| {
+            std::env::set_var(key, value);
+            let read = Config::load(None).map_err(|e| e.to_string());
+            std::env::remove_var(key);
+            read.unwrap_err()
+        };
+        for key in ["WEAPON_EXEC", "WEAPON_ELEVATED"] {
+            for value in ["TRUE", "On", "s3cret"] {
+                let why = read(key, value.as_ref());
+                let wanted = format!("{key} cannot be read; it takes 1, true, yes or on, in small letters, to turn the mode on, and 0, false, no or off to leave it as the configuration has it");
+                assert_eq!(why, wanted);
+            }
+        }
+        for value in ["abc", "-1", ""] {
+            assert_eq!(
+                read("WEAPON_MAX_DEPTH", value.as_ref()),
+                "WEAPON_MAX_DEPTH cannot be read; it takes a whole number, such as 4"
+            );
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            let odd = std::ffi::OsStr::from_bytes(b"s3cret\xff");
+            for key in [
+                "WEAPON_BIND",
+                "WEAPON_EXEC",
+                "WEAPON_EXEC_TOKEN",
+                "WEAPON_ELEVATED",
+                "WEAPON_LOCAL_TOKEN",
+                "WEAPON_LIVE_ORIGINS",
+                "WEAPON_MAX_DEPTH",
+            ] {
+                let wanted = format!("{key} cannot be read; it takes text in UTF-8");
+                assert_eq!(read(key, odd), wanted);
+            }
+            // A token that is dropped without a word would leave the work without a name.
+            let ann = "[[principal]]\nid = 'a'\nkind = 'person'\ntoken_env = 'WEAPON_TEST_ODD'\n";
+            let mut cfg: Config = toml::from_str(ann).unwrap();
+            std::env::set_var("WEAPON_TEST_ODD", odd);
+            let why = cfg.apply_env();
+            std::env::remove_var("WEAPON_TEST_ODD");
+            let wanted = "WEAPON_TEST_ODD cannot be read; it takes text in UTF-8";
+            assert_eq!(why, Err(wanted.into()));
+            std::env::set_var("WEAPON_TOKEN", odd);
+            let why = cfg.myself();
+            std::env::remove_var("WEAPON_TOKEN");
+            assert_eq!(
+                why,
+                Err("WEAPON_TOKEN cannot be read; it takes text in UTF-8".into())
+            );
+        }
     }
 
     #[test]

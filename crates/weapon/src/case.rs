@@ -13,9 +13,12 @@ pub enum Case {
     List,
     /// Open a case for a question of a client.
     Open {
+        /// A short name of the case.
         title: String,
+        /// The question that the client wants answered.
         #[arg(long)]
         question: String,
+        /// Whose case it is.
         #[arg(long)]
         client: String,
         /// What may be looked at; the report shows it.
@@ -27,21 +30,27 @@ pub enum Case {
         /// A constructed example; every report says so.
         #[arg(long)]
         synthetic: bool,
+        /// After how many days the client wants it deleted. weapon says when it is due and deletes
+        /// nothing by itself.
         #[arg(long)]
         keep_days: Option<u32>,
     },
     /// What a case holds and what it lacks.
     Show {
+        /// The id of the case, from `weapon case list`.
         case: String,
         /// overview, artifacts, statements, runs, timeline or custody.
         #[arg(default_value = "overview")]
         view: String,
+        /// How many entries to skip: `next` of the page before.
         #[arg(long, default_value_t = 0)]
         offset: usize,
     },
     /// Hand a file over to a case. The original stays where it is.
     Add {
+        /// The id of the case, from `weapon case list`.
         case: String,
+        /// The file to copy into the case.
         file: PathBuf,
         /// Who or what it comes from.
         #[arg(long)]
@@ -55,14 +64,19 @@ pub enum Case {
     },
     /// Print an artifact line by line, each with the place to cite.
     Text {
+        /// The id of the case, from `weapon case list`.
         case: String,
+        /// The id of the artifact, such as a1.
         artifact: String,
+        /// How many lines to skip: `next` of the page before.
         #[arg(long, default_value_t = 0)]
         offset: usize,
     },
     /// Read a mail, a table, an audit export, a document or a picture into new artifacts.
     Read {
+        /// The id of the case, from `weapon case list`.
         case: String,
+        /// The id of the artifact, such as a1.
         artifact: String,
         /// mail, table, entra, m365, google-workspace, okta, github, cloudtrail, azure-activity or
         /// google-cloud.
@@ -73,6 +87,7 @@ pub enum Case {
     },
     /// Keep that a source was asked and how it answered, also when it did not.
     Source {
+        /// The id of the case, from `weapon case list`.
         case: String,
         /// Who or what was asked, such as a register.
         source: String,
@@ -81,21 +96,29 @@ pub enum Case {
         /// found, nothing_found, partial, unavailable, denied, invalid_input, limit_exceeded, cancelled,
         /// contract_failed, dependency_missing or not_verified_live.
         outcome: String,
+        /// When it was asked, as a date or a time with its zone.
         #[arg(long)]
         at: String,
+        /// Who asked. weapon does not verify the name.
         #[arg(long)]
         by: String,
         /// The artifact that holds the answer; several times.
         #[arg(long = "answer")]
         answers: Vec<String>,
+        /// What the answer leaves out.
         #[arg(long, default_value = "")]
         limits: String,
     },
     /// Add a statement, such as a claim, an event, a finding or a decision.
     State {
+        /// The id of the case, from `weapon case list`.
         case: String,
+        /// observation, event, entity, relation, claim, hypothesis, requirement, assessment,
+        /// finding, question, recommendation, decision or action.
         kind: String,
+        /// The statement itself.
         text: String,
+        /// Who states it. weapon does not verify the name.
         #[arg(long)]
         by: String,
         /// A fact of this kind of statement, as name=value; several times.
@@ -104,6 +127,7 @@ pub enum Case {
         /// A place that supports it, such as a1#L4; several times.
         #[arg(long)]
         supports: Vec<String>,
+        /// A place that speaks against it, such as a1#L4; several times.
         #[arg(long)]
         contradicts: Vec<String>,
         /// The statement that this one corrects.
@@ -112,20 +136,26 @@ pub enum Case {
     },
     /// Judge a statement, or move an action on.
     Review {
+        /// The id of the case, from `weapon case list`.
         case: String,
+        /// The id of the statement or action, such as c1 or m1.
         item: String,
         /// confirmed, undecided or rejected; for an action reviewed, authorized, performed, verified,
         /// unverified, failed, rejected or cancelled.
         to: String,
+        /// Who reviews. The name is a claim; whoever shows a token of their own is noted beside it.
         #[arg(long)]
         by: String,
+        /// The reason.
         #[arg(long)]
         why: String,
+        /// A place that supports the judgement, such as a1#L4; several times.
         #[arg(long)]
         supports: Vec<String>,
     },
     /// Write the report. Without `--to` it is printed.
     Report {
+        /// The id of the case, from `weapon case list`.
         case: String,
         /// en or cs.
         #[arg(long, default_value = "en")]
@@ -139,6 +169,7 @@ pub enum Case {
     },
     /// Run a call or a lookup for a case and keep its whole answer there.
     Gather {
+        /// The id of the case, from `weapon case list`.
         case: String,
         /// call or lookup.
         operation: String,
@@ -147,28 +178,35 @@ pub enum Case {
     },
     /// Enter what happened to the material of a case.
     Handle {
+        /// The id of the case, from `weapon case list`.
         case: String,
         /// verified, copied, handed_over, receipt_confirmed, retention_changed or copy_disposed.
         act: String,
+        /// Who did it. The name is a claim; whoever shows a token of their own is noted beside it.
         #[arg(long)]
         by: String,
+        /// The reason.
         #[arg(long)]
         why: String,
         /// An artifact it was about; several times. None means the whole case.
         #[arg(long = "artifact")]
         artifacts: Vec<String>,
+        /// Who got it, for `handed_over`.
         #[arg(long)]
         to: Option<String>,
+        /// When it was done, as a date or a time with its zone, if that was not now.
         #[arg(long)]
         at: Option<String>,
         /// The handover that is confirmed.
         #[arg(long)]
         of: Option<String>,
+        /// After how many days since its opening the case is to be deleted, for `retention_changed`.
         #[arg(long)]
         keep_days: Option<u32>,
     },
     /// Have the witnesses of the configuration sign how far a case stands.
     Witness {
+        /// The id of the case, from `weapon case list`.
         case: String,
         /// One of them only.
         #[arg(long, conflicts_with = "signed")]
@@ -179,9 +217,12 @@ pub enum Case {
     },
     /// Write a case to a folder that a recipient verifies without weapon.
     Export {
+        /// The id of the case, from `weapon case list`.
         case: String,
+        /// Who exports. The name is a claim; whoever shows a token of their own is noted beside it.
         #[arg(long)]
         by: String,
+        /// The reason.
         #[arg(long)]
         why: String,
         /// An artifact that is named and not contained, as a1=reason; several times.
@@ -190,6 +231,7 @@ pub enum Case {
     },
     /// Delete a case with all it holds, for good.
     Forget {
+        /// The id of the case, from `weapon case list`.
         case: String,
         /// Its title, so that no wrong one is deleted.
         #[arg(long)]
@@ -332,16 +374,7 @@ impl Case {
                     "of": of, "keep_days": keep_days }),
             ),
             Self::Witness { case, name, signed } => {
-                let read = |path: PathBuf| {
-                    std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
-                };
-                let beside = |path: &PathBuf| {
-                    let mut name = path.clone().into_os_string();
-                    name.push(".sig");
-                    PathBuf::from(name)
-                };
-                let signature = signed.as_ref().map(beside).map(read).transpose()?;
-                let statement = signed.map(read).transpose()?;
+                let (statement, signature) = crate::case::signed(signed)?;
                 (
                     "witness",
                     json!({ "case": case, "witness": name, "statement": statement, "signature": signature }),
@@ -380,4 +413,18 @@ pub fn export(told: &Value, to: &Path) -> Result<(), String> {
         format!("{:#}\n", told["manifest"]),
     )
     .map_err(failed)
+}
+
+/// A text that somebody signed and its signature, which lies beside it in FILE.sig.
+pub fn signed(file: Option<PathBuf>) -> Result<(Option<String>, Option<String>), String> {
+    let read = |path: PathBuf| {
+        std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let Some(file) = file else {
+        return Ok((None, None));
+    };
+    let mut beside = file.clone().into_os_string();
+    beside.push(".sig");
+    let signature = read(beside.into())?;
+    Ok((Some(read(file)?), Some(signature)))
 }

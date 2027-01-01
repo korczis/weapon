@@ -52,7 +52,7 @@ For your **own** systems, or ones you are contracted to test.
   leaves nothing of itself in the log. What was started leaves a second line with its exit code or error and
   its duration. The lines form a chain of hashes, and `weapon audit` says where it breaks. Without a hash that was
   noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show, so keep the hash of the last line where
-  nobody who can write the file reaches it. Only your user can read the file. A flood of callers without a
+  nobody who can write the file reaches it, or let a witness on another machine sign it with `weapon audit --witness`. Only your user can read the file. A flood of callers without a
   token is only counted after 60 a minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A request that names a web page of a foreign origin
   is refused, and anything but a GET or HEAD needs the local token that `weapon serve` makes at each
@@ -138,6 +138,20 @@ One binary (`weapon`), with a command line, HTTP, MCP and Rhai, over five librar
 `weapon-arsenal`, `weapon-flow`, `weapon-cases` and `weapon-verify`, which is also a program of its own for the recipient of an export. How the parts join, and what stands between a request and its effect:
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+## What you need
+
+| For | Install |
+| --- | --- |
+| weapon itself | a Unix system with git and a C linker, and Rust through [rustup](https://rustup.rs), which takes the version that `rust-toolchain.toml` pins |
+| your recipes and scripts as tools | what runs them: [just](https://just.systems), `bash` or `node` |
+| `just coverage` | `cargo install cargo-llvm-cov` |
+| `just lean` | Lean, through [elan](https://github.com/leanprover/elan) |
+| `just site` and `just gates` | Node 22 or newer with npm; `just site-e2e` also a Chrome or Chromium |
+| `just hooks` | [Majordomus](https://majordomus.dev) and Node; without them it changes nothing |
+| `just neighbours` | nmap, and what masscan and waveglass are built with |
+
+A recipe whose tool is missing says which one, and how to get it. Only the first row is needed to use weapon.
+
 ## Quick start
 
 ```sh
@@ -163,6 +177,8 @@ path in it starts at the folder of the file, except `modules_dir` and `rhai_dir`
 `WEAPON_EXEC` and `WEAPON_ELEVATED` override it from the environment. Recipes need just 1.36 or newer.
 `exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file).
 `WEAPON_ELEVATED` permits capabilities marked `high`. Both switches only turn a mode on.
+They take `1`, `true`, `yes` or `on`, in small letters. A variable that weapon cannot read, such as
+`WEAPON_ELEVATED=TRUE`, stops it with an error that names the variable.
 
 `weapon serve` writes a new local token at each start to `local-token` beside the audit log,
 readable by your user alone, and prints that path. `WEAPON_LOCAL_TOKEN` sets the token instead, and
@@ -178,6 +194,7 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 ```
 
 The answer is 200 when the program ran; its own result stands in `exit`.
+The `root` in that id is the folder you named, and the id stays the same whether you write `--root .` or its path.
 
 ## Surfaces
 

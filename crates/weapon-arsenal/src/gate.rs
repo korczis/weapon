@@ -11,6 +11,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use serde::Serialize;
 use serde_json::json;
 use weapon_core::audit::{Audit, Begun, Start};
+use weapon_core::config::ELEVATE;
 use weapon_core::engagement::{Action, Engagement, Permit, Planned};
 use weapon_core::Config;
 
@@ -73,7 +74,8 @@ fn judge(
     now: DateTime<Utc>,
 ) -> Result<(Plan, Option<Permit>), String> {
     cfg.may_run()?;
-    cfg.modes.permit(tool.id, tool.danger())?;
+    let permitted = cfg.modes.permit(tool.id, tool.danger());
+    permitted.map_err(|why| format!("{why}. {ELEVATE}"))?;
     let limits = match (tool.mode, limits) {
         (Mode::Passive, None) if matches!(&parts, Target::Ranges(r) if r.len() > 1) => {
             return Err(format!("`{}` takes one target", tool.id))
@@ -81,12 +83,15 @@ fn judge(
         (Mode::Passive, None) => return Ok((tool.plan(&parts, None)?, None)),
         (Mode::Passive, Some(_)) => {
             return Err(format!(
-                "`{}` sends its target nothing and takes no limits",
+                "`{}` is passive and takes no limits; leave out ports, rate, seconds and exclude",
                 tool.id
             ))
         }
         (Mode::Active, None) => {
-            return Err(format!("`{}` needs ports, a rate and seconds", tool.id))
+            return Err(format!(
+            "`{}` needs ports, a rate and seconds, such as --ports 80,443 --rate 100 --seconds 60",
+            tool.id
+        ))
         }
         (Mode::Active, Some(limits)) => limits,
     };
@@ -342,13 +347,16 @@ mod tests {
             (scan(|_, l| l.rate = 0), "rate"),
             (scan(|_, l| l.seconds = 61), "deadline"),
             (scan(|_, l| l.exclude = vec!["x".into()]), "not a dotted"),
-            (scan(|a, _| a.tool = "whois".into()), "takes no limits"),
+            (
+                scan(|a, _| a.tool = "whois".into()),
+                "`whois` is passive and takes no limits; leave out ports, rate, seconds and exclude",
+            ),
             (
                 Asked {
                     tool: "nmap".into(),
                     ..whois()
                 },
-                "needs ports",
+                "`nmap` needs ports, a rate and seconds, such as --ports 80,443 --rate 100 --seconds 60",
             ),
         ];
         for (asked, wanted) in &cases {
@@ -367,7 +375,8 @@ mod tests {
         let (dir, mut cfg) = desk("modes");
         cfg.modes.elevated = false;
         let why = ask(&cfg, &scan(|_, _| ())).unwrap_err();
-        assert!(why.contains("modes.elevated"), "{why}");
+        assert!(why.contains("`nmap`"), "{why}");
+        assert!(why.contains("WEAPON_ELEVATED=1"), "{why}");
         ask(&cfg, &whois()).unwrap();
         cfg.modes.orchestrate = false;
         assert!(ask(&cfg, &whois()).unwrap_err().contains("orchestrate"));
@@ -383,7 +392,10 @@ mod tests {
             tool: "dig".into(),
             ..whois()
         };
-        assert!(ask(&cfg, &dig).unwrap_err().contains("PATH"));
+        assert_eq!(
+            ask(&cfg, &dig).unwrap_err(),
+            "`dig` is in no absolute folder of PATH; install it, or add its folder to PATH"
+        );
         assert_eq!(log(&cfg).len(), before);
         std::fs::remove_dir_all(dir).unwrap();
     }

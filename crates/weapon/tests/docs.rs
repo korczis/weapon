@@ -1301,3 +1301,22 @@ fn what_is_wrong_is_refused() {
     let new = "a\n<!-- derived:x -->\nnew x\n<!-- /derived -->\nb";
     assert_eq!(renewed(old, |n| format!("new {n}")), new);
 }
+
+/// The site plays a recorded console, and the record is made with the real scanner. This needs no scanner, so
+/// a record that is older than an operation is found before the CI runs the neighbours. The examples are left
+/// out: the record makes the scan of its own offline.
+#[test]
+fn the_recorded_console_shows_the_operations_of_today() {
+    let plain = |operations: &Value| -> Vec<Value> {
+        let mut all = operations.as_array().expect("a list").clone();
+        for one in &mut all {
+            one["input"]["examples"].take();
+        }
+        all
+    };
+    let kept: Value = serde_json::from_str(&read("site/scan-recording.json")).expect("the record");
+    assert!(
+        plain(&kept["hello"]["operations"]) == plain(&json!(OPERATIONS)),
+        "the recorded console is stale: node tests/console-record.mjs"
+    );
+}

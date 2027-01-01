@@ -1,4 +1,4 @@
-<!-- of: b2fdc597 -->
+<!-- of: fcc44980 -->
 # Arzenál: programy, které weapon spouští na tomto stroji
 
 *[English](arsenal.md)*
@@ -9,6 +9,31 @@ spouští program nainstalovaný přímo tady, třeba nmap, a průběžně hlás
 ```sh
 weapon arsenal tools                       # tabulka níže
 weapon arsenal run whois example.com       # pasivní program
+```
+
+Aktivní program, tedy takový, který posílá pakety na cíl, od vás nejdřív potřebuje dvě věci: režim elevated
+a zakázku, která říká, s čím klient souhlasil. Zkopírujte příklad ze svého klonu a zapište do něj adresy, porty,
+rychlost, nejdelší dobu a konec:
+
+```sh
+cp engagement.example.toml engagement.toml
+```
+
+Uveďte ho ve `weapon.toml` ve stejné složce a režim tam zapněte (`WEAPON_ELEVATED=1` to udělá pro jeden
+shell):
+
+```toml
+engagement = "engagement.toml"
+
+[modes]
+elevated = true
+```
+
+Pak se zeptejte, co je povolené a co by nmap udělal. Plán potřebuje nainstalovaný nmap a nic neodešle:
+
+```sh
+export WEAPON_CONFIG="$PWD/weapon.toml"
+weapon engagement
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 

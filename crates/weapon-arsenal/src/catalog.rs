@@ -19,7 +19,8 @@ use crate::target::{blocks, without, written, Target};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
-    /// It asks registries, archives or the configured name server, never the target.
+    /// It asks registries, archives or the configured name server. weapon has it send the target
+    /// nothing, and the target may still be asked: `docs/arsenal.md` says when.
     Passive,
     /// It sends packets to the target.
     Active,
@@ -158,7 +159,10 @@ pub fn programs(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<Pro
 
 pub fn get(id: &str) -> Result<&'static Tool, String> {
     let known = TOOLS.iter().find(|t| t.id == id);
-    known.ok_or_else(|| format!("the arsenal has no `{id}`"))
+    known.ok_or_else(|| {
+        let names = TOOLS.map(|t| t.id).join(", ");
+        format!("the arsenal has no `{id}`; it has {names}")
+    })
 }
 
 impl Tool {
@@ -312,7 +316,10 @@ mod tests {
             assert_eq!(held, tool.danger() == Danger::High, "{}", tool.id);
             assert_eq!(get(tool.id).unwrap().id, tool.id);
         }
-        assert!(get("nope").unwrap_err().contains("no `nope`"));
+        assert_eq!(
+            get("nope").unwrap_err(),
+            "the arsenal has no `nope`; it has whois, dig, subfinder, gau, dnstwist, nmap"
+        );
     }
 
     #[test]

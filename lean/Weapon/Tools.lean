@@ -1,7 +1,7 @@
 /-
   What a tool of a joined server may do, and which modes an operation needs.
 
-  `effect_of` and `runs` in `crates/weapon-core/src/remote.rs` judge a tool by the two hints its
+  `effect_of`, `runs` and `asks` in `crates/weapon-core/src/remote.rs` judge a tool by the two hints its
   server publishes and by the operator's word. `Needs` in `crates/weapon-core/src/operations.rs` says
   which modes stand before an operation. The theorems say what no hint, no word and no mode can open.
 -/
@@ -46,7 +46,7 @@ theorem open_world_emits (r : Option Bool) (o : Option Effect) :
     effectOf r (some true) o = .emit := by
   rcases o with _ | (_ | _ | _) <;> simp [effectOf, said, Effect.rank]
 
-/-- So the ordinary path never calls it. -/
+/-- So the ordinary path never calls it, unless it may be asked as a lookup, see `asks`. -/
 theorem open_world_never_runs (r : Option Bool) (o : Option Effect) (allowed : Bool) :
     runs (effectOf r (some true) o) allowed = false := by
   rw [open_world_emits]; rfl
@@ -63,6 +63,29 @@ theorem operator_never_lowers (r w : Option Bool) (o : Option Effect) (s : Effec
     split
     · assumption
     · exact Nat.le_refl _
+
+/-- Whether a tool that reaches outside may be asked as a lookup: the operator `named` it, its server
+says that it only reads and not that it destroys, and the operator calls it nothing worse. -/
+def asks (readOnly destroys : Option Bool) (operator : Option Effect) (named : Bool) : Bool :=
+  named && readOnly == some true && destroys != some true && operator.getD .read == .read
+
+/-- A lookup that nobody named is never asked. -/
+theorem unnamed_never_asks (r d : Option Bool) (o : Option Effect) : asks r d o false = false := by
+  simp [asks]
+
+/-- Naming a tool does not open one that says it writes, or says nothing. -/
+theorem writer_never_asks (r d : Option Bool) (o : Option Effect) (named : Bool)
+    (h : r ≠ some true) : asks r d o named = false := by
+  simp [asks, h]
+
+/-- Nor one that says it destroys. -/
+theorem destroyer_never_asks (r : Option Bool) (o : Option Effect) (named : Bool) :
+    asks r (some true) o named = false := by
+  simp [asks]
+
+/-- A tool that starts scans is raised to `emit` on every server, so naming it opens nothing. -/
+theorem raised_never_asks (r d : Option Bool) (named : Bool) : asks r d (some .emit) named = false := by
+  simp [asks]
 
 /-- A tool of which nobody says anything counts as one that emits. -/
 theorem silence_emits : effectOf none none none = .emit := rfl

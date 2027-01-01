@@ -1,4 +1,4 @@
-<!-- of: e5f8fa82 -->
+<!-- of: 591e8156 -->
 # weapon
 
 *[English](README.md)*
@@ -53,7 +53,8 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   `refused`, i když šlo o neznámou schopnost, a vstup, který nejde přečíst, v něm ze sebe nenechá nic. Co se spustilo,
   zanechá druhý řádek s návratovým kódem nebo chybou a s dobou běhu. Řádky tvoří řetěz otisků a `weapon audit` řekne,
   kde se láme. Bez otisku poznamenaného jinde se nepozná uříznutý konec, smazaný soubor, přepsaný soubor ani změněný
-  poslední řádek, proto si otisk posledního řádku uložte tam, kam nedosáhne nikdo, kdo smí do souboru psát. Číst
+  poslední řádek, proto si otisk posledního řádku uložte tam, kam nedosáhne nikdo, kdo smí do souboru psát, nebo ho nechte
+  přes `weapon audit --witness` podepsat svědkem na jiném stroji. Číst
   soubor může jen váš uživatel. Když se nahrne mnoho volajících bez tokenu, po 60 za minutu se už jen počítají. Brána
   režimu exec je dokázaná v Lean4.
 - **Server HTTP se ptá, kdo volá.** Požadavek, který jako svůj původ uvádí cizí webovou stránku, se odmítne a všechno
@@ -137,6 +138,20 @@ Jedna binárka (`weapon`) s příkazovou řádkou, HTTP, MCP a Rhai nad pěti kn
 `weapon-arsenal`, `weapon-flow`, `weapon-cases` a `weapon-verify`. Ta poslední je i samostatný program pro příjemce exportu. Jak na sebe části navazují a co stojí mezi požadavkem a jeho účinkem:
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.cs.md).
 
+## Co potřebujete
+
+| K čemu | Co nainstalovat |
+| --- | --- |
+| samotný weapon | unixový systém s gitem a linkerem pro C a Rust přes [rustup](https://rustup.rs), který si vezme verzi určenou v `rust-toolchain.toml` |
+| vaše recepty a skripty jako nástroje | to, co je spouští: [just](https://just.systems), `bash` nebo `node` |
+| `just coverage` | `cargo install cargo-llvm-cov` |
+| `just lean` | Lean přes [elan](https://github.com/leanprover/elan) |
+| `just site` a `just gates` | Node 22 nebo novější s npm; `just site-e2e` navíc Chrome nebo Chromium |
+| `just hooks` | [Majordomus](https://majordomus.dev) a Node; bez nich recept nic nezmění |
+| `just neighbours` | nmap a to, čím se sestavuje masscan a waveglass |
+
+Recept, kterému chybí nástroj, řekne který a jak ho získat. K používání weaponu stačí první řádek.
+
 ## Rychlý začátek
 
 ```sh
@@ -161,6 +176,8 @@ Z prostředí ho přebíjejí `WEAPON_ROOT`, `WEAPON_MODULES_DIR`, `WEAPON_BIND`
 `WEAPON_EXEC` a `WEAPON_ELEVATED`. Recepty potřebují just 1.36 nebo novější.
 Režim `exec` navíc vyžaduje `WEAPON_EXEC_TOKEN` (nikdy ho neukládejte do verzovaného souboru).
 `WEAPON_ELEVATED` povolí schopnosti se stupněm `high`. Oba přepínače umějí režim jen zapnout.
+Berou `1`, `true`, `yes` nebo `on`, malými písmeny. Proměnná, kterou weapon nedokáže přečíst, třeba
+`WEAPON_ELEVATED=TRUE`, ho zastaví s chybou, která proměnnou jmenuje.
 
 `weapon serve` zapíše při každém spuštění nový místní token do souboru `local-token` vedle auditního logu. Přečte ho
 jen váš uživatel a server vypíše jeho cestu. Token můžete místo toho určit proměnnou `WEAPON_LOCAL_TOKEN`, pak se ani
@@ -176,6 +193,7 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 ```
 
 Odpověď je 200, když program běžel; jeho vlastní výsledek je v `exit`.
+`root` v tom id je složka, kterou jste určili, a id zůstává stejné, ať napíšete `--root .`, nebo její cestu.
 
 ## Rozhraní
 

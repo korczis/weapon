@@ -12,6 +12,7 @@ use tokio::sync::{OwnedSemaphorePermit, RwLock, Semaphore};
 use tokio::task::JoinHandle;
 use weapon_core::audit::{Audit, Start};
 use weapon_core::capability::execute_raw;
+use weapon_core::config::NO_EXEC;
 use weapon_core::operations::Desk;
 use weapon_core::registry::{Call, Filter};
 use weapon_core::request::{Invoke, Request, UNREAD};
@@ -514,8 +515,7 @@ impl AppState {
             return Err(self.refuse("exec", caller, detail, &why).await);
         }
         if !self.cfg.exec_allowed() {
-            let why = "exec mode is disabled (set modes.exec and an exec token)";
-            return Err(self.refuse("exec", caller, detail, why).await);
+            return Err(self.refuse("exec", caller, detail, NO_EXEC).await);
         }
         let Some(shell) = self.cfg.shell(token) else {
             let why = "invalid or missing exec token";
@@ -694,7 +694,11 @@ pub(crate) mod tests {
             },
             "",
         );
-        assert!(s.exec("echo x".into(), &"".into(), "t").await.is_err());
+        let why = s.exec("echo x".into(), &"".into(), "t").await;
+        assert_eq!(
+            why.unwrap_err(),
+            "exec mode is disabled; it takes `exec = true` under `[modes]` of the configuration or WEAPON_EXEC=1, and a token in WEAPON_EXEC_TOKEN"
+        );
         // enabled but wrong token
         let s = state_with(
             Modes {
@@ -727,8 +731,10 @@ pub(crate) mod tests {
         let s = AppState::within(cfg, Duration::ZERO);
         let until = Instant::now() + Duration::from_secs(20);
         let mut tick = tokio::time::interval(Duration::from_millis(5));
-        while danger(s.registry().await) == Danger::High && Instant::now() < until {
+        let mut seen = Danger::High;
+        while seen == Danger::High && Instant::now() < until {
             tick.tick().await;
+            seen = danger(s.registry().await);
         }
         assert_eq!(danger(s.registry().await), Danger::Medium);
     }

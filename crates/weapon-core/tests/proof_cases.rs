@@ -16,7 +16,7 @@ use weapon_core::findings::{changes, read, unanswered, Port, Seen, MOST_TIME};
 use weapon_core::jobs::{follow_from, Heard, Page};
 use weapon_core::operations::Needs;
 use weapon_core::reactor::Event;
-use weapon_core::remote::{effect_of, runs, Caller, Effect};
+use weapon_core::remote::{asks, effect_of, runs, Caller, Effect};
 use weapon_core::risk::{settle, Dangers, Rule};
 use weapon_core::Config;
 
@@ -135,6 +135,17 @@ fn the_effect_of_a_tool_is_judged_as_its_model_says() {
             "readOnlyHint": hint("read_only"), "openWorldHint": hint("open_world") } });
         let effect = effect_of(&tool, serde_json::from_value(case["operator"].clone()).ok());
         json!({ "effect": effect, "runs": runs(effect, case["allowed"] == true) })
+    });
+}
+
+#[test]
+fn a_lookup_is_judged_as_its_model_says() {
+    asked("asks", |case| {
+        let hint = |name: &str| case[name].as_str().unwrap().parse::<bool>().ok();
+        let tool = json!({ "annotations": {
+            "readOnlyHint": hint("read_only"), "destructiveHint": hint("destructive") } });
+        let operator = serde_json::from_value(case["operator"].clone()).ok();
+        json!(asks(&tool, operator, case["named"] == true))
     });
 }
 
