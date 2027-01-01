@@ -313,10 +313,8 @@ pub(crate) mod tests {
         assert_eq!(lossy.kept_of_a_packet.as_deref(), Some("60 bytes"));
         let (outcome, limits) = lossy.outcome();
         assert_eq!(outcome, Outcome::Partial);
-        assert!(
-            limits.contains("7 packets were lost") && limits.contains("only the first part"),
-            "{limits}"
-        );
+        assert!(limits.contains("7 packets were lost"));
+        assert!(limits.contains("only the first part"));
 
         let plain = told(PLAIN, "", None).unwrap();
         assert_eq!(

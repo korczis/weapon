@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
+use std::fmt::Display;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::PathBuf;
@@ -108,6 +109,11 @@ pub(crate) mod form {
     }
 }
 
+/// An error with what it is about.
+fn because<E: Display>(what: &str) -> impl FnOnce(E) -> String + '_ {
+    move |e| format!("{what}: {e}")
+}
+
 /// The folder of the working copies, beside the audit log and named after it.
 pub(crate) fn copies(cfg: &Config) -> PathBuf {
     let mut name: OsString = cfg.audit_log.file_name().unwrap_or_default().into();
@@ -187,7 +193,7 @@ fn verified(shelf: &Cases, case: &Case, from: &Artifact) -> Result<String, Strin
     let last = case.artifacts.iter().rev().find(made_of);
     let last = last.ok_or("verify the image first, with the reader `image`")?;
     let told = serde_json::from_slice(&shelf.bytes(case, &last.id)?);
-    let told = told.map_err(|e| format!("the verification `{}`: {e}", last.id))?;
+    let told = told.map_err(because(&format!("the verification `{}`", last.id)))?;
     let hash = copied_from(&told);
     hash.map(Into::into)
         .map_err(|why| format!("no working copy is made of this image: {why}"))
@@ -228,7 +234,7 @@ impl Desk<'_> {
             let read = |name: &str| {
                 let file = inside.file(name)?;
                 let edges = file.edges(EWF.len(), LAST);
-                let (first, last) = edges.map_err(|e| format!("`{name}` in the intake folder: {e}"))?;
+                let (first, last) = edges.map_err(because(&format!("`{name}` in the intake folder")))?;
                 Ok::<_, String>((file, first == EWF, image::end(&last)))
             };
             let (first, image, end) = read(&asked.name)?;
@@ -349,13 +355,13 @@ impl Desk<'_> {
                 let document = document::get("copy").expect("the table of the programs has it");
                 let name = of.files[0].1.rsplit_once('.').map_or("image", |(stem, _)| stem);
                 let name = format!("{}.raw", if plain(name) { name } else { "image" });
-                let failed = |e: std::io::Error| format!("the working copy: {e}");
-                let raw = Raw::new(&out.path().join(&name), SUCCEEDED).map_err(failed)?;
+                let raw = Raw::new(&out.path().join(&name), SUCCEEDED);
+                let raw = raw.map_err(because("the working copy"))?;
                 let raw = Mutex::new(raw);
                 let (mut made, inputs) = self.read_copy(shelf, &case, document, &from, Some(&raw))?;
                 let raw = raw.into_inner().map_err(|_| "the working copy was not written")?;
                 if made.read.outcome == Outcome::Found {
-                    match raw.end().map_err(failed)? {
+                    match raw.end().map_err(because("the working copy"))? {
                         (sha256, bytes) if sha256 == wanted => {
                             files.push(json!({ "name": name, "sha256": sha256, "bytes": bytes }));
                         }
@@ -431,5 +437,83 @@ impl Desk<'_> {
             ]);
             Ok(Value::Object(told))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+    use std::sync::Arc;
+
+    use weapon_cases::document::{Said, Went};
+
+    use super::*;
+    use crate::lookup::Lookups;
+
+    const CONTENT: &[u8] = b"the content of a constructed image";
+
+    /// It answers as the real programs were recorded saying.
+    fn answers(asked: &crate::document::Reading) -> Said {
+        let known = "19d75d38ba5e7ede94346c85de25785ac0f00d1ea743a5ed22699a43f9841354";
+        let whole = include_str!("../../weapon-cases/tests/images/whole.txt");
+        let whole = whole.replace(known, &weapon_cases::journal::hash(CONTENT));
+        let folder = asked.folder.expect("an image is read in a folder");
+        let out = match asked.into {
+            None => format!("{}/image.E01\n{whole}", folder.display()),
+            Some(into) => {
+                let all = [CONTENT, SUCCEEDED.as_bytes()].concat();
+                into.lock().unwrap().write_all(&all).unwrap();
+                String::new()
+            }
+        };
+        Said {
+            version: "9".into(),
+            went: Went::Ended(Some(0)),
+            out: out.into(),
+            err: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_copy_that_cannot_be_written_says_why_and_leaves_nothing() {
+        let dir = std::env::temp_dir().join(format!("weapon-core-images-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("intake")).unwrap();
+        std::fs::create_dir_all(dir.join("tree")).unwrap();
+        let cfg = Config {
+            audit_log: dir.join("audit.jsonl"),
+            root: dir.join("tree"),
+            intake: dir.join("intake"),
+            asks: Lookups::default().reading(Arc::new(answers)),
+            ..Config::default()
+        };
+        let desk = Desk {
+            cfg: &cfg,
+            audit: crate::audit::Audit::new(&cfg.audit_log),
+            caller: "test",
+            gone: Arc::default(),
+            until: None,
+        };
+        let new = json!({ "title": "Constructed", "question": "?", "client": "Nobody", "synthetic": true });
+        let case = desk.run("open_case", new).unwrap()["case"].clone();
+        let image = [EWF, &[0; LAST as usize]].concat();
+        // The name of the second one fits, and with `.raw` at its end it does not.
+        let long = format!("{}.x", "a".repeat(253));
+        for (name, fits) in [("disk.x", true), (long.as_str(), false)] {
+            std::fs::write(dir.join("intake").join(name), &image).unwrap();
+            let asked = json!({ "case": case, "name": name, "kind": "handed_over", "source": "s", "by": "ann" });
+            let taken = desk.run("take_over", asked).unwrap();
+            let asked = json!({ "case": case, "artifact": taken["id"], "reader": "image" });
+            let read = desk.run("read_evidence", asked).unwrap();
+            assert_eq!(read["outcome"], "found", "{read}");
+            let asked = json!({ "case": case, "artifact": taken["id"], "by": "ann", "why": "w" });
+            let copy = desk.run("working_copy", asked);
+            match fits {
+                true => assert_eq!(copy.unwrap()["files"][0]["name"], "disk.raw"),
+                false => assert!(copy.unwrap_err().starts_with("the working copy: ")),
+            }
+            assert_eq!(std::fs::read_dir(copies(&cfg)).unwrap().count(), 1);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

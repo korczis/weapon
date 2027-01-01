@@ -1206,10 +1206,7 @@ mod tests {
         std::os::unix::fs::symlink(dir.join("tree/inside"), dir.join("link")).unwrap();
         for inside in ["tree", "tree/inside", "link"] {
             cfg.intake = dir.join(inside);
-            assert!(
-                cfg.taken_from().unwrap_err().contains("examines"),
-                "{inside}"
-            );
+            assert!(cfg.taken_from().unwrap_err().contains("examines"));
         }
         cfg.intake = dir.join("none");
         assert!(cfg

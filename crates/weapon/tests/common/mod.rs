@@ -251,10 +251,16 @@ pub struct Weapon {
     pub dir: PathBuf,
     pub url: String,
     /// Ends with this value.
-    _server: Served,
+    server: Served,
 }
 
 impl Weapon {
+    /// Tell the server to stop and wait for its end, so that it writes what it holds.
+    #[cfg(unix)]
+    pub fn stop(&mut self) -> std::process::ExitStatus {
+        self.server.stop()
+    }
+
     pub fn command(config: &PathBuf) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_weapon"));
         command
@@ -275,7 +281,7 @@ impl Weapon {
             config,
             dir,
             url,
-            _server: server,
+            server,
         }
     }
 

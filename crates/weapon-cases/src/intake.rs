@@ -362,9 +362,8 @@ impl Cases {
             let mut new = new(&found.name, "application/octet-stream");
             (new.sha256, new.bytes) = (sha256.clone(), found.bytes);
             let to = objects.join(&sha256);
-            let id = enter(&mut journal, &mut case, new, caller, || {
-                std::fs::rename(&path, to)
-            })?;
+            let keep = || std::fs::rename(&path, to);
+            let id = enter(&mut journal, &mut case, new, caller, keep)?;
             segments.push(Segment {
                 artifact: id,
                 name: found.name.clone(),

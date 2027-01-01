@@ -100,6 +100,8 @@ struct Place {
 
 impl Drop for Place {
     fn drop(&mut self) {
+        // A server that is killed does not say which of its lines ran.
+        self.weapon.stop();
         let _ = std::fs::remove_dir_all(&self.weapon.dir);
     }
 }
@@ -601,6 +603,23 @@ fn nothing_is_taken_that_was_not_put_there_for_it() {
         let told = String::from_utf8_lossy(&out.stderr).into_owned();
         assert!(!out.status.success() && told.contains(why), "{told}");
     }
+}
+
+#[test]
+fn what_is_too_large_to_be_held_is_shown_by_what_is_known_of_it() {
+    let place = place("large");
+    // It has a length and no content, so it takes no room here.
+    let file = std::fs::File::create(place.weapon.dir.join("intake/large.raw")).unwrap();
+    let bytes = weapon_cases::store::MOST_BYTES + 1;
+    file.set_len(bytes).unwrap();
+    let taken = place.take("large.raw", json!({})).unwrap();
+    let input = json!({ "case": place.case, "artifact": taken["segments"][0]["artifact"] });
+    let shown = place.weapon.http("evidence", &input).unwrap();
+    assert_eq!(shown["artifact"]["bytes"], bytes, "{shown}");
+    assert_eq!(
+        (&shown["is_text"], &shown["lines"]),
+        (&json!(false), &json!(0))
+    );
 }
 
 /// An image of a constructed disk in the format of EnCase, as the real program writes it.

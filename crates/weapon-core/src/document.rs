@@ -247,6 +247,11 @@ mod tests {
             ),
             (Went::TooLong, "limit_exceeded", "its time is over"),
             (Went::TooMuch, "limit_exceeded", "it said too much"),
+            (
+                Went::NotKept("none".into()),
+                "limit_exceeded",
+                "its output was not kept",
+            ),
             (Went::Left, "cancelled", "nobody waited"),
         ]
         .into_iter()

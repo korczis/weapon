@@ -134,6 +134,11 @@ fn an_acquisition_is_its_files_and_then_its_record() {
     );
     assert_eq!(again.unwrap().record.segments, taken.record.segments);
     assert_eq!(names(&place.objects()).len(), 3);
+    // The same bytes under another name are another artifact, and an export holds them once.
+    let twin = place.take(&[place.put("twin.raw", &[2; 9])], &|| false);
+    assert_eq!(twin.unwrap().record.segments[0].artifact, "a4");
+    let export = place.cases.export(&place.now(), &Default::default());
+    assert_eq!(names(&export.unwrap().join("objects")).len(), 4);
 }
 
 #[test]

@@ -159,10 +159,8 @@ fn content(from: Option<Box<dyn Read + Send>>, into: &Mutex<Raw>) -> io::Result<
     let mut into = into
         .lock()
         .map_err(|_| io::Error::other("its file is lost"))?;
-    if let Some(mut from) = from {
-        io::copy(&mut from, &mut *into)?;
-    }
-    Ok(Vec::new())
+    from.map_or(Ok(0), |mut from| io::copy(&mut from, &mut *into))
+        .map(|_| Vec::new())
 }
 
 /// The first bytes. The rest is read too and forgotten, so that the program is not held up by a full pipe.
@@ -338,11 +336,8 @@ mod tests {
             })
             .join()
         });
-        let went = export(&lost).went;
-        assert!(
-            matches!(&went, Went::NotKept(why) if why.contains("lost")),
-            "{went:?}"
-        );
+        let why = Went::NotKept("its file is lost".into());
+        assert_eq!(export(&lost).went, why);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
