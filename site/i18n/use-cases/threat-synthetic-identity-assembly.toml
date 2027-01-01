@@ -1,8 +1,7 @@
 category = "dark"
 audience = "research"
-status = "research"
+modelled = true
 capabilities = []
-applications = ["security-research-teaching", "osint-due-diligence"]
 
 title = { en = "Synthetic identity assembly: linkage or acceptance", cs = "Skládání syntetické identity: propojení, nebo přijetí" }
 about = { en = "A defender's model of how leaked records join into an identity, how little a person can do to separate them, and what a verifier can refuse.", cs = "Obráncův model toho, jak se uniklé záznamy spojují v identitu, jak málo je člověk dokáže oddělit a co může odmítnout ten, kdo totožnost ověřuje." }
@@ -159,7 +158,7 @@ A shared e-mail address is a safe join because it belongs to one account. A shar
 
 Take a population of 10 million. A name carried by one person in 2,000 is shared by 5,000 people. A date of birth spread over 80 years has a share of about 1 in 29,220. Name and date together match 0.17 people on average, so the pair is a usable key even for a common name. A rare name, carried by one person in 5 million, matches two people without any further attribute.
 
-The same reasoning runs the other way for a defender. weapon's library contains a function, which no command calls yet, that joins two observations, one from radio and one from a network, by a shared vendor and a close time. The [code caps the confidence of such a join](src:crates/weapon-core/src/correlation.rs) at 12 of 100, or at 25 if the model matches too, and a [Lean theorem](src:lean/Weapon/Correlation.lean) proves the upper cap for the modelled score. The function joins devices and not people. We cite it as an example of a rule that keeps weak evidence weak, which a fraud team also needs before it refuses a genuine applicant. The [proofs](topic:proofs-and-measurements) page explains what such a theorem covers.
+The same reasoning runs the other way for a defender. weapon has a command, [`weapon correlate`](topic:weak-evidence), that joins two observations, one from radio and one from a network, by a shared vendor and a close time. The [code caps the confidence of such a join](src:crates/weapon-core/src/correlation.rs) at 12 of 100, or at 25 if the model matches too, and a [Lean theorem](src:lean/Weapon/Correlation.lean) proves the upper cap for the modelled score. The command joins devices and not people. We cite it as an example of a rule that keeps weak evidence weak, which a fraud team also needs before it refuses a genuine applicant. The [proofs](topic:proofs-and-measurements) page explains what such a theorem covers.
 
 Components are computed with a disjoint-set structure [@union]. Six records can be checked by hand.
 '''
@@ -168,7 +167,7 @@ Společná e-mailová adresa je bezpečné spojení, protože patří k jednomu 
 
 Vezměme populaci 10 milionů. Jméno, které nosí jeden člověk z 2 000, sdílí 5 000 lidí. Datum narození rozložené do 80 let má podíl asi 1 ku 29 220. Jméno i datum současně odpovídají v průměru 0,17 člověka, takže dvojice je použitelným klíčem i u běžného jména. Vzácné jméno, které nosí jeden člověk z 5 milionů, odpovídá dvěma lidem i bez dalšího údaje.
 
-Stejná úvaha platí obráceně pro obránce. Knihovna weaponu obsahuje funkci, kterou zatím žádný příkaz nevolá. Spojuje dvě pozorování, jedno z rádia a druhé ze sítě, podle společného výrobce a blízkého času. [Kód omezuje důvěru v takové spojení](src:crates/weapon-core/src/correlation.rs) na 12 ze 100, a shoduje-li se i model, na 25. [Věta v jazyce Lean](src:lean/Weapon/Correlation.lean) vyšší z obou mezí pro modelované skóre dokazuje. Funkce spojuje zařízení, ne lidi. Uvádíme ji jako příklad pravidla, podle něhož slabý důkaz zůstane slabý. Totéž potřebuje tým proti podvodům, než odmítne poctivého žadatele. Co taková věta pokrývá, vysvětluje stránka o [důkazech](topic:proofs-and-measurements).
+Stejná úvaha platí obráceně pro obránce. weapon má příkaz [`weapon correlate`](topic:weak-evidence), který spojuje dvě pozorování, jedno z rádia a druhé ze sítě, podle společného výrobce a blízkého času. [Kód omezuje důvěru v takové spojení](src:crates/weapon-core/src/correlation.rs) na 12 ze 100, a shoduje-li se i model, na 25. [Věta v jazyce Lean](src:lean/Weapon/Correlation.lean) vyšší z obou mezí pro modelované skóre dokazuje. Příkaz spojuje zařízení, ne lidi. Uvádíme ho jako příklad pravidla, podle něhož slabý důkaz zůstane slabý. Totéž potřebuje tým proti podvodům, než odmítne poctivého žadatele. Co taková věta pokrývá, vysvětluje stránka o [důkazech](topic:proofs-and-measurements).
 
 Komponenty se počítají pomocí struktury disjunktních množin [@union]. Šest záznamů se dá zkontrolovat ručně.
 '''
@@ -312,12 +311,12 @@ cs = '''
 en = '''
 The paper describes assembly as a property of a graph with invented records. It does not say where data are obtained, how documents are forged or how a particular verifier is passed. Applying the first model to a real person requires that person's mandate, and the result is itself a sensitive record that should be deleted after use.
 
-The status is *research*. weapon does not collect leaked data, resolve people, score a person's exposure or verify identity. What it joins are devices: hosts of a scan that answered alike and, in a function not yet in use, a radio and a network observation. A [neighbouring library](topic:mcp-federation) offers general graph algorithms, and these are not a fraud detection system. The tables were computed for this paper outside weapon and can be recomputed from the attribute lists in [tab:model].
+The status is *research*. weapon does not collect leaked data, resolve people, score a person's exposure or verify identity. What it joins are devices: hosts of a scan that answered alike and, with `weapon correlate`, a radio and a network observation. A [neighbouring library](topic:mcp-federation) offers general graph algorithms, and these are not a fraud detection system. The tables were computed for this paper outside weapon and can be recomputed from the attribute lists in [tab:model].
 '''
 cs = '''
 Text popisuje skládání jako vlastnost grafu s vymyšlenými záznamy. Neuvádí, kde se data získávají, jak se padělají doklady ani jak projít u konkrétního ověřovatele. Použít první model na skutečného člověka vyžaduje jeho pověření a výsledek je sám citlivým záznamem, který se má po použití smazat.
 
-Stav je *výzkum*. weapon nesbírá uniklá data, neslučuje záznamy o lidech, nehodnotí expozici člověka a neověřuje totožnost. Spojuje jen zařízení: hostitele ze skenu, kteří odpověděli stejně, a ve funkci, která se zatím nepoužívá, rádiové a síťové pozorování. Obecné grafové algoritmy nabízí [sousední knihovna](topic:mcp-federation), ty ale nejsou systémem k odhalování podvodů. Tabulky byly pro tento text spočteny mimo weapon a dají se přepočítat ze seznamů údajů v [tab:model].
+Stav je *výzkum*. weapon nesbírá uniklá data, neslučuje záznamy o lidech, nehodnotí expozici člověka a neověřuje totožnost. Spojuje jen zařízení: hostitele ze skenu, kteří odpověděli stejně, a příkazem `weapon correlate` rádiové a síťové pozorování. Obecné grafové algoritmy nabízí [sousední knihovna](topic:mcp-federation), ty ale nejsou systémem k odhalování podvodů. Tabulky byly pro tento text spočteny mimo weapon a dají se přepočítat ze seznamů údajů v [tab:model].
 '''
 
 [outcome]

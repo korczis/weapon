@@ -251,6 +251,8 @@ fn two_scans_of_masscan_are_compared_and_algoglyph_groups_the_hosts() {
         cfg: &cfg,
         audit: Audit::new(server.dir.join("compare.jsonl")),
         caller: "test",
+        gone: Default::default(),
+        until: None,
     };
     let asked = json!({ "remote": "masscan", "before": ids[0], "after": ids[1] });
     let told = desk.run("compare", asked).unwrap();

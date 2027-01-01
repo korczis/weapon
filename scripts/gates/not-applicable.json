@@ -1,13 +1,6 @@
 {
   "description": "The surfaces that do not apply to a feature; its file in .ai/repo/features says why. A pair that main has as a surface or as a gap cannot be added.",
   "pairs": [
-    "arsenal.webmcp",
-    "audit-log.command",
-    "audit-log.http",
-    "audit-log.mcp",
-    "audit-log.webmcp",
-    "correlation.webmcp",
-    "discovery.webmcp",
     "exec-gate.command",
     "exec-gate.webmcp",
     "http-api.lab",
@@ -19,8 +12,6 @@
     "mcp-server.rhai",
     "mcp-server.webmcp",
     "native-plugins.webmcp",
-    "reactions.rhai",
-    "reactions.webmcp",
     "rhai-editor.mcp",
     "rhai-editor.rhai",
     "rhai-editor.webmcp",

@@ -32,10 +32,18 @@ fn the_address_of_the_site_stands_once() {
         .lines()
         .find_map(|l| l.strip_prefix("base_url = "));
     let base = line.expect("a base_url").trim_matches('"');
-    let (host, folder) = base.rsplit_once('/').expect("a folder");
+    // The host ends at the first slash, and a site without a folder has none.
+    let (host, folder) = match base.trim_start_matches("https://").split_once('/') {
+        Some((_, folder)) => (base.trim_end_matches(folder).trim_end_matches('/'), folder),
+        None => (base, ""),
+    };
+    let folder = match folder {
+        "" => "/".to_string(),
+        folder => format!("/{folder}/"),
+    };
     let library = text("crates/weapon-site/src/lib.rs");
     assert!(library.contains(&format!("ORIGIN: &str = \"{host}\"")));
-    assert!(library.contains(&format!("ROOT: &str = \"/{folder}/\"")));
+    assert!(library.contains(&format!("ROOT: &str = \"{folder}\"")));
     assert!(text("site/static/robots.txt").contains(&format!("Sitemap: {base}/sitemap.xml")));
     let asks = |f: &str| {
         f.starts_with("scripts/") || f.starts_with("site/templates/") || f.starts_with("tests/")
@@ -47,6 +55,55 @@ fn the_address_of_the_site_stands_once() {
         typed.is_empty(),
         "the address is typed in {typed:?}; ask scripts/gates/address.mjs or `d.origin`"
     );
+}
+
+/// Where the text names a former address of the site or of the repository, by its line.
+fn old_addresses(text: &str) -> Vec<usize> {
+    let old = [
+        "korczis.github.io/weapon",
+        "korczis/weapon",
+        "owner:\"korczis\",name:\"weapon",
+    ];
+    // A longer name, such as that of a neighbour, is another one.
+    let ends =
+        |rest: &str| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    let names = |line: &str| {
+        old.iter().any(|name| {
+            line.match_indices(name)
+                .any(|(at, _)| ends(&line[at + name.len()..]))
+        })
+    };
+    let lines = text.lines().enumerate().filter(|(_, line)| names(line));
+    lines.map(|(n, _)| n + 1).collect()
+}
+
+/// The site and the repository moved once (ADR 0022), and an old address leads on only for a while.
+#[test]
+fn no_file_names_an_old_address() {
+    let old = "korczis/weapon";
+    for bad in [
+        format!("git clone https://github.com/{old}"),
+        format!("{old}/pull/1"),
+    ] {
+        assert_eq!(old_addresses(&format!("one\n{bad}\n")), [2]);
+    }
+    for good in ["ized", "-ceh-site", "_x"] {
+        assert!(old_addresses(&format!("{old}{good}")).is_empty());
+    }
+    let own = [
+        "docs/adr/0022-the-address-is-weaponized-dev.md",
+        "crates/weapon/tests/rules.rs",
+    ];
+    let all = tracked();
+    let found = all.iter().filter(|(f, _)| !own.contains(&f.as_str()));
+    let found = found.map(|(f, text)| (f, old_addresses(text)));
+    let found: Vec<_> = found.filter(|(_, lines)| !lines.is_empty()).collect();
+    assert!(found.is_empty(), "an old address (ADR 0022): {found:?}");
+    let (_, cargo) = all
+        .iter()
+        .find(|(f, _)| f == "Cargo.toml")
+        .expect("it is tracked");
+    assert!(cargo.contains("repository = \"https://github.com/korczis/weaponized\""));
 }
 
 /// The default address of the server is Config's. A script, page or browser test takes it from
@@ -77,9 +134,68 @@ fn the_default_address_of_the_server_stands_once() {
     );
 }
 
+/// The addresses of this machine that a text names, each with its port: `127.0.0.1:8787`.
+fn loopback(text: &str) -> Vec<String> {
+    let hosts = ["127.0.0.1:", "localhost:", "[::1]:"];
+    let after = |host: &'static str| {
+        text.split(host).skip(1).map(move |rest| {
+            let port: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            (host, port)
+        })
+    };
+    let named = hosts.into_iter().flat_map(after);
+    named
+        .filter(|(_, port)| !port.is_empty())
+        .map(|(host, port)| format!("{host}{port}"))
+        .collect()
+}
+
+/// A text for a reader names the server where Config puts it, and a neighbour where the example of
+/// the configuration does. Any other port of this machine is a mistake or a second truth.
+fn other_ports(texts: &[(String, String)], bind: &str, example: &str) -> Vec<String> {
+    let neighbours = example.lines().filter(|l| l.starts_with("url = "));
+    let known: Vec<String> = neighbours.flat_map(loopback).collect();
+    let read = |f: &str| {
+        ["README.md", "README.cs.md"].contains(&f)
+            || (f.starts_with("docs/") && f.ends_with(".md"))
+            || (f.starts_with("site/i18n/") && f.ends_with(".toml"))
+    };
+    let odd = |(file, text): &(String, String)| {
+        let named = loopback(text).into_iter();
+        let odd = named.filter(|at| at != bind && !known.contains(at));
+        odd.map(|at| format!("{file}: {at}")).collect::<Vec<_>>()
+    };
+    texts
+        .iter()
+        .filter(|(f, _)| read(f))
+        .flat_map(odd)
+        .collect()
+}
+
+#[test]
+fn a_text_names_no_other_port_of_this_machine() {
+    let bind = weapon_core::Config::default().bind;
+    let all = tracked();
+    let text = |file: &str| all.iter().find(|(f, _)| f == file).expect(file).1.clone();
+    let example = text("weapon.example.toml");
+    assert_eq!(other_ports(&all, &bind, &example), Vec::<String>::new());
+    // The plant of the review: another port in each text that names the server.
+    let holds = |(f, t): &&(String, String)| {
+        t.contains(&bind) && (f.ends_with(".md") || f.starts_with("site/i18n/"))
+    };
+    let files: Vec<_> = all.iter().filter(holds).map(|(f, _)| f.clone()).collect();
+    assert!(files.len() > 5, "{files:?}");
+    for file in files.iter().filter(|f| *f != "docs/settings.md") {
+        let planted = [(file.clone(), text(file).replace(&bind, "127.0.0.1:9999"))];
+        assert!(!other_ports(&planted, &bind, &example).is_empty(), "{file}");
+    }
+    let said = "at localhost:80, [::1]:8787 and 127.0.0.1: nothing";
+    assert_eq!(loopback(said), ["localhost:80", "[::1]:8787"]);
+}
+
 /// The fields in our code, and in the editor built from it, that are called local. Every other word that ends so is a host,
 /// wherever it stands: a comment names one as well as a string does.
-const FIELDS: [&str; 3] = ["words.local", "env.local", "T.local"];
+const FIELDS: [&str; 2] = ["env.local", "T.local"];
 
 /// What in a text names a machine or a person of somebody's own network.
 fn private(text: &str, code: bool) -> Vec<String> {
@@ -144,8 +260,8 @@ fn nothing_private_is_published() {
     ] {
         assert!(private(good, false).is_empty(), "{good}");
     }
-    assert!(private("field(words.local, local)", true).is_empty());
-    assert!(private("field(words.local, local)", false).len() == 1);
+    assert!(private("field(env.local, local)", true).is_empty());
+    assert!(private("field(env.local, local)", false).len() == 1);
     assert!(private("cfg.local_token", true).is_empty());
     // The file is named and the word is not: a public log would publish it again.
     let code = |file: &str| [".rs", ".js", ".mjs"].iter().any(|end| file.ends_with(end));
@@ -156,11 +272,14 @@ fn nothing_private_is_published() {
     assert!(read > 100 && bad.is_empty(), "something private in {bad:?}");
 }
 
-/// The tests marked `#[ignore]` in a file that the script does not run.
+/// The files with a test that `#[ignore]` leaves out, wherever it stands, and that the script does not
+/// run: a test inside a source file is run by no script, so there it is always refused.
 fn left_out(tests: &[(String, String)], script: &str) -> Vec<String> {
-    let ignored = tests
-        .iter()
-        .filter(|(_, text)| text.lines().any(|l| l.starts_with("#[ignore")));
+    let leaves = |l: &str| {
+        let own = l.trim_start();
+        own.starts_with("#[ignore") || (own.starts_with("#[cfg_attr(") && own.contains("ignore"))
+    };
+    let ignored = tests.iter().filter(|(_, text)| text.lines().any(leaves));
     let stem = |file: &str| {
         Path::new(file)
             .file_stem()
@@ -176,8 +295,8 @@ fn left_out(tests: &[(String, String)], script: &str) -> Vec<String> {
         })
     };
     ignored
+        .filter(|(file, _)| file.contains("/src/") || !run(&stem(file)))
         .map(|(file, _)| stem(file))
-        .filter(|name| !run(name))
         .collect()
 }
 
@@ -191,6 +310,12 @@ fn every_ignored_test_runs_against_the_real_program() {
     assert_eq!(left_out(&made_up, ""), ["other"]);
     assert_eq!(left_out(&made_up, &format!("# {command}")), ["other"]);
     assert!(left_out(&made_up, command).is_empty());
+    // In a source file, indented as a module of tests is (the last remark of the review).
+    for mark in ["#[ignore = \"x\"]", "#[cfg_attr(all(), ignore)]"] {
+        let text = format!("mod tests {{\n    {mark}\n    fn t() {{}}\n}}");
+        let inside = [("a/src/other.rs".to_string(), text)];
+        assert_eq!(left_out(&inside, command), ["other"]);
+    }
 
     let read = |file: &str| std::fs::read_to_string(root().join(file)).unwrap();
     let rust = tracked()
@@ -256,7 +381,7 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
     };
     let guard = place("deploy", "run: node scripts/gates/served.mjs may-publish");
     let publish = place("deploy", "uses: actions/deploy-pages@");
-    let tests = ["rust", "neighbours", "lean", "experiments"];
+    let tests = ["rust", "bench", "neighbours", "lean", "experiments"];
     let always = |name: &&str| {
         let skipped = |l: &&str| l.starts_with("    if:") || l.contains("continue-on-error");
         job(name).is_some_and(|lines| !lines.iter().any(skipped))
@@ -283,6 +408,13 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
             "the site is built without what a job said",
         ),
         (
+            place("rust", "scripts/evidence.sh demo -eo pipefail {0}").is_some()
+                && place("rust", "run: bash demo/tests/e2e.test.sh")
+                    < place("rust", "name: evidence-rust")
+                && place("rust", "path: evidence/").is_some(),
+            "the site is built without what the demo said",
+        ),
+        (
             head.contains("\nname: ci\n"),
             "the workflow is not called ci",
         ),
@@ -296,7 +428,10 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
             "a merge can cancel a run of main",
         ),
         (
-            has("site", "    needs: [rust, neighbours, lean, experiments]"),
+            has(
+                "site",
+                "    needs: [rust, bench, neighbours, lean, experiments]",
+            ),
             "the site does not wait for the tests",
         ),
         (
@@ -328,6 +463,12 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
             has("verify", "    name: Verify production") && has("verify", "    needs: deploy"),
             "production is not verified after the deploy",
         ),
+        (
+            place("rust", "uses: taiki-e/install-action@just").is_some()
+                && place("rust", "uses: taiki-e/install-action@just")
+                    < place("rust", "run: bash scripts/coverage.sh"),
+            "the tests rely on a cache for just, which they start",
+        ),
         (!loose_step(workflow), "a step may be skipped or may fail"),
     ];
     let broken = rules.iter().filter(|(holds, _)| !holds);
@@ -338,18 +479,22 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
 /// step that does not run cannot say so.
 const JUDGE: &str = "
     - name: Judge the features, the CI model and the gates themselves
-      shell: bash
+      shell: bash scripts/evidence.sh gates -eo pipefail {0}
       env:
         # The baselines may only shrink. After a push they are compared with main as it was before it.
         BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
       run: |
-        node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs \
+        node --test --test-reporter=spec --experimental-test-coverage \
+--test-coverage-include=scripts/gates/*.mjs \
 --test-coverage-lines=100 tests/gates.test.mjs
         node scripts/gates/ci-model.mjs
         node scripts/gates/proofs.mjs
         node scripts/gates/rules.mjs
         node scripts/gates/generated.mjs
         node scripts/gates/numbers.mjs
+        node scripts/gates/translations.mjs
+        node scripts/gates/papers.mjs
+        node scripts/gates/uses.mjs
         node scripts/gates/read.mjs
         node scripts/gates/existence.mjs
     - name: ";
@@ -395,7 +540,8 @@ fn the_step_that_judges_the_others_runs() {
     let ci = read(".github/workflows/ci.yml");
     let site = read(".github/actions/site/action.yml");
     assert!(is_judged(&ci, &site));
-    let judge = "the gates themselves\n      shell: bash\n";
+    let judge =
+        "the gates themselves\n      shell: bash scripts/evidence.sh gates -eo pipefail {0}\n";
     for (from, to) in [
         (
             judge,
@@ -440,6 +586,36 @@ fn the_step_that_judges_the_others_runs() {
     }
 }
 
+/// A certificate ends and a record changes without a deploy, so the domain is asked every day too. The
+/// gate `ci-model` holds the steps of the workflow; when it runs is held here.
+#[test]
+fn the_domain_is_asked_every_day() {
+    let text = std::fs::read_to_string(root().join(".github/workflows/domain.yml")).unwrap();
+    let daily = |text: &str| {
+        let times: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.split("cron: '").nth(1))
+            .collect();
+        let every = |time: &&str| {
+            let fields: Vec<&str> = time.trim_end_matches('\'').split(' ').collect();
+            let [minute, hour, rest @ ..] = &fields[..] else {
+                return false;
+            };
+            [minute, hour].iter().all(|n| n.parse::<u8>().is_ok()) && rest == ["*", "*", "*"]
+        };
+        text.contains("\non:\n  schedule:\n") && times.len() == 1 && times.iter().all(every)
+    };
+    assert!(daily(&text));
+    for (from, to) in [
+        ("* * *'", "* * 1'"),
+        ("  schedule:\n", "  push:\n"),
+        ("    - cron: '17 5 * * *'\n", ""),
+    ] {
+        assert!(text.contains(from), "{from}");
+        assert!(!daily(&text.replacen(from, to, 1)), "{to}");
+    }
+}
+
 #[test]
 fn only_what_passed_the_tests_is_published() {
     let ci = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
@@ -474,7 +650,7 @@ fn only_what_passed_the_tests_is_published() {
     let build = std::fs::read_to_string(root().join("scripts/site-build.sh")).unwrap();
     assert!(build.contains("    evidence ${CI:+demanded}\n"));
 
-    let needs = "    needs: [rust, neighbours, lean, experiments]\n";
+    let needs = "    needs: [rust, bench, neighbours, lean, experiments]\n";
     let only_main =
         "    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'\n";
     let guard = "        run: node scripts/gates/served.mjs may-publish\n";
@@ -498,6 +674,11 @@ fn only_what_passed_the_tests_is_published() {
             "without what a job said",
         ),
         (
+            "scripts/evidence.sh demo -eo pipefail {0}",
+            "{0}",
+            "without what the demo said",
+        ),
+        (
             "name: evidence-experiments",
             "name: experiments",
             "without what a job said",
@@ -510,7 +691,7 @@ fn only_what_passed_the_tests_is_published() {
         (needs, "", "wait for the tests"),
         (
             needs,
-            "    needs: [rust, neighbours, lean]\n",
+            "    needs: [rust, bench, neighbours, lean]\n",
             "wait for the tests",
         ),
         (
@@ -547,6 +728,11 @@ fn only_what_passed_the_tests_is_published() {
             "      - uses: ./.github/actions/site\n",
             "      - uses: ./.github/actions/site\n        continue-on-error: true\n",
             "a step may be skipped",
+        ),
+        (
+            "      - uses: taiki-e/install-action@just\n",
+            "",
+            "rely on a cache",
         ),
         ("name: Verify production", "name: check", "not verified"),
         ("    needs: deploy\n", "", "not verified"),

@@ -2,18 +2,22 @@
 //! a scan, the scanner's plan, the difference of two scans and what it does not know, the reading of their records and the
 //! follow of a job. The unit tests of correlation.rs, guard.rs and door.rs hold the others.
 
+use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::time::Instant;
 
 use serde_json::{json, Value};
-use weapon_core::capability::Danger;
-use weapon_core::config::ScanTools;
+use weapon_core::capability::{Capability, CapabilityKind, Danger};
+use weapon_core::config::{Modes, ScanTools};
+use weapon_core::definition::{hash, Definition};
 use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
 use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, read, unanswered, Port, Seen, MOST_TIME};
 use weapon_core::jobs::{follow_from, Heard, Page};
+use weapon_core::operations::Needs;
 use weapon_core::reactor::Event;
-use weapon_core::remote::{Caller, Effect};
+use weapon_core::remote::{effect_of, runs, Caller, Effect};
+use weapon_core::risk::{settle, Dangers, Rule};
 use weapon_core::Config;
 
 /// Put every case of one question to `answer`.
@@ -41,12 +45,110 @@ fn texts(case: &Value, name: &str) -> Vec<String> {
 }
 
 #[test]
+fn the_default_modes_are_those_of_the_model() {
+    let modes = serde_json::to_value(Config::default().modes).unwrap();
+    asked("modes", |case| {
+        modes[case["mode"].as_str().unwrap()].clone()
+    });
+}
+
+#[test]
 fn the_exec_gate_answers_as_its_model() {
     asked("exec", |case| {
         let mut cfg = Config::default();
         cfg.modes.exec = case["on"].as_bool().unwrap();
         cfg.exec_token = case["token"].as_str().unwrap().into();
         cfg.exec_allowed().into()
+    });
+}
+
+#[test]
+fn the_danger_of_a_capability_is_settled_as_its_model_says() {
+    asked("danger", |case| {
+        let is = |name: &str| case[name] == true;
+        let cap = |name: &str, signs: bool| Capability {
+            id: name.into(),
+            kind: match is("plugin") {
+                true => CapabilityKind::Plugin,
+                false => CapabilityKind::JustRecipe,
+            },
+            name: name.into(),
+            description: String::new(),
+            source: "justfile".into(),
+            module: None,
+            tags: vec![],
+            danger: if signs { Danger::High } else { Danger::Medium },
+            why: vec![],
+            definition: Some(Definition {
+                leads: vec!["other".into()],
+                unread: if is("read") {
+                    vec![]
+                } else {
+                    vec!["a part".into()]
+                },
+                ..Definition::file(b"1")
+            }),
+            unread_code: vec![],
+            ruled: None,
+            invocation: None,
+        };
+        let mut rules = BTreeMap::new();
+        let rule = |level, sha256| Rule {
+            level,
+            why: "why".into(),
+            sha256,
+        };
+        if is("raised") {
+            rules.insert("other".to_string(), rule(Danger::High, None));
+        }
+        if let Ok(level) = serde_json::from_value(case["rule"].clone()) {
+            let bound = case["bound"].as_u64().filter(|n| *n > 0);
+            rules.insert(
+                "own".into(),
+                rule(level, bound.map(|n| hash(n.to_string()))),
+            );
+        }
+        let mut caps = [cap("own", is("signs")), cap("other", false)];
+        if is("code") {
+            caps[0].unread_code = vec!["cargo test".into()];
+        }
+        let unread_code = is("strict").then_some(Danger::High);
+        settle(&mut caps, &Dangers { unread_code, rules });
+        let level = caps[0].danger;
+        let permits = |elevated| {
+            let modes = Modes {
+                elevated,
+                ..Modes::default()
+            };
+            modes.permit("own", level).is_ok()
+        };
+        json!({ "level": level, "closed": !permits(false), "elevated": permits(true) })
+    });
+}
+
+#[test]
+fn the_effect_of_a_tool_is_judged_as_its_model_says() {
+    asked("effect", |case| {
+        // An empty text is no hint, so it stands for an absent one.
+        let hint = |name: &str| case[name].as_str().unwrap().parse::<bool>().ok();
+        let tool = json!({ "annotations": {
+            "readOnlyHint": hint("read_only"), "openWorldHint": hint("open_world") } });
+        let effect = effect_of(&tool, serde_json::from_value(case["operator"].clone()).ok());
+        json!({ "effect": effect, "runs": runs(effect, case["allowed"] == true) })
+    });
+}
+
+#[test]
+fn an_operation_begins_with_the_modes_its_model_says() {
+    asked("needs", |case| {
+        let mut cfg = Config::default();
+        cfg.modes.introspect = case["introspect"] == true;
+        cfg.modes.orchestrate = case["orchestrate"] == true;
+        let needs = match case["shows"] == true {
+            true => Needs::Introspect,
+            false => Needs::Orchestrate,
+        };
+        needs.met(&cfg).is_ok().into()
     });
 }
 
@@ -218,4 +320,72 @@ fn a_job_is_followed_as_in_the_model() {
         assert_eq!((ended, heard.whole), (Ok(()), false));
         json!({ "kept": kept, "cursor": heard.cursor })
     });
+}
+
+/// The logs are written by weapon and edited as files, so the lock, the reading back and the hash take
+/// part too.
+#[test]
+fn a_changed_log_is_found_as_its_model_says() {
+    use weapon_core::audit::Audit;
+    let path = std::env::temp_dir().join(format!("weapon-sealed-{}", std::process::id()));
+    let audit = Audit::new(&path);
+    // Another value in one line, where there is that line.
+    let set = |log: &mut [String], at: usize, name: &str, to: Value| {
+        for line in log.iter_mut().skip(at).take(1) {
+            let mut told: Value = line.parse().unwrap();
+            told[name] = to.clone();
+            *line = format!("{told}\n");
+        }
+    };
+    let write = |before: &[String], texts: &[u64]| -> Vec<String> {
+        std::fs::write(&path, before.concat()).unwrap();
+        texts
+            .iter()
+            .for_each(|text| audit.record("log", "test", json!(text)));
+        let log = std::fs::read_to_string(&path).unwrap();
+        log.split_inclusive('\n').map(String::from).collect()
+    };
+    asked("sealed", |case| {
+        let (old, count) = (number(case, "old"), number(case, "count"));
+        let before = |text| json!({ "action": "log", "detail": text }).to_string() + "\n";
+        let before: Vec<String> = (0..old).map(before).collect();
+        let texts: Vec<u64> = (old..old + count).collect();
+        let mut log = write(&before, &texts);
+        let noted = log[number(case, "noted") as usize].clone();
+        let at = number(case, "at") as usize;
+        match case["edit"].as_str().unwrap() {
+            "none" => {}
+            "change" => set(&mut log, at, "detail", 99.into()),
+            "number" => set(&mut log, at, "n", 99.into()),
+            "prev" => set(&mut log, at, "prev", "0".repeat(64).into()),
+            "twice" => {
+                set(&mut log, at, "detail", 99.into());
+                set(&mut log, at + 2, "n", 99.into());
+            }
+            "remove" => drop(log.remove(at)),
+            "repeat" => log.insert(at, log[at].clone()),
+            "insert" => log.insert(at, "{\"action\":\"log\"}\n".into()),
+            "begin" => log.insert(at, "{\"action\":\"log\",\"n\":1,\"prev\":null}\n".into()),
+            "swap" if at + 1 < log.len() => log.swap(at, at + 1),
+            "swap" => {}
+            "cut" => log.truncate(at),
+            "rewrite" => {
+                let rest: Vec<u64> = (at as u64 + 1..old + count).collect();
+                log = write(&log[..at], &rest);
+            }
+            other => panic!("no edit {other}"),
+        }
+        std::fs::write(&path, log.concat()).unwrap();
+        let hash = weapon_core::library::hash(noted.as_bytes());
+        let told = json!(audit.check(Some(&hash), &|| true).unwrap());
+        let first = told["breaks"]["first"].as_array().unwrap();
+        let breaks: Vec<&Value> = first.iter().map(|b| &b["line"]).collect();
+        let whole = breaks.is_empty();
+        let chained = told["lines"].as_u64().unwrap() - told["before"].as_u64().unwrap();
+        let noted = &told["noted"];
+        assert_eq!(noted["held"], !noted["line"].is_null());
+        json!({ "breaks": breaks, "whole": whole, "chained": if whole { chained } else { 0 },
+            "line": noted["line"], "from": noted["from"] })
+    });
+    std::fs::remove_file(&path).unwrap();
 }

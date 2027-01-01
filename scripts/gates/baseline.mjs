@@ -7,12 +7,11 @@
 // SEEDS does not hold.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { sources } from './sources.mjs';
 
 const FIELDS = ['check', 'finding', 'reason', 'issue'];
 /** Every baseline there is, with the entries it may hold where the base commit has none of it yet. */
-export const SEEDS = { 'scripts/gates/existence-baseline.json': 19, 'scripts/gates/numbers-baseline.json': 436, 'scripts/gates/proofs-baseline.json': 2, 'scripts/gates/rules-baseline.json': 5, 'scripts/gates/site-audit-baseline.json': 0 };
+export const SEEDS = { 'scripts/gates/existence-baseline.json': 19, 'scripts/gates/numbers-baseline.json': 436, 'scripts/gates/papers-baseline.json': 259, 'scripts/gates/proofs-baseline.json': 2, 'scripts/gates/rules-baseline.json': 5, 'scripts/gates/site-audit-baseline.json': 0, 'scripts/gates/translations-baseline.json': 7, 'scripts/gates/uses-baseline.json': 10 };
 const show = (e) => `${e.check}: ${e.finding}`;
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const tried = (call) => { try { return call(); } catch { return null; } };
@@ -75,7 +74,7 @@ export function refusals({ findings, entries, before, file, seed = Infinity }) {
 /** Judge the findings against the baseline in the tree, print the verdict, answer the exit code. */
 export function verdict(name, root, file, findings, { grown = true, before } = {}) {
   if (!(file in SEEDS)) throw new Error(`${file} is no baseline of this repository`);
-  const entries = entriesOf(readFileSync(join(root, file), 'utf8'), file);
+  const entries = entriesOf(sources(root).text(file), file);
   const refused = refusals({ findings, entries, before: grown ? entriesBefore(root, file, before) : null, file, seed: grown ? SEEDS[file] : Infinity });
   for (const why of refused) console.error(`${name}: refused, ${why}`);
   console.log(`${name}: ${refused.length ? `FAIL, ${refused.length} refused` : 'OK'}, ${entries.length} tolerated in ${file}`);

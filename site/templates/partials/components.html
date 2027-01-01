@@ -13,7 +13,7 @@
     <span class="sr-only" role="status" x-ref="told"></span>
   </figcaption>
   <pre class="overflow-x-auto p-4 font-mono text-sm leading-6 text-heading" :class="wrapped && 'wrapped'" x-ref="box" :tabindex="cut && !wrapped ? 0 : null" :role="cut && !wrapped ? 'region' : null" :aria-label="cut && !wrapped ? $el.dataset.label : null" data-label="{{ label }}{% if b?.name %}, {{ b.name }}{% endif %}" data-code="{{ b.lang }}" translate="no"><code class="inline-block min-w-full" x-ref="text">{{ b.code }}</code></pre>
-  {% if b?.open %}<p class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-default p-2 pe-4 text-sm"><a class="btn text-sm" href="{{ b.open }}" data-open>{{ d.code.open }}</a><span class="ps-2">{{ d.code.open_note }}</span></p>{% endif %}
+  {% if b?.open %}<p class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-default p-2 pe-4 text-sm"><a class="btn text-sm" href="{{ b.open }}" data-open>{{ d.code.open }}{% if b?.name %}<span class="sr-only">: <span translate="no">{{ b.name }}</span></span>{% endif %}</a><span class="ps-2">{{ d.code.open_note }}</span></p>{% endif %}
 </figure>{% endcomponent Code %}
 
 {# What the results stand for, or that there are none. #}
@@ -23,31 +23,78 @@
 {% component Ways(states, d) %}<div><label for="state" class="sr-only">{{ d.tests.state }}</label><select id="state" x-model="state" class="control"><option value="">{{ d.tests.any }}</option>{% for w in states %}<option value="{{ w.id }}">{{ d.tests.states[w.id].label }} ({{ w.count }})</option>{% endfor %}</select></div>{% endcomponent Ways %}
 
 {# The tests a section rests on, from the links in its text. #}
-{% component Rests(s, d) %}{% if s.rests | length > 0 %}<div id="{{ s.id }}-rests" class="scroll-mt-24 mt-5 max-w-3xl border-s-4 border-default ps-4" data-rests><h3 class="font-semibold text-heading">{{ d.tests.rests }}</h3><ul>{% for t in s.rests %}<li><a class="flex min-h-11 flex-col justify-center py-1 hover:underline" href="{{ t.url }}"><span lang="en" class="text-fg-brand">{{ t.about }}</span><span class="text-sm">{{ d.tests.states[t.state].label }}</span></a></li>{% endfor %}</ul></div>{% endif %}{% endcomponent Rests %}
+{% component Rests(s, d) %}{% if s.rests | length > 0 %}<div id="{{ s.id }}-rests" class="scroll-mt-24 mt-5 max-w-3xl border-s-4 border-default ps-4" data-rests><h3 class="font-semibold text-heading">{{ d.tests.rests }}</h3><ul>{% for t in s.rests %}<li><a class="flex min-h-11 flex-col justify-center py-1 hover:underline" href="{{ t.url }}"><span lang="en" class="text-fg-brand">{{ t.about }}</span>{% if t.twin %}<span class="break-all font-mono text-sm" translate="no">{{ t.name }}</span>{% endif %}<span class="text-sm">{{ d.tests.states[t.state].label }}</span></a></li>{% endfor %}</ul></div>{% endif %}{% endcomponent Rests %}
 
-{# That list among the contents of a page, below its section. #}
-{% component RestsLink(s, look, d) %}{% if s.rests | length > 0 %}<ul class="ps-4"><li><a class="{{ look }} text-sm" href="#{{ s.id }}-rests" data-to-rests>{{ d.tests.rests }}<span class="sr-only">: {{ s.title }}</span></a></li></ul>{% endif %}{% endcomponent RestsLink %}
+{# What shows that a <details class="group"> opens. #}
+{% component Chevron() %}<svg class="h-4 w-4 transition-transform group-open:rotate-90" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m10 7 5 5-5 5"/></svg>{% endcomponent Chevron %}
 
-{# Running text with the code between its paragraphs. #}
-{% component Body(parts, look, d) %}{% for p in parts %}{% if p?.lang %}<div class="my-6 max-w-3xl">{{<Code b={p} d={d} />}}</div>{% else %}<div class="{{ look }}">{{ p.text | markdown | safe }}</div>{% endif %}{% endfor %}{% endcomponent Body %}
+{# The contents of a page, from the parts its family declares (parts.rs). `check` compares every
+   such list with the sections of the page. #}
+{% component ContentsList(parts, d) %}{% set look = "flex min-h-11 items-center py-1.5 leading-5 text-fg-brand hover:underline" %}<ul class="mt-1 border-s border-default ps-4" data-contents>{% for p in parts %}<li><a class="{{ look }}" href="#{{ p.id }}">{{ p.number }}{{ p.title }}</a>{% if p.rests %}<ul class="ps-4"><li><a class="{{ look }} text-sm" href="#{{ p.id }}-rests" data-to-rests>{{ d.tests.rests }}<span class="sr-only">: {{ p.title }}</span></a></li></ul>{% endif %}</li>{% endfor %}</ul>{% endcomponent ContentsList %}
 
-{% component Graph(id, title, graph, ui) %}<figure class="panel p-4" x-data="graph" @keydown.escape.window="restore()" @keydown.tab.window="stay($event)" :class="full && 'fixed inset-0 z-50 flex flex-col overflow-y-auto'">
-  <figcaption class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-lg font-semibold text-heading">{{ title }}</h3>
-    <span class="flex flex-wrap gap-2">
-      <button type="button" @click="act('out')" :disabled="!drawn" class="btn w-11 px-0" aria-label="{{ ui.zoom_out }}" title="{{ ui.zoom_out }}" data-act="out"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"/></svg></button>
-      <button type="button" @click="act('in')" :disabled="!drawn" class="btn w-11 px-0" aria-label="{{ ui.zoom_in }}" title="{{ ui.zoom_in }}" data-act="in"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m-7-7h14"/></svg></button>
-      <button type="button" @click="act('fit')" :disabled="!drawn" class="btn w-11 px-0" aria-label="{{ ui.fit }}" title="{{ ui.fit }}" data-act="fit"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg></button>
-      <button type="button" @click="flip()" :disabled="!drawn" class="btn text-sm" data-flip>{{ ui.flip }}</button>
-      <button type="button" @click="maximize()" :aria-pressed="full" class="btn text-sm" data-maximize><span x-show="!full">{{ ui.maximize }}</span><span x-show="full" x-cloak>{{ ui.restore }}</span></button>
-    </span>
-  </figcaption>
-  <div class="relative mt-3" :class="full && 'flex min-h-64 flex-1 flex-col'" @wheel.passive="hint($event)">
-    <div id="{{ id }}" x-ref="box" role="application" tabindex="0" aria-label="{{ title }}" aria-describedby="{{ id }}-help" class="h-96 w-full overflow-hidden rounded-base bg-neutral-primary" :class="full ? 'flex-1 touch-none' : 'touch-pan-y'"><p class="flex h-full items-center justify-center text-sm">{{ ui.loading }}</p></div>
-    <p x-show="hinted" x-cloak class="panel-medium pointer-events-none absolute inset-x-2 top-2 mx-auto w-fit px-3 py-2 text-center text-sm font-semibold text-heading" data-hint>{{ ui.wheel_hint }}</p>
+{# Below the width of the sidebar the contents stand before the text, closed: a reader of a long
+   page sees its parts without passing it. #}
+{% component ContentsAhead(parts, d) %}<details class="group panel no-print mt-6 px-4 lg:hidden" data-ahead><summary class="flex min-h-11 cursor-pointer items-center gap-1.5 font-semibold text-heading">{{<Chevron />}}{{ d.topics.contents }}</summary><nav class="pb-4" aria-label="{{ d.topics.contents }}">{{<ContentsList parts={parts} d={d} />}}</nav></details>{% endcomponent ContentsAhead %}
+
+{# What stands beside an article: its contents, then every page it is related to. #}
+{% component Beside(t, d) %}<aside class="no-print min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
+    <nav class="hidden lg:block" aria-labelledby="toc"><h2 id="toc" class="font-semibold text-heading">{{ d.topics.contents }}</h2>{{<ContentsList parts={t.parts} d={d} />}}</nav>
+    {{<Context groups={t.around} d={d} />}}
+  </aside>{% endcomponent Beside %}
+
+{# The works a page cites, in the order of their numbers. #}
+{% component References(refs, d) %}{% if refs | length > 0 %}<section id="references" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.topics.references }}</h2><ol class="mt-3">{% for r in refs %}<li id="ref-{{ loop.index }}" class="flex scroll-mt-24 gap-3 py-2"><span aria-hidden="true">[{{ loop.index }}]</span><span class="min-w-0" lang="en" translate="no">{{ r.by }}. <a class="text-fg-brand underline" href="{{ r.href }}">{{ r.work }}</a>.{% if r?.venue %} <cite>{{ r.venue }}</cite>.{% endif %}</span></li>{% endfor %}</ol></section>{% endif %}{% endcomponent References %}
+
+{# The abstract of an article. #}
+{% component Abstract(t, d) %}<section id="abstract" class="panel mt-6 scroll-mt-24 p-6" aria-labelledby="abstract-t"><h2 id="abstract-t" class="text-lg font-bold text-heading">{{ d.topics.abstract }}</h2>{{<Body parts={t.abstract} look="prose prose-lg mt-2 max-w-3xl" d={d} />}}{% if t?.keywords %}<p class="mt-4 text-sm"><strong class="text-heading">{{ d.paper.keywords }}:</strong> {{ t.keywords }}</p>{% endif %}</section>{% endcomponent Abstract %}
+
+{# What a paper asks, what it adds and what it rests on. #}
+{% component PaperQuestion(t, d) %}<section id="question" class="mt-8 max-w-3xl scroll-mt-24 border-s-4 border-brand ps-5" aria-labelledby="question-t">
+      <h2 id="question-t" class="text-lg font-bold text-heading">{{ d.paper.question }}</h2>
+      {{<Body parts={t.question} look="prose prose-lg mt-1 max-w-none" d={d} />}}
+      <h3 class="mt-4 font-bold text-heading">{{ d.paper.contributions }}</h3>
+      <div class="prose max-w-none"><ol>{% for c in t.contributions %}<li>{{ c | markdown(inline=true) | safe }}</li>{% endfor %}</ol></div>
+      <h3 class="mt-4 font-bold text-heading">{{ d.paper.evidence }}</h3>
+      {{<Body parts={t.evidence} look="prose mt-1 max-w-none" d={d} />}}
+    </section>{% endcomponent PaperQuestion %}
+
+{% component Cite(t, d) %}<section id="cite" class="no-print mt-12 max-w-3xl scroll-mt-24"><h2 class="display mb-3 text-2xl md:text-3xl">{{ d.paper.cite }}</h2>{{<Code b={t.bibtex} d={d} />}}</section>{% endcomponent Cite %}
+
+{# One part of a paper, with the number the contents give it (parts.rs). #}
+{% component PaperPart(id, title, text, t, d) %}<section id="{{ id }}" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ t.numbers[id] }}{{ title }}</h2>{{<Body parts={text} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>{% endcomponent PaperPart %}
+
+{# One section of a paper with its equation, figure and table, and the tests it rests on. #}
+{% component PaperSection(s, t, d) %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ t.numbers[s.id] }}{{ s.title }}</h2>
+      {{<Body parts={s.text} look="prose prose-lg mt-3 max-w-none" d={d} />}}
+      {% if s?.formula %}<div id="{{ s.eq.id }}" class="formula mt-6 flex scroll-mt-24 items-center justify-between gap-4 border-y border-default py-4 text-lg text-heading" translate="no"><span class="wide min-w-0" role="group" tabindex="0" aria-label="{{ s.eq.name }}">{{ s.formula }}</span><span class="shrink-0 text-base">{{ s.eq.name }}</span></div>{% endif %}
+      {% if s?.figure %}<div id="{{ s.fig.id }}" class="figure mt-6 scroll-mt-24">{{<Graph id={"graph-" ~ s.id} title={s.fig.name ~ ". " ~ s.figure.caption} graph={s.figure.graph} ui={d.ui} />}}</div>{% endif %}
+      {% if s?.table %}<figure id="{{ s.tab.id }}" class="mt-6 scroll-mt-24"><figcaption id="{{ s.tab.id }}-t" class="font-semibold text-heading">{{ s.tab.name }}. {{ s.table.caption | markdown(inline=true) | safe }}</figcaption><div class="paper-table wide prose mt-2 max-w-none" role="region" tabindex="0" aria-labelledby="{{ s.tab.id }}-t">{{ s.table.body | markdown | replace(from='style="text-align: right"', to='class="num"') | safe }}</div></figure>{% endif %}
+      {{<Rests s={s} d={d} />}}
+    </section>{% endcomponent PaperSection %}
+
+{# Where a reader can check the paper: everything its text leads to, by kind (suites.rs, CONNECTIONS). #}
+{% component Connections(t, d) %}{% if t?.connections %}<section id="connections" class="mt-12 scroll-mt-24" data-connections><h2 class="display text-2xl md:text-3xl">{{ d.paper.connections }}</h2><p class="mt-3">{{ d.paper.connections_about }}</p><div class="mt-4 grid gap-4 md:grid-cols-2">{% for kind in ["documents", "tests", "theorems", "benchmarks", "experiments", "operations"] %}{% set rows = t.connections[kind] %}{% set reason = t.connections.without[kind] | default(value="") %}{% if rows | length > 0 or reason %}<div class="panel min-w-0 p-5" data-kind="{{ kind }}"><h3 class="font-semibold text-heading">{{ d.paper.kinds[kind] }}</h3>{% if reason and rows | length == 0 %}<p class="mt-2 text-sm">{{ reason }}</p>{% endif %}<ul>{% for r in rows %}<li><a class="flex min-h-11 flex-col justify-center py-1 hover:underline" href="{{ r.url }}">{% if r?.about %}<span lang="en" class="text-fg-brand">{{ r.about }}</span><span class="text-sm">{{ d.tests.states[r.state].label }}{% if r?.took %}, <span translate="no">{{ r.took }}</span>{% endif %}</span>{% else %}<span class="break-all font-mono text-sm text-fg-brand" translate="no">{{ r.name }}</span>{% endif %}{% if r?.tool %}<span class="text-sm" translate="no">HTTP, Swagger, MCP <code>{{ r.tool }}</code></span>{% endif %}</a></li>{% endfor %}</ul></div>{% endif %}{% endfor %}</div></section>{% endif %}{% endcomponent Connections %}
+
+{% component PrintButton(d) %}<button type="button" class="btn noscript:hidden" @click="print()" data-print>{{ d.paper.print }}</button>{% endcomponent PrintButton %}
+
+{# The article before and after this one, in the order of their index. #}
+{% component Pager(x, words) %}{% set look = "panel block p-6 hover:bg-neutral-secondary-medium" %}<nav class="no-print mt-14 grid gap-4 border-t border-default pt-6 sm:grid-cols-2" aria-label="{{ words.title }}">
+  {% if x?.prev %}<a class="{{ look }}" href="{{ x.prev.url }}" rel="prev"><span class="block text-sm">{{ words.prev }}</span><span class="font-semibold text-heading">{{ x.prev.title }}</span></a>{% endif %}
+  {% if x?.next %}<a class="{{ look }} sm:col-start-2 sm:text-end" href="{{ x.next.url }}" rel="next"><span class="block text-sm">{{ words.next }}</span><span class="font-semibold text-heading">{{ x.next.title }}</span></a>{% endif %}
+</nav>{% endcomponent Pager %}
+
+{# Running text with the code between its paragraphs. A table scrolls in its own place. #}
+{% component Body(parts, look, d) %}{% set wide = '<div class="wide my-6" role="group" tabindex="0" aria-label="' ~ d.ui.table ~ '"><table>' %}{% for p in parts %}{% if p?.lang %}<div class="my-6 max-w-3xl">{{<Code b={p} d={d} />}}</div>{% else %}<div class="{{ look }}">{{ p.text | markdown | replace(from='style="text-align: right"', to='class="num"') | replace(from="<table>", to=wide) | replace(from="</table>", to="</table></div>") | safe }}</div>{% endif %}{% endfor %}{% endcomponent Body %}
+
+{# assets/parts.js puts the controls in: without a script there is nothing to move. #}
+{% component Graph(id, title, graph, ui) %}<figure class="panel p-4" x-data="graph">
+  <figcaption class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-lg font-semibold text-heading">{{ title }}</h3><span class="flex flex-wrap gap-2" data-graph-tools></span></figcaption>
+  <div class="relative mt-3 noscript:hidden" data-graph-frame>
+    <div id="{{ id }}" x-ref="box" role="application" tabindex="0" aria-label="{{ title }}" aria-describedby="{{ id }}-help" class="h-96 w-full touch-pan-y overflow-hidden rounded-base bg-neutral-primary"><p class="flex h-full items-center justify-center text-sm">{{ ui.graph.loading }}</p></div>
   </div>
   <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">{% for l in graph.legend %}<li class="inline-flex items-center gap-2"><span class="edge edge-{{ l.kind }}" aria-hidden="true"></span>{{ l.label }}</li>{% endfor %}</ul>
-  <p id="{{ id }}-help" class="mt-2 text-sm">{{ ui.graph_help }}{% for n in graph.text %}{% if n.href %} {{ ui.graph_open }}{% break %}{% endif %}{% endfor %}</p>
-  <details class="group mt-1 text-sm"><summary class="flex min-h-11 cursor-pointer items-center gap-1.5 font-medium text-heading"><svg class="h-4 w-4 transition-transform group-open:rotate-90" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m10 7 5 5-5 5"/></svg>{{ ui.graph_text }}</summary><ul class="list-disc ps-5">{% for n in graph.text %}<li class="py-1">{% if n.href %}<a class="text-fg-brand underline" href="{{ n.href }}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}{% if n.to | length > 0 %} <span>{{ ui.leads_to }}</span> {{ n.to | join(sep=", ") }}{% endif %}</li>{% endfor %}</ul></details>
+  <p id="{{ id }}-help" class="mt-2 text-sm noscript:hidden">{{ ui.graph.light }} {{ ui.graph.help }}{% for n in graph.text %}{% if n.href %} {{ ui.graph.open }}{% break %}{% endif %}{% endfor %}</p>
+  <details class="group mt-1 text-sm"><summary class="flex min-h-11 cursor-pointer items-center gap-1.5 font-medium text-heading">{{<Chevron />}}{{ ui.graph.text }}</summary><ul class="list-disc ps-5">{% for n in graph.text %}<li class="py-1">{% if n.href %}<a class="text-fg-brand underline" href="{{ n.href }}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}{% if n.to | length > 0 %} <span>{{ ui.leads_to }}</span> {{ n.to | join(sep=", ") }}{% endif %}</li>{% endfor %}</ul></details>
   <script type="application/json" data-graph="{{ id }}">{{ graph.data | json_encode | safe }}</script>
 </figure>{% endcomponent Graph %}
 
@@ -55,7 +102,7 @@
 
 {# A dropdown of the navbar over one family of pages (`[[menus]]` in site.toml): every item, then the whole list. #}
 {% component Dropdown(m, button) %}<li>
-            <button id="{{ m.id }}-button" type="button" aria-controls="{{ m.id }}-menu" aria-expanded="false" data-dropdown-toggle="{{ m.id }}-menu" data-dropdown-placement="bottom-start" class="{{ button }} justify-between">{{ m.label }}<svg class="ms-1.5 h-4 w-4" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7 10 5 5 5-5"/></svg></button>
+            <button id="{{ m.id }}-button" type="button" aria-controls="{{ m.id }}-menu" aria-expanded="false" data-dropdown-toggle="{{ m.id }}-menu" data-dropdown-placement="bottom-start" class="{{ button }} justify-between noscript:hidden">{{ m.label }}<svg class="ms-1.5 h-4 w-4" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7 10 5 5 5-5"/></svg></button><a href="{{ m.url }}" class="{{ button }} hidden noscript:flex">{{ m.label }}</a>
             <div id="{{ m.id }}-menu" class="z-50 hidden w-[calc(100vw-2rem)] max-w-md panel-medium" data-menu="{{ m.id }}">
               <ul class="max-h-[60dvh] overflow-y-auto p-3" aria-labelledby="{{ m.id }}-button">{% for e in m.items %}<li><a href="{{ e.url }}" class="block min-h-11 rounded-base p-3 hover:bg-neutral-tertiary-medium"><span class="block font-semibold text-heading">{{ e.title }}</span><span class="block text-sm text-body">{{ e.about }}</span></a></li>
                 {% endfor %}</ul>
@@ -73,12 +120,12 @@
 {# A case card — a Flowbite Pro advanced card in the one look: a derived square sigil for a
    header image, an eyebrow, the title, its lead, and a meta footer, over a thick band-coloured
    top rule (white / grey / the one signal red for dark). Everything is derived from the entity. #}
-{% component CaseCard(e, eyebrow, state, stats, min, covers) %}<li><a href="{{ e.url }}" data-band="{{ e.band }}" class="group flex h-full flex-col panel case overflow-hidden hover:bg-neutral-secondary-medium"><span class="case-art">{{ e.art | safe }}</span><span class="flex flex-1 flex-col p-5"><span class="mark">{{ eyebrow }}</span><span class="mt-1 block text-lg font-semibold text-heading">{{ e.title }}</span><span class="mt-1 block flex-1">{{ e.about }}</span><span class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-3 text-sm"><span class="rounded-base border border-default px-2 py-0.5 font-medium text-heading">{{ state }}{{ stats[e.status] }}</span><span class="text-body-subtle">{{ e.minutes }} {{ min }}</span>{% if e.kind == "applications" and e.links | length > 0 %}<span class="text-body-subtle">· {{ e.links | length }} {{ covers }}</span>{% endif %}</span></span></a></li>{% endcomponent CaseCard %}
+{% component CaseCard(e, eyebrow, state, stats, min, covers) %}<li><a href="{{ e.url }}" data-band="{{ e.band }}" class="group flex h-full flex-col panel case overflow-hidden hover:bg-neutral-secondary-medium"><span class="case-art">{{ e.art | safe }}</span><span class="flex flex-1 flex-col p-5"><span class="mark">{{ eyebrow }}</span><span class="mt-1 block text-lg font-semibold text-heading">{{ e.title }}</span><span class="mt-1 block flex-1">{{ e.about }}</span><span class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-3 text-sm"><span class="rounded-base border border-default px-2 py-0.5 font-medium text-heading">{{ state }}{{ stats[e.status] }}</span><span class="text-body-subtle">{{ e.minutes }} {{ min }}</span>{% if e.kind == "applications" and e.use_cases | length > 0 %}<span class="text-body-subtle">· {{ covers }}: {{ e.use_cases | length }}</span>{% endif %}</span></span></a></li>{% endcomponent CaseCard %}
 
 {# Where a client writes: the one address of the data, with the page as the subject. #}
 {% component Contact(c, subject) %}<section id="contact" class="panel mt-10 scroll-mt-24 p-6" aria-labelledby="contact-t"><h2 id="contact-t" class="display text-2xl md:text-3xl">{{ c.title }}</h2><p class="mt-2 max-w-3xl text-lg">{{ c.text }}</p><a class="btn btn-main mt-4" href="mailto:{{ c.email }}?subject={{ subject | urlencode }}">{{ c.email }}</a></section>{% endcomponent Contact %}
 
-{% component More(url, about, label) %}<a class="inline-flex min-h-11 items-center gap-1 font-medium text-fg-brand hover:underline" href="{{ url }}">{{ label }}{% if about %}<span class="sr-only">: </span><span class="sr-only">{{ about }}</span>{% endif %}<svg class="h-4 w-4 rtl:rotate-180" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6-6 6 6-6 6"/></svg></a>{% endcomponent More %}
+{% component More(url, about, label, name=true) %}<a class="inline-flex min-h-11 items-center gap-1 font-medium text-fg-brand hover:underline" href="{{ url }}">{{ label }}{% if about %}<span class="sr-only">: </span><span class="sr-only"{% if name %} translate="no"{% endif %}>{{ about }}</span>{% endif %}<svg class="h-4 w-4 rtl:rotate-180" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6-6 6 6-6 6"/></svg></a>{% endcomponent More %}
 
 {% component Gate(g, d) %}<form class="panel p-6 grid gap-6 lg:grid-cols-2" x-data="gate" @submit.prevent>
     <div class="space-y-5">
@@ -105,18 +152,42 @@
 
 {% component Check(label, model) %}<label class="flex min-h-11 cursor-pointer items-center gap-3 text-heading"><input type="checkbox" x-model="{{ model }}" class="h-5 w-5 shrink-0 rounded-base border-default-strong bg-neutral-secondary-medium text-brand"><span class="font-medium">{{ label | markdown(inline=true) | safe }}</span></label>{% endcomponent Check %}
 
+{# What stands in the place of something that needs a script: what is missing, in its own words. #}
+{% component NoScript(text) %}<p class="hidden max-w-3xl border-s-4 border-default-strong ps-4 text-heading noscript:block" data-no-script>{{ text | markdown(inline=true) | safe }}</p>{% endcomponent NoScript %}
+
+{# The head of a column: a button that sorts by it, and its bare name where no script runs. #}
+{% component Sort(col, label, sort) %}<button type="button" @click="by('{{ col }}')" class="inline-flex min-h-11 items-center gap-1 noscript:hidden"><span class="sr-only">{{ sort }}</span>{{ label }}<span aria-hidden="true" x-text="arrow('{{ col }}')"></span></button><span class="hidden min-h-11 items-center noscript:inline-flex">{{ label }}</span>{% endcomponent Sort %}
+
+{# What the marks beside the entries of a list mean, those that stand in it. #}
+{% component Marks(marks, title, id) %}<section class="mt-8" aria-labelledby="{{ id }}"><h3 id="{{ id }}" class="font-semibold text-heading">{{ title }}</h3><dl class="mt-2 grid gap-x-10 gap-y-2 md:grid-cols-2">{% for m in marks %}<div data-means="{{ m.label }}"><dt class="mark">{{ m.label }}</dt><dd>{{ m.about }}</dd></div>{% endfor %}</dl></section>{% endcomponent Marks %}
+
+{# One operation of the HTTP API: what it does, what it takes and a call that works as it stands. #}
+{% component Call(op, d) %}<li id="{{ op.anchor }}" class="scroll-mt-24 border-b border-default py-4" data-op="{{ op.path }}">
+  <p class="flex flex-wrap items-center gap-x-4 gap-y-1"><span class="method w-16 shrink-0 rounded-base py-0.5 text-center text-sm font-semibold" data-method="{{ op.method }}" translate="no">{{ op.method }}</span><a href="#{{ op.anchor }}" class="inline-flex min-h-11 min-w-11 items-center break-all font-mono text-heading hover:text-fg-brand" translate="no" data-path>{{ op.path }}</a>{% if op.token %}<span class="mark" data-token>{{ d.api.needs }}</span>{% endif %}</p>
+  <p class="mt-1 max-w-3xl" data-about>{{ op.about }}</p>
+  <details class="mt-1"><summary class="flex min-h-11 cursor-pointer items-center font-medium text-heading">{{ d.api.how }}<span class="sr-only">: <span translate="no">{{ op.path }}</span></span></summary><div class="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 pb-2 pt-1">
+    {% if op.inputs | length > 0 %}<dl class="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)]">{% for i in op.inputs %}<dt class="font-mono text-sm text-heading" data-input="{{ i.name }}"><span translate="no">{{ i.name }}</span></dt><dd>{{ i.about }}<span class="mark block"><span translate="no">{{ i.type }}</span>, {{ d.api.places[i.place] }}{% if i.required %}, {{ d.api.required }}{% endif %}{% if i.one_of %}: <span translate="no">{{ i.one_of | join(sep=", ") }}</span>{% endif %}</span></dd>{% endfor %}</dl>{% else %}<p>{{ d.api.no_input }}</p>{% endif %}
+    {% if op.how == "call" %}<div data-example="http">{{<Code b={op.calls.http} d={d} />}}</div>{% if op.tool %}<div data-example="mcp"><p class="mb-2">{{ d.api.agent }} <code translate="no">{{ op.tool }}</code></p>{{<Code b={op.calls.mcp} d={d} />}}</div>{% endif %}{% else %}<p class="prose-links">{{ d.api[op.how] | markdown(inline=true) | safe }}</p>{% endif %}
+  </div></details>
+</li>{% endcomponent Call %}
+
 {# A lab's answer: green when `ok` holds, red when not. #}
 {% component Says(ok, text) %}<p x-show="{{ ok }}" x-cloak class="font-semibold text-heading">{{ text | markdown(inline=true) | safe }}</p>{% endcomponent Says %}
 
 {# What discovery found in this repository: filter it, choose an entry, take its call. Without a script it is a plain list of links. #}
 {% component Registry(r, d) %}<div id="registry" class="panel flex min-w-0 flex-col scroll-mt-24" x-data="registry" aria-labelledby="registry-title">
   <div class="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-default px-4 py-3"><h3 id="registry-title" class="font-semibold text-heading">{{ r.list }}</h3><p class="mark">{{ d.ui.from_commit }} {{ d.short }}</p></div>
-  <div class="flex flex-col gap-2 border-b border-default p-3 sm:flex-row"><label for="registry-filter" class="sr-only">{{ d.list.filter }}</label><input id="registry-filter" type="search" x-model="q" placeholder="{{ d.list.filter }}" autocomplete="off" class="control min-w-0 flex-1">
+  <div class="flex flex-col gap-2 border-b border-default p-3 noscript:hidden sm:flex-row"><label for="registry-filter" class="sr-only">{{ d.list.filter }}</label><input id="registry-filter" type="search" x-model="q" placeholder="{{ d.list.filter }}" autocomplete="off" class="control min-w-0 flex-1">
     <label for="registry-kind" class="sr-only">{{ d.list.kind_filter }}</label><select id="registry-kind" x-model="kind" class="control sm:w-48"><option value="">{{ r.every }}</option>{% for k in d.kinds %}<option value="{{ k.id }}">{{ k.label }}</option>{% endfor %}</select></div>
   <ul class="h-72 overflow-y-auto" tabindex="0" aria-labelledby="registry-title" x-ref="rows">{% for e in d.items %}<li x-show="shows($el)" data-kind-id="{{ e.kind }}" data-text="{{ e.name }} {{ e.about }}"><a href="{{ e.url }}" @click.prevent="pick('{{ e.id }}')" :aria-current="at === '{{ e.id }}'" data-pick="{{ e.id }}" class="pickable grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 -outline-offset-2"><span class="min-w-0"><span class="block truncate font-mono text-sm" translate="no">{{ e.name }}</span><span class="block truncate text-base font-normal sm:text-sm">{{ e.about }}</span></span>{{<Risk danger={e.danger} label={e.danger_label} />}}</a></li>{% endfor %}</ul>
   <p x-show="!found" x-cloak class="px-4 py-3" role="status">{{ d.list.none }}</p>
   <div class="mt-auto border-t border-default bg-neutral-secondary-soft p-4" aria-live="polite">{% for e in d.items %}<div x-show="at === '{{ e.id }}'"{% if not loop.first %} x-cloak{% endif %} data-entry="{{ e.id }}" data-file="{{ e.file }}"><p class="font-semibold text-heading">{{ e.about }}</p>
     {% if e.runs %}<dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">{% for k in ["cli", "mcp", "http"] %}<dt class="mark">{{ r[k] }}</dt><dd class="whitespace-pre-wrap font-mono text-sm text-heading [overflow-wrap:anywhere]" translate="no" data-call="{{ k }}">{{ e.calls[k] }}</dd>{% endfor %}</dl>{% else %}<p class="mt-2">{{ d.capability.endpoint }}</p>{% endif %}
-    <p class="mt-1">{{<More url={e.url} about="" label={r.open} />}}</p></div>{% endfor %}</div>
+    <p class="mt-1">{{<More url={e.url} about={e.name} label={r.open} />}}</p></div>{% endfor %}</div>
   <p class="border-t border-default px-4 py-3 text-sm">{{ r.risk }}</p>
 </div>{% endcomponent Registry %}
+
+{# Where a page belongs: its relations as weapon-site derived them, each group with what it says.
+   A page that names this one leads to the very section that does. #}
+{% component ContextLink(i) %}<li><a class="flex min-h-11 flex-col justify-center py-1.5 leading-5 text-fg-brand hover:underline" href="{{ i.url }}"><span>{{ i.title }}</span>{% if i?.where %}<span class="text-sm text-body">{{ i.where }}</span>{% endif %}</a></li>{% endcomponent ContextLink %}
+{% component Context(groups, d) %}{% for g in groups %}<nav class="mt-6" aria-labelledby="{{ g.id }}"><h2 id="{{ g.id }}" class="font-semibold text-heading">{{ g.label }}</h2><ul class="mt-1 border-s border-default ps-4">{% for i in g.items %}{{<ContextLink i={i} />}}{% endfor %}</ul>{% if g.more | length > 0 %}<details class="group border-s border-default ps-4"><summary class="flex min-h-11 cursor-pointer items-center gap-1.5 font-medium text-heading">{{<Chevron />}}{{ d.relations.more }} ({{ g.more | length }})</summary><ul>{% for i in g.more %}{{<ContextLink i={i} />}}{% endfor %}</ul></details>{% endif %}</nav>{% endfor %}{% endcomponent Context %}

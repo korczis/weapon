@@ -4,8 +4,11 @@
 # number in words.
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
-# the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/` from the
-# constants of findings.rs; `arsenal/` and `flows/` from those of the two crates; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
+# the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
+# `script/`, `program/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs and door.rs, and the
+# defaults of `[script]`; `arsenal/`, `lookup/` and `flows/` from those of their crates and
+# the default of `lookups`; `rehearsal/` from those of
+# operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
 #
 # A `[[list]]` below is a list inside a text. `crates/weapon/tests/docs.rs` reads the names from their
@@ -18,6 +21,7 @@ file = "docs/reactions.md"
 says = [
   "Events cause events at most {limits/depth} deep, and a handler fires at most {limits/per_minute} times a minute",
   "makes at most {limits/calls} calls and emits at most {limits/calls} events, within {limits/seconds} seconds of script time and {limits/steps} script steps",
+  "{rehearsal/seconds} seconds, tells at most {rehearsal/firings} firings and gives each {rehearsal/each} seconds",
 ]
 
 [[claim]]
@@ -41,6 +45,8 @@ says = [
   "Up to {arsenal/targets} addresses, networks and ranges can be given",
   "Since version {arsenal/version} nmap says which they are",
   "A job keeps {arsenal/mib} MiB of events",
+  "After {lookup/seconds} seconds or {lookup/mib} MiB the program is stopped",
+  "runs at once, {lookup/programs} programs unless set",
 ]
 
 [[claim]]
@@ -62,7 +68,26 @@ says = [
   "has more than {findings/MOST_RECORDS} records or {findings/MOST_PAGES} pages",
   "more than {findings/MOST_RANGES} ranges of ports without an answer",
   "may take {findings/minutes:w} minutes",
+  "sends a line longer than {program/line} MiB, or, within a minute, more than {program/lines} lines or {program/line} MiB",
+  "At most {program/waits} MiB of questions wait",
+  "The next question starts it again, {program/starts:w} times in {program/minutes} minutes at most",
 ]
+
+[[claim]]
+file = "docs/settings.md"
+says = [
+  "each of its functions that runs, {script/CALLS} deep at most",
+  "With the defaults that is {script/mib} MiB of text",
+  "a call takes at most {script/ARGUMENTS} of them",
+]
+
+[[claim]]
+file = "docs/federation.md"
+says = ["does not take a frame within {live/READS} seconds is closed"]
+
+[[claim]]
+file = "docs/adr/0007-a-scan-is-followed-over-one-socket.md"
+says = ["A socket that does not take a frame within {live/READS} seconds is closed"]
 
 [[claim]]
 file = "site/i18n/topics/proofs-and-measurements.toml"
@@ -137,18 +162,31 @@ cs = [
 ]
 
 [[claim]]
+file = "site/i18n/topics/audit-log.toml"
+en = ["Of {invocation-log/requests} MCP requests in", "{invocation-log/leave_a_line} leave a line and {invocation-log/leave_none} leave none"]
+cs = ["Z {invocation-log/requests} požadavků MCP v", "řádek zanechá {invocation-log/leave_a_line} a {invocation-log/leave_none} ne"]
+
+[[claim]]
+file = "docs/experiments/invocation-log/README.md"
+says = ["lines left by {invocation-log/requests} MCP requests", "{invocation-log/leave_a_line} requests leave a line, {invocation-log/leave_none} leave none"]
+
+[[claim]]
 file = "site/i18n/use-cases/invocation-timeline.toml"
 en = [
   "drove {invocation-log/requests:w} requests through the MCP server",
   "We sent {invocation-log/calls} calls of a harmless recipe",
   "this concerned {invocation-log/before_the_fix/3/shared} of {invocation-log/before_the_fix/3/calls} records",
-  "we took the {invocation-log/leave_a_line:w} records of the first experiment",
+  "we took the {invocation-log/leave_a_line:w} first lines that the requests leave today",
+  "and {invocation-log/leave_a_line:w} of the {invocation-log/requests:w} leave a line.",
+  "{invocation-log/leave_a_line:w} left a line and {invocation-log/leave_none:w} left none",
 ]
 cs = [
   "poslali přes server MCP {invocation-log/requests:w} požadavků",
   "jsme poslali {invocation-log/calls} volání neškodného receptu",
   "týkalo {invocation-log/before_the_fix/3/shared} z {invocation-log/before_the_fix/3/calls} záznamů",
-  "vzali jsme {invocation-log/leave_a_line:w} záznamů z prvního pokusu",
+  "vzali jsme {invocation-log/leave_a_line:w} prvních řádků, které požadavky zanechají dnes",
+  "a řádek zanechá {invocation-log/leave_a_line:w} požadavků.",
+  "řádek zanechalo {invocation-log/leave_a_line:w} požadavků a {invocation-log/leave_none:w} ne",
 ]
 
 [[claim]]
@@ -167,24 +205,59 @@ cs = [
 ]
 
 [[claim]]
+file = "docs/experiments/quiet-reading/README.md"
+says = ["{quiet-reading/discover/atime} access times of {quiet-reading/discover/entries} entries"]
+
+[[claim]]
+file = "docs/experiments/reproduce-finding/README.md"
+says = ["{reproduce-finding/lines_differ} of {reproduce-finding/lines} lines differ"]
+
+[[claim]]
 file = "site/i18n/use-cases/quiet-preassessment.toml"
 en = [
   "each of the {quiet-reading/discover/entries} entries",
   "`discover` printed {quiet-reading/discover/records} records",
-  "| Changed access times | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} |",
+  "| Changed access times | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} | 8, the library included | {quiet-reading/planted library/atime} |",
+  "It did update {quiet-reading/discover/atime:w} access times",
+  "{quiet-reading/discover/atime:w} access times moved",
+  "with the same {quiet-reading/serve/atime:w} access times",
+  "**{quiet-reading/discover/atime:w} access times.**",
+  "it consisted of {quiet-reading/discover/atime:w} access times",
   "Footprint of weapon on a tree of {quiet-reading/discover/entries} entries, {quiet-reading/planted library/entries} with the library",
 ]
 cs = [
   "u každé z {quiet-reading/discover/entries} položek",
   "`discover` vypsal {quiet-reading/discover/records} záznamů",
-  "| Změněné časy přístupu | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} |",
+  "| Změněné časy přístupu | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} | 8 včetně knihovny | {quiet-reading/planted library/atime} |",
+  "Aktualizoval však {quiet-reading/discover/atime:w} časů přístupu",
+  "Posunulo se {quiet-reading/discover/atime:w} časů přístupu",
+  "posune týchž {quiet-reading/serve/atime:w} časů přístupu",
+  "**{quiet-reading/discover/atime:w} časů přístupu.**",
+  "ji tvořilo {quiet-reading/discover/atime:w} časů přístupu",
   "Stopa weaponu na stromu o {quiet-reading/discover/entries} položkách, s knihovnou a její složkou {quiet-reading/planted library/entries}",
 ]
 
 [[claim]]
 file = "site/i18n/use-cases/audit-mcp-agent-reach.toml"
-en = ["A map of the {mcp/tools} tools weapon advertises"]
-cs = ["Přehled {mcp/tools} nástrojů, které weapon nabízí"]
+en = [
+  "A map of the {mcp/tools} tools weapon advertises",
+  "the procedure finds {mcp/tools} advertised tools",
+  "fixes the names of all {mcp/tools}",
+]
+cs = [
+  "Přehled {mcp/tools} nástrojů, které weapon nabízí",
+  "postup najde {mcp/tools} nabízených nástrojů",
+  "Jména všech {mcp/tools}",
+]
+
+[[claim]]
+file = "docs/experiments/agent-reach/README.md"
+says = ["The server advertises {mcp/tools} tools"]
+
+[[claim]]
+file = "site/i18n/topics/audit-log.toml"
+en = ["up to {door/logged} a minute"]
+cs = ["nejvýš {door/logged}krát za minutu"]
 
 [[list]]
 file = "site/i18n/topics/command-line.toml"
@@ -205,6 +278,11 @@ of = "operations/orchestrate"
 file = "site/i18n/topics/mcp-server.toml"
 in = "tools"
 of = "mcp/tools"
+
+[[list]]
+file = "site/i18n/topics/audit-log.toml"
+in = "record"
+of = "log/after"
 
 [[list]]
 file = "site/i18n/topics/rhai-editor.toml"
@@ -251,14 +329,19 @@ in = "proof"
 of = "proofs"
 [list.names]
 Basic = { en = "exec gate", cs = "bráně exec" }
+Cases = { en = "where the review of a case may lead", cs = "kam smí vést revize případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scope gate", cs = "bráně rozsahu" }
+Evidence = { en = "shows its recipient", cs = "ukáže příjemci" }
 Exclusion = { en = "excluded ones are cut out", cs = "po odečtení vyloučených" }
 Findings = { en = "difference of two scans", cs = "rozdílu dvou skenů" }
 Flow = { en = "hosts a flow hands on", cs = "předává flow" }
 Follow = { en = "following a scan", cs = "sledování skenu" }
 Guard = { en = "guard of reactions", cs = "pojistce reakcí" }
 Live = { en = "which web page may ask", cs = "která webová stránka se smí ptát" }
+Danger = { en = "is settled once its signs are given", cs = "určí [nebezpečnost schopnosti" }
+Log = { en = "the chain of the log", cs = "řetěz auditního logu" }
+Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
 
 [[list]]
 file = "site/i18n/site.toml"
@@ -266,14 +349,19 @@ in = "tests.suites.proofs.about"
 of = "proofs"
 [list.names]
 Basic = { en = "exec gate", cs = "brány exec" }
+Cases = { en = "the review of a case", cs = "revizi případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scan scope", cs = "rozsahu skenu" }
+Evidence = { en = "what an export shows its recipient", cs = "co export ukáže příjemci" }
 Exclusion = { en = "left after exclusions", cs = "zbudou po vyloučení" }
 Findings = { en = "difference of two scans", cs = "rozdíl dvou skenů" }
 Flow = { en = "hosts a flow hands on", cs = "které předává flow" }
 Follow = { en = "a lost connection", cs = "po ztraceném spojení" }
 Guard = { en = "limits of reactions", cs = "limitů reakcí" }
 Live = { en = "origin of web pages", cs = "původ webových stránek" }
+Danger = { en = "how the danger of a capability is settled", cs = "určení nebezpečnosti schopnosti" }
+Log = { en = "chain of the audit log", cs = "řetěz auditního logu" }
+Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
 
 [[list]]
 file = "site/i18n/capabilities.toml"
@@ -285,13 +373,18 @@ discover_50_crates = { en = "discovery", cs = "zjišťování" }
 filter_query = { en = "filters", cs = "filtry" }
 rhai_check_200_lines = { en = "scripts", cs = "skripty" }
 rhai_run_1000_events = { en = "scripts", cs = "skripty" }
+audit_line = { en = "the audit log", cs = "auditní log" }
+audit_800_lines_by_8 = { en = "the audit log", cs = "auditní log" }
 engagement_permit_and_cover = { en = "scope checks", cs = "kontrolu rozsahu" }
 findings_changes_10000 = { en = "comparing scans", cs = "porovnání skenů" }
 findings_read_10000 = { en = "comparing scans", cs = "porovnání skenů" }
 findings_groups_300 = { en = "comparing scans", cs = "porovnání skenů" }
 library_survey_frame_1024 = { en = "a library", cs = "knihovnu" }
 cut_100_addresses_out_of_a_slash_15 = { en = "cutting out addresses", cs = "vyjmutí adres" }
-read_1000_open_ports = { en = "reading open ports", cs = "čtení otevřených portů" }
+read_1000_open_ports = { en = "open ports", cs = "otevřené porty" }
+case_read_200 = { en = "cases", cs = "případy" }
+case_report_200 = { en = "cases", cs = "případy" }
+export_verify_200 = { en = "cases", cs = "případy" }
 
 [[list]]
 file = "README.md"
@@ -303,6 +396,8 @@ discover_50_crates = "criterion: discovery"
 filter_query = "filtering"
 rhai_check_200_lines = "filtering, rhai"
 rhai_run_1000_events = "filtering, rhai"
+audit_line = "the audit log"
+audit_800_lines_by_8 = "the audit log"
 engagement_permit_and_cover = "the engagement"
 findings_changes_10000 = "reading, difference and grouping of scans"
 findings_read_10000 = "reading, difference and grouping of scans"
@@ -310,6 +405,9 @@ findings_groups_300 = "reading, difference and grouping of scans"
 library_survey_frame_1024 = "the benchmark of the library"
 cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
 read_1000_open_ports = "and the arsenal"
+case_read_200 = "a case with its report"
+case_report_200 = "a case with its report"
+export_verify_200 = "the verification of its export"
 
 [[list]]
 file = "PAPER.md"
@@ -321,6 +419,8 @@ discover_50_crates = "cover discovery"
 filter_query = "filtering"
 rhai_check_200_lines = "the script engine"
 rhai_run_1000_events = "the script engine"
+audit_line = "the audit log"
+audit_800_lines_by_8 = "the audit log"
 engagement_permit_and_cover = "the engagement check"
 findings_changes_10000 = "the comparison of scans"
 findings_read_10000 = "the comparison of scans"
@@ -328,6 +428,9 @@ findings_groups_300 = "the comparison of scans"
 library_survey_frame_1024 = "the library"
 cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
 read_1000_open_ports = "and the arsenal"
+case_read_200 = "a case with its report"
+case_report_200 = "a case with its report"
+export_verify_200 = "the verification of its export"
 
 [[list]]
 file = "README.md"
@@ -412,8 +515,11 @@ Egress = "the scan scope"
 Exclusion = "once the excluded ones are cut out"
 Flow = "the hosts a flow hands"
 Guard = "bounds on reactions"
+Tools = "the effect of a joined server's tool"
 [list.but]
 Correlation = "a score, no control"
+Cases = "it judges statements and stops no program"
+Evidence = "it judges an export and stops nothing"
 Findings = "it reads results and stops nothing"
 Follow = "it reads events and stops nothing"
 
@@ -512,3 +618,10 @@ use-cases = "writing a majordomus use case"
 file = ".ai/repo/workflows/README.md"
 in = "Workflows"
 of = "workflows"
+
+[[claim]]
+file = "docs/experiments/detection-rules/README.md"
+says = [
+  "when at least {detection-rules/refusals/at_least:w} of the last {detection-rules/refusals/among:w} requests",
+  "Four steps start the same {detection-rules/pair/0/starts:w} recipes",
+]

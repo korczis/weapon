@@ -25,7 +25,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
 
-/** A folder under /weapon/ as Pages serves it: a slash added to a folder, 404.html for the rest. */
+/** The built site as Pages serves it: a slash added to a folder, 404.html for the rest. */
 export function serve(folder) {
   const server = createServer((ask, answer) => {
     const { pathname, search } = new URL(ask.url, SITE);

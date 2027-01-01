@@ -21,7 +21,7 @@ use common::start;
 const PIPELINES: [(&str, &str, &str); 7] = [
     (
         "careful",
-        "refused: unknown capability: no-such-capability",
+        "refused: unknown capability: no-such-capability; `weapon list` shows those there are",
         "refused: ",
     ),
     ("compare-scans", "nothing to compare", "no scanner to ask: "),

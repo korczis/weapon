@@ -5,7 +5,7 @@
     "size": 0,
     "mtime": 0,
     "ctime": 0,
-    "atime": 7,
+    "atime": 12,
     "records": 15
   },
   "serve": {
@@ -14,7 +14,7 @@
     "size": 0,
     "mtime": 0,
     "ctime": 0,
-    "atime": 7,
+    "atime": 12,
     "records": 15,
     "sockets": 1,
     "exec": "refused"
@@ -25,7 +25,7 @@
     "size": 0,
     "mtime": 0,
     "ctime": 0,
-    "atime": 7,
+    "atime": 12,
     "ran": "no"
   },
   "planted folder named in the configuration": {
@@ -33,8 +33,8 @@
     "ran": "no"
   },
   "library in the operator's own folder": {
-    "wrong version": "yes",
-    "ran": "yes"
+    "listed": "yes",
+    "ran": "no"
   },
   "sandbox": {
     "discover records": 15,

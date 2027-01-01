@@ -6,12 +6,14 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::{ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::{json, Value};
-use weapon_core::audit::Audit;
+use weapon_core::audit::{After, Audit, Ending};
 
 use crate::turn::{started, touch, Turn};
 use crate::{apart, hear_end, hear_signals, line, pass_on, settle, trouble, Rest, Word};
@@ -74,16 +76,54 @@ pub fn follow(
     caller: &str,
     turn: Option<Turn>,
 ) -> Result<i32, String> {
-    let went = watch(guard, audit, caller, turn, Terminal, || false)?;
+    watch(guard, audit, caller, turn, Terminal, || false).map(code)
+}
+
+/// As [`follow`], for somebody who holds the other end of stdin. The run ends when that end closes,
+/// whatever closed it, and after `longest`, so that a program which says nothing outlives nobody.
+pub fn follow_while_asked(
+    guard: Command,
+    audit: &Audit,
+    caller: &str,
+    turn: Option<Turn>,
+    longest: Duration,
+) -> Result<i32, String> {
+    let until = Instant::now() + longest;
+    let gone = Arc::new(AtomicBool::new(false));
+    let left = Arc::clone(&gone);
+    apart(move || {
+        let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
+        left.store(true, Ordering::SeqCst);
+    })
+    .map_err(failed)?;
+    let stop = move || gone.load(Ordering::SeqCst) || Instant::now() >= until;
+    let went = watch(guard, audit, caller, turn, Terminal, stop)?;
+    // The code cannot say it when the program ended with another one than 0.
+    tell_cut(&went);
+    Ok(code(went))
+}
+
+/// Tell after the end that output is missing. Whoever does not read any more misses this as well.
+fn tell_cut(went: &Went) {
+    if let Some(why) = &went.cut {
+        let _ = pass_on(line(&json!({ "event": "cut", "why": why }).to_string()).as_bytes());
+    }
+}
+
+fn failed(e: io::Error) -> String {
+    format!("the guard: {e}")
+}
+
+fn code(went: Went) -> i32 {
     // The end that was printed can say otherwise, and a script reads the code.
-    Ok(match went.cut {
+    match went.cut {
         Some(why) => {
             // Whoever is left to read it learns why the code is not that of the program.
             let _ = writeln!(io::stderr(), "{why}");
             went.code.max(1)
         }
         None => went.code,
-    })
+    }
 }
 
 /// Run the guard and hand its output on until it ends, or until `stop` says so.
@@ -96,7 +136,6 @@ pub(crate) fn watch(
     stop: impl Fn() -> bool + Send + 'static,
 ) -> Result<Went, String> {
     let (to, inbox) = channel();
-    let failed = |e| format!("the guard: {e}");
     hear_signals(&to).map_err(failed)?;
     let (wire, theirs) = UnixStream::pair().map_err(failed)?;
     guard.stdin(OwnedFd::from(theirs));
@@ -124,15 +163,18 @@ pub(crate) fn watch(
         .flat_map(|t| t.files.clone())
         .collect::<Vec<_>>();
     let asked = to.clone();
+    // Whoever is gone before the run begins ends it at once.
+    let mut over = stop();
     let look = move || {
         for n in 1u32.. {
+            if over && asked.send(Word::Stop("asked to stop".into())).is_ok() {
+                break;
+            }
             std::thread::sleep(LOOK);
             if n % LOOKS == 1 {
                 touch(&files);
             }
-            if stop() && asked.send(Word::Stop("asked to stop".into())).is_ok() {
-                break;
-            }
+            over = stop();
         }
     };
     apart(look).map_err(failed)?;
@@ -157,7 +199,7 @@ pub(crate) fn watch(
 
     let (mut group, mut killed, mut end) = (None, false, None);
     let (mut ended, mut hung_up, mut lost) = (false, false, None);
-    let mut all = false;
+    let (mut all, mut begun) = (false, Value::Null);
     let (mut stop, mut rest) = (None, Rest::Slow);
     while !(ended && hung_up) {
         let left = stop.map(|at: Instant| at.saturating_duration_since(Instant::now()));
@@ -175,6 +217,7 @@ pub(crate) fn watch(
                     let _ = (&wire).write_all(b"\n");
                 }
             }
+            Ok(Word::Begun(line)) => begun = line,
             Ok(Word::Killed) => {
                 killed = true;
                 turn = None;
@@ -201,9 +244,9 @@ pub(crate) fn watch(
     let status = child.wait().map_err(failed)?;
     if end.is_none() && (group.is_some() || status.code().is_none()) {
         // The guard is gone, so this process does the last of its work, before anything waits.
-        let why = finish(group.filter(|_| !killed));
-        let told = json!({ "event": "failed", "why": why });
-        audit.record("arsenal.end", caller, json!({ "end": told }));
+        let told = finish(group.filter(|_| !killed));
+        let how = Ending::failed("the guard of the program was killed");
+        audit.ended(After::Arsenal, caller, &begun, how);
         end = Some(told);
     }
     let line = end.as_ref().map(|end| line(&end.to_string()));
@@ -211,11 +254,12 @@ pub(crate) fn watch(
     let _ = last.send((said.clone(), line.unwrap_or_default()));
     drop(turn);
     let whole = settle(&inbox, rest);
-    let given_up = || (!whole).then(|| "not all of the output was read".into());
-    let cut = cut.try_recv().ok().or(lost).or_else(given_up);
-    if let (Some(why), false, Some(_)) = (&cut, logged, &end) {
+    let given_up = (!whole).then_some(String::from("not all of the output was read"));
+    let cut = cut.try_recv().ok().or(lost).or(given_up);
+    if cut.is_some() && !logged && end.is_some() {
         // The guard logs what it sees itself, and this is what it could not see.
-        audit.record("arsenal.cut", caller, json!({ "why": why }));
+        let how = Ending::failed("not all of the output was passed on").cut(true);
+        audit.ended(After::ArsenalCut, caller, &begun, how);
     }
     // A run without an end was refused, and its guard says so with its own code.
     let code = end.as_ref();
@@ -230,11 +274,17 @@ pub(crate) fn watch(
 }
 
 /// Kill the program of a guard that did not, and say how that went. A program whose group was
-/// not told was not allowed to start.
-fn finish(program: Option<(Pid, String)>) -> String {
-    let left = program.and_then(|(group, born)| end(group, &born, patiently(|| started(group))));
+/// not told was not allowed to start. `left` is 1 when it may still run: its number may be told nowhere
+/// else.
+fn finish(program: Option<(Pid, String)>) -> Value {
+    ended(program.and_then(|(group, born)| end(group, &born, patiently(|| started(group)))))
+}
+
+fn ended(left: Option<String>) -> Value {
+    let some = u32::from(left.is_some());
     let program = left.unwrap_or("no program is left".into());
-    format!("the guard of the program was killed; {program}")
+    let why = format!("the guard of the program was killed; {program}");
+    json!({ "event": "failed", "why": why, "left": some })
 }
 
 /// Ask again for about a second: a busy system may have no room for a moment.
@@ -277,6 +327,7 @@ fn word(line: &str) -> Word {
             group.map(|group| (group, born.into()))
         })),
         Some(("cut", why)) => Word::Cut(why.into()),
+        Some(("begun", line)) => Word::Begun(serde_json::from_str(line).unwrap_or_default()),
         Some((_, end)) => Word::End(serde_json::from_str(end).unwrap_or(Value::Null)),
         None if line == "whole" => Word::Whole,
         None => Word::Killed,
@@ -342,6 +393,43 @@ mod tests {
         assert!(why.contains("the guard was killed"), "{why}");
     }
 
+    /// Takes no event for as long as the other side is held.
+    struct Stuck(std::sync::mpsc::Receiver<()>);
+
+    impl Sink for Stuck {
+        fn event(&mut self, _: &[u8]) -> io::Result<()> {
+            let _ = self.0.recv();
+            Ok(())
+        }
+
+        fn last(&mut self, _: &[u8], _: &str) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_reader_that_stands_still_is_left_once_the_end_is_asked_for() {
+        let mut guard = Command::new("/bin/sh");
+        let told = r#"echo 1; echo 'end {"event":"exited","code":0}' >&0; echo whole >&0"#;
+        guard.args(["-c", told]);
+        let (held, wait) = channel();
+        let audit = Audit::new("/nowhere/audit");
+        let went = watch(guard, &audit, "test", None, Stuck(wait), || true).unwrap();
+        assert_eq!(went.cut.as_deref(), Some("not all of the output was read"));
+        assert_eq!(went.code, 0);
+        drop(held);
+    }
+
+    #[test]
+    fn a_cut_is_an_event_of_its_own() {
+        tell_cut(&Went {
+            end: None,
+            said: Vec::new(),
+            code: 0,
+            cut: Some("it was not read".into()),
+        });
+    }
+
     #[tokio::test]
     async fn a_guard_that_does_not_start_is_told() {
         let guard = Command::new("/nowhere/weapon");
@@ -349,9 +437,14 @@ mod tests {
         assert!(told.unwrap_err().starts_with("the guard: "));
     }
 
+    fn none_is_left(end: Value) {
+        assert_eq!(end["left"], 0);
+        assert!(end["why"].as_str().unwrap().ends_with("no program is left"));
+    }
+
     #[test]
     fn a_program_that_was_not_allowed_to_start_is_not_left() {
-        assert!(finish(None).ends_with("no program is left"));
+        none_is_left(finish(None));
     }
 
     #[test]
@@ -360,10 +453,12 @@ mod tests {
         let mut other = other.arg("60").process_group(0).spawn().unwrap();
         let group = Pid::from_child(&other);
         let born = started(group).unwrap().unwrap();
-        assert!(finish(Some((group, "earlier".into()))).ends_with("no program is left"));
+        none_is_left(finish(Some((group, "earlier".into()))));
         // Nor is one killed whose start cannot be read, and that is told.
         let told = end(group, &born, Err(io::ErrorKind::NotFound.into())).unwrap();
         assert!(told.contains("was left alone"), "{told}");
+        let told = ended(Some(told));
+        assert!(told["left"] == 1 && told["why"].as_str().unwrap().contains("left alone"));
         assert!(other.try_wait().unwrap().is_none());
         finish(Some((group, born)));
         assert!(!other.wait().unwrap().success());

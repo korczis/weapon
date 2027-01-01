@@ -1,5 +1,5 @@
 // What parallel HTTP calls do to the audit log: 2,000 calls at each level of concurrency.
-// Exits 1 when a record is missing or shares a line. The order of the times depends on the machine
+// Each call leaves two records, its start and its end. Exits 1 when a record is missing or shares a line. The order of the times depends on the machine
 // and is only shown.
 // Usage: node parallel.mjs <weapon binary>
 import { strictEqual } from 'node:assert';
@@ -52,7 +52,7 @@ try {
     const answer = await fetch(`http://${address}/invoke`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer local' },
-      body: JSON.stringify({ id: 'local-ws-just-ok' }),
+      body: JSON.stringify({ id: 'local-root-just-ok' }),
     });
     await answer.text();
     if (!answer.ok) throw new Error(`a call was answered ${answer.status}`);
@@ -86,7 +86,7 @@ try {
   console.table(PUBLISHED.before_the_fix);
   strictEqual(RUNS * CALLS, PUBLISHED.calls);
   for (const row of table) {
-    strictEqual(row.records, row.calls, `records at ${row.clients} clients`);
+    strictEqual(row.records, 2 * row.calls, `records at ${row.clients} clients`);
     strictEqual(row.shared, 0, `records sharing a line at ${row.clients} clients`);
   }
 } finally {

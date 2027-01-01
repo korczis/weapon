@@ -19,6 +19,7 @@ pub mod flow;
 mod front;
 mod guard;
 mod keep;
+pub mod lookup;
 mod pipe;
 pub mod server;
 pub mod steps;
@@ -36,9 +37,9 @@ use serde::Serialize;
 use tokio::signal::unix::{signal, SignalKind};
 use weapon_arsenal::{Finding, Plan};
 
-pub use front::follow;
+pub use front::{follow, follow_while_asked};
 pub use guard::guard;
-pub use keep::{ask, keep};
+pub use keep::{ask, keep, Go};
 
 /// How long a run that was told to stop still passes on what is left.
 const LAST_WORDS: Duration = Duration::from_secs(1);
@@ -66,8 +67,13 @@ pub enum Channel {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum BoxEvent {
-    /// The command line that was started, and the number of its process and group.
-    Started { plan: Plan, pid: u32 },
+    /// The command line that was started, the number of its process and group, and that of its line
+    /// in the audit log.
+    Started {
+        plan: Plan,
+        pid: u32,
+        log: serde_json::Value,
+    },
     /// Something the output says, told before the line that says it.
     Finding { finding: Finding },
     /// One line as the program wrote it. It is untrusted text.
@@ -93,6 +99,8 @@ enum Word {
     Cut(String),
     /// From the first process: it knows the group, so the program may start.
     Go,
+    /// From the guard: the line of the audit log that says that the run starts.
+    Begun(serde_json::Value),
     /// From the guard: the process group of the program.
     Group(Option<(Pid, String)>),
     /// From the guard: the group is killed. Its number may soon belong to somebody else.
@@ -105,27 +113,11 @@ enum Word {
     HungUp,
 }
 
+pub use weapon_core::audit::line;
+
 /// Print one event.
 fn tell(event: &BoxEvent) -> io::Result<()> {
     pass_on(line(&serde_json::to_string(event)?).as_bytes())
-}
-
-/// A line of JSON for a terminal. JSON escapes the control characters up to U+001F only, and a terminal obeys
-/// some of the others too.
-pub fn line(json: &str) -> String {
-    // The first byte of each of them in UTF-8. Most lines have none, and an output can be long.
-    if ![0x7f, 0xc2].iter().any(|b| json.as_bytes().contains(b)) {
-        return format!("{json}\n");
-    }
-    let mut line = String::new();
-    for c in json.chars() {
-        match c {
-            '\u{7f}'..='\u{9f}' => line.push_str(&format!("\\u{:04x}", c as u32)),
-            _ => line.push(c),
-        }
-    }
-    line.push('\n');
-    line
 }
 
 fn pass_on(line: &[u8]) -> io::Result<()> {

@@ -1,11 +1,10 @@
 # A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
 # contributions, its evidence, five section roles, numbered floats and cited work.
 
+modelled = true
 category = "assurance"
 audience = "research"
-status = "research"
 capabilities = []
-applications = ["detection-engineering-lab", "security-research-teaching"]
 
 title = { en = "Reproduce a finding on your own hardware", cs = "Zreprodukovat nález na vlastním železe" }
 about = { en = "When does a second run confirm a security finding? A comparison rule for catalogs, logs and results, tested on twenty generated labs.", cs = "Kdy druhý běh potvrzuje bezpečnostní nález? Pravidlo pro porovnání katalogů, logů a výsledků, vyzkoušené na dvaceti vygenerovaných laboratořích." }
@@ -117,7 +116,7 @@ en = '''
 |---|---|---|---|
 | Lab files | names and content | folder of the lab | file times |
 | Catalog | identifiers, kinds, tags, commands | folder of the lab | none |
-| Audit log | action, caller, arguments, order | none in this lab | time stamp |
+| Audit log | action, caller, arguments, exit code, order | none in this lab | time stamp, duration, salt and hashes |
 | Result of a call | exit code, both output streams | none in this lab | duration |
 | Proofs | theorems accepted by the checker | none | build messages |
 '''
@@ -126,7 +125,7 @@ cs = '''
 |---|---|---|---|
 | Soubory laboratoře | jména a obsah | složka laboratoře | časy souborů |
 | Katalog | identifikátory, druhy, značky, příkazy | složka laboratoře | nic |
-| Auditní log | akce, volající, argumenty, pořadí | v této laboratoři nic | časové razítko |
+| Auditní log | akce, volající, argumenty, návratový kód, pořadí | v této laboratoři nic | časové razítko, doba běhu, sůl a otisky |
 | Výsledek volání | návratový kód, oba výstupy | v této laboratoři nic | doba běhu |
 | Důkazy | věty, které kontrola přijala | nic | hlášení při sestavení |
 '''
@@ -141,7 +140,7 @@ The protocol of [fig:protocol] can be carried out offline once the dependencies 
 
 1. **Fix the revision.** Author and reviewer name the same commit. The [Rust workspace](topic:rust-architecture) [@workspaces] locks its dependencies, and a [gate](src:scripts/lockfile-public.sh) refuses any source outside the public registry, so no private mirror is needed.
 2. **Build and check.** The reviewer builds the program, and rebuilds the [proofs](topic:proofs-and-measurements) with the pinned version of [Lean](src:lean/lean-toolchain) [@lean4].
-3. **Generate the target.** The [generator](src:demo/gen-lab.sh) writes two recipe files, one script and an inert canary string. The recipes print what a deployment or a database task would do and do nothing else.
+3. **Generate the target.** The [generator](src:demo/gen-lab.sh) writes two recipe files, one script, a small helper that notes every start, and an inert canary string. The recipes add a line to the lab's own record and print what a deployment or a database task would do; they do nothing else.
 4. **Run.** [Discovery](topic:read-only-discovery) prints the catalog. Two pipelines follow, one that [counts](src:demo/pipelines/recon.rhai) and one that [invokes four capabilities](src:demo/pipelines/pivot-map.rhai). The [audit log](topic:audit-log), one JSON object per line [@jsonl], is kept with the results.
 5. **Normalize and compare.** Both sides apply [eq:model] and exchange hashes of the normalized files. The files themselves are needed only when a hash differs.
 6. **Seed changes.** The reviewer alters the lab on purpose and confirms that the comparison fails.
@@ -153,7 +152,7 @@ Postup podle [fig:protocol] lze provést bez připojení, jakmile jsou závislos
 
 1. **Určit revizi.** Autor i posuzovatel uvedou tentýž commit. [Pracovní prostor v Rustu](topic:rust-architecture) [@workspaces] má závislosti uzamčené a [kontrola](src:scripts/lockfile-public.sh) odmítne každý zdroj mimo veřejný registr, takže není třeba žádné soukromé zrcadlo.
 2. **Sestavit a ověřit.** Posuzovatel sestaví program a znovu sestaví [důkazy](topic:proofs-and-measurements) s pevně určenou verzí [Leanu](src:lean/lean-toolchain) [@lean4].
-3. **Vygenerovat cíl.** [Generátor](src:demo/gen-lab.sh) zapíše dva soubory s recepty, jeden skript a neškodný řetězec, který slouží jako návnada. Recepty vypíší, co by udělalo nasazení nebo úloha nad databází, a nic jiného nedělají.
+3. **Vygenerovat cíl.** [Generátor](src:demo/gen-lab.sh) zapíše dva soubory s recepty, jeden skript, pomocný skript, který zaznamená každé spuštění, a neškodný řetězec, který slouží jako návnada. Recepty přidají řádek do vlastního záznamu laboratoře a vypíší, co by udělalo nasazení nebo úloha nad databází. Nic jiného nedělají.
 4. **Spustit.** [Objevování](topic:read-only-discovery) vypíše katalog. Následují dvě pipeline, jedna [počítá](src:demo/pipelines/recon.rhai) a druhá [zavolá čtyři schopnosti](src:demo/pipelines/pivot-map.rhai). [Auditní log](topic:audit-log), v němž je na každém řádku jeden objekt JSON [@jsonl], se uloží spolu s výsledky.
 5. **Normalizovat a porovnat.** Obě strany použijí [eq:model] a vymění si otisky normalizovaných souborů. Samotné soubory jsou potřeba, jen když se otisk liší.
 6. **Vložit změny.** Posuzovatel laboratoř úmyslně pozmění a ověří, že porovnání selže.
@@ -191,18 +190,18 @@ title = { en = "Twenty generated labs", cs = "Dvacet vygenerovaných laboratoř�
 en = '''
 We generated the lab twenty times in twenty folders and ran steps 3 to 5 in each, with one further call of the production recipe to obtain a result. [tab:runs] counts how many different files remained among the twenty, before and after normalization.
 
-Every raw catalog differs from every other, because it contains absolute paths. In a pair of catalogs that we compared line by line, 19 of 121 lines differed. With the corrected weapon, which names a script relative to its own folder, 18 of 126 do. After the folder was renamed, [all twenty were equal](test:experiments/reproduce-finding). Every raw log differs as well, by its time stamps only. The raw results fell into three groups of 14, 4 and 2 files, which shows the danger of deciding by eye. A reader who happens to compare two of the fourteen concludes that the duration is stable. It has merely been rounded to milliseconds. The number of groups is itself a matter of timing: later series gave between two and fourteen.
+Every raw catalog differs from every other, because it contains absolute paths. In a pair of catalogs that we compared line by line, 19 of 121 lines differed. With the corrected weapon, which names a script relative to its own folder, 18 of 144 do. After the folder was renamed, [all twenty were equal](test:experiments/reproduce-finding). Every raw log differs as well, only in its time stamps, durations, salts and hashes. The raw results fell into three groups of 14, 4 and 2 files, which shows the danger of deciding by eye. A reader who happens to compare two of the fourteen concludes that the duration is stable. It has merely been rounded to milliseconds. The number of groups is itself a matter of timing: later series gave between two and fourteen.
 
-The demo has its own [test script](src:demo/tests/e2e.test.sh) with eleven assertions, and all passed. They search for expected identifiers and messages. That is weaker than equality of normalized files, since an additional, unexpected capability would not fail them.
+The demo has its own [test script](test:scripts/demo) that CI runs on every change. Most of its assertions search for expected identifiers and messages; the last two run the tests of the detection rules and compare their evaluation with the published result. For the catalog that is weaker than equality of normalized files, since an additional, unexpected capability would not fail them.
 
 The Lean files were rebuilt from a clean copy with version 4.36.0 and were accepted.
 '''
 cs = '''
 Laboratoř jsme vygenerovali dvacetkrát do dvaceti složek a v každé provedli kroky 3 až 5. Navíc jsme jednou zavolali produkční recept, abychom získali i výsledek. [tab:runs] udává, kolik různých souborů mezi dvaceti zůstalo před normalizací a po ní.
 
-Každý surový katalog se liší od všech ostatních, protože obsahuje absolutní cesty. Ve dvojici katalogů, kterou jsme porovnali po řádcích, se lišilo 19 řádků ze 121. U opraveného weaponu, který skript uvádí jménem v jeho vlastní složce, je to 18 řádků ze 126. Po přejmenování složky [se všech dvacet rovnalo](test:experiments/reproduce-finding). Liší se i všechny surové logy, a to jen časovými razítky. Surové výsledky se rozpadly do tří skupin po 14, 4 a 2 souborech a na nich je vidět, proč nerozhodovat od oka. Kdo náhodou porovná dva ze čtrnácti, usoudí, že doba běhu je stálá. Je ale pouze zaokrouhlená na milisekundy. Také počet skupin závisí na časování: v pozdějších sériích jich bylo od dvou do čtrnácti.
+Každý surový katalog se liší od všech ostatních, protože obsahuje absolutní cesty. Ve dvojici katalogů, kterou jsme porovnali po řádcích, se lišilo 19 řádků ze 121. U opraveného weaponu, který skript uvádí jménem v jeho vlastní složce, je to 18 řádků ze 144. Po přejmenování složky [se všech dvacet rovnalo](test:experiments/reproduce-finding). Liší se i všechny surové logy, a to jen časovými razítky, dobami běhu, solí a otisky. Surové výsledky se rozpadly do tří skupin po 14, 4 a 2 souborech a na nich je vidět, proč nerozhodovat od oka. Kdo náhodou porovná dva ze čtrnácti, usoudí, že doba běhu je stálá. Je ale pouze zaokrouhlená na milisekundy. Také počet skupin závisí na časování: v pozdějších sériích jich bylo od dvou do čtrnácti.
 
-Ukázka má vlastní [testovací skript](src:demo/tests/e2e.test.sh) s jedenácti kontrolami a všechny prošly. Hledají očekávané identifikátory a hlášení. To je slabší než rovnost normalizovaných souborů, protože schopnost, která navíc přibyla, by je neporušila.
+Ukázka má vlastní [testovací skript](test:scripts/demo) který CI spouští při každé změně. Většina jeho kontrol hledá očekávané identifikátory a hlášení, poslední dvě spustí testy detekčních pravidel a srovnají jejich vyhodnocení se zveřejněným výsledkem. U katalogu je to slabší než rovnost normalizovaných souborů, protože schopnost, která navíc přibyla, by je neporušila.
 
 Soubory v Leanu jsme znovu sestavili z čisté kopie ve verzi 4.36.0 a kontrola je přijala.
 '''
@@ -234,18 +233,18 @@ role = "evaluation"
 title = { en = "What the comparison notices", cs = "Čeho si porovnání všimne" }
 [sections.text]
 en = '''
-Agreement of twenty equal inputs says that the normalization is not too strict. To see whether it is too lenient, we changed the lab in four ways and compared each artifact with that of an unchanged lab. [tab:seeded] gives the result.
+Agreement of twenty equal inputs says that the normalization is not too strict. To see whether it is too lenient, we changed the lab in four ways and [compared each artifact](test:experiments/reproduce-finding) with that of an unchanged lab. [tab:seeded] gives the result.
 
 An added script alters the catalog and also the log, because the first pipeline logs how many capabilities it counted. A script of the same name in an earlier folder leaves that number alone and alters only the catalog. A renamed recipe alters the catalog and stops the pipeline, which shortens the log. An edited recipe is the instructive case. Its name, its kind and its command stay the same, so the catalog is equal; the call is made with the same arguments, so the log is equal. Only the result shows a different output.
 
-The consequence for the protocol is that catalog and log are not enough. The log records which calls were made, and it [does not contain their results](src:crates/weapon-core/src/audit.rs). A reviewer has to keep the results of the calls as well, or compare hashes of the lab files, which reveal all four changes at once.
+The consequence for the protocol is that catalog and log are not enough. The log records which calls were made and how they ended, and it [does not contain what they returned](src:crates/weapon-core/src/audit.rs). A reviewer has to keep the results of the calls as well, or compare hashes of the lab files, which reveal all four changes at once.
 '''
 cs = '''
-Shoda dvaceti stejných vstupů říká, že normalizace není příliš přísná. Abychom viděli, zda není příliš mírná, změnili jsme laboratoř čtyřmi způsoby a každý artefakt porovnali s artefaktem z nezměněné laboratoře. Výsledek uvádí [tab:seeded].
+Shoda dvaceti stejných vstupů říká, že normalizace není příliš přísná. Abychom viděli, zda není příliš mírná, změnili jsme laboratoř čtyřmi způsoby a [každý artefakt porovnali](test:experiments/reproduce-finding) s artefaktem z nezměněné laboratoře. Výsledek uvádí [tab:seeded].
 
 Přidaný skript změní katalog a také log, protože první pipeline zapisuje, kolik schopností napočítala. Stejnojmenný skript v dřívější složce tento počet nezmění a projeví se jen v katalogu. Přejmenovaný recept změní katalog a zastaví pipeline, takže se zkrátí i log. Nejpoučnější je upravený recept. Jeho jméno, druh i příkaz zůstávají, katalog se tedy rovná. Volá se se stejnými argumenty, rovná se tedy i log. Odlišný výstup ukáže teprve výsledek.
 
-Pro postup z toho plyne, že katalog a log nestačí. Log zaznamenává, která volání proběhla, a [jejich výsledky neobsahuje](src:crates/weapon-core/src/audit.rs). Posuzovatel si musí uložit i výsledky volání, nebo porovnat otisky souborů laboratoře, které odhalí všechny čtyři změny naráz.
+Pro postup z toho plyne, že katalog a log nestačí. Log zaznamenává, která volání proběhla a jak skončila, ale [co vrátila, neobsahuje](src:crates/weapon-core/src/audit.rs). Posuzovatel si musí uložit i výsledky volání, nebo porovnat otisky souborů laboratoře, které odhalí všechny čtyři změny naráz.
 '''
 [sections.table]
 caption = { en = "Four seeded changes and the artifacts that reveal them", cs = "Čtyři vložené změny a artefakty, které je odhalí" }
@@ -277,7 +276,7 @@ en = '''
 
 **The cost of a synthetic target.** The lab removes the obstacle of access and also the disorder of real workspaces: broken files, unusual names, thousands of recipes. A tool can agree with itself on six capabilities and disagree on six thousand.
 
-**Detections.** The repository contains [example rules](src:demo/detect/README.md) for process monitoring. They depend on the operating system and its telemetry, so their output does not fall under the comparison above. They need their own protocol with labelled events.
+**Detections.** The repository contains [example rules](src:demo/detect/README.md) for process monitoring. Most depend on the operating system and its telemetry, so their output does not fall under the comparison above. Two are evaluated over labelled steps of the lab [in an experiment of their own](test:experiments/detection-rules).
 
 **Threats to validity.** The published series was made on one machine, by one person; CI repeats it on a second Mac. The twenty labs therefore test repeatability in the narrow sense. Other operating systems may order directories differently; the catalog is sorted by identifier, which removes one such dependence, but when two files compete for one identifier the first one visited is kept, and the order of the visit is not specified. A run on Linux by another party is the most useful next test.
 '''
@@ -286,19 +285,19 @@ cs = '''
 
 **Cena syntetického cíle.** Laboratoř odstraňuje překážku přístupu, a s ní i nepořádek skutečných pracovních prostorů: poškozené soubory, neobvyklá jména, tisíce receptů. Nástroj se může shodnout sám se sebou na šesti schopnostech a na šesti tisících už ne.
 
-**Detekce.** Repozitář obsahuje [ukázková pravidla](src:demo/detect/README.md) pro sledování procesů. Závisejí na operačním systému a jeho telemetrii, takže se na jejich výstup popsané porovnání nevztahuje. Potřebují vlastní postup s označenými událostmi.
+**Detekce.** Repozitář obsahuje [ukázková pravidla](src:demo/detect/README.md) pro sledování procesů. Většina závisí na operačním systému a jeho telemetrii, takže se na jejich výstup popsané porovnání nevztahuje. Dvě se vyhodnocují nad označenými kroky laboratoře [ve vlastním pokusu](test:experiments/detection-rules).
 
 **Co ohrožuje platnost.** Zveřejněná série vznikla na jednom počítači a provedla ji jedna osoba; CI ji opakuje na druhém Macu. Dvacet laboratoří tedy zkouší opakovatelnost jen v úzkém smyslu. Jiné operační systémy mohou řadit složky jinak. Katalog je seřazený podle identifikátoru, což jednu takovou závislost odstraňuje. Když ale o jeden identifikátor soupeří dva soubory, zůstane ten, na který se narazí dřív, a pořadí průchodu určené není. Nejužitečnější další zkouškou je běh na Linuxu, který provede někdo jiný.
 '''
 
 [boundary]
 en = '''
-The status of this case is *research*. weapon provides the generator, the discovery, the pipelines, the log and the proofs. It has no command that normalizes or compares artifacts; for this paper the comparison was done with ordinary text tools, and a reviewer has to do the same.
+weapon provides the generator, the discovery, the pipelines, the log and the proofs. It has no command that normalizes or compares artifacts; for this paper a [script in the repository](src:docs/experiments/reproduce-finding/README.md) does it, and a reviewer can run it.
 
 The protocol covers a workspace that is enumerated offline. It does not reproduce a network scan: the answers of a network depend on its state at the time, and the demo sends nothing. It does not claim that two builds of weapon are identical bit for bit, which we did not test. The log holds the calls that were admitted and [the requests that were refused](topic:audit-log), but of the malformed ones only a mistyped `invoke`, so a difference among the others would stay unnoticed. All secrets in the lab are inert strings, and the protocol must not be pointed at a workspace whose recipes do real work, because step 4 runs them.
 '''
 cs = '''
-Stav tohoto případu je *výzkum*. weapon poskytuje generátor, objevování, pipeline, log a důkazy. Příkaz, který by artefakty normalizoval nebo porovnal, nemá. Pro tento text jsme porovnávali běžnými textovými nástroji a posuzovatel musí udělat totéž.
+weapon poskytuje generátor, objevování, pipeline, log a důkazy. Příkaz, který by artefakty normalizoval nebo porovnal, nemá. Pro tento text to dělá [skript v repozitáři](src:docs/experiments/reproduce-finding/README.md) a posuzovatel ho může spustit.
 
 Postup se týká pracovního prostoru, který se vypisuje bez připojení. Síťový sken nereprodukuje: odpovědi sítě závisejí na jejím okamžitém stavu a ukázka nic neposílá. Netvrdíme, že dvě sestavení weaponu jsou shodná do posledního bitu, to jsme nezkoušeli. Log obsahuje volání, která prošla, i [odmítnuté žádosti](topic:audit-log), z chybně zadaných ale jen chybné `invoke`, rozdíl mezi ostatními by tedy zůstal bez povšimnutí. Všechna tajemství v laboratoři jsou neškodné řetězce. Postup se nesmí namířit na pracovní prostor, jehož recepty dělají skutečnou práci, protože čtvrtý krok je spouští.
 '''

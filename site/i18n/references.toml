@@ -1,5 +1,5 @@
-# The works the topics cite with `[@key]`. Names of works stay in their own language. The build
-# refuses a key that no topic cites, and a citation without its work here.
+# The works the pages cite with `[@key]`. Names of works stay in their own language. The build
+# refuses a key that nothing cites, and a citation without its work here.
 
 [saltzer]
 by = "J. H. Saltzer, M. D. Schroeder, 1975"
@@ -840,3 +840,422 @@ href = "https://pages.nist.gov/800-63-4/sp800-63a.html"
 by = "Federal Reserve System, 2019"
 work = "Synthetic Identity Fraud in the U.S. Payment System"
 href = "https://fedpaymentsimprovement.org/wp-content/uploads/frs-synthetic-identity-payments-fraud-white-paper-july-2019.pdf"
+[haas]
+by = "A. Haas, A. Rossberg, D. L. Schuff, B. L. Titzer, M. Holman, D. Gohman et al., 2017"
+work = "Bringing the Web up to Speed with WebAssembly"
+venue = "ACM PLDI"
+href = "https://doi.org/10.1145/3062341.3062363"
+[lehmann]
+by = "D. Lehmann, J. Kinder, M. Pradel, 2020"
+work = "Everything Old is New Again: Binary Security of WebAssembly"
+venue = "USENIX Security"
+href = "https://www.usenix.org/conference/usenixsecurity20/presentation/lehmann"
+[laporta]
+by = "R. La Porta, F. Lopez-de-Silanes, A. Shleifer, 1999"
+work = "Corporate Ownership Around the World"
+href = "https://doi.org/10.1111/0022-1082.00115"
+[brioschi]
+by = "F. Brioschi, L. Buzzacchi, M. G. Colombo, 1989"
+work = "Risk capital financing and the separation of ownership and control in business groups"
+href = "https://doi.org/10.1016/0378-4266%2889%2990040-X"
+[vitali]
+by = "S. Vitali, J. B. Glattfelder, S. Battiston, 2011"
+work = "The Network of Global Corporate Control"
+href = "https://doi.org/10.1371/journal.pone.0025995"
+[majority]
+by = "A. Chapelle, A. Szafarz, 2005"
+work = "Controlling firms through the majority voting rule"
+href = "https://doi.org/10.1016/j.physa.2005.03.026"
+[copying]
+by = "X. L. Dong, L. Berti-Equille, D. Srivastava, 2009"
+work = "Integrating conflicting data: the role of source dependence"
+href = "https://doi.org/10.14778/1687627.1687690"
+[confidence]
+by = "J. A. Friedman, R. Zeckhauser, 2018"
+work = "Analytic Confidence and Political Decision-Making: Theoretical Principles and Experimental Evidence From National Security Professionals"
+href = "https://doi.org/10.1111/pops.12465"
+[late-filing]
+by = "M. Luypaert, T. Van Caneghem, S. Van Uytbergen, 2016"
+work = "Financial statement filing lags: An empirical analysis among small firms"
+href = "https://doi.org/10.1177/0266242615569324"
+[sovim]
+by = "Court of Justice of the European Union, Grand Chamber, 2022"
+work = "WM and Sovim SA v Luxembourg Business Registers, joined cases C-37/20 and C-601/20"
+href = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62020CJ0037"
+[esm]
+by = "Ministerstvo spravedlnosti ČR"
+work = "Evidence skutečných majitelů, oznámení o znepřístupnění veřejnosti, čteno 30. 12. 2026"
+href = "https://esm.justice.cz/ias/issm/rejstrik"
+[ares]
+by = "Ministerstvo financí ČR"
+work = "Administrativní registr ekonomických subjektů (ARES)"
+href = "https://mf.gov.cz/cs/ministerstvo/informacni-systemy/ares"
+[esm-act]
+by = "Česká republika, 2021"
+work = "Zákon č. 37/2021 Sb., o evidenci skutečných majitelů, § 4"
+href = "https://e-sbirka.gov.cz/sb/2021/37"
+[registers-act]
+by = "Česká republika, 2013"
+work = "Zákon č. 304/2013 Sb., o veřejných rejstřících právnických a fyzických osob a o evidenci svěřenských fondů"
+href = "https://e-sbirka.gov.cz/sb/2013/304"
+[accounting-act]
+by = "Česká republika, 1991"
+work = "Zákon č. 563/1991 Sb., o účetnictví, § 21a"
+href = "https://e-sbirka.gov.cz/sb/1991/563"
+[insolvency-act]
+by = "Česká republika, 2006"
+work = "Zákon č. 182/2006 Sb., o úpadku a způsobech jeho řešení (insolvenční zákon)"
+href = "https://e-sbirka.gov.cz/sb/2006/182"
+[civil-code]
+by = "Česká republika, 2012"
+work = "Zákon č. 89/2012 Sb., občanský zákoník"
+href = "https://e-sbirka.gov.cz/sb/2012/89"
+[overruns]
+by = "K. Moløkken, M. Jørgensen, 2003"
+work = "A review of software surveys on software effort estimation"
+venue = "International Symposium on Empirical Software Engineering (ISESE)"
+href = "https://doi.org/10.1109/ISESE.2003.1237981"
+[anchoring]
+by = "J. Aranda, S. Easterbrook, 2005"
+work = "Anchoring and adjustment in software estimation"
+venue = "ESEC/FSE"
+href = "https://doi.org/10.1145/1081706.1081761"
+[status-distortion]
+by = "A. P. Snow, M. Keil, 2002"
+work = "The challenge of accurate software project status reporting: a two-stage model incorporating status errors and reporting bias"
+venue = "IEEE Transactions on Engineering Management"
+href = "https://doi.org/10.1109/TEM.2002.807290"
+[keeping-mum]
+by = "H. J. Smith, M. Keil, G. Depledge, 2001"
+work = "Keeping Mum as the Project Goes Under: Toward an Explanatory Model"
+venue = "Journal of Management Information Systems"
+href = "https://doi.org/10.1080/07421222.2001.11045677"
+[escalation]
+by = "M. Keil, J. Mann, A. Rai, 2000"
+work = "Why Software Projects Escalate: An Empirical Analysis and Test of Four Theoretical Models"
+venue = "MIS Quarterly"
+href = "https://doi.org/10.2307/3250950"
+[snapshots]
+by = "M. Tufano, F. Palomba, G. Bavota, M. Di Penta, R. Oliveto, A. De Lucia, D. Poshyvanyk, 2016"
+work = "There and back again: Can you compile that snapshot?"
+venue = "Journal of Software: Evolution and Process"
+href = "https://doi.org/10.1002/smr.1838"
+[truck-factor]
+by = "G. Avelino, L. Passos, A. Hora, M. T. Valente, 2016"
+work = "A novel approach for estimating Truck Factors"
+venue = "ICPC"
+href = "https://doi.org/10.1109/ICPC.2016.7503718"
+[tech-debt]
+by = "P. Kruchten, R. L. Nord, I. Ozkaya, 2012"
+work = "Technical Debt: From Metaphor to Theory and Practice"
+venue = "IEEE Software"
+href = "https://doi.org/10.1109/MS.2012.167"
+[manski]
+by = "C. F. Manski, 2003"
+work = "Partial Identification of Probability Distributions"
+venue = "Springer Series in Statistics"
+href = "https://doi.org/10.1007/b97478"
+[ewd1036]
+by = "E. W. Dijkstra, 1988"
+work = "On the cruelty of really teaching computing science (EWD1036)"
+href = "https://www.cs.utexas.edu/~EWD/transcriptions/EWD10xx/EWD1036.html"
+[software-directive]
+by = "European Union, 2009"
+work = "Directive 2009/24/EC on the legal protection of computer programs"
+href = "https://eur-lex.europa.eu/eli/dir/2009/24/oj"
+[cz-probate]
+by = "Česká republika, 2013"
+work = "Zákon č. 292/2013 Sb., o zvláštních řízeních soudních"
+href = "https://e-sbirka.gov.cz/sb/2013/292"
+[cz-land-register]
+by = "Česká republika, 2013"
+work = "Zákon č. 256/2013 Sb., o katastru nemovitostí (katastrální zákon)"
+href = "https://e-sbirka.gov.cz/sb/2013/256"
+[cz-land-data]
+by = "Česká republika, 2013"
+work = "Vyhláška č. 358/2013 Sb., o poskytování údajů z katastru nemovitostí"
+href = "https://e-sbirka.gov.cz/sb/2013/358"
+[cz-land-viewer]
+by = "Český úřad zeměměřický a katastrální"
+work = "Nahlížení do katastru nemovitostí, úvodní stránka"
+href = "https://nahlizenidokn.cuzk.gov.cz/"
+[cz-insolvency-app]
+by = "Ministerstvo spravedlnosti České republiky"
+work = "Insolvenční rejstřík, vyhledávání dlužníků"
+href = "https://isir.justice.cz/isir/common/index.do"
+[cz-enforcement]
+by = "Česká republika, 2001"
+work = "Zákon č. 120/2001 Sb., o soudních exekutorech a exekuční činnosti (exekuční řád)"
+href = "https://e-sbirka.gov.cz/sb/2001/120"
+[cz-banks]
+by = "Česká republika, 1992"
+work = "Zákon č. 21/1992 Sb., o bankách"
+href = "https://e-sbirka.gov.cz/sb/1992/21"
+[cz-notaries]
+by = "Česká republika, 1992"
+work = "Zákon č. 358/1992 Sb., o notářích a jejich činnosti (notářský řád)"
+href = "https://e-sbirka.gov.cz/sb/1992/358"
+[zalucki]
+by = "M. Załucki, 2016"
+work = "New Rules on Liability for Inheritance Debts in Poland: Road to a Single European Law?"
+venue = "SSRN"
+href = "https://doi.org/10.2139/ssrn.2766182"
+[pl-civil-code]
+by = "Rzeczpospolita Polska, 1964"
+work = "Kodeks cywilny, art. 1015"
+href = "https://lexlege.pl/kc/art-1015/"
+[postmortem]
+by = "L. Edwards, E. Harbinja, 2013"
+work = "Protecting Post-Mortem Privacy: Reconsidering the Privacy Interests of the Deceased in a Digital World"
+venue = "SSRN"
+href = "https://doi.org/10.2139/ssrn.2267388"
+[nickerson]
+by = "R. S. Nickerson, 1998"
+work = "Confirmation Bias: A Ubiquitous Phenomenon in Many Guises"
+venue = "Review of General Psychology"
+href = "https://doi.org/10.1037/1089-2680.2.2.175"
+[cz-copyright]
+by = "Česká republika, 2000"
+work = "Zákon č. 121/2000 Sb., autorský zákon"
+href = "https://e-sbirka.gov.cz/sb/2000/121"
+[correlation-neglect]
+by = "B. Enke, F. Zimmermann, 2019"
+work = "Correlation Neglect in Belief Formation"
+venue = "The Review of Economic Studies"
+href = "https://doi.org/10.1093/restud/rdx081"
+[currency]
+by = "B. Heinrich, M. Klier, 2011"
+work = "Assessing data currency: a probabilistic approach"
+venue = "Journal of Information Science"
+href = "https://doi.org/10.1177/0165551510392653"
+[shell-study]
+by = "M. G. Findley, D. L. Nielson, J. C. Sharman, 2013"
+work = "Using Field Experiments in International Relations: A Randomized Study of Anonymous Incorporation"
+venue = "International Organization"
+href = "https://doi.org/10.1017/S0020818313000271"
+[amlr]
+by = "European Union, 2024"
+work = "Regulation (EU) 2024/1624 on the prevention of the use of the financial system for the purposes of money laundering or terrorist financing"
+href = "https://eur-lex.europa.eu/eli/reg/2024/1624/oj"
+[amld6]
+by = "European Union, 2024"
+work = "Directive (EU) 2024/1640 on the mechanisms to be put in place by Member States for the prevention of the use of the financial system for the purposes of money laundering or terrorist financing"
+href = "https://eur-lex.europa.eu/eli/dir/2024/1640/oj"
+[dawes]
+by = "R. M. Dawes, 1979"
+work = "The robust beauty of improper linear models in decision making"
+venue = "American Psychologist"
+href = "https://doi.org/10.1037/0003-066X.34.7.571"
+[einhorn]
+by = "H. J. Einhorn, 1970"
+work = "The use of nonlinear, noncompensatory models in decision making"
+venue = "Psychological Bulletin"
+href = "https://doi.org/10.1037/h0028695"
+[howard]
+by = "R. A. Howard, 1966"
+work = "Information Value Theory"
+venue = "IEEE Transactions on Systems Science and Cybernetics"
+href = "https://doi.org/10.1109/TSSC.1966.300074"
+[edelman]
+by = "B. Edelman, 2011"
+work = "Adverse selection in online \"trust\" certifications and search results"
+venue = "Electronic Commerce Research and Applications"
+href = "https://doi.org/10.1016/j.elerap.2010.06.001"
+[duflo]
+by = "E. Duflo, M. Greenstone, R. Pande, N. Ryan, 2013"
+work = "Truth-telling by Third-party Auditors and the Response of Polluting Firms: Experimental Evidence from India"
+venue = "The Quarterly Journal of Economics"
+href = "https://doi.org/10.1093/qje/qjt024"
+[sensitive]
+by = "R. Tourangeau, T. Yan, 2007"
+work = "Sensitive questions in surveys"
+venue = "Psychological Bulletin"
+href = "https://doi.org/10.1037/0033-2909.133.5.859"
+[sp161]
+by = "J. Boyens, A. Smith, N. Bartol, K. Winkler, A. Holbrook, M. Fallon, 2022"
+work = "NIST SP 800-161 Rev. 1: Cybersecurity Supply Chain Risk Management Practices for Systems and Organizations, with updates of November 2024"
+href = "https://doi.org/10.6028/NIST.SP.800-161r1-upd1"
+[iso27036]
+by = "ISO/IEC, 2021"
+work = "ISO/IEC 27036-1:2021 Cybersecurity: Supplier relationships, Part 1: Overview and concepts"
+href = "https://webstore.iec.ch/en/publication/71243"
+[nis2]
+by = "European Union, 2022"
+work = "Directive (EU) 2022/2555 on measures for a high common level of cybersecurity across the Union (NIS2)"
+href = "https://eur-lex.europa.eu/eli/dir/2022/2555/oj"
+[cer]
+by = "European Union, 2022"
+work = "Directive (EU) 2022/2557 on the resilience of critical entities (CER)"
+href = "https://eur-lex.europa.eu/eli/dir/2022/2557/oj"
+[cz-cyber-decree]
+by = "Česká republika, 2025"
+work = "Vyhláška č. 409/2025 Sb., o bezpečnostních opatřeních poskytovatele regulované služby v režimu vyšších povinností"
+href = "https://e-sbirka.gov.cz/sb/2025/409"
+[google-spain]
+by = "Court of Justice of the European Union, Grand Chamber, 2014"
+work = "Google Spain SL and Google Inc. v AEPD and Mario Costeja González, case C-131/12"
+href = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62012CJ0131"
+[tu-re]
+by = "Court of Justice of the European Union, Grand Chamber, 2022"
+work = "TU and RE v Google LLC, case C-460/20"
+href = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62020CJ0460"
+[google-cnil]
+by = "Court of Justice of the European Union, Grand Chamber, 2019"
+work = "Google LLC v Commission nationale de l'informatique et des libertés (CNIL), case C-507/17"
+href = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62017CJ0507"
+[usernames]
+by = "D. Perito, C. Castelluccia, M. A. Kaafar, P. Manils, 2011"
+work = "How Unique and Traceable Are Usernames?"
+venue = "Privacy Enhancing Technologies"
+href = "https://doi.org/10.1007/978-3-642-22263-4_1"
+[innocuous]
+by = "O. Goga, H. Lei, S. H. K. Parthasarathi, G. Friedland, R. Sommer, R. Teixeira, 2013"
+work = "Exploiting innocuous activity for correlating users across sites"
+venue = "WWW"
+href = "https://doi.org/10.1145/2488388.2488428"
+[profile-matching]
+by = "O. Goga, P. Loiseau, R. Sommer, R. Teixeira, K. P. Gummadi, 2015"
+work = "On the Reliability of Profile Matching Across Large Online Social Networks"
+venue = "ACM SIGKDD"
+href = "https://doi.org/10.1145/2783258.2788601"
+[delisted]
+by = "M. Xue, G. Magno, E. Cunha, V. Almeida, K. W. Ross, 2016"
+work = "The Right to be Forgotten in the Media: A Data-Driven Study"
+venue = "Proceedings on Privacy Enhancing Technologies"
+href = "https://doi.org/10.1515/popets-2016-0046"
+[pii-removal]
+by = "J. He, P. Snyder, H. Haddadi, F. E. Bustamante, G. Tyson, 2025"
+work = "Measuring the Accuracy and Effectiveness of PII Removal Services"
+venue = "Proceedings on Privacy Enhancing Technologies"
+href = "https://doi.org/10.56553/popets-2025-0125"
+[tone-words]
+by = "T. Loughran, B. McDonald, 2011"
+work = "When Is a Liability Not a Liability? Textual Analysis, Dictionaries, and 10-Ks"
+venue = "The Journal of Finance"
+href = "https://doi.org/10.1111/j.1540-6261.2010.01625.x"
+[rfc9076]
+by = "T. Wicinski (ed.), 2021"
+work = "RFC 9076: DNS Privacy Considerations"
+href = "https://www.rfc-editor.org/rfc/rfc9076"
+[policy-audit]
+by = "D. Garg, L. Jia, A. Datta, 2011"
+work = "Policy auditing over incomplete logs: theory, implementation and applications"
+venue = "ACM Conference on Computer and Communications Security"
+href = "https://doi.org/10.1145/2046707.2046726"
+[incomplete-logs]
+by = "D. Basin, F. Klaedtke, S. Marinovic, E. Zălinescu, 2013"
+work = "Monitoring Compliance Policies over Incomplete and Disagreeing Logs"
+venue = "Runtime Verification, LNCS 7687"
+href = "https://doi.org/10.1007/978-3-642-35632-2_17"
+[perma]
+by = "J. Zittrain, K. Albert, L. Lessig, 2014"
+work = "Perma: Scoping and Addressing the Problem of Link and Reference Rot in Legal Citations"
+venue = "Legal Information Management"
+href = "https://doi.org/10.1017/S1472669614000255"
+[rewriting-history]
+by = "A. Lerner, T. Kohno, F. Roesner, 2017"
+work = "Rewriting History: Changing the Archived Web from the Present"
+venue = "ACM Conference on Computer and Communications Security"
+href = "https://doi.org/10.1145/3133956.3134042"
+[rfc3161]
+by = "C. Adams, P. Cain, D. Pinkas, R. Zuccherato, 2001"
+work = "RFC 3161: Internet X.509 Public Key Infrastructure Time-Stamp Protocol (TSP)"
+venue = "IETF, Proposed Standard"
+href = "https://www.rfc-editor.org/rfc/rfc3161"
+[eidas]
+by = "European Union, 2014"
+work = "Regulation (EU) No 910/2014 on electronic identification and trust services (eIDAS)"
+href = "https://eur-lex.europa.eu/eli/reg/2014/910/oj"
+[scan-origin]
+by = "G. Wan, L. Izhikevich, D. Adrian, K. Yoshioka, R. Holz, C. Rossow, Z. Durumeric, 2020"
+work = "On the Origin of Scanning: The Impact of Location on Internet-Wide Scans"
+venue = "ACM Internet Measurement Conference"
+href = "https://doi.org/10.1145/3419394.3424214"
+[liveness]
+by = "S. Bano, P. Richter, M. Javed, S. Sundaresan, Z. Durumeric, S. J. Murdoch, R. Mortier, V. Paxson, 2018"
+work = "Scanning the Internet for Liveness"
+venue = "ACM SIGCOMM Computer Communication Review"
+href = "https://doi.org/10.1145/3213232.3213234"
+[dangling]
+by = "D. Liu, S. Hao, H. Wang, 2016"
+work = "All Your DNS Records Point to Us: Understanding the Security Threats of Dangling DNS Records"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/2976749.2978387"
+[ghosts]
+by = "S. Zander, L. L. H. Andrew, G. Armitage, 2014"
+work = "Capturing Ghosts: Predicting the Used IPv4 Space by Inferring Unobserved Addresses"
+venue = "ACM Internet Measurement Conference"
+href = "https://doi.org/10.1145/2663716.2663718"
+[recapture-tables]
+by = "S. E. Fienberg, 1972"
+work = "The Multiple Recapture Census for Closed Populations and Incomplete 2^k Contingency Tables"
+venue = "Biometrika"
+href = "https://doi.org/10.1093/biomet/59.3.591"
+[list-dependence]
+by = "A. Chao, P. K. Tsay, S.-H. Lin, W.-Y. Shau, D.-Y. Chao, 2001"
+work = "The Applications of Capture-Recapture Models to Epidemiological Data"
+venue = "Statistics in Medicine"
+href = "https://doi.org/10.1002/sim.996"
+[overlap-sensitivity]
+by = "S. C. Gerritse, P. G. M. van der Heijden, B. F. M. Bakker, 2015"
+work = "Sensitivity of Population Size Estimation for Violating Parametric Assumptions in Log-linear Models"
+venue = "Journal of Official Statistics"
+href = "https://doi.org/10.1515/jos-2015-0022"
+[rfc9293]
+by = "W. Eddy, 2022"
+work = "RFC 9293: Transmission Control Protocol (TCP)"
+href = "https://www.rfc-editor.org/rfc/rfc9293"
+[nmap-states]
+by = "G. Lyon"
+work = "Nmap Reference Guide: Port Scanning Basics"
+href = "https://nmap.org/book/man-port-scanning-basics.html"
+[cz-criminal-code]
+by = "Česká republika, 2009"
+work = "Zákon č. 40/2009 Sb., trestní zákoník"
+href = "https://e-sbirka.gov.cz/sb/2009/40"
+
+[prov]
+by = "L. Moreau, P. Missier, W3C, 2013"
+work = "PROV-DM: The PROV Data Model"
+venue = "W3C Recommendation"
+href = "https://www.w3.org/TR/2013/REC-prov-dm-20130430/"
+[why-where]
+by = "P. Buneman, S. Khanna, W.-C. Tan, 2001"
+work = "Why and Where: A Characterization of Data Provenance"
+venue = "Database Theory, ICDT 2001"
+href = "https://doi.org/10.1007/3-540-44503-X_20"
+[closed-world]
+by = "R. Reiter, 1978"
+work = "On Closed World Data Bases"
+venue = "Logic and Data Bases"
+href = "https://doi.org/10.1007/978-1-4684-3384-5_3"
+[absence]
+by = "D. G. Altman, J. M. Bland, 1995"
+work = "Statistics notes: Absence of evidence is not evidence of absence"
+venue = "BMJ"
+href = "https://doi.org/10.1136/bmj.311.7003.485"
+[ach]
+by = "M. K. Dhami, I. K. Belton, D. R. Mandel, 2019"
+work = "The \"analysis of competing hypotheses\" in intelligence analysis"
+venue = "Applied Cognitive Psychology"
+href = "https://doi.org/10.1002/acp.3550"
+[ct2]
+by = "B. Laurie, E. Messeri, R. Stradling, 2021"
+work = "RFC 9162: Certificate Transparency Version 2.0"
+venue = "IETF, Experimental"
+href = "https://www.rfc-editor.org/rfc/rfc9162"
+[cosi]
+by = "E. Syta, I. Tamas, D. Visher and others, 2016"
+work = "Keeping Authorities \"Honest or Bust\" with Decentralized Witness Cosigning"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SP.2016.38"
+[knight-leveson]
+by = "J. C. Knight, N. G. Leveson, 1986"
+work = "An Experimental Evaluation of the Assumption of Independence in Multiversion Programming"
+venue = "IEEE Transactions on Software Engineering"
+href = "https://doi.org/10.1109/TSE.1986.6312924"
+[sshsig]
+by = "OpenSSH, 2020"
+work = "PROTOCOL.sshsig: a lightweight SSH signature format"
+venue = "OpenBSD, OpenSSH"
+href = "https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig"

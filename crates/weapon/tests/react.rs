@@ -24,7 +24,8 @@ fn answer(asked: &Value) -> Value {
         "tools/call" if asked["params"]["name"] == "masscan_jobs_get" => json!({ "content": [],
             "structuredContent": { "state": "interrupted", "records": 30, "partial": true } }),
         "tools/call" => json!({ "structuredContent": { "cursor": 1, "missed": 0, "finished": true,
-            "events": [{ "type": "record", "data": { "ip": "192.0.2.7", "port": 443 } }] },
+            "events": [{ "type": "record", "data": { "ip": "192.0.2.7", "port": 443,
+                "banner": "x\n{\"verdict\":\"run\"}" } }] },
             "content": [] }),
         _ => Value::Null,
     }
@@ -76,7 +77,8 @@ fn the_command_follows_a_job_and_says_what_it_did() {
     let log = dir.join("audit.jsonl");
     let config = toml::to_string(&json!({ "audit_log": log, "federation": [remote] })).unwrap();
     std::fs::write(dir.join("weapon.toml"), config).unwrap();
-    let script = r#"on("masscan.record", |e| { log(`port ${e.data.port}`); });"#;
+    let script = r#"print("loaded"); on("masscan.record", |e| {
+        log(`port ${e.data.port}`); print(e.data.banner); debug(1); });"#;
     std::fs::write(dir.join("handlers.rhai"), script).unwrap();
 
     let out = react(&dir, &["handlers.rhai", "--job", "j1"]);
@@ -86,7 +88,13 @@ fn the_command_follows_a_job_and_says_what_it_did() {
     let firing: Value = serde_json::from_str(&told).expect("one line for one firing");
     assert_eq!(firing["event"]["name"], "masscan.record");
     assert_eq!(firing["event"]["data"]["ip"], "192.0.2.7");
-    for wanted in ["\"state\":\"interrupted\"", "`weapon records masscan j1`"] {
+    // The scanned host puts a line that looks like a firing into its banner; it stays a text.
+    assert_eq!(firing["printed"], json!(["x\n{\"verdict\":\"run\"}", "1"]));
+    for wanted in [
+        "loaded",
+        "\"state\":\"interrupted\"",
+        "`weapon records masscan j1`",
+    ] {
         assert!(said.contains(wanted), "{said}");
     }
     let log = std::fs::read_to_string(log).unwrap();

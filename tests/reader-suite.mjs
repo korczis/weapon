@@ -37,7 +37,7 @@ async function finding(browser, l, env) {
     else await page.keyboard.press(key);
     assert.ok(await page.evaluate(() => document.getElementById('search-modal').contains(document.activeElement)), `${key} leaves the open search`);
   }
-  for (const [words, url] of [['openapi', '/openapi.json'], ['http api', `/weapon/${l.prefix}api/`], ['licen', '/LICENSE'], ['arsenal', `/weapon/${l.prefix}topics/local-arsenal/`], ['@contact', `/weapon/${l.prefix}services/#contact`]]) {
+  for (const [words, url] of [['openapi', '/openapi.json'], ['http api', `/${l.prefix}api/`], ['licen', '/LICENSE'], ['arsenal', `/${l.prefix}topics/local-arsenal/`], ['@contact', `/${l.prefix}services/#contact`]]) {
     const rows = await page.evaluate(async (index) => (await fetch(index)).json(), `${env.base}data/search.${l.lang}.json`);
     const found = rows.filter((r) => r.url.endsWith(url));
     assert.equal(found.length, 1, `${words}: one entry leads to ${url}`);
@@ -174,6 +174,8 @@ async function keeping(browser, l, env) {
   const refused = page.locator('[data-answer] :visible', { hasText: l.lang === 'cs' ? 'nebo číslo nelze' : 'or a number cannot' });
   for (const [field, value] of [['rate', '-5'], ['rate', ''], ['ports', '-3']]) {
     const input = page.locator(`#lab-${field}`);
+    // The page fills the field after its load; a value read before that would be put back empty.
+    await until(page, (id) => document.getElementById(id).value !== '', `lab-${field}`);
     const before = await input.inputValue();
     await input.fill(value);
     await refused.first().waitFor({ timeout: WAIT });
@@ -214,13 +216,14 @@ async function reading(browser, l, env) {
   await view.visit(l.prefix + 'use-cases/');
   const cases = await page.$$eval('main ul li a.case', (all) => all.map((a) => a.pathname));
   const small = [];
-  for (const path of [`/weapon/${l.prefix}`, ...cases]) {
-    await view.visit(path.replace('/weapon/', ''));
+  for (const path of [`/${l.prefix}`, ...cases]) {
+    await view.visit(path.replace('/', ''));
     for (const figure of await page.locator('figure[x-data=graph]').all()) {
       const box = figure.locator('[role=application]');
       await box.scrollIntoViewIfNeeded();
-      const seen = await box.evaluate(async (el) => {
-        while (!el._cy) await new Promise((done) => { setTimeout(done, 50); });
+      const id = await box.getAttribute('id');
+      await until(page, (at) => document.getElementById(at)._cy, id).catch((e) => { throw new Error(`${path}: ${id} is never drawn`, { cause: e }); });
+      const seen = await box.evaluate((el) => {
         return { size: el._cy.zoom() * el._cy.nodes()[0].data('font'), linked: el._cy.nodes().some((n) => n.data('href')) };
       });
       if (seen.size < 9.5) small.push(`${path}: ${seen.size.toFixed(1)} px`);

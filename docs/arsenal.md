@@ -1,5 +1,7 @@
 # The arsenal: programs weapon runs on this machine
 
+*[Česky](arsenal.cs.md)*
+
 `weapon scan` asks a scanner that is a server ([`federation.md`](federation.md)). `weapon arsenal`
 runs a program that is installed here, such as nmap, and tells what it does while it does it.
 
@@ -48,7 +50,7 @@ an error, also with `--plan`.
 | Tool | Mode | What it tells | Command |
 | --- | --- | --- | --- |
 | `whois` | passive | Who registered a domain or an address, from the registry | `whois TARGET` |
-| `dig` | passive | The addresses of a name, from the configured name server | `dig +short NAME` |
+| `dig` | passive | The addresses of a name, from the configured name server | `dig +short -q NAME` |
 | `subfinder` | passive | Subdomains that public sources know | `subfinder -silent -duc -d NAME` |
 | `gau` | passive | Addresses of pages that web archives know | `gau NAME` |
 | `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
@@ -100,7 +102,7 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
   whichever comes first, so a laptop that slept does not go on scanning. Both are read five times a
   second. A run may not outlast the engagement, and this is asked again at the start.
 - **Log.** `arsenal.run` holds the command line with the full path of the program and the reference of
-  the engagement, `arsenal.end` how the run ended, `refused` what was turned down and why.
+  the engagement, `arsenal.end` how the run ended (its exit code or a word such as `stopped`, not the text of the event) and with `of` which line it belongs to, `refused` what was turned down and why.
 
 ## What the program gets
 
@@ -149,7 +151,7 @@ second and then leaves; what was not read by then is lost, and the log has the e
   the program goes on.
 - A guard that is stopped with SIGSTOP does not count the time. Ctrl-C still ends the run.
 - A program that weapon failed to kill is named in the end of the run.
-- When the guard is killed in the instant in which it ends a run, the log can hold two ends for it, and
+- When the guard is killed in the instant in which it ends a run, the log can hold two ends for it, which `weapon audit` tells, and
   the group can be killed twice. The second kill could meet a new group with the same number, but only
   one of the same user.
 
@@ -159,7 +161,7 @@ An exit code of 0 is not enough for nmap: weapon also needs the element `finishe
 nmap writes last. Without it, when an element could not be read, or when nmap reports fewer addresses than it was
 given, the exit code of `arsenal run` is 1 and a job has failed. What is missing would read as nothing found.
 The event `exited` and the entry `arsenal.end` in the audit log say only how the program ended; the log then
-gets a second entry, `arsenal.cut`, with what is missing.
+gets another entry, `arsenal.cut`.
 
 A port in the state `filtered` gave no answer of its own. That is not the same as closed: the machine may be gone, or
 something on the way drops the packets. weapon counts those ports and tells which they are, as a finding
@@ -196,7 +198,10 @@ keeper and in the guard. The keeper refuses when its configuration is not the on
 asked, whether a file, a variable or an option makes the difference. The guard asks the same.
 
 - **Where.** Each job is a folder in `<name of the audit log>.jobs/` beside that log, readable by you only: who asked for what,
-  every event, and the end. Nothing removes them yet.
+  every event, and the end. They stay until you delete them. With `keep_jobs_days` in the
+  configuration, the start of an nmap scan as a job, or of a flow, deletes the jobs of both that ended longer ago, and the
+  log gets `jobs.forget` for each. A job of which something may still run stays, whatever its age.
+  A key gives the same job only as long as that job is there.
 - **States.** `running`, `succeeded`, `failed`, `cancelled` and `lost`. A job with missing events has failed,
   whatever nmap said: they would read as nothing found. A lost one has no keeper any more and left no end.
   When somebody killed the guard as well, with `kill -9`, nobody holds its program to the limit any more. The
@@ -226,6 +231,29 @@ nmap gets.
   in front of it. The guard is started with the same arguments and judges them itself, so starting it by
   hand is no way around the engagement.
 
+## Asked over HTTP, MCP and Rhai
+
+`lookup` asks one passive program about one target and waits for its answer: `weapon lookup whois example.com`,
+`POST /lookup`, the MCP tool `weapon_lookup` and `operate("lookup", …)` in a script. An active program is
+refused there; nmap is asked as a scanner, inside the engagement.
+
+- It needs `orchestrate` and, over HTTP, the local token. The run is judged and logged like one of
+  `weapon arsenal run`, with the caller's name.
+- The target is a host name or an address. A URL is refused, since it can hold a password.
+- No other option of the program can be given.
+- After 60 seconds or 1 MiB the program is stopped, and `cut` in the answer says why it is not whole.
+  It is also stopped when the caller goes or weapon is killed. When weapon stopped it, `arsenal.cut` in the
+  log says why, unless weapon itself was killed.
+- When weapon cannot start again, as with a configuration that somebody has just broken, the caller learns only
+  that. The reason is on the error output of weapon, because it can hold a part of the configuration.
+- `lookups` in `weapon.toml` says how many each process of weapon runs at once, 4 programs unless set; zero
+  closes the operation.
+- Whoever the program asks, a registry, a name server or an archive, learns the target and your address. weapon
+  cannot take that back, and no engagement is asked for it.
+- The answer is what a third party wrote. Treat it as data, also when an agent reads it.
+
+[ADR 0017](adr/0017-a-caller-may-ask-passive-programs.md) says why only these programs are open.
+
 ## Not built
 
 - **naabu.** It was here and was taken out. It merges the configuration file in the home of the user
@@ -236,5 +264,4 @@ nmap gets.
 - **Host names in an engagement**, which web tools need.
 - **masscan** as a local program: `weapon scan` runs it through its server.
 - **amass** 5 works through a separate engine process that weapon could not stop.
-- **Passive programs over HTTP, MCP and Rhai.** They are on the command line only.
 - Everything [ADR 0002](adr/0002-composable-streaming-box-engine.md) lists as planned.

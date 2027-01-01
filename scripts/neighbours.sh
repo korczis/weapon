@@ -85,12 +85,26 @@ cargo test --locked -p weapon --test flow -- --ignored the_real_nmap_is
 if [ "$(uname)" = Linux ]; then
     flow="$(cargo test --locked -p weapon --test flow --no-run --message-format=json 2>/dev/null \
         | jq -r 'select(.target.name == "flow" and .executable != null) | .executable')"
-    sudo -E env "PATH=$PATH" bash scripts/lab.sh "$flow" --ignored --exact the_real_masscan_and_the_real_nmap_are_one_flow
+    # By name, because not every sudo hands the variables on.
+    sudo env "PATH=$PATH" "WEAPON_MASSCAND=$WEAPON_MASSCAND" bash scripts/lab.sh "$flow" --ignored --exact the_real_masscan_and_the_real_nmap_are_one_flow
 fi
 cargo test --locked -p weapon --test examples -- --ignored "$@"
+# The one benchmark that needs a neighbour; the job of the others leaves it out.
+cargo bench --locked -p weapon-core --bench discovery -- library_survey_frame_1024 --warm-up-time 1 --measurement-time 2 --sample-size 10
 
 bash scripts/site-deps.sh --browser
 cargo build --locked -p weapon
+# Each has a row on the site, by its name here, and the log says when it passed
+# (crates/weapon-site/src/scripts.rs and results.rs).
+# Each runs as a command of its own, so that the gates see it; an error stops the script before its line.
+passed() {
+    echo "passed: $1 in $((SECONDS - began))s"
+    began=$SECONDS
+}
+began=$SECONDS
 node tests/scanner-record.mjs --check
+passed tests/scanner-record.mjs
 node tests/console-record.mjs --check
+passed tests/console-record.mjs
 node tests/console.neighbours.mjs
+passed tests/console.neighbours.mjs

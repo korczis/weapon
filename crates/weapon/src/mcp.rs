@@ -16,7 +16,7 @@ use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::registry::unknown;
 use weapon_core::remote::Effect;
-use weapon_core::request::{take_token, with_token, Exec, Invoke, Request, Script};
+use weapon_core::request::{named, only, take_token, with_token, Exec, Invoke, Request, Script};
 
 use crate::app::AppState;
 
@@ -25,7 +25,7 @@ const PROTOCOL_VERSION: &str = "2024-11-05";
 /// How many calls run at once. The others wait for their turn, in their order.
 const MOST_CALLS: usize = 16;
 
-/// How long a script may go on after its client closed the input. A client that sent its calls and
+/// How long a script or a joined program may go on after its client closed the input. A client that sent its calls and
 /// then closed still gets the answers of the short ones.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -50,7 +50,8 @@ fn answered(
 /// The transport-agnostic MCP loop: read newline-delimited JSON-RPC from
 /// `input`, write responses to `output`. Stdio wiring lives in `main.rs`.
 ///
-/// It ends when the input does and every call has its answer. A script gets [`GRACE`] for that.
+/// It ends when the input does and every call has its answer. A script and a joined program
+/// get [`GRACE`] for that.
 pub(crate) async fn run<R, W>(state: AppState, input: R, mut output: W) -> anyhow::Result<()>
 where
     R: AsyncRead + Unpin,
@@ -95,6 +96,9 @@ where
     let ending = tokio::spawn(async move {
         tokio::time::sleep(GRACE).await;
         state.stop_scripts();
+        // A question to a program that has ended, or that would start one, fails at once.
+        let programs = state.cfg.programs.clone();
+        let _ = tokio::task::spawn_blocking(move || programs.end()).await;
     });
     while let Some(done) = calls.join_next().await {
         tell(&mut output, answered(done, &mut running)).await?;
@@ -143,6 +147,12 @@ pub(crate) async fn handle(state: &AppState, req: &Value) -> Option<Value> {
                 .get("name")
                 .and_then(|n| n.as_str())
                 .unwrap_or_default();
+            // A misspelt `arguments` would be a call without any.
+            let names = params.as_object().into_iter().flatten();
+            let names = names.map(|(name, _)| name.as_str());
+            if let Err(why) = only(&["name", "arguments", "_meta"], names) {
+                return Some(err(id, -32602, &why));
+            }
             let given = params.get("arguments").filter(|a| !a.is_null());
             let args = given.cloned().unwrap_or_else(|| json!({}));
             let (text, is_error) = call_tool(state, name, &args).await;
@@ -176,21 +186,21 @@ pub(crate) fn tool_defs() -> Vec<Value> {
     let kinds = CapabilityKind::WORDS.map(|(word, _)| word);
     let own = json!([
         { "name": "weapon_summary", "description": "Summary: capability counts and active modes",
-          "inputSchema": { "type": "object", "properties": {} } },
+          "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} } },
         { "name": "weapon_discover", "description": "Re-run discovery and return the new capability count",
-          "inputSchema": { "type": "object", "properties": {} } },
+          "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} } },
         { "name": "weapon_list", "description": "List capabilities, optionally filtered",
-          "inputSchema": { "type": "object", "properties": { "query": {"type":"string"}, "kind": {"type":"string","enum":kinds}, "tag": {"type":"string"} } } },
+          "inputSchema": { "type": "object", "additionalProperties": false, "properties": { "query": {"type":"string"}, "kind": {"type":"string","enum":kinds}, "tag": {"type":"string"} } } },
         { "name": "weapon_describe", "description": "Describe one capability by id",
-          "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"} } } },
-        { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
-          "inputSchema": Invoke::schema() },
+          "inputSchema": { "type": "object", "additionalProperties": false, "required": ["id"], "properties": { "id": {"type":"string"} } } },
+        { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode); a recipe takes plain words only, any other needs exec mode and its token",
+          "inputSchema": with_token(Invoke::schema(), "Exec token, only for a recipe's argument that is no plain word") },
         { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode); answers its result and the lines it printed",
           "inputSchema": with_token(Script::schema(), "Exec token, only for sh()") },
         { "name": "weapon_rhai_check", "description": "Say whether a Rhai script parses, with the line and column of the fault, without running it",
           "inputSchema": Script::schema() },
         { "name": "weapon_rhai_functions", "description": "The functions weapon gives to a Rhai script",
-          "inputSchema": { "type": "object", "properties": {} } },
+          "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} } },
         { "name": "weapon_exec", "description": "Run a raw command (exec mode; requires token)",
           "inputSchema": with_token(Exec::schema(), "Exec token") }
     ]);
@@ -235,6 +245,16 @@ fn operation(tool: &str) -> Option<&'static str> {
 
 /// Returns (text payload, is_error).
 pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (String, bool) {
+    if let Err(why) = untyped(name).map_or(Ok(()), |schema| named(&schema, args)) {
+        // A caller that may not look is told that first, and it is logged.
+        let looks = ["discover", "list", "describe"];
+        let looks = looks.iter().find(|word| name == format!("weapon_{word}"));
+        let closed = match looks {
+            Some(word) => state.may_look(word, "mcp").await.err(),
+            None => None,
+        };
+        return (closed.unwrap_or(why), true);
+    }
     match name {
         "weapon_summary" => (pretty(&state.summary().await), false),
         "weapon_discover" => match state.discover("mcp").await {
@@ -253,19 +273,25 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             }
         }
         "weapon_describe" => {
-            let Some(id) = args.get("id").and_then(Value::as_str) else {
-                return ("`id` is missing or is not a text".into(), true);
-            };
-            match state.describe_json(id, "mcp").await {
+            let id = args.get("id").and_then(Value::as_str);
+            // Whether the caller may look comes first, so that a refusal is logged as one.
+            match state.describe_json(id.unwrap_or_default(), "mcp").await {
                 Ok(Some(v)) => (pretty(&v), false),
-                Ok(None) => (unknown(id), true),
+                Ok(None) => {
+                    let missing = || "`id` is missing or is not a text".into();
+                    (id.map_or_else(missing, unknown), true)
+                }
                 Err(e) => (e, true),
             }
         }
-        "weapon_invoke" => match state.invoke(args, "mcp").await {
-            Ok(v) => (pretty(&v), false),
-            Err(e) => (e, true),
-        },
+        "weapon_invoke" => {
+            let mut args = args.clone();
+            let token = take_token(&mut args);
+            match state.invoke(&args, &token, "mcp").await {
+                Ok(v) => (pretty(&v), false),
+                Err(e) => (e, true),
+            }
+        }
         "weapon_rhai" => {
             let mut args = args.clone();
             let token = take_token(&mut args);
@@ -279,7 +305,12 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             }
         }
         "weapon_rhai_check" => match Script::read(args) {
-            Ok(asked) => (crate::openapi::checked(&asked.script).to_string(), false),
+            Ok(asked) => (
+                crate::openapi::checked(state, asked.script)
+                    .await
+                    .to_string(),
+                false,
+            ),
             Err(e) => (e, true),
         },
         "weapon_rhai_functions" => (pretty(&json!(weapon_core::rhai_engine::FUNCTIONS)), false),
@@ -303,6 +334,21 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             None => (format!("unknown tool: {other}"), true),
         },
     }
+}
+
+/// The schema of a tool that reads its arguments one by one. The others have a type for all of them,
+/// which refuses what it does not know.
+fn untyped(name: &str) -> Option<Value> {
+    const UNTYPED: [&str; 5] = [
+        "weapon_summary",
+        "weapon_discover",
+        "weapon_list",
+        "weapon_describe",
+        "weapon_rhai_functions",
+    ];
+    let mut all = tool_defs().into_iter();
+    let tool = all.find(|tool| UNTYPED.contains(&name) && tool["name"] == name);
+    tool.map(|tool| tool["inputSchema"].clone())
 }
 
 /// A filter that is no text. Left out, it would give the whole list for a filtered one.
@@ -404,10 +450,32 @@ mod tests {
                 "weapon_engagement",
                 "weapon_events",
                 "weapon_compare",
-                "weapon_library"
+                "weapon_library",
+                "weapon_correlate",
+                "weapon_react",
+                "weapon_audit",
+                "weapon_manifest",
+                "weapon_drift",
+                "weapon_cases",
+                "weapon_case",
+                "weapon_evidence"
             ]
         );
         assert_eq!(names, READS);
+    }
+
+    #[tokio::test]
+    async fn the_log_is_checked_over_mcp() {
+        let mut cfg = (*state().cfg).clone();
+        cfg.audit_log = cfg.root.join("audit.jsonl");
+        let s = AppState::new(cfg);
+        let args = json!({ "id": "local-say-sh", "args": ["hi"] });
+        let (text, err) = call_tool(&s, "weapon_invoke", &args).await;
+        assert!(!err, "{text}");
+        let (text, err) = call_tool(&s, "weapon_audit", &json!({})).await;
+        let told: Value = serde_json::from_str(&text).unwrap();
+        let whole = (err, &told["state"], &told["lines"]);
+        assert_eq!(whole, (false, &json!("whole"), &json!(2)));
     }
 
     #[tokio::test]
@@ -442,15 +510,56 @@ mod tests {
         assert!(!failed);
     }
 
+    /// Asked of every tool of the list, so that a new one is asked too.
+    #[tokio::test]
+    async fn every_tool_refuses_an_argument_it_does_not_know() {
+        let s = state();
+        for tool in tool_defs() {
+            let name = tool["name"].as_str().unwrap();
+            let (why, failed) = call_tool(&s, name, &json!({ "knd": "script" })).await;
+            assert!(failed && why.contains("`knd`"), "{name}: {why}");
+            assert_eq!(tool["inputSchema"]["additionalProperties"], false, "{name}");
+            let (why, failed) = call_tool(&s, name, &json!([])).await;
+            assert!(failed, "{name}: {why}");
+        }
+        let (why, _) = call_tool(&s, "weapon_list", &json!({ "knd": "script" })).await;
+        assert!(why.contains("`kind`"), "{why}");
+        let asked = |params: Value| json!({ "id": 1, "method": "tools/call", "params": params });
+        let wrong = asked(json!({ "name": "weapon_list", "argument": { "kind": "script" } }));
+        let told = handle(&s, &wrong).await.unwrap();
+        assert_eq!(told["error"]["code"], -32602, "{told}");
+        let right = asked(json!({ "name": "weapon_list", "_meta": { "progressToken": 1 } }));
+        assert_eq!(
+            handle(&s, &right).await.unwrap()["result"]["isError"],
+            false
+        );
+    }
+
     #[tokio::test]
     async fn introspect_off_closes_the_tools_that_show_what_there_is() {
         let mut cfg = (*state().cfg).clone();
         cfg.modes.introspect = false;
         let s = AppState::new(cfg);
         for tool in ["weapon_discover", "weapon_list", "weapon_describe"] {
-            let (text, failed) = call_tool(&s, tool, &json!({ "id": "local-say-sh" })).await;
-            assert!(failed && text.contains("introspect"), "{tool}: {text}");
+            for asked in [
+                json!({}),
+                json!({ "id": "local-say-sh" }),
+                json!({ "knd": "script" }),
+            ] {
+                let (text, failed) = call_tool(&s, tool, &asked).await;
+                assert!(failed && text.contains("introspect"), "{tool}: {text}");
+            }
         }
+    }
+
+    #[tokio::test]
+    async fn a_rehearsal_needs_a_scanner_whose_events_can_be_read() {
+        let asked = json!({ "remote": "m", "job": "j", "script": "on(\"m.*\", |event| ());" });
+        let (text, failed) = call_tool(&state(), "weapon_react", &asked).await;
+        assert!(failed && text.contains('m'), "{text}");
+        let more = json!({ "remote": "m", "job": "j", "script": "", "live": true });
+        let (text, failed) = call_tool(&state(), "weapon_react", &more).await;
+        assert!(failed && text.contains("unknown field `live`"), "{text}");
     }
 
     /// `just` runs a word too many as a second recipe, so weapon refuses the word.
@@ -541,6 +650,22 @@ mod tests {
         let resp = handle(&s, &req).await.unwrap();
         let text = resp["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("said x"), "got: {text}");
+        let wrong = "0".repeat(64);
+        let args = json!({"id":"local-say-sh","args":["x"],"expect":wrong});
+        let resp = handle(&s, &call("weapon_invoke", args)).await.unwrap();
+        assert_eq!(resp["result"]["isError"], true);
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("not the one you expect"), "got: {text}");
+        let resp = handle(&s, &call("weapon_manifest", json!({})))
+            .await
+            .unwrap();
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("not_covered"), "got: {text}");
+        let before: Value = serde_json::from_str(text).unwrap();
+        let args = json!({ "before": before });
+        let (text, failed) = call_tool(&s, "weapon_drift", &args).await;
+        let told: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!((failed, &told["drifted"]), (false, &json!(false)), "{told}");
         let req = call("weapon_invoke", json!({"id":"nope"}));
         let resp = handle(&s, &req).await.unwrap();
         assert_eq!(resp["result"]["isError"], true);
@@ -600,8 +725,9 @@ mod tests {
         let bad = json!({ "script": "let = 1" });
         let (said, failed) = call_tool(&state, "weapon_rhai_check", &bad).await;
         assert!(!failed && said.contains("\"ok\":false"), "{said}");
-        let (said, _) = call_tool(&state, "weapon_rhai_functions", &Value::Null).await;
-        assert!(said.contains("invoke(id, args = []) -> string"), "{said}");
+        let (said, _) = call_tool(&state, "weapon_rhai_functions", &json!({})).await;
+        let invoke = "invoke(id, args = [], expect = none) -> string";
+        assert!(said.contains(invoke), "{said}");
     }
 
     /// The same state, with a log of its own.
@@ -618,8 +744,59 @@ mod tests {
             let (said, failed) = call_tool(&s, "weapon_invoke", &wrong).await;
             assert!(failed && said.contains(word), "{wrong}: {said}");
             let kept = crate::app::tests::last_refusal(&s, "invoke");
-            assert_eq!(kept, Invoke::asked(&wrong));
+            assert_eq!(kept, json!({}), "nothing of what cannot be read");
         }
+    }
+
+    #[tokio::test]
+    async fn a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one() {
+        use crate::app::tests::{answers, asked_of_a_recipe, keeps, with_a_recipe};
+        let s = with_a_recipe();
+        for (input, token, wanted) in asked_of_a_recipe() {
+            let mut asked = input.clone();
+            asked["token"] = token.into();
+            let (said, failed) = call_tool(&s, "weapon_invoke", &asked).await;
+            let told = match failed {
+                false => Ok(serde_json::from_str(&said).unwrap()),
+                true => Err(said),
+            };
+            answers(&s, &input, wanted, told);
+        }
+        assert!(!keeps(&s, "\"token\""));
+    }
+
+    #[tokio::test]
+    async fn an_operation_needs_its_modes_and_logs_only_what_it_read() {
+        use crate::app::tests::{a_scan, keeps, last_refusal, looks, with_a_secret};
+        for s in [looks(false, true), looks(true, false)] {
+            for (name, input) in with_a_secret() {
+                let (_, failed) = call_tool(&s, &format!("weapon_{name}"), &input).await;
+                assert!(failed, "{name}");
+            }
+            assert!(!keeps(&s, "s3cret"));
+            let (said, _) = call_tool(&s, "weapon_scan", &a_scan()).await;
+            assert!(said.ends_with("mode is disabled"), "{said}");
+            assert_eq!(last_refusal(&s, "scan")["remote"], "masscan");
+            let (said, _) = call_tool(&s, "weapon_tools", &json!({ "remote": "masscan" })).await;
+            assert!(said.ends_with("mode is disabled"), "{said}");
+            assert_eq!(last_refusal(&s, "tools"), json!({ "remote": "masscan" }));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_scan_that_is_cancelled_while_it_is_planned_is_not_started() {
+        use crate::app::tests::{a_scan, nothing_started, plans, slow_scanner};
+        let (s, seen) = slow_scanner();
+        let mut client = Client::new(s.clone());
+        let params = json!({ "name": "weapon_scan", "arguments": a_scan() });
+        client
+            .send(json!({ "id": 1, "method": "tools/call", "params": params }))
+            .await;
+        plans(&seen).await;
+        client
+            .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 1 } }))
+            .await;
+        nothing_started(&s, &seen).await;
     }
 
     #[tokio::test]

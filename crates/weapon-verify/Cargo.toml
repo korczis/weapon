@@ -1,0 +1,15 @@
+[package]
+name = "weapon-verify"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Verifies an exported case of weapon without weapon, against a reference that came another way."
+
+# It shares no code with the program that wrote the export: a mistake there must not hide itself here.
+[dependencies]
+serde_json.workspace = true
+sha2.workspace = true
+chrono.workspace = true

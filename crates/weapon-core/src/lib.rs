@@ -2,33 +2,56 @@
 //! and holds the gates every surface passes.
 //!
 //! The crate is deliberately data-only about the host: discovery reads files,
-//! it never executes anything. Execution happens solely through [`capability::execute`]
-//! and is gated by the server layer. Nothing here embeds host-specific data, so the
+//! it never executes anything. Execution happens through [`capability::execute`], gated by the
+//! server layer, and in [`program`], which starts a joined server that the configuration names. Nothing here embeds host-specific data, so the
 //! published engine stays generic and safe for a public repository.
 
 pub mod audit;
 pub mod capability;
+pub mod cases;
+pub mod chain;
+pub mod chase;
 pub mod config;
 pub mod correlation;
+#[cfg(test)]
+mod danger_cases;
+pub mod definition;
 pub mod discovery;
 pub mod egress;
 pub mod engagement;
+pub mod evidence;
 pub mod federation;
 pub mod findings;
+pub mod grammar;
 pub mod guard;
 pub mod jobs;
+pub mod just_words;
+pub mod justfile;
 pub mod library;
+pub mod lookup;
+pub mod manifest;
 pub mod observation;
 pub mod operations;
 pub mod plugin;
 pub mod plugin_ffi;
+#[cfg(unix)]
+pub mod program;
+#[cfg(not(unix))]
+#[path = "no_program.rs"]
+pub mod program;
 pub mod reactor;
 pub mod registry;
 pub mod remote;
 pub mod request;
 pub mod rhai_engine;
+mod rhai_guards;
+pub mod risk;
+mod running;
 pub mod scripts;
 pub mod secret;
+pub mod shell;
+pub mod signs;
+pub mod trace;
 pub mod transport;
 
 pub use capability::{Capability, CapabilityKind, Danger, Invocation, InvokeResult};
@@ -37,3 +60,4 @@ pub use correlation::{correlate, Correlation, Refused, VENDOR_TIME_CAP};
 pub use egress::{authorize, Denied, EgressPermit, Ipv4Range, Request, ScopeToken};
 pub use observation::{Kind, Observation, Provenance, TimeSpan};
 pub use registry::Registry;
+pub use weapon_cases::Who;

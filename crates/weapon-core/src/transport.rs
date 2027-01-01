@@ -4,16 +4,22 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read};
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use crate::config::RemoteMcp;
+use crate::audit::Audit;
+use crate::config::{env_text, RemoteMcp};
+use crate::program::Programs;
 
 pub(crate) const PROTOCOL_VERSION: &str = "2025-06-18";
 /// The longest reply that is read, so a server cannot exhaust memory.
-const MAX_REPLY: u64 = 16 * 1024 * 1024;
+pub(crate) const MAX_REPLY: u64 = 16 << 20;
+/// The questions a server is met with: `initialize`, the word that it was heard, and its tools, whose
+/// pages count as one. Each has the `timeout_seconds` of its entry.
+pub const MEETING: u64 = 3;
 /// How the `url` of a server inside weapon begins; its name follows.
 pub const LOCAL: &str = "local:";
 
@@ -41,8 +47,10 @@ pub trait Transport: Send {
 }
 
 /// Opens the way to a server inside weapon. It is called each time the server is met, with its
-/// entry of the configuration and who asks, for a server that keeps a log of its own.
-pub type Open = Arc<dyn Fn(&RemoteMcp, &str) -> Result<Box<dyn Transport>, String> + Send + Sync>;
+/// entry of the configuration, who asks and the log of the one that asks. A server that writes to the log or
+/// starts something takes this one, so that both end when weapon is told to stop.
+pub type Open =
+    Arc<dyn Fn(&RemoteMcp, &str, &Audit) -> Result<Box<dyn Transport>, String> + Send + Sync>;
 
 /// The servers inside weapon, by name. The program puts them in; a configuration file cannot.
 #[derive(Clone, Default)]
@@ -60,12 +68,17 @@ impl fmt::Debug for Locals {
     }
 }
 
-/// The way that the `url` of an entry names.
+/// The way that an entry names: its `command`, or its `url`. No program is started and nobody is asked.
 pub(crate) fn open(
     cfg: &RemoteMcp,
     locals: &Locals,
-    caller: &str,
+    programs: &Programs,
+    trees: &[PathBuf],
+    (audit, caller): (&Audit, &str),
 ) -> Result<Box<dyn Transport>, String> {
+    if !cfg.command.is_empty() {
+        return Ok(Box::new(programs.way(cfg, trees, audit, caller)));
+    }
     let Some(name) = cfg.url.strip_prefix(LOCAL) else {
         return Ok(Box::new(Http::new(cfg)?));
     };
@@ -78,13 +91,51 @@ pub(crate) fn open(
         };
         format!("weapon has no local server `{name}`; it has {names}")
     })?;
-    open(cfg, caller)
+    open(cfg, caller, audit)
+}
+
+/// How long an answer may take. The pages of a list of tools share the time of one question, because a
+/// server may cut them into any number.
+pub(crate) struct Clock {
+    patience: Duration,
+    /// When the first page of the tools was asked for.
+    listing: Option<Instant>,
+}
+
+impl Clock {
+    pub(crate) fn of(cfg: &RemoteMcp) -> Self {
+        Self {
+            patience: Duration::from_secs(cfg.hurry.unwrap_or(cfg.timeout_seconds)),
+            listing: None,
+        }
+    }
+
+    /// How long the next answer may take.
+    pub(crate) fn left(&mut self, method: &str) -> Result<Duration, String> {
+        if method != "tools/list" {
+            self.listing = None;
+            return Ok(self.patience);
+        }
+        let began = *self.listing.get_or_insert_with(Instant::now);
+        let left = self.patience.saturating_sub(began.elapsed());
+        let late = || format!("its list of tools took longer than {:?}", self.patience);
+        (!left.is_zero()).then_some(left).ok_or_else(late)
+    }
+}
+
+/// The result of a reply, or the error it tells.
+pub(crate) fn outcome(method: &str, reply: &Value) -> Result<Value, String> {
+    match reply.get("error") {
+        Some(error) => Err(format!("{method}: {error}")),
+        None => Ok(reply["result"].clone()),
+    }
 }
 
 /// A server of its own, over HTTP.
 struct Http {
     url: String,
     agent: ureq::Agent,
+    clock: Clock,
     token: Option<String>,
     session: Option<String>,
     version: String,
@@ -98,21 +149,19 @@ struct Http {
 impl Http {
     fn new(cfg: &RemoteMcp) -> Result<Self, String> {
         if !cfg.url.starts_with("http://") {
-            return Err("only http:// endpoints are supported".into());
+            return Err("only http:// endpoints are supported; for a server that is a program, write `command` in place of `url`".into());
         }
         let token = if cfg.token_env.is_empty() {
             None
         } else {
-            let missing = |_| format!("{} is not set", cfg.token_env);
-            Some(std::env::var(&cfg.token_env).map_err(missing)?)
+            let missing = || format!("{} is not set", cfg.token_env);
+            Some(env_text(&cfg.token_env)?.ok_or_else(missing)?)
         };
         Ok(Self {
             url: cfg.url.clone(),
             // A redirect would carry the token to another host.
-            agent: ureq::AgentBuilder::new()
-                .redirects(0)
-                .timeout(Duration::from_secs(cfg.timeout_seconds))
-                .build(),
+            agent: ureq::AgentBuilder::new().redirects(0).build(),
+            clock: Clock::of(cfg),
             token,
             session: None,
             version: PROTOCOL_VERSION.into(),
@@ -123,9 +172,13 @@ impl Http {
     }
 
     fn post(&mut self, body: &Value) -> Result<ureq::Response, String> {
+        let left = self
+            .clock
+            .left(body["method"].as_str().unwrap_or_default())?;
         let mut request = self
             .agent
             .post(&self.url)
+            .timeout(left)
             .set("Accept", "application/json, text/event-stream")
             .set("MCP-Protocol-Version", &self.version);
         if let Some(session) = &self.session {
@@ -155,10 +208,7 @@ impl Transport for Http {
         let stream = response.content_type() == "text/event-stream";
         let reply = read_reply(&mut response.into_reader(), id, stream)
             .map_err(|e| format!("{method}: {e}"))?;
-        match reply.get("error") {
-            Some(error) => Err(format!("{method}: {error}")),
-            None => Ok(reply["result"].clone()),
-        }
+        outcome(method, &reply)
     }
 
     fn greeted(&mut self, hello: &Value) -> Result<(), String> {
@@ -205,6 +255,51 @@ fn read_reply(body: &mut dyn Read, id: u64, stream: bool) -> Result<Value, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An entry with a command leads to its program, and nothing starts or is noted before a question.
+    #[test]
+    fn a_command_is_a_way_that_asks_nobody_yet() {
+        let cfg = RemoteMcp {
+            command: vec!["/bin/sh".into()],
+            ..RemoteMcp::default()
+        };
+        let log = std::env::temp_dir().join(format!("weapon-way-{}", std::process::id()));
+        let (locals, programs) = (Locals::default(), Programs::default());
+        let way = open(&cfg, &locals, &programs, &[], (&Audit::new(&log), "test"));
+        assert!(way.is_ok_and(|way| !way.lost()));
+        assert!(!log.exists());
+    }
+
+    /// The pages of a list share one time, and the next question has the whole of it again.
+    #[test]
+    fn the_pages_of_a_list_have_the_time_of_one_question() {
+        let mut way = Clock::of(&RemoteMcp {
+            timeout_seconds: 5,
+            ..RemoteMcp::default()
+        });
+        let first = way.left("tools/list").unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(way.left("tools/list").unwrap() + Duration::from_millis(20) <= first);
+        way.listing = Instant::now().checked_sub(way.patience);
+        let why = way.left("tools/list").unwrap_err();
+        assert_eq!(why, "its list of tools took longer than 5s");
+        assert_eq!(way.left("tools/call"), Ok(way.patience));
+        assert!(way.left("tools/list").is_ok());
+    }
+
+    /// Nothing listens on the first port of this machine, so no connection is ever made there.
+    #[test]
+    fn a_question_without_a_connection_is_known_not_to_be_sent() {
+        let mut way = Http::new(&RemoteMcp {
+            url: "http://127.0.0.1:1/mcp".into(),
+            timeout_seconds: 10,
+            ..RemoteMcp::default()
+        })
+        .unwrap();
+        assert!(way.sent() && !way.lost());
+        assert!(way.request("tools/call", json!({})).is_err());
+        assert!(!way.sent() && way.lost());
+    }
 
     #[test]
     fn replies_are_read_from_streams_and_bodies() {

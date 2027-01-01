@@ -1,0 +1,46 @@
+# Constructed. A list of the client's own hosts, one of them with no owner.
+end = "answered"
+title = { en = "What of ours can be reached", cs = "Co z našeho je vidět zvenku" }
+question = { en = "Which hosts of the client answer from the internet, and who answers for them?", cs = "Které klientovy stroje odpovídají z internetu a kdo za ně odpovídá?" }
+
+[[file]]
+name = "inventory.csv"
+source = { en = "the client", cs = "klient" }
+media = "text/csv"
+reader = "table"
+text = """
+host,service,open,owner
+www.example.com,web,443,marketing
+old.example.com,test copy,443,
+"""
+
+[[say]]
+kind = "entity"
+text = "www.example.com"
+facts = { type = "domain", owner = "marketing" }
+supports = ["a1#L2"]
+
+[[say]]
+kind = "entity"
+text = { en = "old.example.com, a test copy", cs = "old.example.com, zkušební kopie" }
+facts = { type = "domain" }
+supports = ["a1#L3"]
+
+[[say]]
+kind = "finding"
+text = { en = "A test copy can be reached from the internet and nobody answers for it", cs = "Zkušební kopie je dostupná z internetu a nikdo za ni neodpovídá" }
+facts = { about = "e2", impact = { en = "It gets no updates", cs = "Nedostává aktualizace" } }
+supports = ["a1#L3"]
+
+[[say]]
+kind = "action"
+text = { en = "Name an owner or switch the copy off", cs = "Určit odpovědnou osobu, nebo kopii vypnout" }
+facts = { owner = { en = "head of IT", cs = "vedoucí IT" }, because = "f1", due = "2026-06-01" }
+to = ["reviewed", "authorized"]
+why = { en = "The client agreed to the date.", cs = "Klient s termínem souhlasil." }
+
+[[say]]
+kind = "decision"
+text = { en = "Two hosts are in the inventory; one of them has no owner and a measure is agreed", cs = "V soupisu jsou dva stroje; jeden nemá odpovědnou osobu a opatření je dohodnuté" }
+facts = { result = "decided" }
+supports = ["a1"]

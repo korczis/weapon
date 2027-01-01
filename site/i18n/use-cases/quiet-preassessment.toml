@@ -4,9 +4,7 @@
 
 category = "triage"
 audience = "dfir"
-status = "shipped"
 capabilities = []
-applications = ["authorized-compromise-assessment"]
 
 title = { en = "Reading a live host before touching it", cs = "Přečíst živý stroj, než se ho někdo dotkne" }
 about = { en = "What a read-only look at a suspect host changes, what an intruder on it could notice, and in which order to look before containment.", cs = "Co na podezřelém stroji změní pohled jen pro čtení, čeho si na něm může všimnout vetřelec a v jakém pořadí se dívat před izolací." }
@@ -14,10 +12,10 @@ keywords = { en = "live forensics, incident response, order of volatility, acces
 
 [abstract]
 en = '''
-Before a suspect host is isolated, responders want to know what it can reach. Every way of finding out leaves some trace, and a trace can damage evidence or warn the intruder. This paper separates the two harms, lists the channels through which a look at a host becomes visible, and measures the footprint of weapon's file discovery on a constructed tree. One run changed no content, no modification time and no metadata change time. It did update the access time of all seven files it parsed. At first, a native library placed in the plugin folder of the tree ran its code during the same command, although weapon rejected the library. weapon was changed: it now loads no plugin unless the operator names a folder outside the tree, and the repeated measurement shows that the planted library stays unread. We derive a procedure that works on a read-only copy, takes no setting from the tree, starts no server and leaves volatile data to dedicated tools. The measurement concerns one tree, one file system and one build.
+Before a suspect host is isolated, responders want to know what it can reach. Every way of finding out leaves some trace, and a trace can damage evidence or warn the intruder. This paper separates the two harms, lists the channels through which a look at a host becomes visible, and measures the footprint of weapon's file discovery on a constructed tree. One run changed no content, no modification time and no metadata change time. It did update twelve access times, one for each file it read. At first, a native library placed in the plugin folder of the tree ran its code during the same command, although weapon rejected the library. weapon was changed: it now opens a library only when one of its capabilities is called in elevated mode, from a folder that the operator names outside the tree, and the repeated measurement shows that the planted library stays unread. We derive a procedure that works on a read-only copy, takes no setting from the tree, starts no server and leaves volatile data to dedicated tools. The measurement concerns one tree, one file system and one build.
 '''
 cs = '''
-Než se podezřelý stroj izoluje, chtějí zasahující vědět, kam z něj lze dosáhnout. Každý způsob zjišťování zanechá nějakou stopu a stopa může poškodit důkazy nebo vetřelce varovat. Text obě škody odděluje, vypisuje kanály, jimiž je pohled na stroj vidět, a měří stopu, kterou na sestaveném stromu zanechá zjišťování souborů ve weaponu. Jeden běh nezměnil žádný obsah, žádný čas úpravy ani čas změny metadat. Aktualizoval však čas přístupu všech sedmi souborů, které rozebral. Nativní knihovna vložená do složky pluginů ve stromu původně při témž příkazu spustila svůj kód, přestože ji weapon odmítl. weapon jsme změnili: plugin načte, jen když provozovatel uvede složku mimo strom, a opakované měření ukazuje, že nastrčená knihovna zůstane nepřečtená. Odvozujeme postup, který pracuje s kopií jen pro čtení, ze stromu nepřebírá žádné nastavení, nespouští server a pomíjivá data přenechává specializovaným nástrojům. Měření se týká jednoho stromu, jednoho souborového systému a jednoho sestavení.
+Než se podezřelý stroj izoluje, chtějí zasahující vědět, kam z něj lze dosáhnout. Každý způsob zjišťování zanechá nějakou stopu a stopa může poškodit důkazy nebo vetřelce varovat. Text obě škody odděluje, vypisuje kanály, jimiž je pohled na stroj vidět, a měří stopu, kterou na sestaveném stromu zanechá zjišťování souborů ve weaponu. Jeden běh nezměnil žádný obsah, žádný čas úpravy ani čas změny metadat. Aktualizoval však dvanáct časů přístupu, po jednom u každého souboru, který přečetl. Nativní knihovna vložená do složky pluginů ve stromu původně při témž příkazu spustila svůj kód, přestože ji weapon odmítl. weapon jsme změnili: knihovnu otevře, až když se v režimu elevated zavolá některá její schopnost, a to jen ze složky, kterou provozovatel uvede mimo strom, a opakované měření ukazuje, že nastrčená knihovna zůstane nepřečtená. Odvozujeme postup, který pracuje s kopií jen pro čtení, ze stromu nepřebírá žádné nastavení, nespouští server a pomíjivá data přenechává specializovaným nástrojům. Měření se týká jednoho stromu, jednoho souborového systému a jednoho sestavení.
 '''
 
 [question]
@@ -140,7 +138,7 @@ The steps of [fig:procedure] assume that the owner of the host has authorized th
 1. **State the question.** One sentence, such as: can this account deploy to production? Anything that does not serve it is left for the investigation.
 2. **Secure volatile data first, if it matters.** When memory or live connections are likely to be needed, they are acquired with a dedicated tool before files are read. weapon has no part in this step.
 3. **Obtain a read-only view.** A snapshot of the volume, mounted read-only on another machine, is best. POSIX states that file times are not updated on a read-only file system [@posix-times], and nothing then runs on the suspect host.
-4. **Bring the tool and its configuration.** The binary comes from the responder's medium. The configuration sets `root` to the view and leaves `plugins_dir` unset, so that no plugin is loaded.
+4. **Bring the tool and its configuration.** The binary comes from the responder's medium. The configuration sets `root` to the view and leaves `plugins_dir` unset, so that no plugin is known.
 5. **Run once.** `weapon --config <file> discover` writes JSON to the standard output, which is redirected to the responder's medium. No server is started and no capability is invoked. `invoke` and `rhai` can execute what lies on the host and stay unused.
 6. **Decide.** The entries that answer the question go to the person who decides about containment.
 
@@ -152,7 +150,7 @@ Kroky na [fig:procedure] předpokládají, že vlastník stroje práci schválil
 1. **Určit otázku.** Jedna věta, třeba: může tento účet nasazovat do produkce? Co k ní nepřispívá, počká na vyšetřování.
 2. **Nejdřív zajistit pomíjivá data, pokud na nich záleží.** Je-li pravděpodobné, že bude třeba paměť nebo živá spojení, zajistí se specializovaným nástrojem dřív, než se začnou číst soubory. weapon se tohoto kroku neúčastní.
 3. **Získat pohled jen pro čtení.** Nejlepší je snímek svazku připojený jen pro čtení na jiném stroji. Podle normy POSIX se na souborovém systému jen pro čtení časy souborů neaktualizují [@posix-times] a na podezřelém stroji pak nic neběží.
-4. **Přinést si nástroj i konfiguraci.** Binárka pochází z média zasahujícího. Konfigurace nastaví `root` na získaný pohled a `plugins_dir` neuvádí, takže se nenačte žádný plugin.
+4. **Přinést si nástroj i konfiguraci.** Binárka pochází z média zasahujícího. Konfigurace nastaví `root` na získaný pohled a `plugins_dir` neuvádí, takže weapon o žádném pluginu neví.
 5. **Spustit jednou.** `weapon --config <soubor> discover` vypíše JSON na standardní výstup a ten se přesměruje na médium zasahujícího. Nespouští se server ani žádná schopnost. Příkazy `invoke` a `rhai` mohou spustit to, co na stroji leží, a nepoužijí se.
 6. **Rozhodnout.** Položky, které odpovídají na otázku, dostane ten, kdo rozhoduje o izolaci.
 
@@ -188,24 +186,24 @@ title = { en = "Measured footprint", cs = "Změřená stopa" }
 en = '''
 We prepared a tree with 18 files and 20 directories, stored the hash of every file, set all access times to a date in the past, and recorded four attributes of each of the 38 entries: access time, modification time, change time and size. Then we ran one command, compared, and repeated this for each case. [tab:footprint] shows the results.
 
-`discover` printed 15 records. All hashes, sizes, modification times and change times were the same. Seven access times moved: those of the five recipe files and two Cargo manifests that weapon opened. Scripts are recognised by name and folder and [are not opened](src:crates/weapon-core/src/discovery.rs), and their times did not move. Whether an access time changes also depends on the file system and its mount options. The command printed the same 15 records in a sandbox that denied network access, writing to files and starting processes, so it needs none of them.
+`discover` printed 15 records. All hashes, sizes, modification times and change times were the same. Twelve access times moved: those of five recipe files, two Cargo manifests, one Rust source, three scripts and one stored pipeline. An older weapon moved seven, because it recognised scripts by name and folder only. Now [it reads scripts and sources too](src:crates/weapon-core/src/discovery.rs), to hash them and to judge their danger, and it runs none of them. This larger footprint is the price of the manifest. Whether an access time changes also depends on the file system and its mount options. The command printed the same 15 records in a sandbox that denied network access, writing to files and starting processes, so it needs none of them.
 
-`serve` performs the same discovery when it starts, with the same seven access times, and opened one listening socket, on the loopback address. [A foreign web page can neither read an answer nor run anything](src:crates/weapon/src/door.rs): a request that names its origin is refused, and a plain GET without one is answered, but the browser keeps the answer from the page. An attempt to use the [exec mode](topic:exec-gate) was refused as disabled. The socket is out of reach from the network and in plain sight for a process on the same host. Such a process may read through it; for anything else the server now asks for a [local token](src:crates/weapon/src/token.rs), which it writes to a file beside the audit log unless the operator sets one. For a pre-assessment the server brings nothing that the single command does not.
+`serve` performs the same discovery when it starts, with the same twelve access times, and opened one listening socket, on the loopback address. [A foreign web page can neither read an answer nor run anything](src:crates/weapon/src/door.rs): a request that names its origin is refused, and a plain GET without one is answered, but the browser keeps the answer from the page. An attempt to use the [exec mode](topic:exec-gate) was refused as disabled. The socket is out of reach from the network and in plain sight for a process on the same host. Such a process may read through it; for anything else the server now asks for a [local token](src:crates/weapon/src/token.rs), which it writes to a file beside the audit log unless the operator sets one. For a pre-assessment the server brings nothing that the single command does not.
 
 For the last case we placed a small library at `.weapon/plugins` in the tree. Its initialiser writes a marker file, and it reports a wrong interface version. At revision a7d9c1f that folder was the default. weapon refused the library with a warning, and the marker was there. This is how dynamic loading works: initialisers run while the library is being opened [@dlopen], before a program can ask it anything.
 
-weapon now [loads no plugin by default](src:crates/weapon-core/src/plugin.rs), and [the repeated run left no marker](test:experiments/quiet-reading) and did not even read the library. Naming the planted folder in the configuration changes nothing: a folder inside the examined tree is refused. The links of the folder, of each library in it and of each vendored module that is read are followed before this is judged. When we copied the library to a folder of the operator outside the tree and named that one, it ran again. The correction moves the decision to the operator; it does not make a loaded library harmless.
+weapon now [loads no plugin by default](src:crates/weapon-core/src/plugin.rs), and [the repeated run left no marker](test:experiments/quiet-reading) and did not even read the library. Naming the planted folder in the configuration changes nothing: a folder inside the examined tree is refused. The links of the folder, of each library in it and of each vendored module that is read are followed before this is judged. When we copied the library to a folder of the operator outside the tree and named that one, weapon listed it as a library without a description and did not open it. It opens a library only when one of its capabilities is called in elevated mode. The correction moves the decision to the operator; it does not make a loaded library harmless.
 '''
 cs = '''
 Připravili jsme strom o 18 souborech a 20 adresářích, uložili otisk každého souboru, všechny časy přístupu nastavili na datum v minulosti a u každé z 38 položek zaznamenali čtyři údaje: čas přístupu, čas úpravy, čas změny metadat a velikost. Potom jsme spustili jeden příkaz, stav porovnali a totéž zopakovali pro každý případ. Výsledky ukazuje [tab:footprint].
 
-Příkaz `discover` vypsal 15 záznamů. Všechny otisky, velikosti, časy úpravy i časy změny metadat zůstaly stejné. Posunulo se sedm časů přístupu: u pěti souborů s recepty a dvou manifestů Cargo, které weapon otevřel. Skripty se poznávají podle názvu a složky, [neotvírají se](src:crates/weapon-core/src/discovery.rs) a jejich časy se nepohnuly. Zda se čas přístupu změní, závisí i na souborovém systému a způsobu jeho připojení. Týchž 15 záznamů vypsal příkaz i v sandboxu, který zakazoval síť, zápis do souborů a spouštění procesů, takže nic z toho nepotřebuje.
+Příkaz `discover` vypsal 15 záznamů. Všechny otisky, velikosti, časy úpravy i časy změny metadat zůstaly stejné. Posunulo se dvanáct časů přístupu: u pěti souborů s recepty, dvou manifestů Cargo, jednoho zdrojového souboru v Rustu, tří skriptů a jedné uložené pipeline. Starší weapon jich posunul sedm, protože skripty poznával jen podle názvu a složky. Dnes [čte i skripty a zdrojové soubory](src:crates/weapon-core/src/discovery.rs), aby spočítal jejich otisk a posoudil jejich nebezpečnost, a žádný z nich nespustí. Tato větší stopa je cena manifestu. Zda se čas přístupu změní, závisí i na souborovém systému a způsobu jeho připojení. Týchž 15 záznamů vypsal příkaz i v sandboxu, který zakazoval síť, zápis do souborů a spouštění procesů, takže nic z toho nepotřebuje.
 
-Příkaz `serve` provede při startu totéž zjišťování se stejnými sedmi časy přístupu a otevřel jeden naslouchající soket na adrese loopback. [Cizí webová stránka si nepřečte odpověď ani nic nespustí](src:crates/weapon/src/door.rs): požadavek, který uvádí její původ, server odmítne, a na prosté GET bez původu sice odpoví, ale prohlížeč odpověď stránce nevydá. Pokus použít [režim exec](topic:exec-gate) odmítl s tím, že je vypnutý. Ze sítě je soket nedostupný, ale proces na témž stroji ho vidí bez námahy. Číst přes něj takový proces může. Na všechno ostatní chce dnes server [místní token](src:crates/weapon/src/token.rs), který zapíše do souboru vedle auditního logu, pokud ho neurčí provozovatel. Pro předběžné posouzení nepřináší server nic, co by nedal jediný příkaz.
+Příkaz `serve` provede při startu totéž zjišťování, posune týchž dvanáct časů přístupu a otevře jeden naslouchající soket na adrese loopback. [Cizí webová stránka si nepřečte odpověď ani nic nespustí](src:crates/weapon/src/door.rs): požadavek, který uvádí její původ, server odmítne, a na prosté GET bez původu sice odpoví, ale prohlížeč odpověď stránce nevydá. Pokus použít [režim exec](topic:exec-gate) odmítl s tím, že je vypnutý. Ze sítě je soket nedostupný, ale proces na témž stroji ho vidí bez námahy. Číst přes něj takový proces může. Na všechno ostatní chce dnes server [místní token](src:crates/weapon/src/token.rs), který zapíše do souboru vedle auditního logu, pokud ho neurčí provozovatel. Pro předběžné posouzení nepřináší server nic, co by nedal jediný příkaz.
 
 Pro poslední případ jsme do složky `.weapon/plugins` ve stromu vložili malou knihovnu. Její inicializace zapíše soubor se značkou a knihovna hlásí špatnou verzi rozhraní. V revizi a7d9c1f byla tato složka výchozí. weapon knihovnu s varováním odmítl a značka tam byla. Tak dynamické načítání funguje: inicializace proběhne už při otevírání knihovny [@dlopen], dřív než se jí program může na cokoli zeptat.
 
-Dnes weapon [ve výchozím stavu žádný plugin nenačte](src:crates/weapon-core/src/plugin.rs). [Opakovaný běh značku nezanechal](test:experiments/quiet-reading) a knihovnu ani nepřečetl. Nic nezmění ani to, když nastrčenou složku uvede konfigurace: složka uvnitř zkoumaného stromu se odmítne. U složky, u každé knihovny v ní i u každého přibaleného modulu, který se čte, se přitom posuzuje cíl, na který vedou odkazy. Když jsme knihovnu zkopírovali do složky provozovatele mimo strom a uvedli tu, spustila se znovu. Oprava tedy přesouvá rozhodnutí na provozovatele, načtenou knihovnu neškodnou nedělá.
+Dnes weapon [ve výchozím stavu žádný plugin nenačte](src:crates/weapon-core/src/plugin.rs). [Opakovaný běh značku nezanechal](test:experiments/quiet-reading) a knihovnu ani nepřečetl. Nic nezmění ani to, když nastrčenou složku uvede konfigurace: složka uvnitř zkoumaného stromu se odmítne. U složky, u každé knihovny v ní i u každého přibaleného modulu, který se čte, se přitom posuzuje cíl, na který vedou odkazy. Když jsme knihovnu zkopírovali do složky provozovatele mimo strom a uvedli tu, weapon ji vypsal jako knihovnu bez popisu a neotevřel ji. Knihovnu otevře, až když se v režimu elevated zavolá některá její schopnost. Oprava tedy přesouvá rozhodnutí na provozovatele, načtenou knihovnu neškodnou nedělá.
 '''
 [sections.table]
 caption = { en = "Footprint of weapon on a tree of 38 entries, 40 with the library and its folder", cs = "Stopa weaponu na stromu o 38 položkách, s knihovnou a její složkou 40" }
@@ -215,7 +213,7 @@ en = '''
 |---|---:|---:|---:|---:|
 | Files with changed content | 0 | 0 | 0 | 0 |
 | Changed modification or change times | 0 | 0 | 0 | 0 |
-| Changed access times | 7 | 7 | 8, the library included | 7 |
+| Changed access times | 12 | 12 | 8, the library included | 12 |
 | Works without network access | yes | no | not tried | not tried |
 | Listening sockets | none possible in the sandbox | 1 | not tried | not tried |
 | Foreign code executed | no | no | yes | no |
@@ -225,7 +223,7 @@ cs = '''
 |---|---:|---:|---:|---:|
 | Soubory se změněným obsahem | 0 | 0 | 0 | 0 |
 | Změněné časy úpravy nebo metadat | 0 | 0 | 0 | 0 |
-| Změněné časy přístupu | 7 | 7 | 8 včetně knihovny | 7 |
+| Změněné časy přístupu | 12 | 12 | 8 včetně knihovny | 12 |
 | Obejde se bez sítě | ano | ne | nezkoušeno | nezkoušeno |
 | Naslouchající sokety | v sandboxu nemohl vzniknout | 1 | nezkoušeno | nezkoušeno |
 | Spuštěný cizí kód | ne | ne | ano | ne |
@@ -237,7 +235,7 @@ role = "discussion"
 title = { en = "Discussion", cs = "Diskuse" }
 [sections.text]
 en = '''
-**Seven access times.** RFC 3227 asks collectors to avoid them [@rfc3227], and there is a reason in this very case: the access time of a deployment recipe may be the only hint of when the intruder read it. One careless look replaces that hint with the time of the look. If the host has to be read directly, access times are recorded first with a tool that does not open the files.
+**Twelve access times.** RFC 3227 asks collectors to avoid them [@rfc3227], and there is a reason in this very case: the access time of a deployment recipe may be the only hint of when the intruder read it. One careless look replaces that hint with the time of the look. If the host has to be read directly, access times are recorded first with a tool that does not open the files.
 
 **A tool can be turned against its user.** The planted library was the more serious result. The default plugin folder lay inside the examined tree. Someone who expected weapon to be used could leave a library there, and it would run with the rights of the responder. weapon's own [self-audit](src:PAPER.md) listed this as finding F3, and it is now closed for the examined tree. Two duties of the responder remain: to check the version of the tool, since older builds still behave as measured first, and to configure no plugin folder that somebody else can write to.
 
@@ -246,7 +244,7 @@ en = '''
 **Threats to validity.** The tree is small and artificial, and the times were set to make updates visible. A larger tree takes longer and widens the window in which the process can be seen. Results for access times apply to APFS as configured on one machine; other systems delay such updates or omit them. We did not measure memory pages displaced by the run, nor the traces left by bringing the binary to the host.
 '''
 cs = '''
-**Sedm časů přístupu.** RFC 3227 žádá, aby se neměnily [@rfc3227], a právě tady je vidět proč: čas přístupu k receptu pro nasazení může být jediným náznakem, kdy ho vetřelec četl. Jeden neopatrný pohled ho přepíše časem pohledu. Musí-li se číst přímo na stroji, zaznamenají se časy přístupu předem nástrojem, který soubory neotvírá.
+**Dvanáct časů přístupu.** RFC 3227 žádá, aby se neměnily [@rfc3227], a právě tady je vidět proč: čas přístupu k receptu pro nasazení může být jediným náznakem, kdy ho vetřelec četl. Jeden neopatrný pohled ho přepíše časem pohledu. Musí-li se číst přímo na stroji, zaznamenají se časy přístupu předem nástrojem, který soubory neotvírá.
 
 **Nástroj se může obrátit proti uživateli.** Závažnější byl výsledek s nastrčenou knihovnou. Výchozí složka pluginů ležela uvnitř zkoumaného stromu. Kdo počítal s tím, že se weapon použije, mohl tam knihovnu nechat a ta by běžela s právy zasahujícího. weapon to ve svém [auditu sebe sama](src:PAPER.md) vedl jako nález F3 a pro zkoumaný strom je dnes uzavřený. Zasahujícímu zbývají dvě povinnosti: ověřit verzi nástroje, protože starší sestavení se chovají jako při prvním měření, a nenastavit složku pluginů, do které může zapisovat někdo jiný.
 
@@ -257,24 +255,24 @@ cs = '''
 
 [boundary]
 en = '''
-weapon reads the files of one tree and reports the entry points it recognises. It does not acquire memory or disks, does not preserve evidence, does not detect an intruder and does not isolate a host. These tasks belong to forensic tools and to the response team. How complete the list is, is the question of the [companion paper on inventory](/weapon/use-cases/inventory-host-reachability/).
+weapon reads the files of one tree and reports the entry points it recognises. It does not acquire memory or disks, does not preserve evidence, does not detect an intruder and does not isolate a host. These tasks belong to forensic tools and to the response team. How complete the list is, is the question of the [companion paper on inventory](use-case:inventory-host-reachability).
 
 The run itself is not written to weapon's [audit log](topic:audit-log), which records invocations and not discovery, so the responder's notes are the only record of it. The procedure is meant for hosts whose owner has authorized the examination. Rules on evidence differ between jurisdictions, and where a case may reach a court, a forensic specialist should decide the order of steps.
 '''
 cs = '''
-weapon přečte soubory jednoho stromu a ohlásí vstupní body, které rozpozná. Nezajišťuje paměť ani disky, neuchovává důkazy, vetřelce neodhaluje a stroj neizoluje. To patří forenzním nástrojům a zasahujícímu týmu. Jak úplný je seznam, zkoumá [sesterský text o soupisu](/weapon/cs/use-cases/inventory-host-reachability/).
+weapon přečte soubory jednoho stromu a ohlásí vstupní body, které rozpozná. Nezajišťuje paměť ani disky, neuchovává důkazy, vetřelce neodhaluje a stroj neizoluje. To patří forenzním nástrojům a zasahujícímu týmu. Jak úplný je seznam, zkoumá [sesterský text o soupisu](use-case:inventory-host-reachability).
 
 Samotný běh se do [auditního logu](topic:audit-log) weaponu nezapíše, protože ten zachycuje spuštění, a ne zjišťování. Jediným dokladem jsou tedy poznámky zasahujícího. Postup je určen pro stroje, jejichž vlastník se zkoumáním souhlasil. Pravidla pro důkazy se v různých právních řádech liší, a může-li případ skončit u soudu, má o pořadí kroků rozhodnout forenzní odborník.
 '''
 
 [outcome]
 en = '''
-Reading files is the gentlest way to learn what a host can reach, and it still leaves a footprint. In our measurement it consisted of seven access times and a short-lived process. In the first revision we measured, a library planted in the default folder made the same command execute code chosen by someone else. The correction closed that path, and the measurement now runs with every change of weapon.
+Reading files is the gentlest way to learn what a host can reach, and it still leaves a footprint. In our measurement it consisted of twelve access times and a short-lived process. In the first revision we measured, a library planted in the default folder made the same command execute code chosen by someone else. The correction closed that path, and the measurement now runs with every change of weapon.
 
 Both results lead to the same arrangement: read a read-only copy on another machine, with a configuration that takes nothing from the examined tree. Then the question for the containment decision can be answered while the suspect host stays as it was.
 '''
 cs = '''
-Čtení souborů je nejšetrnější způsob, jak zjistit, kam lze ze stroje dosáhnout, a přesto zanechá stopu. V našem měření ji tvořilo sedm časů přístupu a krátce žijící proces. V první měřené revizi přiměla knihovna nastrčená do výchozí složky týž příkaz spustit kód, který vybral někdo jiný. Oprava tuto cestu uzavřela a měření se dnes opakuje s každou změnou weaponu.
+Čtení souborů je nejšetrnější způsob, jak zjistit, kam lze ze stroje dosáhnout, a přesto zanechá stopu. V našem měření ji tvořilo dvanáct časů přístupu a krátce žijící proces. V první měřené revizi přiměla knihovna nastrčená do výchozí složky týž příkaz spustit kód, který vybral někdo jiný. Oprava tuto cestu uzavřela a měření se dnes opakuje s každou změnou weaponu.
 
 Oba výsledky vedou k témuž uspořádání: číst kopii jen pro čtení na jiném stroji s konfigurací, která ze zkoumaného stromu nic nepřebírá. Na otázku pro rozhodnutí o izolaci se pak dá odpovědět a podezřelý stroj přitom zůstane, jak byl.
 '''

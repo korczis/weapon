@@ -12,6 +12,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
+use weapon_core::audit::{Audit, GO};
 use weapon_core::transport::Transport;
 use weapon_core::Config;
 use weapon_flow::server::{fingerprint, Again, Keeping, Server, What};
@@ -61,7 +62,7 @@ impl Desk {
         write(
             "weapon.toml",
             format!(
-                "engagement = '{at}/engagement.toml'\naudit_log = '{at}/audit.jsonl'\n\
+                "root = '{at}'\nengagement = '{at}/engagement.toml'\naudit_log = '{at}/audit.jsonl'\n\
                  [modes]\nelevated = true\n"
             ),
         );
@@ -121,7 +122,17 @@ impl Desk {
             serde_json::from_str::<Value>(&line).ok()
         };
         until("the end in the log", || line().is_some());
-        line().unwrap()["detail"]["end"].clone()
+        let end = line().unwrap();
+        self.belongs(&end);
+        end["detail"].clone()
+    }
+
+    /// Whether a line says how a run ended that the log holds.
+    fn belongs(&self, end: &Value) {
+        let log = std::fs::read_to_string(self.0.join("audit.jsonl")).unwrap();
+        let of = |l: &&str| end["of"] == weapon_core::library::hash(format!("{l}\n").as_bytes());
+        let run = log.lines().find(of).expect("its beginning");
+        assert!(run.contains("\"arsenal.run\""), "{end}");
     }
 }
 
@@ -264,7 +275,7 @@ fn children_do_not_outlive_a_program_that_ended() {
     assert_eq!(code, Some(3));
     assert_eq!(events.last().unwrap()["code"], 3);
     dies(&desk.number("child"));
-    assert_eq!(desk.end()["code"], 3);
+    assert_eq!(desk.end()["exit"], 3);
 }
 
 #[test]
@@ -343,7 +354,7 @@ fn a_run_is_told_and_logged_whole() {
     let first: Value = serde_json::from_str(log.lines().next().unwrap()).unwrap();
     assert_eq!(first["action"], "arsenal.run");
     assert_eq!(first["detail"]["plan"]["program"], program);
-    assert_eq!(desk.end()["code"], 0);
+    assert_eq!(desk.end()["exit"], 0);
 }
 
 #[test]
@@ -375,7 +386,10 @@ fn a_guard_that_is_killed_or_told_to_stop_leaves_nothing() {
     assert_eq!(ends(&mut weapon).code(), Some(1));
     dies(&pid);
     dies(&child);
-    assert!(desk.end().to_string().contains("no program is left"));
+    assert!(desk
+        .end()
+        .to_string()
+        .contains("guard of the program was killed"));
 
     // It does not stand still when it is asked to, so its clock goes on.
     let desk = Desk::new("guard-stop", LONG);
@@ -405,7 +419,7 @@ fn a_program_that_cannot_start_and_a_log_that_cannot_be_written_are_failures() {
     let (events, code) = desk.told(30);
     assert!(events[1]["text"].to_string().contains("bin/nmap"));
     assert!(code != Some(0) && events.last().unwrap()["code"] == code.unwrap());
-    assert_eq!(desk.end()["code"], code.unwrap());
+    assert_eq!(desk.end()["exit"], code.unwrap());
 
     let desk = Desk::new("unlogged", "echo ran > $D/ran");
     std::fs::create_dir(desk.0.join("audit.jsonl")).unwrap();
@@ -436,7 +450,7 @@ fn a_signal_ends_weapon_also_when_only_output_is_left() {
     // Short lines grow when they are told, so the program ends long before its last line is read.
     let desk = Desk::new("rest", "/usr/bin/yes | /usr/bin/head -n 20000");
     let mut weapon = desk.start(30);
-    assert_eq!(desk.end()["code"], 0);
+    assert_eq!(desk.end()["exit"], 0);
     assert!(weapon.try_wait().unwrap().is_none());
     let started = Instant::now();
     assert!(signal("-TERM", &weapon.id().to_string()));
@@ -466,7 +480,7 @@ fn a_guard_that_is_killed_while_nobody_reads_leaves_nothing() {
     let pid = desk.number("pid");
     assert!(signal("-KILL", &guard(&weapon)));
     dies(&pid);
-    assert!(desk.end()["why"].to_string().contains("guard"));
+    assert!(desk.end()["error"].to_string().contains("guard"));
     assert!(signal("-TERM", &weapon.id().to_string()));
     assert_eq!(ends(&mut weapon).code(), Some(1));
 }
@@ -475,7 +489,7 @@ fn a_guard_that_is_killed_while_nobody_reads_leaves_nothing() {
 fn a_run_has_one_end() {
     let desk = Desk::new("one-end", SHORT_LINES);
     let mut weapon = desk.start(60);
-    assert_eq!(desk.end()["code"], 0);
+    assert_eq!(desk.end()["exit"], 0);
     assert!(signal("-KILL", &guard(&weapon)));
     let out = BufReader::new(weapon.stdout.take().unwrap());
     let last = out.lines().last().unwrap().unwrap();
@@ -486,7 +500,9 @@ fn a_run_has_one_end() {
     let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
     assert_eq!(log.matches("arsenal.end").count(), 1, "{log}");
     // The end in the log says 0, so what is missing stands there too.
-    assert_eq!(log.matches("arsenal.cut").count(), 1, "{log}");
+    let cut: Vec<_> = log.lines().filter(|l| l.contains("arsenal.cut")).collect();
+    assert_eq!(cut.len(), 1, "{log}");
+    desk.belongs(&cut[0].parse().unwrap());
 }
 
 #[test]
@@ -542,6 +558,9 @@ fn a_program_waits_until_the_first_process_knows_its_group() {
     let mut ours = BufReader::new(ours);
     ours.read_line(&mut told).unwrap();
     // The number of the group, and when its first process started.
+    assert!(told.starts_with("begun "), "{told}");
+    told.clear();
+    ours.read_line(&mut told).unwrap();
     let told = told.trim().strip_prefix("group ").unwrap();
     let (group, born) = told.split_once(' ').unwrap();
     assert!(!born.is_empty());
@@ -640,6 +659,7 @@ impl Desk {
             caller: "test".into(),
             label: None,
             config: fingerprint(&cfg),
+            waits: false,
         };
         let mut command = self.command(seconds);
         command.args(["--kept", &json!(keeping).to_string()]);
@@ -648,7 +668,12 @@ impl Desk {
 
     /// Ask for a run that is kept as a job.
     fn job(&self, seconds: u64) -> Result<Job, String> {
-        self.store().job(&weapon_flow::ask(self.keeper(seconds))?)
+        self.store()
+            .job(&weapon_flow::ask(self.keeper(seconds), &self.audit())?)
+    }
+
+    fn audit(&self) -> Audit {
+        Audit::new(self.0.join("audit.jsonl"))
     }
 
     fn log(&self) -> String {
@@ -707,7 +732,7 @@ fn a_job_is_stopped_by_whoever_asks_for_it() {
     assert_eq!(over(&job), State::Cancelled);
     dies(&pid);
     dies(&child);
-    assert_eq!(desk.end()["event"], "failed");
+    assert!(desk.end()["error"].is_string());
 }
 
 #[test]
@@ -814,6 +839,7 @@ fn a_program_that_lost_both_its_guards_holds_the_next_run_back_until_it_is_stopp
         .filter(|l| l.contains(&format!("\"group\":{pid}")))
         .collect();
     assert_eq!(ends.len(), 1, "{log}");
+    desk.belongs(&ends[0].parse().unwrap());
     assert_eq!(
         desk.ask(&["stop", "nmap", &id]).unwrap()["state"],
         "cancelled"
@@ -892,6 +918,136 @@ fn a_group_whose_record_is_gone_is_named_and_not_killed() {
         .lines()
         .filter(|l| l.contains("arsenal.end") && l.contains(&job.id));
     assert_eq!(ends.count(), 0, "{log}");
+}
+
+#[test]
+fn old_jobs_are_deleted_only_with_the_setting_and_only_when_nothing_of_them_runs() {
+    let desk = Desk::new("forget", FOUND);
+    desk.federate();
+    let request = {
+        let first = desk.job(30).unwrap();
+        over(&first);
+        first.request().unwrap()
+    };
+    let store = desk.store();
+    let jobs = desk.0.join("audit.jsonl.jobs");
+    // Jobs of two days ago, each with a number of its own: a flow or not, its program and its end.
+    let mut hours = 48;
+    let mut old = |flow: bool, pid: Option<u32>, end: Option<Value>| {
+        hours += 1;
+        let mut asked = request.asked.clone();
+        if flow {
+            asked = json!({ "flow": "recon" });
+        }
+        let created = chrono::Utc::now() - chrono::TimeDelta::hours(hours);
+        let request = Request {
+            created,
+            asked,
+            ..request.clone()
+        };
+        let mut kept = store.create(&request).unwrap();
+        writeln!(kept.events, "{}", json!({ "event": "started", "pid": pid })).unwrap();
+        if let Some(end) = end {
+            kept.job.finish(&end).unwrap();
+        }
+        let folder = std::fs::File::open(jobs.join(&kept.job.id)).unwrap();
+        folder.set_modified(created.into()).unwrap();
+        kept.job.clone()
+    };
+    let mut sleep = Command::new("/bin/sleep");
+    let mut other = sleep.arg("60").process_group(0).spawn().unwrap();
+    let failed = json!({ "event": "failed", "why": "x" });
+    let left = |n: u32| json!({ "event": "failed", "why": "x", "left": n });
+    let gone = [
+        old(false, Some(999_999), Some(failed.clone())),
+        old(true, Some(999_999), Some(left(0))),
+        old(false, None, Some(failed.clone())),
+    ];
+    let stay = [
+        // Its program lives, it left no end, a job of the flow may still run, and so may a program whose
+        // number nobody was told.
+        old(false, Some(other.id()), Some(failed.clone())),
+        old(false, Some(999_999), None),
+        old(true, Some(999_999), Some(left(1))),
+        old(false, None, Some(left(1))),
+        old(
+            false,
+            None,
+            Some(json!({ "event": "failed", "why": "x", "left": null })),
+        ),
+        // A number that cannot be asked for is no proof that nothing runs.
+        old(false, Some(u32::MAX), Some(failed.clone())),
+        // What was asked for cannot be read.
+        old(false, Some(999_999), Some(failed.clone())),
+    ];
+    std::fs::write(jobs.join(&stay[6].id).join("asked.json"), "{").unwrap();
+    let there = |job: &Job| store.job(&job.id).is_ok();
+    until("the loss", || stay[1].state() == Ok(State::Lost));
+    let scan = || {
+        let id = desk.scan(30).unwrap()["id"].as_str().unwrap().to_string();
+        over(&store.job(&id).unwrap());
+    };
+    scan();
+    assert!(gone.iter().chain(&stay).all(there), "without the setting");
+
+    let file = desk.0.join("weapon.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("keep_jobs_days = 1\n{text}")).unwrap();
+    // One that cannot be deleted is told, and the scan runs all the same.
+    let mode = |name: &str, mode| {
+        std::fs::set_permissions(jobs.join(name), PermissionsExt::from_mode(mode)).unwrap();
+    };
+    // Nor does anything go that the log does not tell of.
+    let log = |mode| {
+        let log = desk.0.join("audit.jsonl");
+        std::fs::set_permissions(log, PermissionsExt::from_mode(mode)).unwrap();
+    };
+    let action =
+        json!({ "range": ["192.0.2.0/28"], "ports": "80", "rate": 10, "deadline-seconds": 30 });
+    log(0o400);
+    let refused = call(&mut desk.server(), "scan_start", action.clone());
+    let refused = store.job(refused.unwrap()["id"].as_str().unwrap()).unwrap();
+    assert_eq!(over(&refused), State::Failed);
+    log(0o600);
+    let why = refused.end().unwrap().unwrap().to_string();
+    assert!(why.contains("the audit log cannot be written"), "{why}");
+    assert!(
+        gone.iter().chain(&stay).all(there),
+        "the log has no word of it"
+    );
+    // With a key it would look for the job of that key first, and be refused.
+    mode("", 0o300);
+    let begun = call(&mut desk.server(), "scan_start", action);
+    mode("", 0o700);
+    over(&store.job(begun.unwrap()["id"].as_str().unwrap()).unwrap());
+    assert!(
+        desk.log().contains(r#""why":"the jobs in "#),
+        "{}",
+        desk.log()
+    );
+    assert!(gone.iter().chain(&stay).all(there), "they cannot be listed");
+    mode(&gone[1].id, 0o500);
+    scan();
+    // What is left of it has no name of a job any more, and goes the next time.
+    let rest = format!(".{}", gone[1].id);
+    assert!(!there(&gone[1]) && jobs.join(&rest).exists());
+    mode(&rest, 0o700);
+    assert!(
+        desk.log().contains(r#""why":"the job n-"#),
+        "{}",
+        desk.log()
+    );
+    let before = store.jobs().unwrap().len();
+    scan();
+    // The others went with the scan before, and this one is new.
+    assert_eq!(store.jobs().unwrap().len(), before + 1);
+    assert!(!gone.iter().any(there) && stay.iter().all(there) && !jobs.join(rest).exists());
+    for job in &gone {
+        let line = json!({ "days": 1, "job": job.id }).to_string();
+        assert!(desk.log().contains(&line), "{}", desk.log());
+    }
+    other.kill().unwrap();
+    other.wait().unwrap();
 }
 
 #[test]
@@ -1105,6 +1261,7 @@ fn a_scan_that_does_not_say_that_it_is_done_has_failed() {
     let cut: Vec<_> = log.lines().filter(|l| l.contains("arsenal.cut")).collect();
     assert_eq!(cut.len(), 2, "{log}");
     assert!(cut[0].contains("did not say that it was done"), "{log}");
+    cut.iter().for_each(|l| desk.belongs(&l.parse().unwrap()));
     // Neither is a report about fewer addresses than nmap was given whole.
     let desk = Desk::new("fewer", &format!("echo '<hosts total=\"0\"/>'; {DONE}"));
     let job = desk.job(30).unwrap();
@@ -1193,6 +1350,7 @@ impl Desk {
             Config::load(Some(&file)).unwrap(),
             "test",
             again,
+            self.audit(),
         )
     }
 }
@@ -1290,7 +1448,7 @@ fn nmap_is_a_scanner_for_every_operation() {
     let back = desk.ask(&["compare", "nmap", &later, &id]).unwrap();
     assert_eq!(back["unanswered"][0]["open_in"], "after", "{back}");
     let log = desk.log();
-    assert_eq!(log.matches("remote.emit").count(), 2, "{log}");
+    assert_eq!(log.matches("\"remote.emit\"").count(), 2, "{log}");
     assert_eq!(log.matches("arsenal.run").count(), 2, "{log}");
 }
 
@@ -1339,12 +1497,32 @@ fn a_keeper_with_another_configuration_refuses() {
         caller: "test".into(),
         label: None,
         config: "another".into(),
+        waits: false,
     };
     command.args(["--kept", &json!(keeping).to_string()]);
-    let why = weapon_flow::ask(command).unwrap_err();
+    let why = weapon_flow::ask(command, &desk.audit()).unwrap_err();
     assert!(why.contains("another configuration"), "{why}");
     assert!(desk.log().contains("another configuration"));
     assert!(!desk.0.join("audit.jsonl.jobs").exists());
+}
+
+/// The operator breaks the configuration under a running server, in the line of a token. The keeper of
+/// a job cannot read it, and what it says reaches the caller.
+#[test]
+fn a_broken_configuration_is_not_quoted_to_who_asks_for_a_job() {
+    let desk = Desk::new("broken", "touch \"$D/started\"");
+    desk.federate();
+    let mut server = desk.server();
+    let file = desk.0.join("weapon.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("exec_token = 'topsecret\n{text}")).unwrap();
+    let action = json!({ "range": ["192.0.2.0/30"], "ports": "80", "rate": 10, "deadline-seconds": 60, "idempotency-key": "k" });
+    let why = call(&mut server, "scan_start", action).unwrap_err();
+    assert!(
+        why.contains("line 1") && !why.contains("topsecret"),
+        "{why}"
+    );
+    assert!(!desk.0.join("started").exists());
 }
 
 #[test]
@@ -1421,6 +1599,7 @@ fn the_server_answers_as_a_scanner_does() {
         engagement: None,
         label: None,
         plan: Value::Null,
+        log: Value::Null,
     };
     let other = desk.store().create(&request).unwrap();
     let why = call(&mut server, "jobs_get", json!({ "job": other.job.id })).unwrap_err();
@@ -1544,15 +1723,31 @@ fn a_keeper_that_cannot_do_its_work_starts_nothing() {
     let mut leader = desk.keeper(30);
     // The first process of a group cannot begin a session.
     leader.process_group(0);
-    let why = weapon_flow::ask(leader).unwrap_err();
+    let why = weapon_flow::ask(leader, &desk.audit()).unwrap_err();
     assert!(why.contains("no session"), "{why}");
     assert!(!desk.0.join("audit.jsonl.jobs").exists());
 
     let (ours, theirs) = UnixStream::pair().unwrap();
     drop(ours);
     let mut keeper = desk.keeper(30);
-    keeper.stdout(OwnedFd::from(theirs));
-    keeper.status().unwrap();
+    keeper.stdout(OwnedFd::from(theirs)).stdin(Stdio::piped());
+    let out = keeper.spawn().unwrap().wait_with_output().unwrap();
+    assert!(!out.status.success());
+    assert!(!desk.0.join("audit.jsonl.jobs").exists());
+
+    // The one that asked goes after its word.
+    let mut keeper = desk.keeper(30);
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    let same = theirs.try_clone().unwrap();
+    keeper.stdout(OwnedFd::from(theirs)).stdin(Stdio::piped());
+    let mut keeper = keeper.spawn().unwrap();
+    let mut said = String::new();
+    BufReader::new(&ours).read_line(&mut said).unwrap();
+    assert!(said.contains("ready"), "{said}");
+    // A program that another test starts may hold a copy of ours, so closing that is not enough.
+    same.shutdown(Shutdown::Write).unwrap();
+    writeln!(keeper.stdin.take().unwrap(), "{GO}").unwrap();
+    keeper.wait().unwrap();
     let job = &desk.store().jobs().unwrap()[0];
     assert_eq!(job.state(), Ok(State::Failed));
     let end = job.end().unwrap().unwrap().to_string();
@@ -1581,6 +1776,7 @@ impl Guard {
             wire,
             words,
         };
+        assert!(guard.word().starts_with("begun "));
         assert!(guard.word().starts_with("group "));
         guard.wire.write_all(b"\n").unwrap();
         guard

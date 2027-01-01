@@ -51,8 +51,12 @@ not see which jobs there are, and could not stop one. The owner asked for the wh
 ## Limits
 
 - One socket follows at most 4 jobs and all sockets together 16. Each follow holds a thread while it
-  waits for the scanner, 10 seconds at most for one answer. A reader that does not read holds its follow
-  back; nothing piles up.
+  waits for the scanner, 10 seconds at most for one answer. The pages of a scanner's tools count as one
+  answer, so `silence_ms` holds however many there are.
+- What waits for a reader is bounded in frames and in bytes: a page of a scanner may hold megabytes, and a
+  number of frames alone let them pile up. A reader that does not read holds its follow back, and the
+  follow keeps the one page it is telling. A socket that does not take a frame within 30 seconds is
+  closed, whatever it showed, and its follows and its script end with it.
 - A server keeps at most 64 sockets, and closes one that never showed the token after 10 silent minutes.
 - A follow notices that it is to end after the page it is at, about a second when there is no news.
 - What a scanner forgot is told as a number in `missed`. The records themselves are in `records`.

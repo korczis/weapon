@@ -15,9 +15,10 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
+use weapon_core::audit::After;
 use weapon_core::capability::Invocation;
 use weapon_core::config::{Config, Modes};
-use weapon_core::operations::{Needs, OPERATIONS};
+use weapon_core::operations::{Operation, OPERATIONS};
 use weapon_core::rhai_engine::FUNCTIONS;
 
 /// The repository of the run. Cargo names it when the test starts: a path from compile time would be
@@ -462,6 +463,229 @@ fn bad_examples(file: &str, text: &str) -> Vec<String> {
 }
 
 /// The lists the program itself can print.
+/// The table of the programs with its words in Czech. A word without a translation is an error.
+fn arsenal_in_czech() -> String {
+    let words = [
+        (
+            "| Tool | Mode | What it tells | Command |",
+            "| Program | Druh | Co řekne | Příkaz |",
+        ),
+        ("| passive |", "| pasivní |"),
+        ("| active |", "| aktivní |"),
+        (
+            "Who registered a domain or an address, from the registry",
+            "Kdo si zaregistroval doménu nebo adresu, podle registru",
+        ),
+        (
+            "The addresses of a name, from the configured name server",
+            "Adresy jména od nastaveného jmenného serveru",
+        ),
+        (
+            "Subdomains that public sources know",
+            "Subdomény, které znají veřejné zdroje",
+        ),
+        (
+            "Addresses of pages that web archives know",
+            "Adresy stránek, které znají webové archivy",
+        ),
+        (
+            "Registered domains that look like a name",
+            "Registrované domény, které vypadají podobně jako dané jméno",
+        ),
+        (
+            "Open TCP ports, by connecting to them",
+            "Otevřené porty TCP tak, že se na ně připojí",
+        ),
+    ];
+    let table = in_czech(weapon_arsenal::catalog::table(), &words);
+    for tool in &weapon_arsenal::catalog::TOOLS {
+        assert!(!table.contains(tool.about), "not in Czech: {}", tool.about);
+    }
+    table.trim_end().into()
+}
+
+/// A list with its words in Czech.
+fn in_czech(mut list: String, words: &[(&str, &str)]) -> String {
+    for (english, czech) in words {
+        assert!(
+            list.contains(english),
+            "the program does not say: {english}"
+        );
+        list = list.replace(english, czech);
+    }
+    list
+}
+
+/// How an operation is typed. Those on a case are the commands of one command.
+fn typed(operation: &str) -> &str {
+    match operation {
+        "cases" => "case list",
+        "open_case" => "case open",
+        "case" => "case show",
+        "add_evidence" => "case add",
+        "evidence" => "case text",
+        "read_evidence" => "case read",
+        "source" => "case source",
+        "state" => "case state",
+        "review" => "case review",
+        "report" => "case report",
+        "gather" => "case gather",
+        "handle" => "case handle",
+        "witness" => "case witness",
+        "export_case" => "case export",
+        "forget_case" => "case forget",
+        other => other,
+    }
+}
+
+fn yes(is: bool, czech: bool) -> &'static str {
+    [["no", "ne"], ["yes", "ano"]][is as usize][czech as usize]
+}
+
+/// The kinds of statements of a case, with the facts that each has to say.
+fn kinds(czech: bool) -> String {
+    let head = [
+        "| Kind | First id | Has to cite | Has to say | May say |",
+        "| Druh | První id | Musí citovat | Musí říct | Může říct |",
+    ][czech as usize];
+    let row = |k: &weapon_cases::item::Kind| {
+        let facts = |required: bool| {
+            let all = k.facts.iter().filter(|f| f.required == required);
+            all.map(|f| format!("`{}`", f.name))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        format!(
+            "| `{}` | `{}1` | {} | {} | {} |",
+            k.name,
+            k.prefix,
+            yes(k.cites, czech),
+            facts(true),
+            facts(false)
+        )
+    };
+    let rows: Vec<String> = weapon_cases::item::KINDS.iter().map(row).collect();
+    format!(
+        "{head}\n| --- | --- | --- | --- | --- |\n{}",
+        rows.join("\n")
+    )
+}
+
+fn outcomes(czech: bool) -> String {
+    let head = [
+        "| Outcome | Whole | What it says |",
+        "| Výsledek | Úplný | Co říká |",
+    ][czech as usize];
+    let row = |o: &weapon_cases::Outcome| {
+        format!(
+            "| `{}` | {} | {} |",
+            o.word(),
+            yes(o.is_whole(), czech),
+            o.told()[czech as usize]
+        )
+    };
+    let rows: Vec<String> = weapon_cases::Outcome::ALL.iter().map(row).collect();
+    format!("{head}\n| --- | --- | --- |\n{}", rows.join("\n"))
+}
+
+fn services(czech: bool) -> String {
+    let head = [
+        "| Service | The question | What the client gets | Limits |",
+        "| Služba | Otázka | Co klient dostane | Meze |",
+    ][czech as usize];
+    let said = |t: &weapon_cases::pack::Text| if czech { t.cs.clone() } else { t.en.clone() };
+    let row = |p: &weapon_cases::pack::Pack| {
+        format!(
+            "| `{}` | {} | {} | {} |",
+            p.id,
+            said(&p.question),
+            said(&p.output),
+            said(&p.limits)
+        )
+    };
+    let rows: Vec<String> = weapon_cases::pack::PACKS.iter().map(row).collect();
+    format!("{head}\n| --- | --- | --- | --- |\n{}", rows.join("\n"))
+}
+
+fn surfaces_in_czech() -> String {
+    let words = [
+        ("| Surface | How | Entry points |", "| Rozhraní | Jak | Vstupní body |"),
+        ("| CLI |", "| Příkazová řádka |"),
+        ("| HTTP + Swagger |", "| HTTP a Swagger |"),
+        (
+            "; the page is `/swagger`, and `weapon openapi` prints the document |",
+            "; stránka je `/swagger` a dokument vypíše `weapon openapi` |",
+        ),
+        ("| Browser |", "| Prohlížeč |"),
+        (
+            "Operations as forms, scans planned and followed, two scans compared, cases with their evidence and report; a page over the operations and /live",
+            "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů, případy s důkazy a zprávou; stránka nad operacemi a /live",
+        ),
+        (
+            "The Rhai editor, a page that talks to /live",
+            "Editor Rhai, stránka, která mluví s /live",
+        ),
+        (
+            "| `/console` in a browser that has it |",
+            "| `/console` v prohlížeči, který ho má |",
+        ),
+    ];
+    in_czech(derived("surfaces"), &words)
+}
+
+/// The words are those of the console on the site, which a gate of its own holds to the English.
+fn operations_in_czech() -> String {
+    let site = std::fs::read_to_string(root().join("site/i18n/site.toml")).expect("the site");
+    let site: toml::Value = toml::from_str(&site).expect("TOML");
+    let asks = &site["labs"]["console"]["asks"];
+    let word = |o: &weapon_core::operations::Operation| (o.about, asks[o.name]["cs"].as_str());
+    let words = OPERATIONS.iter().map(word);
+    let mut words: Vec<_> = words.map(|(en, cs)| (en, cs.expect("a text"))).collect();
+    words.push((
+        "| Operation | Command line | HTTP | MCP | Rhai | Modes |",
+        "| Operace | Příkazová řádka | HTTP | MCP | Rhai | Režimy |",
+    ));
+    in_czech(derived("operations"), &words)
+}
+
+fn functions_in_czech() -> String {
+    let words = [
+        ("| Function | Does |", "| Funkce | Co dělá |"),
+        (
+            "The ids of all capabilities; introspect mode only",
+            "Id všech schopností; jen v režimu introspect",
+        ),
+        (
+            "The number of capabilities; introspect mode only",
+            "Počet schopností; jen v režimu introspect",
+        ),
+        (
+            "Run a capability; answers its result as JSON text. With `expect`, the sha256 that manifest told of it, another definition is not run",
+            "Spustí schopnost; výsledek vrátí jako text JSON. S `expect`, tedy s otiskem sha256, který o ní řekl manifest, se jiná definice nespustí",
+        ),
+        (
+            "Run a shell command; exec mode only",
+            "Spustí příkaz v shellu; jen v režimu exec",
+        ),
+        ("Run an operation of weapon: ", "Provede operaci weaponu: "),
+        (
+            "Write a line to the audit log",
+            "Zapíše řádek do auditního logu",
+        ),
+        ("Show a value in the output", "Ukáže hodnotu ve výstupu"),
+    ];
+    let list = in_czech(derived("functions"), &words);
+    for function in &FUNCTIONS {
+        let about = function.about;
+        assert!(!list.contains(about), "not in Czech: {about}");
+        // A text that is translated up to its first sentence is not translated.
+        let whole =
+            |(en, _): &(&str, &str)| *en == about || en.ends_with(": ") && about.starts_with(en);
+        assert!(words.iter().any(whole), "not whole in Czech: {about}");
+    }
+    list
+}
+
 fn derived(name: &str) -> String {
     let marked = |names: Vec<String>| {
         let each: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
@@ -517,9 +741,10 @@ fn derived(name: &str) -> String {
         "operations" => {
             let row = |o: &weapon_core::operations::Operation| {
                 let n = o.name;
-                format!("| {} | `weapon {n}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` |", o.about)
+                let typed = typed(n);
+                format!("| {} | `weapon {typed}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` | {} |", o.about, o.needs.modes().join(", "))
             };
-            let head = "| Operation | Command line | HTTP | MCP | Rhai |\n| --- | --- | --- | --- | --- |\n";
+            let head = "| Operation | Command line | HTTP | MCP | Rhai | Modes |\n| --- | --- | --- | --- | --- | --- |\n";
             let rows: Vec<String> = OPERATIONS.iter().map(row).collect();
             format!("{head}{}", rows.join("\n"))
         }
@@ -531,7 +756,14 @@ fn derived(name: &str) -> String {
             let rows: Vec<String> = FUNCTIONS.iter().map(row).collect();
             format!("{head}{}", rows.join("\n"))
         }
+        "surfaces-cs" => surfaces_in_czech(),
+        "operations-cs" => operations_in_czech(),
+        "functions-cs" => functions_in_czech(),
+        "arsenal-cs" => arsenal_in_czech(),
         "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
+        "kinds" | "kinds-cs" => kinds(name == "kinds-cs"),
+        "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),
+        "services" | "services-cs" => services(name == "services-cs"),
         other => panic!("nothing derives `{other}`"),
     }
 }
@@ -551,21 +783,37 @@ fn renewed(text: &str, derive: impl Fn(&str) -> String) -> String {
     out
 }
 
-/// What two documents hold that is no list of names: the marks of a derived list, and the limits of a
-/// neighbour, which stand in one file.
-fn complete() -> Vec<String> {
+/// What a document holds that is no list of names: the marks of a derived list, and the limits of a
+/// neighbour, which stand in one file. `read` gives a file, so that a test can change one.
+fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
     let marks = |names: &[&str]| {
         let mark = |n: &&str| format!("\n<!-- derived:{n} -->");
         names.iter().map(mark).collect::<Vec<_>>()
     };
-    let limits: toml::Table = read("federation/algoglyph.toml").parse().expect("TOML");
+    let table = read("federation/algoglyph.toml");
+    let limits: toml::Table = table.parse().expect("TOML");
     let limits = limits.values().filter_map(|v| v.as_integer());
     let limits: Vec<String> = limits.map(|n| format!(" {n} ")).collect();
+    // The table itself, line by line, where a document shows it.
+    let table = table
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let table = table.map(|l| format!("\n{l}\n")).collect();
     let wanted = [
         ("site/i18n/topics/mcp-federation.toml", limits.clone()),
         ("docs/adr/0006-findings-are-computed-in-weapon.md", limits),
         ("README.md", marks(&["surfaces", "functions"])),
+        ("README.cs.md", marks(&["surfaces-cs", "functions-cs"])),
         ("docs/federation.md", marks(&["operations"])),
+        ("docs/federation.cs.md", marks(&["operations-cs"])),
+        ("docs/federation.md", table),
+        ("docs/arsenal.md", marks(&["arsenal"])),
+        ("docs/arsenal.cs.md", marks(&["arsenal-cs"])),
+        ("docs/cases.md", marks(&["kinds", "outcomes", "services"])),
+        (
+            "docs/cases.cs.md",
+            marks(&["kinds-cs", "outcomes-cs", "services-cs"]),
+        ),
     ];
     let mut faults = Vec::new();
     for (file, names) in wanted {
@@ -630,9 +878,11 @@ fn source(of: &str, known: &Known) -> Vec<String> {
         "commands" => known.commands.keys().cloned().collect(),
         "operations" => OPERATIONS.iter().map(|o| o.name.into()).collect(),
         "operations/orchestrate" => {
-            let needs = OPERATIONS.iter().filter(|o| o.needs == Needs::Orchestrate);
+            let asks = |o: &&Operation| o.needs.modes().contains(&"orchestrate");
+            let needs = OPERATIONS.iter().filter(asks);
             needs.map(|o| o.name.into()).collect()
         }
+        "log/after" => After::ALL.iter().map(|a| a.action().into()).collect(),
         "functions" => FUNCTIONS.iter().map(|f| f.name.into()).collect(),
         "routes" => keys(&api()["paths"]),
         "live/requests" => words(&api()["paths"]["/live"]["get"]["x-requests"]),
@@ -677,6 +927,7 @@ fn source(of: &str, known: &Known) -> Vec<String> {
             let of = [
                 "weapon-core/benches/discovery",
                 "weapon-arsenal/benches/arsenal",
+                "weapon-cases/benches/cases",
             ];
             let all = of.iter().map(|f| format!("crates/{f}.rs"));
             all.flat_map(|f| after(&f, "c.bench_function(\"")).collect()
@@ -847,11 +1098,38 @@ fn a_list_that_leaves_a_name_out_is_refused() {
     assert_eq!(none.len(), 2);
 }
 
+/// The plants of the review of 2026-12-30: each passed when only some of the documents were asked.
+#[test]
+fn a_changed_limit_and_a_list_without_its_marks_are_refused() {
+    let with = |file: &str, from: &str, to: &str| {
+        let planted = read(file).replacen(from, to, 1);
+        assert_ne!(planted, read(file), "{file} holds {from}");
+        complete(&|asked| match asked == file {
+            true => planted.clone(),
+            false => read(asked),
+        })
+    };
+    let limit = with(
+        "docs/federation.md",
+        "most_vertices = 400",
+        "most_vertices = 300",
+    );
+    assert_eq!(
+        limit,
+        ["docs/federation.md: does not hold `most_vertices = 400`"]
+    );
+    let marks = with("docs/arsenal.md", "<!-- derived:arsenal -->\n", "");
+    assert_eq!(
+        marks,
+        ["docs/arsenal.md: does not hold `<!-- derived:arsenal -->`"]
+    );
+}
+
 #[test]
 fn the_documents_follow_the_code() {
     let known = known();
     let write = std::env::var("WEAPON_DOCS").is_ok_and(|v| v == "write");
-    let mut faults = complete();
+    let mut faults = complete(&read);
     faults.extend(lists_are_whole(&known));
     let example = unknown_variables(&read("weapon.example.toml"), &known);
     faults.extend(example.iter().map(|f| format!("weapon.example.toml: {f}")));

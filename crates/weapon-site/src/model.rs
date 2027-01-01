@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use toml::Value as Toml;
 
 /// Keys whose plain string is no text a reader reads.
-const RAW: [&str; 27] = [
+const RAW: [&str; 31] = [
     "example",
     "lang",
     "role",
@@ -22,6 +22,7 @@ const RAW: [&str; 27] = [
     "to",
     "scans",
     "limits",
+    "later",
     "optional",
     "topic",
     "lab",
@@ -31,11 +32,14 @@ const RAW: [&str; 27] = [
     "work",
     "by",
     "status",
+    "modelled",
     "category",
     "audience",
     "capabilities",
     "applications",
     "use_cases",
+    "services",
+    "requires",
 ];
 /// A term that is the same in both languages is a name, not a sentence.
 const SAME_MAX_WORDS: usize = 4;
@@ -214,6 +218,7 @@ fn pair(t: &toml::Table, path: &str, faults: &mut Vec<String>) -> [Value; 2] {
 fn raw(value: &Toml) -> Option<Value> {
     match value {
         Toml::Array(items) => items.iter().map(raw).collect(),
+        Toml::Boolean(yes) => Some((*yes).into()),
         other => other.as_str().map(Value::from),
     }
 }
@@ -330,6 +335,7 @@ mod tests {
             ),
             ("[a]\nt = \"Hi\"", "a.t: a text needs"),
             ("a = [\"Hi\"]", "a[0]: a text needs"),
+            ("a = true", "a: a text needs"),
             (
                 "t = { en = \"Hi\", cs = \"Hi\" }",
                 "both languages say the same",

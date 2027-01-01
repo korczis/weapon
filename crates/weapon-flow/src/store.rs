@@ -19,7 +19,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::turn::{self, is_own, own_folder};
+use crate::turn::{is_own, own_folder, Lock};
 
 /// The most events of one page, whatever is asked for, and about how many bytes it may have.
 const MOST: usize = 500;
@@ -53,6 +53,9 @@ pub struct Request {
     pub label: Option<String>,
     /// What the run will do, as its keeper judged it.
     pub plan: Value,
+    /// The line of the audit log that says that it starts. Null for a program, whose first event has it.
+    #[serde(default)]
+    pub log: Value,
 }
 
 /// Events of a job after a cursor. The cursor is a place in the file: it only grows, and what is
@@ -85,7 +88,7 @@ pub struct Kept {
     pub job: Job,
     /// Where the events go, each a whole line.
     pub events: File,
-    pub(crate) _lock: File,
+    pub(crate) _lock: Lock,
 }
 
 fn private(path: &Path) -> io::Result<File> {
@@ -123,12 +126,11 @@ impl Store {
         let id = format!("n-{created:016}-{}", std::process::id());
         // It gets its name when it is complete and locked, so nobody takes it for a lost one.
         let unnamed = self.0.join(format!(".{id}"));
-        let made = || -> io::Result<(File, File)> {
+        let made = || -> io::Result<(File, Lock)> {
             folder(&unnamed)?;
             private(&unnamed.join("asked.json"))?.write_all(&serde_json::to_vec(request)?)?;
             let events = private(&unnamed.join("events.jsonl"))?;
-            let lock = private(&unnamed.join("lock"))?;
-            turn::lock(&lock)?;
+            let lock = Lock::take(private(&unnamed.join("lock"))?)?.ok_or(ErrorKind::WouldBlock)?;
             std::fs::rename(&unnamed, self.0.join(&id))?;
             Ok((events, lock))
         };
@@ -155,36 +157,49 @@ impl Store {
         })
     }
 
-    /// Remove what ended before a time: the folders tell of somebody's network. One that is
-    /// running stays, and so does one whose state cannot be told. Gives back the ids of the
-    /// removed ones.
-    pub fn forget(&self, before: DateTime<Utc>) -> Result<Vec<String>, String> {
-        let mut gone = Vec::new();
+    /// The jobs that were over before a time: their folders tell of somebody's network. One that is running
+    /// is none of them, and neither is one whose state cannot be told or that is not `settled`: what it
+    /// left may still run, and only its folder tells.
+    pub fn old(
+        &self,
+        before: DateTime<Utc>,
+        settled: impl Fn(&Job) -> bool,
+    ) -> Result<Vec<Job>, String> {
+        let mut old = Vec::new();
         // The id begins with the time, so a folder that cannot be read has one too.
         let limit = format!("n-{:016}", before.timestamp_micros());
-        // One with a dot was never finished: its keeper ended while it made it.
         for name in self.names()? {
             let id = name.strip_prefix('.').unwrap_or(&name);
-            if !is_id(id) || *id >= *limit {
-                continue;
-            }
             let job = Job {
                 id: id.into(),
                 folder: self.0.join(&name),
             };
+            // What is no folder, a link for example, is not weapon's.
+            let folder = std::fs::symlink_metadata(&job.folder).ok();
+            let Some(folder) = folder.filter(|f| f.is_dir() && is_id(id) && *id < *limit) else {
+                continue;
+            };
+            // One with a dot was never finished, or deleted in part: a process ended in the middle of it.
+            let half = name.starts_with('.');
+            // The end was the last that was written into it.
+            let long_over = || {
+                folder
+                    .modified()
+                    .is_ok_and(|at| DateTime::<Utc>::from(at) < before)
+            };
             let over = match job.state() {
-                Ok(state) => state != State::Running,
+                Ok(State::Running) => false,
+                Ok(_) => half || (long_over() && settled(&job)),
                 Err(_) => {
                     let lock = std::fs::symlink_metadata(job.folder.join("lock"));
-                    lock.is_err_and(|e| e.kind() == ErrorKind::NotFound)
+                    half && lock.is_err_and(|e| e.kind() == ErrorKind::NotFound)
                 }
             };
             if over {
-                job.told(std::fs::remove_dir_all(&job.folder))?;
-                gone.push(job.id);
+                old.push(job);
             }
         }
-        Ok(gone)
+        Ok(old)
     }
 
     /// Whether there is a folder of jobs. What somebody else could have put there is not read.
@@ -219,6 +234,14 @@ impl Store {
 impl Job {
     fn told<T>(&self, said: io::Result<T>) -> Result<T, String> {
         said.map_err(|e| format!("the job {}: {e}", self.id))
+    }
+
+    /// Delete all that is known of it. It gets the name of an unfinished one first, so that no half of it
+    /// is taken for a job.
+    pub fn forget(&self) -> Result<(), String> {
+        let unnamed = self.place().join(format!(".{}", self.id));
+        let gone = std::fs::rename(&self.folder, &unnamed);
+        self.told(gone.and_then(|()| std::fs::remove_dir_all(unnamed)))
     }
 
     pub(crate) fn place(&self) -> &Path {
@@ -271,10 +294,12 @@ impl Job {
         self.told(written.and_then(|()| std::fs::rename(&unnamed, self.folder.join("end"))))
     }
 
-    /// Remember that nothing the job started runs any more.
-    pub(crate) fn settle(&self) {
+    /// Remember that nothing the job started runs any more. False when somebody else did before: a stop and
+    /// the guard can be at it at once, and only the first of them writes the end to the log.
+    pub(crate) fn settle(&self) -> bool {
         // Without the mark it is only asked for again.
-        let _ = private(&self.folder.join("settled"));
+        let mark = private(&self.folder.join("settled"));
+        !mark.is_err_and(|e| e.kind() == ErrorKind::AlreadyExists)
     }
 
     pub(crate) fn is_settled(&self) -> bool {
@@ -295,7 +320,7 @@ impl Job {
     pub fn state(&self) -> Result<State, String> {
         // The lock is asked first: a keeper writes the end before it lets go.
         let lock = self.told(File::open(self.folder.join("lock")))?;
-        let free = self.told(turn::is_free(&lock).map_err(io::Error::from))?;
+        let free = self.told(Lock::is_free(lock).map_err(io::Error::from))?;
         Ok(match self.end()? {
             Some(end) if end["code"] == 0 => State::Succeeded,
             Some(end) if end["event"] == "failed" && self.folder.join("stop").exists() => {
@@ -382,19 +407,8 @@ mod tests {
             engagement: None,
             label: None,
             plan: Value::Null,
+            log: Value::Null,
         }
-    }
-
-    /// End the keeping of a job, and wait until that shows: a process that another test starts holds
-    /// the lock too, until it becomes its program.
-    fn lose(kept: Kept) {
-        let job = kept.job.clone();
-        drop(kept);
-        let free = |_| {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            job.state() != Ok(State::Running)
-        };
-        assert!((0..100).any(free));
     }
 
     fn write(job: &Job, text: &str) {
@@ -418,7 +432,7 @@ mod tests {
         let asked: Vec<_> = (0..4).map(|_| ask(job.clone())).collect();
         let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
         assert!(told.iter().flatten().all(|s| *s == Ok(State::Running)));
-        lose(kept);
+        drop(kept);
         let asked: Vec<_> = (0..4).map(|_| ask(job.clone())).collect();
         let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
         assert!(told.iter().flatten().all(|s| *s == Ok(State::Lost)));
@@ -496,7 +510,7 @@ mod tests {
         let (_desk, store) = Desk::new("lost");
         let kept = store.create(&request()).unwrap();
         let job = kept.job.clone();
-        lose(kept);
+        drop(kept);
         write(&job, "{\"n\":1}\n{\"n\":");
         let page = job.page(0, 9).unwrap();
         assert_eq!(
@@ -541,13 +555,37 @@ mod tests {
         let odd = store.create(&ago(45)).unwrap().job;
         std::fs::write(odd.folder.join("end"), "{").unwrap();
         std::fs::create_dir(desk.0.join("mine")).unwrap();
+        // One that lost its lock and a link are none of those that may go.
+        let bare = store.create(&ago(44)).unwrap().job;
+        std::fs::remove_file(bare.folder.join("lock")).unwrap();
+        let link = desk
+            .0
+            .join(format!("n-{:016}-7", ago(43).created.timestamp_micros()));
+        std::os::unix::fs::symlink(desk.0.join("mine"), &link).unwrap();
         let day = Utc::now() - TimeDelta::hours(24);
-        let mut gone = store.forget(day).unwrap();
-        gone.sort();
+        // It ran for a long time and is over only now.
+        assert_eq!(store.old(day, |_| true).unwrap().len(), 1);
+        for job in [&old, &odd, &bare, &running.job] {
+            let folder = File::open(&job.folder).unwrap();
+            folder.set_modified(ago(30).created.into()).unwrap();
+        }
+        // This one is being made right now by another process.
+        let made = format!(".n-{:016}-7", Utc::now().timestamp_micros());
+        std::fs::create_dir(desk.0.join(&made)).unwrap();
+        // What a job may have left running keeps it.
+        let none = store.old(day, |_| false).unwrap();
+        assert_eq!(none.len(), 1, "only the one that never began");
+        let mut gone = store.old(day, |_| true).unwrap();
+        gone.sort_by(|a, b| a.id.cmp(&b.id));
+        for job in &gone {
+            job.forget().unwrap();
+        }
+        assert!(gone[0].forget().is_err(), "it is gone");
+        let gone: Vec<_> = gone.into_iter().map(|j| j.id).collect();
         assert_eq!(gone, [old.id, half[1..].to_string()]);
-        assert!(desk.0.join("mine").exists());
+        assert!(desk.0.join("mine").exists() && desk.0.join(made).exists() && link.is_symlink());
         let left: Vec<_> = store.jobs().unwrap().into_iter().map(|j| j.id).collect();
-        assert_eq!(left, [new.id, odd.id, running.job.id.clone()]);
+        assert_eq!(left, [new.id, bare.id, odd.id, running.job.id.clone()]);
     }
 
     #[test]

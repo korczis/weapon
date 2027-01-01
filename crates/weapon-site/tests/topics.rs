@@ -38,7 +38,7 @@ fn tiles(ids: &[&str]) -> Value {
 }
 
 #[test]
-fn marks_become_links_numbers_and_ways_back() {
+fn marks_become_links_and_numbers() {
     let topics = topics::load(WORKS, &pair()).unwrap();
     let order = topics.order(&tiles(&["two", "one", "two"])).unwrap();
     assert_eq!(order, ["two", "one"]);
@@ -56,11 +56,9 @@ fn marks_become_links_numbers_and_ways_back() {
     assert_eq!(one["sources"][0]["path"], "a.rs");
     assert_eq!(one["minutes"], 1);
     assert_eq!(one["lab"], "");
-    assert_eq!(one["cited_by"], json!([]));
     let two = &told[0];
-    assert_eq!(two["cited_by"][0]["title"], "Jedna");
     let text = two["sections"][0]["text"].as_str().unwrap();
-    assert!(text.contains("](https://github.com/korczis/weapon/blob/abc/b.rs)"));
+    assert!(text.contains("](https://github.com/korczis/weaponized/blob/abc/b.rs)"));
     assert!(topics.sources().contains(&"b.rs".to_string()));
     // A work is kept as long as a topic or a use case cites it.
     let more =
@@ -78,13 +76,8 @@ fn marks_become_links_numbers_and_ways_back() {
 #[test]
 fn a_topic_that_is_not_whole_is_refused() {
     let refused = |list: &[(&str, String)]| topics::load(WORKS, &files(list)).unwrap_err();
-    let said = refused(&[(
-        "one",
-        topic("[@none] [x](topic:one)", "[@none] [y](topic:one)"),
-    )]);
-    for why in ["one: none is no known work", "one: one is no known work"] {
-        assert!(said.contains(why), "{said}");
-    }
+    let said = refused(&[("one", topic("[@none]", "[@none] ale"))]);
+    assert!(said.contains("one: none is no known work"), "{said}");
     let said = refused(&[("one", topic("a [@other]", "b"))]);
     assert!(said.contains("the languages cite or link different things"));
     let said = refused(&[("one", "title = { en = \"T\", cs = \"N\" }".into())]);

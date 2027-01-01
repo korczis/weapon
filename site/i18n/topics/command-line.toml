@@ -1,3 +1,4 @@
+requires = ["capability-contract"]
 sources = ["crates/weapon/src/main.rs", "crates/weapon-core/src/config.rs", "weapon.example.toml"]
 title = { en = "The command line: weapon in a shell", cs = "Příkazová řádka: weapon v shellu" }
 about = { en = "The commands of the weapon binary, the order in which its settings override one another, and what makes its output safe to use in a pipeline.", cs = "Příkazy programu weapon, pořadí, v jakém se jeho nastavení přebíjejí, a co dělá jeho výstup použitelným v rouře." }
@@ -20,10 +21,15 @@ en = '''
 - `tools` and `call` work with a [federated server](topic:mcp-federation).
 - `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
 - `engagement` says what your engagement grants and until when.
+- `audit` checks the [audit log](topic:audit-log): whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show.
 - `jobs` lists the jobs of a scanner, `records` what one of them found, and `stop` asks the scanner to cancel one.
 - `events` prints a page of what a scan found, or with `--follow` every event until the job is over, and `compare` says [what changed between two scans](topic:mcp-federation) and which hosts answered alike.
 - `arsenal` runs a [program of this machine](topic:local-arsenal), such as nmap or whois, and tells what it finds while it runs.
+- `lookup` asks one of those programs that only read public sources, such as whois, [as an agent or a script does](topic:local-arsenal).
 - `library` asks a library of another project, loaded as a WebAssembly module that can reach nothing.
+- `manifest` lists every capability with the hash of what defines it, and `drift` says what changed since such a list.
+- `case` keeps [the case of a client](topic:cases): what was handed over, what is said about it, who reviewed that, and the report.
+- `correlate` judges whether [a radio sighting and a network one](topic:weak-evidence) may be of one device.
 - `react` follows every masscan job until it is interrupted or the scanner stays out of reach, or with `--job` one job to its end, and runs [reactions](topic:event-reactions) on the events.
 - `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi). Unless you set the token yourself, `serve` also prints where its [local token](topic:http-openapi) is and, on a terminal, the addresses that open the [console](topic:scan-console) and the [Rhai editor](topic:rhai-editor) with it.
 - `openapi` prints the description of the HTTP surface without starting it.
@@ -38,10 +44,15 @@ cs = '''
 - `tools` a `call` pracují s [propojeným serverem](topic:mcp-federation).
 - `scan` provede jeden sken propojeným skenerem [v rozsahu zakázky](topic:scoped-recon); s `--plan` se jen zeptá, co by skener udělal.
 - `engagement` řekne, co vaše zakázka povoluje a do kdy.
+- `audit` zkontroluje [auditní log](topic:audit-log): zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná.
 - `jobs` vypíše úlohy skeneru, `records` to, co jedna z nich našla, a `stop` požádá skener, aby úlohu zrušil.
 - `events` vypíše stránku toho, co sken našel, nebo s `--follow` každou událost až do konce úlohy, a `compare` řekne, [co se mezi dvěma skeny změnilo](topic:mcp-federation) a kteří hostitelé odpověděli stejně.
 - `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.
+- `lookup` se zeptá některého z těch programů, které jen čtou veřejné zdroje, třeba whois, [stejně jako agent nebo skript](topic:local-arsenal).
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
+- `manifest` vypíše každou schopnost s hashem toho, co ji určuje, a `drift` řekne, co se od takového výpisu změnilo.
+- `case` vede [případ klienta](topic:cases): co kdo předal, co se o tom tvrdí, kdo to posoudil, a zprávu.
+- `correlate` posoudí, zda může být [pozorování z rádia a pozorování ze sítě](topic:weak-evidence) od jednoho zařízení.
 - `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte nebo dokud skener nezůstane delší dobu nedostupný, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).
 - `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). Pokud jste token nenastavili sami, `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a v terminálu i adresy, které s ním otevřou [konzoli](topic:scan-console) a [editor Rhai](topic:rhai-editor).
 - `openapi` vypíše popis rozhraní HTTP, aniž ho spustí.

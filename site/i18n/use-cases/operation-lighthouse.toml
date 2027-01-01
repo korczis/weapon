@@ -3,9 +3,8 @@
 
 category = "white"
 audience = "assurance"
-status = "partial"
 capabilities = []
-applications = ["authorized-external-pentest", "osint-due-diligence"]
+services = ["external-attack-surface", "due-diligence"]
 
 title = { en = "Pre-deal exposure audit of a public footprint", cs = "Audit expozice veřejné stopy před transakcí" }
 about = { en = "How a company can measure what an acquirer's investigators will find about it, and spend a short remediation window on the findings that matter.", cs = "Jak firma změří, co o ní zjistí vyšetřovatelé kupce, a jak krátký čas na nápravu věnuje nálezům, na kterých záleží." }
@@ -129,7 +128,7 @@ en = '''
 The audit runs in the five steps of [fig:protocol].
 
 1. **Mandate.** The owner lists the domains, address ranges and organisations that belong to it and signs the list. Anything outside is out of scope even when evidence points there.
-2. **Collection.** Names, secrets and artifacts are read from their sources without touching the owner's systems. Only the services class needs packets, and those go through the [scope check](topic:scoped-recon): weapon compares the resolved targets, the packet rate and the deadline with the engagement file, into which the operator copied the signed mandate, and [refuses a scan that does not fit](src:crates/weapon-core/src/egress.rs).
+2. **Collection.** Names, secrets and artifacts are read from their sources without touching the owner's systems. Only the services class needs packets, and those go through the [scope check](topic:scoped-recon): weapon compares the resolved targets, the ports, the packet rate and the duration with the engagement file, into which the operator copied the signed mandate, and [refuses a scan that does not fit](test:weapon-core/engagement::tests::every_limit_is_asked).
 3. **Linkage.** Each fragment is compared with the asset list. Agreement on a strong identifier, such as a certificate key or a registered address, makes a link. Agreement on weak ones only, such as a similar name, sends the pair to a person. The three outcomes are those of [@fellegi].
 4. **Ranking.** Linked findings are ordered by the rule of the next section.
 5. **Repair and repeat.** After repair the same collection runs again. A finding is closed when the second run no longer sees it, not when someone reports it fixed. A disclosed secret is the exception: it stays in the corpus and is closed when its revocation is documented.
@@ -140,7 +139,7 @@ cs = '''
 Audit probíhá v pěti krocích podle [fig:protocol].
 
 1. **Mandát.** Majitel vypíše domény, rozsahy adres a organizace, které mu patří, a seznam podepíše. Co je mimo něj, zůstává mimo rozsah, i když tam důkazy ukazují.
-2. **Sběr.** Jména, tajemství a artefakty se čtou ze svých zdrojů, aniž by se kdokoli dotkl systémů majitele. Pakety potřebuje jen třída služeb a ty procházejí [kontrolou rozsahu](topic:scoped-recon): weapon porovná skutečné cíle, rychlost paketů a termín se souborem zakázky, do kterého operátor přepsal podepsaný mandát, a [sken, který se do zakázky nevejde, odmítne](src:crates/weapon-core/src/egress.rs).
+2. **Sběr.** Jména, tajemství a artefakty se čtou ze svých zdrojů, aniž by se kdokoli dotkl systémů majitele. Pakety potřebuje jen třída služeb a ty procházejí [kontrolou rozsahu](topic:scoped-recon): weapon porovná skutečné cíle, porty, rychlost paketů a dobu běhu se souborem zakázky, do kterého operátor přepsal podepsaný mandát, a [sken, který se do zakázky nevejde, odmítne](test:weapon-core/engagement::tests::every_limit_is_asked).
 3. **Párování.** Každý útržek se porovná se seznamem aktiv. Shoda na silném identifikátoru, třeba na klíči certifikátu nebo registrované adrese, znamená spojení. Shoda jen na slabých, třeba na podobném jménu, posílá dvojici k posouzení člověku. Tyto tři výsledky odpovídají [@fellegi].
 4. **Řazení.** Spojené nálezy se seřadí podle pravidla z další kapitoly.
 5. **Oprava a opakování.** Po opravě proběhne tentýž sběr znovu. Nález je uzavřený, když ho druhý běh už nevidí, a ne když někdo ohlásí, že je opravený. Výjimkou je vyzrazené tajemství: v korpusu zůstane a uzavře se, když je doložené jeho zneplatnění.
@@ -180,7 +179,7 @@ formula = "Rᵢ = pᵢ · bᵢ · oᵢ ,     S* = argmax { Σ Rᵢ : i ∈ S,  �
 en = '''
 For a finding *i*, let *p* be the probability that it is exploited during the transaction, *b* its consequence on a scale from 1 to 5, *o* the probability that the observer finds it, and *c* the hours needed to repair it. The modelled loss *R* is the product of the first three. With *H* hours available, the plan is the set *S* of [eq:ranking]: the selection with the largest total loss that fits into the time.
 
-This is the 0/1 knapsack problem. Findings number in the hundreds and hours in the tens, so an exact solution is cheap. In practice we take findings in descending order of R/c, skip those that no longer fit, and compare the result with the exact optimum. The greedy order has a further advantage: it can be explained to a board in one sentence.
+This is the knapsack problem, variant 0/1. Findings number in the hundreds and hours in the tens, so an exact solution is cheap. In practice we take findings in descending order of R/c, skip those that no longer fit, and compare the result with the exact optimum. The greedy order has a further advantage: it can be explained to a board in one sentence.
 
 The inputs are estimates. *p* can start from a published exploitation score where a finding is a known vulnerability [@epss]; for a disclosed secret it is set high by the presumption stated above. *b* and *o* are judgements, and they are recorded beside the finding so that another analyst can dispute them.
 '''
@@ -292,12 +291,12 @@ cs = '''
 en = '''
 The protocol covers assets the owner controls and information that is openly available. It excludes logging in with recovered credentials, exploiting a service and examining a third party, even when a fragment leads there. An exposure is shown by correlation and never by entry.
 
-The status of this case is *partial*. weapon provides the scoped scan, the repeatable pipeline and the log. It does not query breach corpora, has no connector of its own to certificate logs, does not perform the linkage and does not compute the ranking; an analyst does. The audit log records the actions that were started and the requests that were refused. It [does not say how a call ended](topic:audit-log), except for a run of the arsenal, a flow of scanners, a scan whose start went wrong or that is followed in the console, and a reaction, so it documents the work and not its findings. IPv6 is outside the scope check described here, which handles IPv4 ranges. The audit describes a moment: an asset created the day after the repeated run is not in it.
+weapon provides the scoped scan, the repeatable pipeline and the log. It does not query breach corpora, has no connector of its own to certificate logs, does not perform the linkage and does not compute the ranking; an analyst does. The audit log records the actions that were started and [the requests that were refused](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). It [says how a call ended](topic:audit-log) and not what it returned, so it documents the work and not its findings. IPv6 is outside the scope check described here, which handles IPv4 ranges. The audit describes a moment: an asset created the day after the repeated run is not in it.
 '''
 cs = '''
 Postup se týká aktiv, která majitel ovládá, a informací, které jsou volně dostupné. Vylučuje přihlášení nalezenými údaji, zneužití služby i zkoumání třetí strany, i kdyby k ní útržek vedl. Expozice se dokládá souvislostmi, nikdy vstupem.
 
-Stav tohoto případu je *zčásti*. weapon zajišťuje sken v rozsahu, opakovatelnou pipeline a záznam. Neptá se korpusů úniků, vlastní konektor k logům certifikátů nemá, neprovádí párování a nepočítá pořadí, to dělá analytik. Auditní log zachycuje spuštěné akce a odmítnuté žádosti. Jak volání skončilo, [neříká](topic:audit-log). Výjimkou je běh arzenálu, flow, sken, jehož spuštění se nepovedlo nebo který sleduje konzole, a reakce. Log tedy dokládá práci, ne její nálezy. Popsaná kontrola rozsahu pracuje s rozsahy IPv4, IPv6 nepokrývá. Audit popisuje jeden okamžik: aktivum, které vznikne den po opakovaném běhu, v něm není.
+weapon zajišťuje sken v rozsahu, opakovatelnou pipeline a záznam. Neptá se korpusů úniků, vlastní konektor k logům certifikátů nemá, neprovádí párování a nepočítá pořadí, to dělá analytik. Auditní log zachycuje spuštěné akce a [odmítnuté žádosti](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). Říká, [jak volání skončilo](topic:audit-log), a ne co vrátilo. Log tedy dokládá práci, ne její nálezy. Popsaná kontrola rozsahu pracuje s rozsahy IPv4, IPv6 nepokrývá. Audit popisuje jeden okamžik: aktivum, které vznikne den po opakovaném běhu, v něm není.
 '''
 
 [outcome]

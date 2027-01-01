@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use criterion::{criterion_group, criterion_main, Criterion};
 use weapon_core::audit::Audit;
 use weapon_core::capability::{slug, Danger};
-use weapon_core::config::ScanTools;
+use weapon_core::config::{ScanTools, ScriptLimits};
 use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, groups, read, Port, Seen, MOST_TIME};
 use weapon_core::library::{hash, Library};
@@ -79,7 +79,9 @@ fn bench_filter(c: &mut Criterion) {
 /// The editor parses the whole script after a pause in typing: 200 lines here.
 fn bench_check(c: &mut Criterion) {
     let script = "let x = invoke(\"a\", [`b${1 + 2}`]);\n".repeat(200);
-    c.bench_function("rhai_check_200_lines", |b| b.iter(|| check(&script)));
+    c.bench_function("rhai_check_200_lines", |b| {
+        b.iter(|| check(&ScriptLimits::default(), &script, Default::default()))
+    });
 }
 
 /// What telling every event costs a run: 1000 printed lines.
@@ -98,7 +100,31 @@ fn bench_run(c: &mut Criterion) {
     });
 }
 
-/// What the gate costs one scan: judge the action, then compare the scanner's plan with it.
+/// A line of the audit log, as every call writes one before its start: by one writer, and 800 lines by
+/// eight at once.
+fn bench_audit(c: &mut Criterion) {
+    let path = std::env::temp_dir().join(format!("weapon-bench-log-{}", std::process::id()));
+    let _ = fs::remove_file(&path);
+    let audit = Audit::new(&path);
+    let detail = || serde_json::json!({ "id": "local-root-just-test", "args": [] });
+    c.bench_function("audit_line", |b| {
+        b.iter(|| audit.write("invoke", "bench", detail()).unwrap())
+    });
+    c.bench_function("audit_800_lines_by_8", |b| {
+        b.iter(|| {
+            std::thread::scope(|all| {
+                for _ in 0..8 {
+                    all.spawn(|| (0..100).for_each(|_| audit.record("invoke", "bench", detail())));
+                }
+            })
+        })
+    });
+    // Not there when only another benchmark was asked for.
+    let _ = fs::remove_file(&path);
+}
+
+/// What the gate costs one scan: judge the action, then compare the scanner's plan with it. Both
+/// pass, so every limit is read.
 fn bench_permit(c: &mut Criterion) {
     let engagement: Engagement =
         toml::from_str(include_str!("../../../engagement.example.toml")).unwrap();
@@ -109,16 +135,19 @@ fn bench_permit(c: &mut Criterion) {
         ports: engagement.ports.clone(),
         rate: engagement.rate,
         seconds: engagement.seconds,
-        offline: true,
+        offline: false,
     };
     let plan = Planned {
         transmits: true,
-        ranges: action.targets.clone(),
+        // The network without the one address that the example excludes.
+        ranges: vec!["192.0.2.0".into(), "192.0.2.2-192.0.2.255".into()],
         ports: action.ports.clone(),
         rate: action.rate as f64,
         fingerprint: "f".into(),
         steps: vec![],
     };
+    let permit = engagement.permit(action.clone(), now).unwrap();
+    permit.covers(&plan).unwrap();
     c.bench_function("engagement_permit_and_cover", |b| {
         b.iter(|| {
             engagement
@@ -234,7 +263,7 @@ fn bench_library(c: &mut Criterion) {
         );
         return;
     };
-    let entry = serde_json::json!({ "name": "survey", "entry": "wg_call",
+    let entry = serde_json::json!({ "name": "survey", "entry": "wg_call", "alloc": "wg_alloc", "free": "wg_free",
         "sha256": hash(&fs::read(&path).unwrap()), "path": path,
         "begin": { "op": "begin", "bands": [] } });
     let mut survey = Library::open(&serde_json::from_value(entry).unwrap()).unwrap();
@@ -256,6 +285,7 @@ criterion_group!(
     bench_filter,
     bench_check,
     bench_run,
+    bench_audit,
     bench_permit,
     bench_changes,
     bench_read_and_group,

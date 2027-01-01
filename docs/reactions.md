@@ -1,5 +1,7 @@
 # Federated tools and reactions
 
+*[Česky](reactions.cs.md)*
+
 weapon calls the tools of neighbouring MCP servers and runs Rhai handlers on their events.
 The commands below need your configuration: `export WEAPON_CONFIG="$PWD/weapon.toml"`.
 
@@ -30,6 +32,11 @@ tool is called only when its server marks it read-only and `effects` does not sa
 Every other call is only recorded, also when `effects` says `read`. With `--live` it is made, if the tool may run. A tool that may reach the network is
 refused in a handler either way: a scan starts only through `weapon scan`, inside the engagement.
 
+HTTP, MCP, WebMCP and `operate` in a script can only rehearse: `POST /react` and `weapon_react` take
+`remote`, `job` and the text of the `script`, run the handlers on what the job has told so far, and
+answer the `firings`. They follow nothing and have no `--live`. One request takes no further event after
+30 seconds, tells at most 500 firings and gives each 10 seconds; `cut` says that it stopped early.
+
 | Function | Does |
 |---|---|
 | `on(name, handler)` | runs the handler for events of that name; a final `*` matches any ending |
@@ -49,13 +56,20 @@ masscan's events are `masscan.state`, `masscan.progress`, `masscan.record`, `mas
   count as one deeper, so jobs that cause jobs end too. weapon knows only what its own run
   started: a job whose start was not answered, or one from before a restart, counts as depth 0.
 - A watch looks at the list about every 5 seconds (`wait_ms`). Each look and each read of a job is
-  a line in the audit log: about 17,000 a day with no job open.
+  a call of the scanner, which leaves two lines in the audit log: about 35,000 a day with no job open.
 - A scanner that does not answer is asked again after 10 seconds, then less often, up to once a
   minute. After 10 failed looks in a row, at least 7 minutes, or a failed first look, weapon ends with
   the error. A job that cannot be read three times in a row is left, and the others go on. masscan
   numbers the events of a job anew when it restarts, so the end of a job that the restart
   interrupted is not told.
 - One firing makes at most 20 calls and emits at most 20 events, within 120 seconds of script
-  time and 1,000,000 script steps. A remote call that is under way ends by the endpoint's `timeout_seconds`.
+  time and 1,000,000 script steps. A remote call that is under way ends by the endpoint's `timeout_seconds`. A handler that
+  waits in `sleep` ends in time too.
+- `script.reaction_seconds` and `script.reaction_operations` change these two bounds. The size of a value
+  and the number of variables are bounded as in every script (`script.text_bytes`, `script.items`,
+  `script.variables`).
 - A handler has no shell, file or network access, no `import` and no `eval`.
+- What a handler prints, with `print` or `debug`, stands in `printed` of its firing and never on a line
+  of its own, so a banner with a line break cannot pass for a firing. A firing keeps a bounded part of it
+  and counts the lines it left out in `left_out`. What the script prints while it is loaded goes to stderr.
 - Banners and names come from scanned hosts. Treat `event.data` as untrusted text.

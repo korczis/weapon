@@ -1,6 +1,7 @@
 # What the client agreed to, as weapon checks it. Name your copy in weapon.toml:
 #   engagement = "engagement.toml"
-# Without this file no scan starts. An unknown field is an error.
+# Without this file no scan and no active program of the arsenal starts; recipes, scripts and passive
+# programs do not ask it. An unknown field is an error.
 
 reference = "authorization letter 2027-001, signed by the owner of the network"
 targets = ["192.0.2.0/24"]        # IPv4 networks, ranges and addresses
@@ -8,4 +9,4 @@ exclude = ["192.0.2.1"]           # never scanned, whatever is asked
 ports = "22,80,443,8000-8099,U:53"
 rate = 100                        # packets per second of one run; runs side by side are not added up
 seconds = 600                     # the longest one run may last
-expires = "2027-12-31T18:00:00Z"  # the end that was agreed; a run may not outlast it
+expires = "2030-12-31T18:00:00Z"  # the end that was agreed; a run may not outlast it

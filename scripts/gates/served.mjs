@@ -12,10 +12,11 @@
 // `none` for a list of GitHub without an active deployment.
 
 import { spawnSync } from 'node:child_process';
-import { SITE } from './address.mjs';
+import { REPOSITORY, SITE } from './address.mjs';
 
 const BUILD = `${SITE}data/build.json`;
-const QUERY = '{repository(owner:"korczis",name:"weapon"){deployments(environments:["github-pages"],last:100){nodes{commitOid state}}}}';
+const [OWNER, NAME] = REPOSITORY.split('/');
+const QUERY = `{repository(owner:"${OWNER}",name:"${NAME}"){deployments(environments:["github-pages"],last:100){nodes{commitOid state}}}}`;
 const EACH = '.data.repository.deployments.nodes[] | .state + " " + .commitOid';
 /** A deployment that may still go live. GitHub opens it when the job begins, before its first step. */
 const COMING = ['WAITING', 'QUEUED', 'PENDING', 'IN_PROGRESS'];

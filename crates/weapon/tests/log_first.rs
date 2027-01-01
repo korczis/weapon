@@ -21,7 +21,7 @@ fn examined(name: &str) -> PathBuf {
 fn asked(dir: &Path, log: &str, tool: &str, args: Value) -> String {
     let config = dir.join("weapon.toml");
     let text = format!(
-        "root = {:?}\naudit_log = {:?}\nexec_token = 'first'\n[modes]\nexec = true\n",
+        "root = {:?}\naudit_log = {:?}\nexec_token = 'first'\n[modes]\nexec = true\nelevated = true\n",
         dir.join("root"),
         dir.join(log)
     );

@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde_json::{json, Value};
-use weapon_core::audit::Audit;
+use weapon_core::audit::{After, Audit, Ending, Start};
 use weapon_core::config::{JobEvents, JobRecords, RemoteMcp, ScanTools, Step};
 use weapon_core::engagement::{Action, Engagement, Looks, Planned, PlannedStep};
 use weapon_core::remote::{Caller, Hub};
@@ -34,7 +34,7 @@ use weapon_core::transport::LOCAL;
 use weapon_core::{findings, jobs, Config, Ipv4Range};
 
 use crate::front::Sink;
-use crate::keep::hold;
+use crate::keep::{hold, Go};
 use crate::line;
 use crate::server::{fingerprint, hash, jobs as store, Keeping};
 use crate::steps::{allowed, share, Line};
@@ -83,12 +83,13 @@ fn shares(steps: &[Step], action: &Action) -> Result<Vec<Action>, String> {
 /// started.
 pub(crate) fn plan(
     cfg: &Config,
+    audit: &Audit,
     caller: &str,
     name: &str,
     steps: &[Step],
     action: &Action,
 ) -> Result<Value, String> {
-    let mut hub = hub(cfg, caller);
+    let mut hub = Hub::new(cfg, audit.clone(), caller);
     let engagement = Engagement::load(&cfg.engagement)?;
     let (mut ranges, mut ports, mut told) = (Vec::new(), Vec::new(), Vec::new());
     let mut rate = 0;
@@ -164,7 +165,8 @@ pub fn guard(
 ) -> Result<(), String> {
     let mut lines = BufReader::new(from).lines().map_while(Result::ok);
     let flow = store(cfg).job(&lines.next().unwrap_or_default())?;
-    let limit = limit(&flow.request()?);
+    let request = flow.request()?;
+    let limit = limit(&request);
     let rest = (limit + PATIENCE - Utc::now()).num_seconds();
     let until = Until::after(rest.try_into().unwrap_or_default());
     let ready = writeln!(to, "{READY}").and_then(|()| to.flush());
@@ -178,10 +180,10 @@ pub fn guard(
         open.hear(&serde_json::from_str(&line).unwrap_or_default());
     }
     let (audit, caller) = (Audit::new(&cfg.audit_log), &*keeping.caller);
-    audit.record("flow.left", caller, json!({ "job": flow.id }));
+    audit.record_and_go("flow.left", caller, json!({ "job": flow.id }));
     let open: Vec<_> = open.0.into_values().collect();
     let ended = loop {
-        let ended = end_all(cfg, caller, &open, limit);
+        let ended = end_all(cfg, &audit, caller, &open, limit);
         // A keeper that is alive writes its end first.
         let over = ended.is_ok() && flow.state() != Ok(State::Running);
         if over || until.left(0) == 0 {
@@ -189,17 +191,17 @@ pub fn guard(
         }
         thread::sleep(AGAIN);
     };
-    if ended.is_ok() {
-        flow.settle();
-    }
+    let mine = ended.is_err() || flow.settle();
     let mut end = flow
         .end()
         .ok()
         .flatten()
         .unwrap_or_else(|| failed("the process that kept it was killed".into()));
     end["left"] = if ended.is_ok() { 0 } else { open.len() }.into();
-    let detail = json!({ "job": flow.id, "end": end, "last": ended.err() });
-    audit.record("flow.end", caller, detail);
+    if mine {
+        let how = Ending::told(&end).job(&flow.id);
+        audit.ended(After::Flow, caller, &request.log, how);
+    }
     flow.finish(&end)
 }
 
@@ -228,20 +230,18 @@ fn seconds_of(seconds: u64) -> TimeDelta {
     TimeDelta::seconds(seconds.min(YEAR) as i64)
 }
 
-fn hub(cfg: &Config, caller: &str) -> Hub {
-    Hub::new(cfg, Audit::new(&cfg.audit_log), caller)
-}
-
 /// Make the job of a flow and run it to its end, in the process that was started for it. It believes
-/// nothing of what the one that asked had judged. `other` starts [`guard`].
+/// nothing of what the one that asked had judged, and begins when that one gives its `word`. `other` starts
+/// [`guard`].
 pub fn keep(
     cfg: &Config,
-    other: Command,
+    audit: &Audit,
+    (other, word): (Command, Go),
     keeping: &Keeping,
     name: &str,
     action: Value,
 ) -> Result<(), String> {
-    let (audit, caller) = (Audit::new(&cfg.audit_log), &*keeping.caller);
+    let caller = &*keeping.caller;
     let asked = json!({ "flow": name, "action": action });
     let refuse = |why: String| audit.refuse("flow", caller, asked.clone(), why);
     let store = store(cfg);
@@ -255,12 +255,15 @@ pub fn keep(
         let entry = entry.filter(|r| !r.steps.is_empty());
         let steps = &entry.ok_or_else(|| format!("`{name}` is no flow"))?.steps;
         cfg.may_change(name, &cfg.job_list(name)?.0.start)?;
-        let plan = plan(cfg, caller, name, steps, &action)?;
+        let plan = plan(cfg, audit, caller, name, steps, &action)?;
         let turn = Turn::flow(&cfg.engagement)?;
-        left_open(cfg, caller, &store, &turn)?;
+        left_open(cfg, audit, caller, &store, &turn)?;
+        word.given()?;
         Ok((action, steps, plan, turn))
     };
     let (action, steps, plan, turn) = judged().map_err(refuse)?;
+    let written = audit.begin(Start::Flow, caller, asked.clone());
+    let begun = because("the audit log", written).map_err(refuse)?;
     let request = Request {
         created: Utc::now(),
         caller: caller.into(),
@@ -268,10 +271,11 @@ pub fn keep(
         engagement: std::fs::canonicalize(&cfg.engagement).ok(),
         label: keeping.label.clone(),
         plan,
+        log: begun.line().clone(),
     };
-    let written = audit.write("flow.start", caller, asked.clone());
-    because("the audit log", written).map_err(refuse)?;
-    hold(&store, &request, |mut sink, job| {
+    let mut begun = Some(begun);
+    let ended = &mut begun;
+    let held = hold(&store, &request, |mut sink, job| {
         // Another configuration with this engagement has to find it too.
         let note = json!({ "jobs": store.place(), "id": job.id }).to_string();
         let noted = because("the flow could not be noted", turn.note(&note));
@@ -297,7 +301,7 @@ pub fn keep(
                 }
                 sink.event(text.as_bytes())
             };
-            let end = run(cfg, caller, steps, &action, &stop, &mut tell);
+            let end = run(cfg, audit, caller, steps, &action, &stop, &mut tell);
             // Without the word the guard goes on with what is left.
             if end["left"] == 0 {
                 let _ = writeln!(pipe, "{OVER}");
@@ -305,9 +309,16 @@ pub fn keep(
             end
         };
         let end = pipe.map_or_else(failed, run);
-        audit.record("flow.end", caller, json!({ "job": job.id, "end": end }));
+        if let Some(begun) = ended.take() {
+            begun.end(Ending::told(&end).job(&job.id));
+        }
         end
-    })
+    });
+    // Without a job it did not run.
+    if let Some(begun) = begun {
+        begun.end(Ending::failed("no job was made"));
+    }
+    held
 }
 
 /// What went wrong, with what it means here.
@@ -458,8 +469,14 @@ impl Left {
     }
 
     /// Tell what is open of it to stop, also when its scanner cannot be asked for the state.
-    fn stop(&self, cfg: &Config, caller: &str, limit: DateTime<Utc>) -> Result<bool, String> {
-        let hub = &mut hub(cfg, caller);
+    fn stop(
+        &self,
+        cfg: &Config,
+        audit: &Audit,
+        caller: &str,
+        limit: DateTime<Utc>,
+    ) -> Result<bool, String> {
+        let hub = &mut Hub::new(cfg, audit.clone(), caller);
         let open = self.open(cfg, hub, limit);
         let known = || self.scan.iter().cloned().collect();
         let tell = match &open {
@@ -474,10 +491,29 @@ impl Left {
     }
 }
 
+/// What was asked of a flow and the jobs it began, unless nothing of it can run. Another start may have
+/// deleted it since it was listed, and that is done only to one of which nothing runs.
+fn unsettled(flow: &Job) -> Result<Option<(Request, Vec<Left>)>, String> {
+    if flow.is_settled() || flow.end()?.is_some_and(|end| end["left"] == 0) {
+        return Ok(None);
+    }
+    let read = || Ok((flow.request()?, unfinished(flow)?));
+    read().map_or_else(
+        |e| flow.is_there().then_some(Err(e)).transpose(),
+        |read| Ok(Some(read)),
+    )
+}
+
 /// Refuse a new flow while a job of an earlier one may still send: it would use a part of the rate that
 /// nobody counts. A scanner that cannot be asked counts as one that sends, until the time that its
 /// job was given is long over.
-fn left_open(cfg: &Config, caller: &str, store: &Store, turn: &Turn) -> Result<(), String> {
+fn left_open(
+    cfg: &Config,
+    audit: &Audit,
+    caller: &str,
+    store: &Store,
+    turn: &Turn,
+) -> Result<(), String> {
     let engagement = std::fs::canonicalize(&cfg.engagement).ok();
     let mut flows = store.jobs()?;
     flows.retain(|flow| {
@@ -491,19 +527,18 @@ fn left_open(cfg: &Config, caller: &str, store: &Store, turn: &Turn) -> Result<(
             flows.extend(Store::new(text("jobs")).job(text("id")));
         }
     }
-    let mut hub = hub(cfg, caller);
+    let mut hub = Hub::new(cfg, audit.clone(), caller);
     for flow in flows {
-        if flow.is_settled() || flow.end()?.is_some_and(|end| end["left"] == 0) {
+        let Some((request, unfinished)) = unsettled(&flow)? else {
             continue;
-        }
-        let request = flow.request()?;
+        };
         let limit = limit(&request);
         let rest = (limit - Utc::now()).num_seconds();
         let mut sure = true;
         let name = request.asked["flow"].as_str().unwrap_or_default();
         let id = format!("{}, whose jobs are in {}", flow.id, flow.place().display());
         let how = format!("`weapon stop {name} {}`", flow.id);
-        for left in unfinished(&flow)? {
+        for left in unfinished {
             let open = match left.open(cfg, &mut hub, limit) {
                 // Its time is long over. It is asked for again the next time, but not for ever.
                 Err(_) if rest <= 0 => {
@@ -537,23 +572,39 @@ fn left_open(cfg: &Config, caller: &str, store: &Store, turn: &Turn) -> Result<(
     free.map(drop)
 }
 
-/// End what a flow left behind. False when nothing went on.
-pub(crate) fn end_left(cfg: &Config, caller: &str, flow: &Job) -> Result<bool, String> {
+/// End what a flow left behind: whether something went on, and whether its end is the caller's to tell.
+pub(crate) fn end_left(
+    cfg: &Config,
+    audit: &Audit,
+    caller: &str,
+    flow: &Job,
+) -> Result<(bool, bool), String> {
     if flow.is_settled() {
-        return Ok(false);
+        return Ok((false, false));
     }
-    let some = end_all(cfg, caller, &unfinished(flow)?, limit(&flow.request()?))?;
-    flow.settle();
-    Ok(some)
+    let some = end_all(
+        cfg,
+        audit,
+        caller,
+        &unfinished(flow)?,
+        limit(&flow.request()?),
+    )?;
+    Ok((some, flow.settle()))
 }
 
 /// End these jobs, each by a thread of its own: a scanner that does not answer does not keep the others
 /// from being told.
-fn end_all(cfg: &Config, caller: &str, all: &[Left], limit: DateTime<Utc>) -> Result<bool, String> {
+fn end_all(
+    cfg: &Config,
+    audit: &Audit,
+    caller: &str,
+    all: &[Left],
+    limit: DateTime<Utc>,
+) -> Result<bool, String> {
     let round = || {
         thread::scope(|threads| {
             let tell = |left| {
-                let tell = move || Left::stop(left, cfg, caller, limit);
+                let tell = move || Left::stop(left, cfg, audit, caller, limit);
                 because(
                     "no thread",
                     thread::Builder::new().spawn_scoped(threads, tell),
@@ -728,6 +779,7 @@ impl Until {
 /// What does not change while a flow runs.
 struct Asked<'a> {
     cfg: &'a Config,
+    audit: &'a Audit,
     caller: &'a str,
     /// The hash of the engagement at the start.
     engagement: String,
@@ -744,7 +796,7 @@ fn read_engagement(cfg: &Config) -> Result<String, String> {
 
 impl Asked<'_> {
     fn hub(&self) -> Hub {
-        hub(self.cfg, self.caller)
+        Hub::new(self.cfg, self.audit.clone(), self.caller)
     }
 
     fn left(&self) -> u64 {
@@ -818,6 +870,7 @@ struct Flow<'a> {
 /// Run a flow to its end, and give that end.
 pub(crate) fn run(
     cfg: &Config,
+    audit: &Audit,
     caller: &str,
     steps: &[Step],
     action: &Action,
@@ -827,6 +880,7 @@ pub(crate) fn run(
     let asked = read_engagement(cfg).and_then(|engagement| {
         let asked = Asked {
             cfg,
+            audit,
             caller,
             engagement,
             until: Until::after(action.seconds),
@@ -856,7 +910,7 @@ pub(crate) fn run(
             flow.go();
             // Once more, for those that the watching thread has no name of.
             let limit = asked.until.1 + seconds_of(GRACE);
-            let ended = end_all(cfg, caller, &flow.lost, limit).is_ok();
+            let ended = end_all(cfg, audit, caller, &flow.lost, limit).is_ok();
             flow.end(if ended { 0 } else { flow.lost.len() })
         };
         watch.map_or_else(failed, run)
@@ -1283,8 +1337,8 @@ impl Flow<'_> {
             part.why = Some(format!("it told of {what}, which it was not asked for"));
             let detail = json!({ "scanner": part.scanner, "ip": record["ip"], "port": record["port"],
                 "ports": record["ports"], "status": record["status"] });
-            let audit = Audit::new(&self.asked.cfg.audit_log);
-            audit.record("flow.outside", self.asked.caller, detail);
+            let asked = self.asked;
+            asked.audit.record("flow.outside", asked.caller, detail);
         }
     }
 
@@ -1404,6 +1458,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_flow_that_is_deleted_meanwhile_refuses_nothing() {
+        let root = std::env::temp_dir().join(format!("weapon-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Store::new(&root);
+        let request = json!({ "created": Utc::now(), "caller": "test", "asked": { "flow": "x" }, "plan": null });
+        let request = serde_json::from_value(request).unwrap();
+        let flow = store.create(&request).unwrap().job;
+        assert!(unsettled(&flow).unwrap().is_some(), "it left no end");
+        let asked = root.join(&flow.id).join("asked.json");
+        std::fs::remove_file(asked).unwrap();
+        assert!(unsettled(&flow).is_err(), "it is there and cannot be read");
+        flow.forget().unwrap();
+        assert!(unsettled(&flow).unwrap().is_none());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn a_flow_without_an_engagement_starts_nothing() {
         let action = json!({ "targets": [], "ports": "80", "rate": 9, "seconds": 9 });
         let action = serde_json::from_value(action).unwrap();
@@ -1414,6 +1485,7 @@ mod tests {
         };
         let end = run(
             &Config::default(),
+            &Audit::new("/nowhere/audit"),
             "test",
             &[],
             &action,
@@ -1445,6 +1517,7 @@ mod tests {
         let mut full = |_: &Value| Err(io::Error::other("the disk is full"));
         let end = run(
             &cfg,
+            &Audit::new(&cfg.audit_log),
             "test",
             &[step(), step()],
             &action,

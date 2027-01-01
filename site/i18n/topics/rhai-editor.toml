@@ -1,4 +1,5 @@
 lab = "editor"
+requires = ["rhai-pipelines", "http-openapi"]
 sources = ["crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/scripts.rs", "site/static/assets/editor.js", "lean/Weapon/Live.lean"]
 title = { en = "The Rhai editor: a script you run as you write", cs = "Editor Rhai: skript, který spouštíte při psaní" }
 about = { en = "A browser editor for weapon's Rhai scripts: highlighting, completion, faults as you type and live runs over one WebSocket, with the rule on who may open it.", cs = "Editor skriptů Rhai v prohlížeči: zvýraznění, doplňování, chyby při psaní, živé spouštění přes jeden WebSocket a pravidlo, kdo ho smí otevřít." }
@@ -21,7 +22,7 @@ weapon --root . serve
 open 'http://127.0.0.1:8787/editor#local=<token>'
 ```
 
-The page connects by itself. The part after `#` is the [local token](topic:http-openapi) of the server, new at each start. The page keeps it for this tab and removes it from the address. Without it you can write and check, but not run or save. If you set the token yourself, or the output does not go to a terminal, the server prints no such address, and you type the token into its field.
+The page connects by itself. The part after `#` is the [local token](topic:http-openapi) of the server, new at each start. The page keeps it for this tab and removes it from the address. Without it you can write and check, but not run or save. A script you have not saved stays in this tab with its name, also after a reload and in the other language; opening another one asks first. In a browser that lets no page store anything, the token and the script last only until you leave the page. When the coloured editor cannot be loaded, a plain box takes its place: it writes, runs and saves the same, and a button tries again. If you set the token yourself, or the output does not go to a terminal, the server prints no such address, and you type the token into its field.
 
 The editor above is the same component. It takes the token in the field beside its address; the server prints the path of the file that holds it. To connect it, the server must first allow this site, because by default it accepts only its own page:
 
@@ -39,7 +40,7 @@ weapon --root . serve
 open 'http://127.0.0.1:8787/editor#local=<token>'
 ```
 
-Stránka se připojí sama. Část za `#` je [místní token](topic:http-openapi) serveru, při každém startu nový. Stránka si ho nechá pro tuto kartu a z adresy ho odstraní. Bez něj můžete psát a kontrolovat, ale ne spouštět a ukládat. Pokud si token nastavíte sami nebo výstup nejde do terminálu, server takovou adresu nevypíše a token zadáte do jeho pole.
+Stránka se připojí sama. Část za `#` je [místní token](topic:http-openapi) serveru, při každém startu nový. Stránka si ho nechá pro tuto kartu a z adresy ho odstraní. Bez něj můžete psát a kontrolovat, ale ne spouštět a ukládat. Skript, který jste neuložili, zůstává v této kartě i s názvem, také po novém načtení a v druhém jazyce; než otevřete jiný, stránka se zeptá. V prohlížeči, který stránkám nedovolí nic ukládat, vydrží token i skript jen do opuštění stránky. Když se barevný editor nepodaří načíst, zastoupí ho obyčejné pole: píše se v něm, spouští i ukládá stejně a tlačítkem to jde zkusit znovu. Pokud si token nastavíte sami nebo výstup nejde do terminálu, server takovou adresu nevypíše a token zadáte do jeho pole.
 
 Editor výše je tatáž komponenta. Token přijímá v poli vedle adresy a cestu k souboru, ve kterém je, server vypíše. Aby se připojil, musí server nejdřív tento web povolit, protože ve výchozím stavu přijímá jen vlastní stránku:
 
@@ -68,7 +69,7 @@ After a lost connection a new `follow` goes on from the last cursor, so [no even
 
 The parser stops at the first fault, so there is never more than one mark. A misspelt function is no fault of syntax and shows up only in a run. A saved script becomes a [capability](topic:capability-contract), so an agent can call it by name.
 
-Programs without a socket have the same parts: `POST /rhai/check` and `GET /rhai/functions` over [HTTP](topic:http-openapi), `weapon_rhai_check` and `weapon_rhai_functions` over [MCP](topic:mcp-server).
+Programs without a socket can check a script and list the functions too: `POST /rhai/check` and `GET /rhai/functions` over [HTTP](topic:http-openapi), `weapon_rhai_check` and `weapon_rhai_functions` over [MCP](topic:mcp-server).
 '''
 cs = '''
 WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kterákoli strana [@websocket]. Každý textový rámec nese jeden objekt JSON. Požadavek má číslo a [každá odpověď na něj nese stejné](test:weapon/live::tests::a_script_is_checked_run_saved_and_opened):
@@ -79,13 +80,13 @@ WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kte
 - `files`, `open` a `save` pracují se skripty ve workspace;
 - `follow` sděluje události skenu, jak přicházejí, každou stránku uzavře `at` s kurzorem a končí `followed` nebo `error`; `unfollow` ho ukončí dřív.
 
-Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže [žádná událost nechybí a žádná nepřijde dvakrát](test:weapon/follow::tests::a_dropped_socket_costs_no_event_and_doubles_none). [Model v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá. Po novém spuštění čísluje události znovu; `followed` pak nese `lost` a nálezy zůstávají v záznamech. Takto sleduje sken [konzole](topic:scan-console).
+Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže [žádná událost nechybí a žádná nepřijde dvakrát](test:weapon/follow::tests::a_dropped_socket_costs_no_event_and_doubles_none). [Model sledování skenu v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá. Po novém spuštění čísluje události znovu; `followed` pak nese `lost` a nálezy zůstávají v záznamech. Takto sleduje sken [konzole](topic:scan-console).
 
 `run`, `save` a `follow` nesou místní token v poli `local`. Požadavek, kterému pole chybí nebo má nějaké navíc, se odmítne, takže překlep v `save` nechá soubor beze změny. S vypnutou introspekcí server [neprozradí názvy schopností ani skriptů](test:weapon/live::tests::the_editor_gets_no_names_when_introspect_is_off) a `open` odmítne.
 
 Parser se zastaví u první chyby, takže značka není nikdy víc než jedna. Překlep v názvu funkce není syntaktická chyba a ukáže se až při běhu. Uložený skript se stane [schopností](topic:capability-contract), takže ho agent může zavolat jménem.
 
-Programy bez socketu mají k dispozici totéž: `POST /rhai/check` a `GET /rhai/functions` přes [HTTP](topic:http-openapi), `weapon_rhai_check` a `weapon_rhai_functions` přes [MCP](topic:mcp-server).
+Zkontrolovat skript a vypsat funkce mohou i programy bez socketu: `POST /rhai/check` a `GET /rhai/functions` přes [HTTP](topic:http-openapi), `weapon_rhai_check` a `weapon_rhai_functions` přes [MCP](topic:mcp-server).
 '''
 [[sections]]
 id = "origin"
@@ -95,14 +96,14 @@ formula = "welcome(o, h) ⇔ o = ∅ ∨ (loopback(h) ∧ o = page(h)) ∨ o ∈
 en = '''
 A browser lets any page open a WebSocket to any address; the same-origin policy that guards ordinary requests does not apply. It only names the page in the `Origin` header and leaves the decision to the server [@websocket]. A server that does not decide gives every open tab the power to run scripts.
 
-weapon lets in its own page and the origins you list. The condition on loopback names closes a side door: a hostile name can be made to resolve to your machine, and page and host then agree. The [Lean model](src:lean/Weapon/Live.lean) proves that [such a page is refused](test:proofs/rebinding_refused), and that [a foreign page is refused while the list is empty](test:proofs/foreign_page_refused).
+weapon lets in its own page and the origins you list. The condition on loopback names closes a side door: a hostile name can be made to resolve to your machine, and page and host then agree. The [Lean model](src:lean/Weapon/Live.lean) proves that [such a page is refused](test:proofs/rebinding_refused), and that [one that names a foreign page is refused while the list is empty](test:proofs/foreign_page_refused).
 
 A client that sends no `Origin` is no browser, and this rule lets it in. A listed page and such a client can then read and check; to run or save they need the local token. Every other address of the server follows [the same rule](topic:http-openapi) with an empty list.
 '''
 cs = '''
 Prohlížeč dovolí kterékoli stránce otevřít WebSocket na libovolnou adresu. Pravidlo stejného původu, které hlídá běžné požadavky, tu neplatí. Prohlížeč jen uvede stránku v hlavičce `Origin` a rozhodnutí nechá na serveru [@websocket]. Server, který nerozhoduje, dává každé otevřené kartě moc spouštět skripty.
 
-weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model v Leanu](src:lean/Weapon/Live.lean) dokazuje, že [taková stránka je odmítnutá](test:proofs/rebinding_refused) a že [při prázdném seznamu je odmítnutá každá cizí](test:proofs/foreign_page_refused).
+weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model živého spojení v Leanu](src:lean/Weapon/Live.lean) dokazuje, že [taková stránka je odmítnutá](test:proofs/rebinding_refused) a že [při prázdném seznamu je odmítnutá každá, která uvádí cizí stránku](test:proofs/foreign_page_refused).
 
 Klient, který `Origin` nepošle, není prohlížeč a tímto pravidlem projde. Povolená stránka i takový klient pak mohou číst a kontrolovat. Ke spuštění a uložení potřebují místní token. Pro všechny ostatní adresy serveru platí [totéž pravidlo](topic:http-openapi) s prázdným seznamem.
 '''
@@ -113,12 +114,12 @@ title = { en = "What stopping means", cs = "Co znamená zastavit" }
 en = '''
 The engine asks between two steps of the script whether it should go on [@rhai-safety]. Stop therefore [ends an endless loop at once](test:weapon/live::tests::one_script_runs_at_a_time_and_stops_when_asked_or_left). It does not kill a capability that is already running: the script ends when that program does. The same happens when you close the page, since a script without a reader is stopped too.
 
-One script runs at a time on a connection. When it prints faster than the browser reads, it waits, so a flood of output cannot fill the memory of the server.
+One script runs at a time on a connection. When it prints faster than the browser reads, it waits. What waits is [bounded in lines and in bytes](test:weapon/outbox::tests::what_waits_is_bounded_in_frames_and_in_bytes), so a flood of output cannot fill the memory of the server, and a connection that [stops reading is closed](test:weapon/live::tests::a_socket_that_takes_no_frame_is_closed).
 '''
 cs = '''
 Engine se mezi dvěma kroky skriptu ptá, zda má pokračovat [@rhai-safety]. Zastavení proto [nekonečnou smyčku ukončí hned](test:weapon/live::tests::one_script_runs_at_a_time_and_stops_when_asked_or_left). Neukončí ale schopnost, která už běží: skript skončí, až skončí ona. Totéž nastane, když stránku zavřete, protože skript bez čtenáře se zastaví také.
 
-Na jednom spojení běží jeden skript. Když vypisuje rychleji, než prohlížeč čte, počká, takže záplava výstupu nezaplní paměť serveru.
+Na jednom spojení běží jeden skript. Když vypisuje rychleji, než prohlížeč čte, počká. Co čeká, má [mez v řádcích i v bajtech](test:weapon/outbox::tests::what_waits_is_bounded_in_frames_and_in_bytes), takže záplava výstupu nezaplní paměť serveru, a spojení, které [přestane číst, se zavře](test:weapon/live::tests::a_socket_that_takes_no_frame_is_closed).
 '''
 [[sections]]
 id = "power"

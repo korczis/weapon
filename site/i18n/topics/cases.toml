@@ -1,0 +1,515 @@
+# A topic is a paper, as a use case is: a question, contributions, evidence, five section roles, numbered
+# floats and cited work. The numbers of the example are calculated by docs/experiments/topic-cases/run.mjs.
+
+lab = "cases"
+requires = ["audit-log"]
+sources = ["crates/weapon-cases/src/case.rs", "crates/weapon-cases/src/item.rs", "crates/weapon-cases/src/outcome.rs", "crates/weapon-cases/src/store.rs", "crates/weapon-cases/src/report.rs", "crates/weapon-core/src/cases.rs", "lean/Weapon/Cases.lean", "docs/cases.md", "docs/adr/0018-a-case-is-a-journal-beside-the-log.md"]
+
+title = { en = "A case from the material to the report", cs = "Případ od podkladů ke zprávě" }
+about = { en = "How weapon keeps what a client handed over, what is said about it and who reviewed that, so that every statement of a report leads back to its source.", cs = "Jak weapon uchovává, co klient předal, co se o tom tvrdí a kdo to posoudil, aby se od každého výroku ve zprávě dalo dojít zpátky ke zdroji." }
+keywords = { en = "provenance, chain of custody, missing answers, review, hash chain, record linkage", cs = "původ údajů, nakládání s důkazy, chybějící odpovědi, revize, řetěz otisků, párování záznamů" }
+
+[abstract]
+en = '''
+The reader of a report was not there when the work was done. All they can do is follow a statement back to its source, and the report has to let them. This paper describes the case that weapon keeps for that purpose: original files, artifacts read out of them, statements that cite a place, reviews and runs. It then asks what the words "no record" may rest on. We calculate how often they are wrong when a source that did not answer is counted as one that holds nothing: with 12 sources, each silent one time in ten, 6.1 % of such sentences are false, although a single source gives only 0.5 %. Keeping silence apart removes that error and leaves another, a source that answers and misses the record. A constructed case shows two reports, a correction and five changes of the journal, three of which only a hash noted outside the case reveals.
+'''
+cs = '''
+Kdo čte zprávu, u práce nebyl. Může se jen vrátit od výroku k jeho zdroji a zpráva mu to musí umožnit. Text popisuje případ, který k tomu weapon vede: původní soubory, podklady z nich přečtené, výroky s citovaným místem, revize a běhy. Potom se ptá, o co se smějí opřít slova „záznam není“. Počítáme, jak často jsou mylná, když se zdroj, který neodpověděl, bere jako zdroj, který nic nemá. U 12 zdrojů, z nichž každý mlčí jednou z deseti případů, je nepravdivých 6,1 % takových vět, ačkoli u jediného zdroje je to jen 0,5 %. Když se mlčení vede zvlášť, tato chyba zmizí a zbude jiná: zdroj, který odpoví a záznam přehlédne. Sestavený případ ukazuje dvě zprávy, jednu opravu a pět změn journalu, z nichž tři prozradí jen otisk poznamenaný mimo případ.
+'''
+
+[question]
+en = '''
+What must be kept between the files that a client hands over and the report they receive, so that a reader who trusts nobody can check each statement, and can tell what was not found from what was not seen?
+'''
+cs = '''
+Co se musí uchovat mezi soubory, které klient předá, a zprávou, kterou dostane, aby si čtenář, který nikomu nevěří, mohl každý výrok ověřit a poznal, co se nenašlo a co nikdo neviděl?
+'''
+
+[[contributions]]
+en = "A model of a case in five parts, with what each of them shows and what it does not ([tab:parts])."
+cs = "Model případu o pěti částech, u každé s tím, co dokládá a co ne ([tab:parts])."
+[[contributions]]
+en = "A condition for the words \"no record\" and the share of them that is wrong without it, as a function of the number of sources and of their silence ([eq:whole], [eq:share], [tab:silent])."
+cs = "Podmínka pro slova „záznam není“ a podíl těch, která jsou bez ní mylná, v závislosti na počtu zdrojů a na tom, jak často mlčí ([eq:whole], [eq:share], [tab:silent])."
+[[contributions]]
+en = "A constructed case at two reports, with a correction, a refuted link and an ending that says \"it cannot be decided\" ([tab:two-reports])."
+cs = "Sestavený případ ve dvou zprávách, s opravou, vyvrácenou vazbou a závěrem „nelze rozhodnout“ ([tab:two-reports])."
+[[contributions]]
+en = "An account of which changes a chain of hashes shows by itself and which need a hash that was noted elsewhere ([tab:changed-journal])."
+cs = "Přehled změn, které řetěz otisků ukáže sám, a těch, ke kterým je potřeba otisk poznamenaný jinde ([tab:changed-journal])."
+
+[evidence]
+en = '''
+The example is constructed: the companies, people, registers and probabilities are invented, and [a script calculates every result and compares it with this text](test:experiments/topic-cases). It imitates the rules of weapon and does not run it. What is said about weapon rests on its source code, tests and proofs at the revision that this page names. No client and no engagement is described.
+'''
+cs = '''
+Příklad je sestavený: firmy, lidé, rejstříky i pravděpodobnosti jsou vymyšlené a [každý výsledek počítá skript, který ho porovná s tímto textem](test:experiments/topic-cases). Pravidla weaponu jen napodobuje, sám ho nespouští. Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a důkazech v revizi, kterou uvádí tato stránka. Text nepopisuje žádného klienta ani zakázku.
+'''
+
+[situation]
+en = '''
+Take a common mistake. Somebody checks a company in three registers before a contract is signed. Two answer. The third shows an error page, and the note says "nothing found". A day later the note is a sentence in a report: "The company has no record in the registers." Nobody lied, and no reader can see what happened, because the difference between an empty answer and no answer was lost at the first step.
+
+Reports lose their footing in other ways too. A statement is repeated until nobody knows where it came from. A mistake is corrected and the old version disappears, so the client who acted on it cannot show what they had been told. Two people with one name become one person.
+
+What these have in common is a record that kept the conclusion and dropped what it rested on. This paper describes a record that keeps both, and says where it ends.
+'''
+cs = '''
+Vezměme běžnou chybu. Před podpisem smlouvy někdo prověřuje firmu ve třech rejstřících. Dva odpovědí. Třetí ukáže chybovou stránku a v poznámce stojí „nic nenalezeno“. Den nato je z poznámky věta ve zprávě: „Firma nemá v rejstřících žádný záznam.“ Nikdo nelhal a žádný čtenář nepozná, co se stalo, protože rozdíl mezi prázdnou a žádnou odpovědí se ztratil hned na začátku.
+
+Zprávy ztrácejí oporu i jinak. Tvrzení se opakuje, až nikdo neví, odkud pochází. Chyba se opraví a stará verze zmizí, takže klient, který podle ní jednal, už nedoloží, co mu kdo řekl. Ze dvou lidí stejného jména se stane jeden.
+
+Pokaždé zůstal zapsaný závěr a zmizelo to, o co se opíral. Text popisuje záznam, který uchovává obojí, a říká, kde končí jeho možnosti.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Where a piece of data comes from.** The W3C model PROV describes provenance by entities, the activities that made them and the agents responsible, and it treats a revision as something derived from its original [@prov]. Buneman, Khanna and Tan separate the source data that caused a result to exist from the location it was copied from [@why-where]. A citation in a case is of the second sort: it names a location.
+
+**Handling evidence.** RFC 3227 asks for an account of where, when and by whom evidence was found and handled, and of every change of custody [@rfc3227]. A case records the first part. It cannot see who holds a copy.
+
+**An answer that is missing.** Reiter described databases that take a fact for false when they cannot prove it, the closed world assumption, and set them against those that do not [@closed-world]. Altman and Bland warned against the same step in medicine: a trial that shows no difference has not shown that there is none [@absence]. Basin and co-authors check policies over logs with gaps by a third truth value [@incomplete-logs].
+
+**Records that show a change.** Haber and Stornetta linked each time stamp to the ones before it [@timestamp]. Crosby and Wallach showed that such a log helps only if somebody audits it: tampering that no auditor looks for stays undiscovered [@crosby].
+
+**Judgement.** Nickerson reviews how people look for support of what they already believe [@nickerson]. The analysis of competing hypotheses is meant to counter that. In an experiment with fifty intelligence analysts the evidence for it was mixed, and it may even have made judgements less consistent [@ach].
+'''
+cs = '''
+**Odkud údaj pochází.** Model PROV konsorcia W3C popisuje původ pomocí entit, činností, které je vytvořily, a těch, kdo za ně odpovídají. Revizi v něm chápe jako něco odvozeného z originálu [@prov]. Buneman, Khanna a Tan odlišují zdrojová data, kvůli kterým výsledek vznikl, od místa, odkud byl opsán [@why-where]. Citace v případu patří k tomu druhému: uvádí místo.
+
+**Zacházení s důkazy.** RFC 3227 chce vědět, kde, kdy a kdo důkaz našel, kdo s ním pracoval a kdy přešel do jiných rukou [@rfc3227]. První část případ zaznamenává. Kdo má kopii, to vidět nemůže.
+
+**Odpověď, která chybí.** Reiter popsal databáze, které považují za nepravdivé vše, co nedokážou odvodit, tedy předpoklad uzavřeného světa, a postavil je proti těm, které to nedělají [@closed-world]. Před stejným krokem varovali Altman a Bland v medicíně: studie, která neukázala rozdíl, tím neukázala, že žádný není [@absence]. Basin a spoluautoři kontrolují pravidla nad logy s mezerami pomocí třetí pravdivostní hodnoty [@incomplete-logs].
+
+**Záznamy, na kterých je změna vidět.** Haber a Stornetta navázali každé časové razítko na předchozí [@timestamp]. Crosby a Wallach ukázali, že takový log pomůže jen tehdy, když ho někdo kontroluje. Zásah, po kterém se nikdo nedívá, zůstane neodhalený [@crosby].
+
+**Úsudek.** Nickerson shrnuje, jak lidé hledají oporu pro to, čemu už věří [@nickerson]. Čelit tomu má analýza konkurenčních hypotéz. V pokusu s padesáti zpravodajskými analytiky pro ni ale důkazy vyšly smíšené a úsudky možná ještě rozkolísala [@ach].
+'''
+
+[[sections]]
+id = "parts"
+role = "model"
+title = { en = "Five parts of a case", cs = "Pět částí případu" }
+[sections.text]
+en = '''
+A case holds five sorts of things, listed in [tab:parts]. The last column matters as much as the third, because each part is easily taken for more than it is.
+
+An **original** is a file as it came. weapon keeps its bytes under their SHA-256 and [refuses to read or report them when the hash no longer fits](test:weapon-cases/cases::what_was_changed_behind_weapon_shows). What a reader takes out of a file, such as the text of a mail, is a **derived artifact** with a hash of its own, and it names its original and its run.
+
+A **statement** has a kind. An observation, a claim, a finding or a decision has to cite a place, such as `a3#L4-7`, the fourth to seventh line of the third artifact. [A place that is not there is refused](test:weapon-cases/cases::a_statement_stands_on_what_is_there), and so is an artifact of another case. A hypothesis or an open question may stand without support, and its kind says so. A statement can also cite places that speak against it. [The kinds and their facts](src:docs/cases.md) are listed in the documentation.
+
+A **review** is a small state machine. A new statement is a draft. From there it becomes confirmed, rejected or undecidable, and an undecidable one may still be confirmed or rejected later. Confirmed and rejected are final: Lean proves of the model that [no review leads out of them](test:proofs/Cases.a_judgement_stays). A measure has a longer way, and [a verified one was authorized and carried out before](test:proofs/Cases.verified_was_authorized_and_performed). The last steps [need a place that shows them](test:weapon-cases/cases::an_action_is_verified_by_evidence_only), because a tick in a list shows nothing.
+
+A **run** is one program at work, with its outcome. The next section is about that word.
+'''
+cs = '''
+Případ obsahuje pět druhů věcí, které uvádí [tab:parts]. Poslední sloupec je stejně důležitý jako třetí, protože každá část snadno vypadá jako víc, než je.
+
+**Originál** je soubor tak, jak přišel. weapon ukládá jeho bajty pod jejich SHA-256 a [odmítne je číst i použít ve zprávě, když otisk přestane sedět](test:weapon-cases/cases::what_was_changed_behind_weapon_shows). Co čtečka ze souboru vyjme, třeba text e-mailu, je **odvozený podklad** s vlastním otiskem, který uvádí svůj originál a běh.
+
+**Výrok** má druh. Pozorování, tvrzení, nález i rozhodnutí musí citovat místo, například `a3#L4-7`, tedy čtvrtý až sedmý řádek třetího podkladu. [Místo, které neexistuje, weapon odmítne](test:weapon-cases/cases::a_statement_stands_on_what_is_there), a stejně tak podklad z jiného případu. Hypotéza nebo otevřená otázka smí být bez opory a její druh to prozradí. Výrok může citovat i místa, která mluví proti němu. [Druhy a jejich údaje](src:docs/cases.md) vypisuje dokumentace.
+
+**Revize** je malý stavový automat. Nový výrok je bez revize. Odtud se dá potvrdit, odmítnout, nebo označit za nerozhodnutelný, a ten jde později ještě potvrdit nebo odmítnout. Potvrzením a odmítnutím cesta končí: Lean o modelu dokazuje, že [z nich žádná revize nevede](test:proofs/Cases.a_judgement_stays). Opatření má cestu delší a [ověřené opatření muselo být předtím autorizované a provedené](test:proofs/Cases.verified_was_authorized_and_performed). Poslední kroky [potřebují místo, které je dokládá](test:weapon-cases/cases::an_action_is_verified_by_evidence_only), protože odškrtnutá položka nedokazuje nic.
+
+**Běh** je jedna práce jednoho programu i s výsledkem. O tom slově je další oddíl.
+'''
+[sections.table]
+caption = { en = "What each part of a case carries, shows and leaves open", cs = "Co každá část případu nese, co dokládá a co nechává otevřené" }
+[sections.table.body]
+en = '''
+| Part | It has to carry | It shows | It does not show |
+|---|---|---|---|
+| Original | name, type, source, the bytes under their hash | these are the bytes that were handed over | that the document is genuine |
+| Derived artifact | its originals and the run that made it | which program read what | that the program read it rightly |
+| Statement | kind, facts, author, mostly a place in an artifact | that the place exists | that the place means what the statement says |
+| Review | new state, reviewer, reason | that somebody judged, and when | who that really was, and how careful |
+| Run | program, version, inputs, times, outcome | whether the program saw all it was asked to see | what the source itself leaves out |
+'''
+cs = '''
+| Část | Musí nést | Dokládá | Nedokládá |
+|---|---|---|---|
+| Originál | jméno, typ, zdroj, bajty pod jejich otiskem | že jde o předané bajty | že je dokument pravý |
+| Odvozený podklad | své originály a běh, z něhož vznikl | který program co přečetl | že to přečetl správně |
+| Výrok | druh, údaje, autora, většinou místo v podkladu | že místo existuje | že místo znamená to, co výrok říká |
+| Revize | nový stav, jméno posuzujícího, důvod | že někdo posuzoval a kdy | kdo to opravdu byl a jak pečlivě |
+| Běh | program, verzi, vstupy, časy, výsledek | zda program viděl vše, co vidět měl | co vynechává sám zdroj |
+'''
+
+[[sections]]
+id = "whole"
+role = "model"
+title = { en = "When \"no record\" may be said", cs = "Kdy se smí říct „záznam není“" }
+formula = "w(R) = (R ≠ ∅) ∧ ∀ r ∈ R : w(r) ,     none(R) = w(R) ∧ ∀ r ∈ R : ¬ f(r)"
+[sections.text]
+en = '''
+The exit code of a program does not say how much it saw. weapon therefore gives a run one of eleven outcomes, and only two of them are whole: `found` and `nothing_found`. The others say why something is missing, for example `unavailable`, `denied` or `limit_exceeded`.
+
+In [eq:whole], *R* is the set of runs that answer one question, `w(r)` says that the run *r* looked at all it was asked to look at, and `f(r)` that it found something. The answer is whole only if there was a run at all and each one is whole. "No record" needs that, and it needs every run to have found nothing.
+
+Lean proves both halves of a model: [one run that did not see everything makes the whole answer incomplete](test:proofs/Cases.a_part_never_becomes_the_whole), and [whoever says "nothing" needs every run whole and empty](test:proofs/Cases.nothing_needs_all). The function `together` in Rust [gives the answers of the model to the same questions](test:weapon-cases/proof_cases::several_runs_say_together_what_their_model_says). So does the lab above. Its three sources with five states each make 125 combinations. Only 8 of them are whole. In 64 combinations no source reports a record, and in one of these the report may say that there is none.
+
+This is Reiter's distinction, kept for each question. A whole run closes the world for the scope that it names. Any other run leaves it open.
+'''
+cs = '''
+Návratový kód programu neříká, kolik toho program viděl. weapon proto dává běhu jeden z jedenácti výsledků a úplné jsou z nich jen dva: `found` a `nothing_found`. Ostatní říkají, proč něco chybí, například `unavailable`, `denied` nebo `limit_exceeded`.
+
+V [eq:whole] je *R* množina běhů, které odpovídají na jednu otázku, `w(r)` říká, že si běh *r* prohlédl vše, co měl, a `f(r)`, že něco našel. Odpověď je úplná, jen když vůbec nějaký běh byl a každý z nich je úplný. „Záznam není“ potřebuje právě to a k tomu, aby žádný běh nic nenašel.
+
+Lean obě poloviny dokazuje pro model: [jediný běh, který neviděl všechno, udělá celou odpověď neúplnou](test:proofs/Cases.a_part_never_becomes_the_whole) a [kdo říká „nic“, potřebuje všechny běhy úplné a prázdné](test:proofs/Cases.nothing_needs_all). Funkce `together` v Rustu [odpovídá na stejné otázky stejně jako model](test:weapon-cases/proof_cases::several_runs_say_together_what_their_model_says). Stejně odpovídá i laboratoř výše. Její tři zdroje po pěti stavech dávají 125 kombinací. Úplných je z nich jen 8. V 64 kombinacích žádný zdroj nehlásí nález a jen v jedné z nich smí zpráva říct, že záznam není.
+
+Je to Reiterovo rozlišení, vedené zvlášť pro každou otázku. Úplný běh svět uzavírá v rozsahu, který uvádí. Každý jiný ho nechává otevřený.
+'''
+
+[[sections]]
+id = "share"
+role = "model"
+title = { en = "What a silent source hides", cs = "Co skrývá zdroj, který mlčí" }
+formula = "e = 1 − ( (1 − h) / (1 − h · (1 − q)) )ⁿ"
+[sections.text]
+en = '''
+Suppose somebody ignores this and writes "no record" whenever nobody reported one. How often is the sentence wrong?
+
+Let *n* sources be asked. Each holds a record with the chance *h* and fails to answer with the chance *q*, independently of the others and of what it holds. A source that answers is right. "No record" is then written with the chance (1 − *h*(1 − *q*))ⁿ, and it is true with the chance (1 − *h*)ⁿ. The share *e* of false ones among the sentences written is [eq:share].
+
+The base of the power is below one as soon as *q* and *h* are above zero. So *e* grows with every source that is added. This runs against intuition: asking more registers feels more thorough, and each of them brings another chance to be silent.
+
+Whoever writes the sentence only when every source answered in full is never wrong under these assumptions. The price is that the sentence can be written less often.
+'''
+cs = '''
+Představme si, že to někdo přejde a „záznam není“ napíše pokaždé, když nikdo žádný nenahlásil. Jak často se zmýlí?
+
+Ptáme se *n* zdrojů. Každý má záznam s pravděpodobností *h* a s pravděpodobností *q* neodpoví, nezávisle na ostatních i na tom, co v něm je. Zdroj, který odpoví, má pravdu. Věta „záznam není“ se pak napíše s pravděpodobností (1 − *h*(1 − *q*))ⁿ a pravdivá je s pravděpodobností (1 − *h*)ⁿ. Podíl nepravdivých mezi napsanými větami *e* udává [eq:share].
+
+Základ mocniny je menší než jedna, jakmile jsou *q* i *h* větší než nula. S každým dalším zdrojem tedy *e* roste. Je to proti intuici: víc rejstříků působí důkladněji, ale každý z nich může také mlčet.
+
+Pokud se větu smí napsat jen tehdy, když všechny zdroje odpověděly celé, není za těchto předpokladů mylná nikdy. Cenou je, že se dá napsat méně často.
+'''
+
+[[sections]]
+id = "course"
+role = "method"
+title = { en = "From the material to the report", cs = "Od podkladů ke zprávě" }
+[sections.text]
+en = '''
+A case follows [fig:course]. Each step is an operation of weapon, and [one case can be carried on over the command line, HTTP, MCP and a script](test:weapon/cases::one_case_goes_through_every_surface) with the same result.
+
+1. **Open** a case with the question of the client. A service can be named, which gives the case a list of what it has to hold.
+2. **Hand over** the files with [`add_evidence`](op:add_evidence). [The same file from the same source is taken once](test:weapon-cases/cases::the_same_import_twice_is_one_artifact).
+3. **Read** a mail, a table or an audit export with [`read_evidence`](op:read_evidence). weapon reads the file and asks no service. A record that it could not read [makes the run incomplete, and the run says how many there were](test:weapon-cases/read::tests::what_an_export_leaves_out_is_said).
+4. **State** what the material says with [`state`](op:state), with the place, and state the open questions as well.
+5. **Review** with [`review`](op:review), by name and with a reason. An agent can add and judge statements like any other caller. [Whoever shows a token of their own](test:weapon/who::whoever_shows_their_own_token_is_named_on_every_surface) is noted beside the typed name, and [an agent is no second person beside the one it acts for](test:proofs/Evidence.an_agent_is_no_second_person). For everybody else the client has to ask who the reviewers were.
+6. **Report** with [`report`](op:report), in English or Czech. weapon reads every cited place again and prints it beside the statement. The report also lists what nobody reviewed, the runs that were not whole, and what was rejected or corrected.
+
+**A correction is a new statement.** It names the one it replaces. [The old one keeps its text and its review](test:weapon-cases/cases::a_correction_keeps_what_it_corrects), leaves the current findings and stands at the end of the report with an arrow to the new one. A client who acted on the first report can see what it said.
+
+**The journal is only added to.** Every change is a line that holds the hash of the line before it. The report ends with the number of lines and the hash of the last one. Whoever keeps the report keeps a mark of the state it was made from.
+
+Every step reads the journal from its beginning, and the report opens each citation again. A large case therefore costs more, and a slow check is one that people skip. Two benchmarks follow this, for a case of two hundred statements: [reading it](test:benchmarks/case_read_200) and [writing its report](test:benchmarks/case_report_200).
+'''
+cs = '''
+Případ postupuje podle [fig:course]. Každý krok je operace weaponu a [jeden případ se dá vést z příkazové řádky, přes HTTP, MCP i ze skriptu](test:weapon/cases::one_case_goes_through_every_surface) se stejným výsledkem.
+
+1. **Založení** případu s otázkou klienta. Dá se určit služba a případ pak dostane seznam toho, co má obsahovat.
+2. **Předání** souborů operací [`add_evidence`](op:add_evidence). [Stejný soubor ze stejného zdroje se uloží jednou](test:weapon-cases/cases::the_same_import_twice_is_one_artifact).
+3. **Čtení** e-mailu, tabulky nebo auditního exportu operací [`read_evidence`](op:read_evidence). weapon čte soubor a žádné služby se neptá. Záznam, který přečíst nešel, [udělá běh neúplným a běh řekne, kolik takových bylo](test:weapon-cases/read::tests::what_an_export_leaves_out_is_said).
+4. **Výroky** o tom, co v podkladech stojí, operací [`state`](op:state), vždy s místem. Zapisují se i otevřené otázky.
+5. **Revize** operací [`review`](op:review), se jménem a důvodem. Přidávat a posuzovat výroky může i agent jako kterýkoli jiný volající. [Kdo se prokáže vlastním tokenem](test:weapon/who::whoever_shows_their_own_token_is_named_on_every_surface), zapíše se vedle napsaného jména a [agent není druhý člověk vedle toho, za koho jedná](test:proofs/Evidence.an_agent_is_no_second_person). U ostatních se klient musí ptát, kdo posuzoval.
+6. **Zpráva** operací [`report`](op:report), česky nebo anglicky. weapon každé citované místo znovu přečte a vypíše ho k výroku. Zpráva uvádí i to, co nikdo neposoudil, které běhy nebyly úplné a co bylo odmítnuto nebo opraveno.
+
+**Oprava je nový výrok.** Uvádí, který nahrazuje. [Starý si nechá text i revizi](test:weapon-cases/cases::a_correction_keeps_what_it_corrects), zmizí z platných výroků a na konci zprávy stojí s šipkou k novému. Klient, který jednal podle první zprávy, tak vidí, co v ní bylo.
+
+**Do journalu se jen připisuje.** Každá změna je řádek, který obsahuje otisk předchozího. Na konci zprávy je počet řádků a otisk posledního z nich. Kdo si nechá zprávu, má i značku stavu, ze kterého vznikla.
+
+Každý krok čte journal od začátku a zpráva znovu otevírá každou citaci. Velký případ proto stojí víc času a pomalou kontrolu lidé rádi vynechají. Sledují to dva benchmarky nad případem se dvěma sty výroky: [jeho čtení](test:benchmarks/case_read_200) a [napsání jeho zprávy](test:benchmarks/case_report_200).
+'''
+[sections.figure]
+caption = { en = "The way of a case. A correction leads back to the statements, and the hash of the journal leaves with the report", cs = "Cesta případu. Oprava vede zpátky k výrokům a otisk journalu odchází se zprávou" }
+nodes = [
+  { id = "material", kind = "surface", label = { en = "What the client hands over", cs = "Co klient předá" } },
+  { id = "originals", kind = "core", label = { en = "Originals under a hash", cs = "Originály pod otiskem" } },
+  { id = "runs", kind = "core", label = { en = "Runs with an outcome", cs = "Běhy s výsledkem" } },
+  { id = "derived", kind = "core", label = { en = "Derived artifacts", cs = "Odvozené podklady" } },
+  { id = "statements", kind = "core", label = { en = "Statements with a place", cs = "Výroky s místem" } },
+  { id = "review", kind = "defense", label = { en = "Review", cs = "Revize" } },
+  { id = "report", kind = "surface", label = { en = "Report", cs = "Zpráva" } },
+  { id = "noted", kind = "peer", label = { en = "Hash kept by the reader", cs = "Otisk u čtenáře" } },
+]
+edges = [
+  ["material", "originals", "default"],
+  ["originals", "runs", "default"],
+  ["runs", "derived", "default"],
+  ["originals", "statements", "default"],
+  ["derived", "statements", "default"],
+  ["statements", "review", "defense"],
+  ["review", "statements", "surface"],
+  ["review", "report", "default"],
+  ["runs", "report", "default"],
+  ["report", "noted", "peer"],
+]
+legend.peer = { en = "leaves the case", cs = "opouští případ" }
+legend.surface = { en = "correction", cs = "oprava" }
+
+[[sections]]
+id = "by-hand"
+role = "method"
+title = { en = "What weapon records itself, and what a person enters", cs = "Co weapon zapíše sám a co zadává člověk" }
+[sections.text]
+en = '''
+weapon records the runs of its own readers and of its reports by itself. With [`gather`](op:gather) it also asks a joined server or a lookup for a case, and [keeps the whole answer](topic:evidence-export). Whoever asked a source outside weapon enters it with the operation [`source`](op:source): who was asked, for what, when, by whom, and which of the outcomes it was. [A whole answer needs the artifact that holds it](test:weapon-cases/cases::a_source_that_did_not_answer_is_told_from_one_without_a_record); a silence has nothing to show and is kept as a silence.
+
+The condition of [eq:whole] is then applied to all sources that were asked, and the report writes the result under them. A source that was asked the same thing again counts with its last answer, and the earlier one stays in the journal. What nobody entered, weapon cannot know. The step of a service that asks for the sources counts how many were entered and not whether they were the right ones.
+
+weapon also cannot stop anybody from writing "the register has no record" as a statement that cites an error page. The place exists, so the citation is accepted. The reader of the report sees the excerpt beside the statement, and that is the safeguard. It is missing where somebody cites a whole artifact and no line of it.
+
+The console of `weapon serve` shows the same case in a browser. A citation there is a link: it opens the artifact at the cited line, and beside each line stand the statements that cite it. [A browser test](test:browser/console-desk) takes a constructed case from the first document to the report by the forms and links of that page alone.
+'''
+cs = '''
+Běhy svých čteček a zpráv zapisuje weapon sám. Operací [`gather`](op:gather) se pro případ zeptá i připojeného serveru nebo spustí dotaz a [celou odpověď uloží](topic:evidence-export). Kdo se ptal zdroje mimo weapon, zadá to operací [`source`](op:source): koho se ptal, na co, kdy, kdo to byl a který z výsledků to byl. [Úplná odpověď potřebuje podklad, který ji obsahuje](test:weapon-cases/cases::a_source_that_did_not_answer_is_told_from_one_without_a_record). Mlčení nemá co ukázat a uloží se jako mlčení.
+
+Podmínka z [eq:whole] se pak použije na všechny dotázané zdroje a zpráva pod ně napíše výsledek. U zdroje, kterého se někdo ptal na totéž znovu, platí poslední odpověď a ta dřívější zůstává v journalu. Co nikdo nezadal, weapon neví. Krok služby, který se ptá na zdroje, počítá, kolik jich je zadaných, a ne zda to byly ty správné.
+
+weapon také nikomu nezabrání napsat „rejstřík záznam nemá“ a citovat přitom chybovou stránku. Místo existuje, takže citace projde. Čtenář zprávy má ale vedle výroku i úryvek a to je ta pojistka. Chybí tam, kde někdo cituje celý podklad, a ne jeho řádek.
+
+Tentýž případ ukáže v prohlížeči konzole `weapon serve`. Citace je v ní odkaz: otevře podklad na citovaném řádku a u každého řádku stojí tvrzení, která ho citují. [Test v prohlížeči](test:browser/console-desk) provede sestavený případ od prvního dokumentu ke zprávě jen přes formuláře a odkazy této stránky.
+'''
+
+[[sections]]
+id = "silent"
+role = "evaluation"
+title = { en = "Constructed example: silent sources", cs = "Sestavený příklad: zdroje, které mlčí" }
+[sections.text]
+en = '''
+[tab:silent] evaluates [eq:share] for a source that holds a record with a chance of 5 %. The value is an assumption. The third column is the price of keeping silence apart: how often at least one source did not answer. The fourth is the share of false sentences when silence is taken for "nothing".
+
+If each source is silent in one case of ten, that share rises from 0.5 to 6.1 % between one source and twelve. Whoever keeps silence apart pays for it: with twelve sources, 71.8 % of the answers are incomplete. Asking each silent source once more brings that down to 11.4 %, if the second attempt is independent of the first. It is not when a source refuses on principle.
+
+**Another assumption.** The last column lets all sources fall silent together, as they do behind one broken connection. The twelve sources then do worse, from 6.1 to 7.8 %, because no other source is left to report a record. How common a record is matters more. Take twelve independent sources again, each silent in one case of ten. At a chance of 1 % it is 1.2 %, at 20 % it is 25.6 %.
+
+**Where the method gives the wrong answer.** A source can answer and still miss the record, for instance because a name was written in another alphabet. Its run is whole and says nothing about that. The share of false sentences follows the same equation, with the chance of a miss in place of *q*. With a miss in 2 % of cases and 12 sources, 1.3 % of the whole "no record" are false. No outcome shows them, so the report has to say how the question was put.
+'''
+cs = '''
+[tab:silent] vyčísluje [eq:share] pro zdroj, který má záznam s pravděpodobností 5 %. Ta hodnota je předpoklad. Třetí sloupec je cena za to, že se mlčení vede zvlášť: jak často aspoň jeden zdroj neodpověděl. Čtvrtý je podíl nepravdivých vět, když se mlčení bere jako „nic“.
+
+Mlčí-li každý zdroj jednou z deseti případů, vzroste tento podíl z 0,5 na 6,1 %, když se místo jednoho zdroje ptáme dvanácti. Kdo vede mlčení zvlášť, za to platí: u dvanácti zdrojů je 71,8 % odpovědí neúplných. Pokud se každého mlčícího zdroje zeptá ještě jednou, klesne to na 11,4 %, je-li druhý pokus nezávislý na prvním. To neplatí u zdroje, který odmítá ze zásady.
+
+**Jiný předpoklad.** V posledním sloupci umlknou všechny zdroje najednou, jako za jedním přerušeným spojením. Dvanáct zdrojů je na tom pak hůř, z 6,1 na 7,8 %, protože nezbude žádný, který by záznam ohlásil. Víc záleží na tom, jak je záznam častý. Vezměme znovu dvanáct nezávislých zdrojů, z nichž každý mlčí jednou z deseti případů. Při pravděpodobnosti 1 % vychází 1,2 %, při 20 % už 25,6 %.
+
+**Kde metoda odpoví špatně.** Zdroj může odpovědět a záznam přesto přehlédnout, třeba kvůli jménu zapsanému jinou abecedou. Jeho běh je úplný a nic o tom neříká. Podíl nepravdivých vět se řídí stejnou rovnicí, jen místo *q* je v ní pravděpodobnost přehlédnutí. Když zdroj přehlédne záznam ve 2 % případů a zdrojů je 12, je chybných 1,3 % úplných odpovědí „záznam není“. Žádný výsledek běhu je neprozradí, a proto musí zpráva říct, jak otázka zněla.
+'''
+[sections.table]
+caption = { en = "How often an answer is incomplete, and how often \"no record\" is false when silence counts as nothing", cs = "Jak často je odpověď neúplná a jak často je „záznam není“ nepravda, když se mlčení počítá jako nic" }
+[sections.table.body]
+en = '''
+| Sources | Each silent | Answer incomplete, if apart | "No record" false | The same, all silent at once |
+|---:|---:|---:|---:|---:|
+| 1 | 2 % | 2.0 % | 0.1 % | 0.1 % |
+| 3 | 2 % | 5.9 % | 0.3 % | 0.3 % |
+| 12 | 2 % | 21.5 % | 1.3 % | 1.7 % |
+| 1 | 10 % | 10.0 % | 0.5 % | 0.5 % |
+| 3 | 10 % | 27.1 % | 1.6 % | 1.6 % |
+| 12 | 10 % | 71.8 % | 6.1 % | 7.8 % |
+| 1 | 30 % | 30.0 % | 1.6 % | 1.6 % |
+| 3 | 30 % | 65.7 % | 4.6 % | 4.8 % |
+| 12 | 30 % | 98.6 % | 17.1 % | 20.3 % |
+'''
+cs = '''
+| Zdrojů | Každý mlčí | Neúplná odpověď, vede-li se zvlášť | „Záznam není“ je nepravda | Totéž, mlčí-li všechny najednou |
+|---:|---:|---:|---:|---:|
+| 1 | 2 % | 2,0 % | 0,1 % | 0,1 % |
+| 3 | 2 % | 5,9 % | 0,3 % | 0,3 % |
+| 12 | 2 % | 21,5 % | 1,3 % | 1,7 % |
+| 1 | 10 % | 10,0 % | 0,5 % | 0,5 % |
+| 3 | 10 % | 27,1 % | 1,6 % | 1,6 % |
+| 12 | 10 % | 71,8 % | 6,1 % | 7,8 % |
+| 1 | 30 % | 30,0 % | 1,6 % | 1,6 % |
+| 3 | 30 % | 65,7 % | 4,6 % | 4,8 % |
+| 12 | 30 % | 98,6 % | 17,1 % | 20,3 % |
+'''
+
+[[sections]]
+id = "two-reports"
+role = "evaluation"
+title = { en = "One case, two reports", cs = "Jeden případ, dvě zprávy" }
+[sections.text]
+en = '''
+Example Ltd wants to sign a contract with Sample Ltd. A J. Example is to sign for the other side. The client hands over an extract of the company register and the draft contract. The insolvency register shows only a page that it is not available, and that page is saved as an artifact. The extract also lists a J. Example as the director of an insolvent company.
+
+[tab:two-reports] shows the case twice. In the first report the claim is confirmed, the shared name is undecided and the decision reads "it cannot be decided", with the question that is open. weapon treats this as an end and no failure: [the case closes so only together with an open question](test:weapon-cases/cases::not_knowing_is_a_result), which [Lean proves of its model](test:proofs/Cases.undecided_says_why).
+
+Then the register answers, a newer extract shows that the signatory was a director only until March, and a document gives two different days of birth. The first claim was confirmed and wrong. It is not edited; `c2` replaces it, and the second report shows both. The decision becomes a real one, although nothing speaks against the company itself. The question ends as rejected, with the answer as the reason, because a review has no word for "answered".
+
+The program could not have found the mistake. The first extract said what the claim said. It was old, and only the date of its acquisition, had somebody asked for it, pointed there.
+'''
+cs = '''
+Example Ltd chce podepsat smlouvu se Sample Ltd. Za druhou stranu má podepsat J. Example. Klient předá výpis z obchodního rejstříku a návrh smlouvy. Insolvenční rejstřík ukazuje jen stránku, že není dostupný, a ta se uloží jako podklad. Ve výpisu je navíc J. Example uvedený jako jednatel firmy v insolvenci.
+
+[tab:two-reports] ukazuje případ dvakrát. V první zprávě je tvrzení potvrzené, shoda jmen nerozhodnutá a rozhodnutí zní „nelze rozhodnout“, spolu s otázkou, která zůstává. weapon to bere jako konec, ne jako selhání: [případ tak skončí, jen když má i otevřenou otázku](test:weapon-cases/cases::not_knowing_is_a_result), což [Lean dokazuje pro jeho model](test:proofs/Cases.undecided_says_why).
+
+Potom rejstřík odpoví, novější výpis ukáže, že podepisující byl jednatelem jen do března, a z dokumentu vyplynou dvě různá data narození. První tvrzení bylo potvrzené a mylné. Nikdo ho nepřepíše, nahradí ho `c2` a druhá zpráva ukazuje obě. Z rozhodnutí se stane skutečné, přestože proti samotné firmě nemluví nic. Otázka skončí jako odmítnutá a důvodem je odpověď, protože pro „zodpovězeno“ revize slovo nemá.
+
+Program tu chybu najít nemohl. V prvním výpisu stálo totéž co v tvrzení. Byl starý a napovědělo by jen datum jeho pořízení, kdyby se po něm někdo zeptal.
+'''
+[sections.table]
+caption = { en = "The constructed case at its first and its second report", cs = "Sestavený případ v první a ve druhé zprávě" }
+[sections.table.body]
+en = '''
+| Id | Statement | It cites | First report | Second report |
+|---|---|---|---|---|
+| c1 | The signatory is a director of Sample Ltd | the first extract | confirmed | replaced by c2 |
+| c2 | The signatory was a director until March | the newer extract | – | confirmed |
+| r1 | The signatory and the director of the insolvent company are one person | the shared name | cannot be decided | rejected |
+| u1 | Does the insolvency register name Sample Ltd? | nothing, it is a question | not reviewed | rejected |
+| d1 | The material does not allow an answer | the page "not available" | confirmed | replaced by d2 |
+| d2 | Do not sign with this signatory | the newer extract | – | confirmed |
+| **End** | | | cannot be decided | answered |
+'''
+cs = '''
+| Označení | Výrok | Cituje | První zpráva | Druhá zpráva |
+|---|---|---|---|---|
+| c1 | Podepisující je jednatelem Sample Ltd | první výpis | potvrzeno | nahradil ho c2 |
+| c2 | Podepisující byl jednatelem do března | novější výpis | – | potvrzeno |
+| r1 | Podepisující a jednatel firmy v insolvenci jsou jeden člověk | stejné jméno | nelze rozhodnout | odmítnuto |
+| u1 | Je Sample Ltd v insolvenčním rejstříku? | nic, je to otázka | bez revize | odmítnuto |
+| d1 | Podklady nedovolují odpovědět | stránku „není dostupný“ | potvrzeno | nahradil ho d2 |
+| d2 | S tímto podepisujícím nepodepisovat | novější výpis | – | potvrzeno |
+| **Konec** | | | nelze rozhodnout | zodpovězeno |
+'''
+
+[[sections]]
+id = "changed-journal"
+role = "evaluation"
+title = { en = "Changing the journal of that case", cs = "Změny v journalu toho případu" }
+[sections.text]
+en = '''
+The script writes this case as a journal by the rule of weapon and then changes it. The first report was made after line 13, the second after line 22. [tab:changed-journal] says what a reader notices. The first column of results is the check that weapon makes whenever it opens a case. For the other two, somebody also compares the hash printed in a report with the hash of that line today.
+
+A clumsy change breaks the chain at the next line. Whoever writes all later lines anew leaves a chain in perfect order, and only a hash from outside shows it. The end of the journal has no next line, so a change there passes too. A noted hash speaks for what stood before it and is silent about everything after: the first report cannot tell that the last lines were cut.
+
+For a report somebody has to make the comparison. It takes one command in the folder of the case, with the number of lines that the report gives:
+
+```sh
+sed -n '13p' journal.jsonl | shasum -a 256
+```
+
+The result has to be the hash in the report. An export takes this further: [`export_case`](op:export_case) has witnesses elsewhere sign the last hash, and [its recipient verifies the folder without weapon](test:weapon/evidence::an_operation_becomes_an_export_that_its_recipient_verifies_without_weapon). The chain protects only the record. A lie that was handed over in the beginning is kept as faithfully as the truth.
+'''
+cs = '''
+Skript zapíše tento případ jako journal podle pravidla weaponu a potom ho mění. První zpráva vznikla po řádku 13, druhá po řádku 22. [tab:changed-journal] říká, čeho si čtenář všimne. První sloupec s výsledky je kontrola, kterou weapon dělá při každém otevření případu. U dalších dvou k ní někdo navíc porovná otisk vytištěný ve zprávě s dnešním otiskem téhož řádku.
+
+Neobratná změna přetrhne řetěz na dalším řádku. Kdo znovu zapíše i všechny následující, zanechá řetěz v naprostém pořádku a prozradí ho jen otisk zvenčí. Za koncem journalu už žádný řádek není, takže projde i změna tam. Poznamenaný otisk ručí za to, co stálo před ním, a o všem dalším mlčí: z první zprávy se nepozná, že někdo uřízl poslední řádky.
+
+Se zprávou to musí porovnat člověk. Stačí jeden příkaz ve složce případu, s počtem řádků, který uvádí zpráva:
+
+```sh
+sed -n '13p' journal.jsonl | shasum -a 256
+```
+
+Výsledkem musí být otisk ze zprávy. Export jde dál: [`export_case`](op:export_case) nechá poslední otisk podepsat svědky jinde a [příjemce ověří složku bez weaponu](test:weapon/evidence::an_operation_becomes_an_export_that_its_recipient_verifies_without_weapon). Řetěz chrání jen záznam. Lež předanou na začátku uchová stejně věrně jako pravdu.
+'''
+[sections.table]
+caption = { en = "Five changes of the constructed journal, and who notices", cs = "Pět změn sestaveného journalu a kdo si jich všimne" }
+[sections.table.body]
+en = '''
+| What was changed | On opening | With the hash of the first report | With the hash of the second report |
+|---|---|---|---|
+| Line 6 rewritten | shows | shows | shows |
+| Line 6 taken out | shows | shows | shows |
+| Every line from 6 on written anew | stays hidden | shows | shows |
+| Line 22, the last, rewritten | stays hidden | stays hidden | shows |
+| Lines 21 and 22 cut off | stays hidden | stays hidden | shows |
+'''
+cs = '''
+| Co se změnilo | Při otevření | S otiskem z první zprávy | S otiskem z druhé zprávy |
+|---|---|---|---|
+| Přepsaný řádek 6 | pozná se | pozná se | pozná se |
+| Vyjmutý řádek 6 | pozná se | pozná se | pozná se |
+| Znovu zapsané všechny řádky od 6 dál | nepozná se | pozná se | pozná se |
+| Přepsaný řádek 22, poslední | nepozná se | nepozná se | pozná se |
+| Uříznuté řádky 21 a 22 | nepozná se | nepozná se | pozná se |
+'''
+
+[[sections]]
+id = "names"
+role = "discussion"
+title = { en = "Weak links stay candidates", cs = "Slabé vazby zůstávají kandidáty" }
+[sections.text]
+en = '''
+The link `r1` rested on a name. Fellegi and Sunter let a comparison of two records end in a link, in no link, or in a possible link that is left to a person [@fellegi]. weapon keeps that third state and adds a bar: a relation that rests on [a shared name, address, country or domain](test:weapon-cases/item::tests::a_shared_name_joins_nobody) [cannot be confirmed at all](test:weapon-cases/cases::a_shared_name_stays_a_candidate). It can be left undecided, rejected, or replaced by one that rests on an identifier or a document.
+
+A calculation shows why. Let a register hold the person we look for and 50,000 other people, and let one in 10,000 bear the name. We then expect 5 namesakes, and an entry picked by the name alone is the right one with a chance of 19.9 %. If the day of birth agrees as well, which a stranger shares in one in 20,000, it rises to 99.99 %. Both figures assume that names and days fall independently. In a family, where names are handed down, they do not.
+
+The bar has a hole. weapon takes the basis as it is given, so whoever writes "identifier" for a mere name gets past it. The report prints the basis and the place, and a reviewer has to look. [Another page](topic:weak-evidence) treats weak links between radio and network in the same spirit.
+'''
+cs = '''
+Vazba `r1` se opírala o jméno. U Fellegiho a Suntera může porovnání dvou záznamů skončit shodou, neshodou, nebo možnou shodou, kterou posoudí člověk [@fellegi]. weapon ten třetí stav zachovává a přidává zákaz: vztah, který se opírá o [společné jméno, adresu, zemi nebo doménu](test:weapon-cases/item::tests::a_shared_name_joins_nobody), [se vůbec nedá potvrdit](test:weapon-cases/cases::a_shared_name_stays_a_candidate). Lze ho nechat nerozhodnutý, odmítnout, nebo nahradit jiným, který stojí na identifikátoru nebo dokumentu.
+
+Proč, ukazuje výpočet. V rejstříku je člověk, kterého hledáme, a k tomu 50 000 dalších lidí. Dané jméno nosí jeden z 10 000. Čekáme tedy 5 jmenovců a záznam vybraný jen podle jména je ten správný s pravděpodobností 19,9 %. Když souhlasí i den narození, který má s hledaným společný jeden z 20 000, vzroste na 99,99 %. Obě čísla předpokládají, že jména a data na sobě nezávisí. V rodině, kde se jména dědí, to neplatí.
+
+Zákaz má díru. weapon bere důvod vazby tak, jak ho dostane, takže kdo místo pouhého jména napíše „identifikátor“, projde. Zpráva důvod i místo vypíše a posuzující se musí podívat. Slabé vazby mezi rádiem a sítí řeší ve stejném duchu [jiná stránka](topic:weak-evidence).
+'''
+
+[[sections]]
+id = "undecided"
+role = "discussion"
+title = { en = "\"It cannot be decided\" is a result", cs = "„Nelze rozhodnout“ je výsledek" }
+[sections.text]
+en = '''
+Manski asks what data with gaps support when nothing is assumed about the gaps. Often that is a range [@manski]. For a single register the range is short and useless: it holds a record or it does not. The honest sentence is then that the material does not decide the question, followed by what would. A client can act on that. They can wait a day, ask the other side for a document, or put a condition into the contract. A false "no record" takes these choices away.
+
+There is a cost on the other side. Whoever may answer "undecided" can hide behind it. The case makes that visible and no more. The decision has to cite a place, a question has to be open, and the report lists every run that was not whole. Whether somebody tried hard enough, a person judges.
+
+Competing explanations are treated with the same restraint. A hypothesis can name the one that it competes with, and statements can cite what contradicts them. weapon calculates no score from this. The evidence for doing so by a fixed scheme is mixed [@ach], and a number would look firmer than the judgement behind it.
+
+The method pays where several people work on one question, where a report can be disputed, or where sources fail often. For one look into one register a note with its date is enough. The [preparation of a deal](use-case:operation-paper-trail) and the [review of controls](application:control-assurance-review) show work that ends in such a report.
+'''
+cs = '''
+Manski se ptá, co plyne z údajů s mezerami, když se o mezerách nic nepředpokládá. Často je to rozmezí [@manski]. U jednoho rejstříku je krátké a k ničemu: záznam v něm buď je, nebo není. Poctivá věta pak zní, že podklady otázku nerozhodují, a pokračuje tím, co by ji rozhodlo. S tím klient něco udělat může. Může den počkat, vyžádat si od druhé strany dokument nebo dát do smlouvy podmínku. Nepravdivé „záznam není“ mu tyto možnosti bere.
+
+Má to i opačnou stránku. Kdo smí odpovědět „nelze rozhodnout“, může se za to schovat. Případ to jen zviditelní. Rozhodnutí musí citovat místo, musí zůstat otevřená otázka a zpráva vypíše každý běh, který nebyl úplný. Zda se někdo snažil dost, posoudí člověk.
+
+Stejně zdrženlivě zachází weapon s konkurenčními vysvětleními. Hypotéza může uvést tu, se kterou soupeří, a výroky mohou citovat, co jim odporuje. Skóre z toho weapon nepočítá. Důkazy, že to pomáhá dělat podle pevného schématu, jsou smíšené [@ach] a číslo by vypadalo pevněji než úsudek, který za ním stojí.
+
+Metoda se vyplatí, když na jedné otázce pracuje víc lidí, když může zprávu někdo napadnout nebo když zdroje často selhávají. Na jeden pohled do jednoho rejstříku stačí poznámka s datem. Práci, která takovou zprávou končí, ukazuje [příprava obchodu](use-case:operation-paper-trail) a [prověření opatření](application:control-assurance-review).
+'''
+
+[boundary]
+en = '''
+- **It judges no truth.** weapon does not say whether a document is genuine, a statement true or a review careful. It checks that the cited place exists and that the bytes have not changed.
+- **A typed name proves nobody.** One person can use two names. weapon calls a review a second pair of eyes only when both showed a token of their own, and a token says who holds it, not who sits at the keyboard.
+- **Whoever has the local token, or your account on the machine, reads every case.** Clients who must be kept apart need a configuration each, with its own audit log.
+- **The files are not encrypted by weapon.** The folder is open to your account only. Encrypt the disk.
+- **Redaction knows only listed forms of secrets.** It [looks for them in the whole artifact](test:weapon-cases/cases::a_secret_leaves_in_no_line_and_in_no_cut) before a line or an excerpt is taken, and what has another form passes. Personal data are not redacted at all. Read a report before you hand it over. The original keeps everything.
+- **The readers of audit exports were [tested on constructed files in the documented form](test:weapon-cases/read::tests::every_export_gives_the_same_five_facts)**, never on a live service. A service that changes its form is read wrongly or not at all.
+- **An outcome speaks for the file.** An export that leaves out a month is read whole. What the service did not export, nobody here can know.
+- **Nothing is deleted by itself, and nothing alone.** The GDPR requires that personal data be kept in an identifiable form no longer than their purpose needs, with exceptions for archiving in the public interest, research and statistics (Article 5(1)(e)), and that the controller can show compliance (Article 5(2)) [@gdpr]. A case can carry the number of days that a client allows, and weapon says when they are over. Deleting is up to you, and it takes the whole case; one statement or one file cannot be taken out. A backup may still hold it.
+- **The [audit log](topic:audit-log) holds ids and hashes and [no text of a client](test:weapon/cases::a_mail_becomes_a_reviewed_report_from_the_command_line).** It cannot replace a lost case.
+- **The model in the example is simple.** Real sources are not equally silent, and one may be silent just where it holds something. Then the calculated shares are too low.
+'''
+cs = '''
+- **Neposuzuje pravdu.** weapon neříká, zda je dokument pravý, výrok pravdivý nebo revize pečlivá. Kontroluje, že citované místo existuje a bajty se nezměnily.
+- **Napsané jméno nikoho neprokazuje.** Jeden člověk může použít dvě. Za druhý pár očí weapon revizi označí, jen když oba předložili vlastní token, a token říká, kdo ho drží, ne kdo sedí u klávesnice.
+- **Kdo má lokální token nebo váš účet na stroji, přečte každý případ.** Klienti, kteří se nesmějí potkat, potřebují každý vlastní konfiguraci s vlastním auditním logem.
+- **weapon soubory nešifruje.** Do složky smí jen váš účet. Zašifrujte disk.
+- **Začerňování zná jen vyjmenované podoby tajných údajů.** [Hledá je v celém podkladu](test:weapon-cases/cases::a_secret_leaves_in_no_line_and_in_no_cut), ještě než z něj vezme řádek nebo úryvek, a co má jinou podobu, projde. Osobní údaje se nezačerňují vůbec. Zprávu před předáním přečtěte. V originálu zůstává všechno.
+- **Čtečky auditních exportů jsou [vyzkoušené na sestavených souborech podle popsané podoby](test:weapon-cases/read::tests::every_export_gives_the_same_five_facts)**, nikdy na živé službě. Když služba podobu změní, čtečka ji přečte špatně, nebo vůbec.
+- **Výsledek běhu mluví o souboru.** Export, ve kterém chybí měsíc, se přečte celý. Co služba nevyvezla, se tady nikdo nedozví.
+- **Nic se nesmaže samo a nic jednotlivě.** GDPR žádá, aby se osobní údaje neuchovávaly v podobě umožňující identifikaci déle, než je nutné pro jejich účel, s výjimkami pro archivaci ve veřejném zájmu, výzkum a statistiku (čl. 5 odst. 1 písm. e)), a aby správce uměl soulad doložit (čl. 5 odst. 2) [@gdpr]. Případ může nést počet dní, který klient dovolí, a weapon řekne, že uplynuly. Smazat ho musíte vy, a to celý; jeden výrok ani jeden soubor vyjmout nejde. V záloze může zůstat.
+- **[Auditní log](topic:audit-log) obsahuje id a otisky a [žádný text klienta](test:weapon/cases::a_mail_becomes_a_reviewed_report_from_the_command_line).** Ztracený případ nenahradí.
+- **Model v příkladu je jednoduchý.** Skutečné zdroje nemlčí stejně často a některý může mlčet právě tam, kde něco má. Vypočtené podíly jsou pak příliš nízké.
+'''
+
+[outcome]
+en = '''
+A report can be checked when each statement leads to a place, each place to bytes that have not changed, and each gap to a sentence that names it. The first two are mechanical, and weapon holds them. The third needs a word for silence. Without that word, asking more sources makes "no record" less reliable, as the calculation shows. With it, whole answers become rarer and the ones that remain mean something.
+
+What stays open is what no record of work can close: whether the document was genuine, whether the source missed something, and whether the reviewer looked. The report says so in its last part. A reader who wants more than that has to go to the source, and the report tells them where it is.
+'''
+cs = '''
+Zprávu lze ověřit, když každý výrok vede k místu, každé místo k bajtům, které se nezměnily, a každá mezera k větě, která ji pojmenuje. První dvě věci jsou mechanické a weapon je hlídá. Třetí potřebuje slovo pro mlčení. Bez něj platí, co ukázal výpočet: čím víc zdrojů se ptáte, tím méně se dá na „záznam není“ spolehnout. S ním je úplných odpovědí méně a ty, které zbudou, něco znamenají.
+
+Otevřené zůstává to, co žádný záznam o práci neuzavře: zda byl dokument pravý, zda zdroj něco nepřehlédl a zda se posuzující opravdu díval. Zpráva to ve své poslední části říká. Kdo chce víc, musí ke zdroji a ze zprávy se dozví, kde je.
+'''

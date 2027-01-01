@@ -15,23 +15,35 @@ bind = "127.0.0.1:8787"
 # Maximum directory depth for discovery. Override: WEAPON_MAX_DEPTH
 max_depth = 4
 
-# Append-only audit log for every invocation and exec. weapon does not write through a link that lies
-# in `root` or beside this file: when a folder on the way is a link, give the real path.
+# Append-only audit log for every invocation and exec, readable for your user alone. weapon does not write
+# through a link that lies in `root` or beside this file: when a folder on the way is a link, give the
+# real path. A link that is put there while weapon runs is not followed: nothing starts then. Each line holds
+# the hash of the one before it, and `weapon audit` checks them.
 audit_log = ".weapon/audit.jsonl"
+
+# After how many days a job of nmap or of a flow is deleted: its folder beside the log tells of
+# somebody's network. It happens when the next scan of nmap or the next flow starts, and never to a
+# job of which something may still run. Without this line every job is kept. Default: none.
+# keep_jobs_days = 30
 
 # Rhai pipeline scripts: any `.rhai` file here becomes a capability.
 rhai_dir = ".weapon/scripts"
 
-# Native plugins (.so/.dll/.dylib) exporting the weapon C ABI. None is loaded unless this names
-# a folder, because loading a plugin runs its code. The path is absolute (`~` is expanded) and
-# lies outside `root` and `modules_dir`: a library of the tree that is read is never opened.
+# Native plugins (.so/.dll/.dylib) exporting the weapon C ABI. None is known unless this names
+# a folder. A list reads the description beside a library (`libx.so.json`), and only a call in
+# elevated mode opens the library, because that runs its code. The path is absolute (`~` is expanded)
+# and lies outside `root` and `modules_dir`: a library of the tree that is read is never opened.
 # Default: none.
 # plugins_dir = "~/.config/weapon/plugins"
 
-# What the client agreed to (engagement.example.toml). Empty: no scan starts,
-# neither through a joined scanner nor with nmap. Recipes, scripts and the passive programs of the arsenal
+# What the client agreed to (engagement.example.toml). Empty: no scan and no active program of the arsenal
+# starts, neither through a joined scanner nor with nmap. Recipes, scripts and passive programs such as whois
 # do not ask it.
 engagement = ""
+
+# How many passive programs (whois, dig, subfinder, gau, dnstwist) each process of weapon runs at
+# once for the callers of `lookup`. 0: none.
+# lookups = 4
 
 # Exec also needs a non-empty token, supplied out of band.
 # Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
@@ -48,23 +60,49 @@ engagement = ""
 # live_origins = ["https://korczis.github.io"]
 
 [modes]
-# Off, callers see only the modes: no capability, no engagement, and nothing of a neighbour. Its
-# tools, jobs, records and events, a comparison and a call of a tool that only reads are refused.
+# Off, callers see only the modes: no capability, no engagement, and nothing of a neighbour. Every
+# operation but `library` is then refused, a scan, its plan and a call included.
 introspect = true    # list, describe and discover again
-# Off, no capability, script or program of the arsenal runs, no library is asked, and a neighbour tells only
-# the list of its tools: no call, scan, stop, job, record, event or comparison.
+# Off, no capability, script or program of the arsenal runs, and every operation is refused: no library and
+# no neighbour is asked, not even for the list of its tools, and the engagement is not shown.
 orchestrate = true   # run capabilities, Rhai and the arsenal, work with a neighbour, ask a library
 exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on
-elevated = false     # start what is marked high danger: native plugins and nmap; WEAPON_ELEVATED=1 turns it on
+elevated = false     # start what is marked high danger: native plugins, nmap, all with a sign; WEAPON_ELEVATED=1 turns it on
 
-# When a script ends that does not end by itself, over every surface. These are the defaults. A
-# program or a call that the script waits for is not cut short: the script ends after it. The handlers
-# of `weapon react` have bounds of their own.
+# The danger of one capability by its identifier, where you know better than the signs weapon finds in
+# its text (`git push`, `sudo`, …). `level` is low, medium or high; only high waits for elevated mode.
+# `why` may not be empty; callers see it and the log keeps it with each call, so write no secret there.
+# A lower level needs `sha256`, as `weapon manifest` tells it, and ends when the definition changes. What
+# was not read whole and a native plugin cannot be lowered. Default: none.
+#
+# The danger is read from the text and helps you to choose. It is no boundary, and weapon can miss a sign.
+#
+# What starts code that weapon does not read (a program that it does not know, a `.mjs`, a Cargo binary,
+# `cargo test`, `make`) is medium and names that code. Whoever can write a program into the workspace is not stopped by
+# that. With "high" all of it waits for elevated mode, but for one that has its own rule below.
+# Default: "medium".
+# [danger]
+# unread_code = "high"
+#
+# [danger."local-root-just-deploy"]
+# level = "medium"
+# why = "our own staging, I start it myself every day"
+# sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+# When a script ends that does not end by itself, and how large a value of it may grow, over every
+# surface. These are the defaults. Reading the script counts as well. A program or a call that the
+# script waits for is not cut short: the script ends after it.
 [script]
 seconds = 3600           # the longest it runs, waiting included
 operations = 100000000   # the most steps it takes, as Rhai counts them
+reaction_seconds = 120        # the same two for one handler of `weapon react` and one event
+reaction_operations = 1000000
+text_bytes = 1048576     # the most text in one value, with everything inside it
+items = 100000           # the most entries of lists, and of maps, in one value
+variables = 64           # the most variables of the script, and of each function that runs
 
-# Federated MCP endpoints advertised alongside local capabilities.
+# Federated MCP endpoints advertised alongside local capabilities. The `url` is shown to callers, so one
+# with a user or a password in it is refused; `token_env` names the variable that holds a token.
 # Point this at a running Majordomus server (see `majordomus serve ensure`).
 [[federation]]
 name = "majordomus"
@@ -203,6 +241,18 @@ url = "http://127.0.0.1:8073/mcp"
 description = "What a radio hears: spectrum, emissions, known devices"
 effects = { receiver = "read", spectrum = "read", devices = "read", emissions = "read", changes = "read", explain = "read" }
 
+# A server that is a program: weapon starts it at the first question and speaks with it over its standard
+# input and output. `command` stands in place of `url`; no shell reads it. The program runs as you, gets the
+# variables you name and no others, and ends with weapon. What it starts as another user, for example with
+# sudo, does not. Of PATH it gets no folder of the tree that weapon examines. docs/federation.md explains it, and
+# federation/prismatic.toml is one more such entry.
+# [[federation]]
+# name = "notes"
+# command = ["notes-server", "--read-only"]
+# folder = "notes"              # where it starts; write it when this file lies in `root`
+# pass_env = ["PATH", "HOME"]   # names, never values
+# secret_env = ["NOTES_TOKEN"]  # and these reach nothing else that weapon starts
+
 # A library of another project, asked in JSON: weapon library survey '{"op":...}'
 # It is a WebAssembly module that imports nothing, and only this very file is loaded.
 # [[library]]
@@ -233,3 +283,28 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # capability = "algoglyph.connected-components"
 # most_vertices = 400
 # most_edges = 4000
+
+# Who works here. Whoever shows a token of their own is named in the log and in the cases, beside the names that
+# people only type. It opens the same doors as the local token and gives no other rights: over HTTP as
+# `Authorization: Bearer <token>`, on the command line and for `weapon mcp` in WEAPON_TOKEN. An agent acts for
+# a person, and its review of that person's statement is not a second pair of eyes. A token has at least
+# 32 characters and stands in the variable that `token_env` names, never in this file. Default: none.
+# [[principal]]
+# id = "analyst"
+# kind = "person"      # person, service or agent
+# until = "2027-06-30T00:00:00Z"   # when the right ends; without it, it lasts as long as the entry
+# token_env = "TOKEN_OF_ANALYST"
+#
+# [[principal]]
+# id = "assistant"
+# kind = "agent"
+# for = "analyst"
+# token_env = "TOKEN_OF_ASSISTANT"
+
+# Who signs how many lines a case has and the hash of the last, with a key that weapon does not have. The
+# `command` reads a statement and answers it with a signature, such as `weapon-verify witness` on another
+# machine; it runs without the variables of weapon. A recipient of an export has a `key` only. Default: none.
+# [[witness]]
+# name = "far-away"
+# key = "ssh-ed25519 AAAA..."
+# command = ["ssh", "witness@example.com", "weapon-verify", "witness", "--by", "far-away", "--key", "key", "--memory", "seen"]

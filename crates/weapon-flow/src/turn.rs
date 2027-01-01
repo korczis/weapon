@@ -44,7 +44,7 @@ const TRIES: usize = 10;
 #[derive(Debug)]
 pub struct Turn {
     /// By the path of the engagement, and by its number.
-    locks: Vec<File>,
+    locks: Vec<Lock>,
     /// The files of both locks, for [`touch`].
     pub(crate) files: Vec<PathBuf>,
 }
@@ -52,20 +52,45 @@ pub struct Turn {
 /// Which lock is that of the flows.
 const FLOW: usize = 2;
 
-/// Whether nobody holds the lock of a file. Any number of processes may ask this at once.
-pub(crate) fn is_free(file: &File) -> Result<bool, Errno> {
-    got(flock(file, FlockOperation::NonBlockingLockShared))
+/// A file whose lock this process holds, until the value goes.
+///
+/// To close the file is not enough. A process that another thread starts at this moment holds a copy of
+/// it until it becomes its program, and the lock would stay with that copy: the next run would be
+/// refused for one that is over. So the lock is given back, which counts for every copy.
+#[derive(Debug)]
+pub(crate) struct Lock(File);
+
+impl Lock {
+    /// Take the lock of a file, if it is free.
+    pub(crate) fn take(file: File) -> Result<Option<Self>, Errno> {
+        Self::ask(file, FlockOperation::NonBlockingLockExclusive)
+    }
+
+    /// Whether nobody holds the lock of a file. Any number of processes may ask this at once.
+    pub(crate) fn is_free(file: File) -> Result<bool, Errno> {
+        Self::ask(file, FlockOperation::NonBlockingLockShared).map(|lock| lock.is_some())
+    }
+
+    fn ask(file: File, how: FlockOperation) -> Result<Option<Self>, Errno> {
+        match flock(&file, how) {
+            Err(Errno::WOULDBLOCK) => Ok(None),
+            said => said.map(|()| Some(Self(file))),
+        }
+    }
 }
 
-/// Take the lock of a file, if it is free.
-pub(crate) fn lock(file: &File) -> Result<bool, Errno> {
-    got(flock(file, FlockOperation::NonBlockingLockExclusive))
+impl Drop for Lock {
+    fn drop(&mut self) {
+        // One that cannot be given back goes with the file.
+        let _ = flock(&self.0, FlockOperation::Unlock);
+    }
 }
 
-fn got(said: Result<(), Errno>) -> Result<bool, Errno> {
-    match said {
-        Err(Errno::WOULDBLOCK) => Ok(false),
-        said => said.map(|()| true),
+impl std::ops::Deref for Lock {
+    type Target = File;
+
+    fn deref(&self) -> &File {
+        &self.0
     }
 }
 
@@ -114,12 +139,11 @@ fn open(path: &Path) -> io::Result<File> {
 
 /// Lock the file at a path. When it was removed or replaced since it was opened, the lock would hold
 /// nobody back, so the file that is there now is taken.
-fn hold(path: &Path, open: &dyn Fn(&Path) -> io::Result<File>) -> io::Result<Option<File>> {
+fn hold(path: &Path, open: &dyn Fn(&Path) -> io::Result<File>) -> io::Result<Option<Lock>> {
     for _ in 0..TRIES {
-        let file = open(path)?;
-        if !lock(&file)? {
+        let Some(file) = Lock::take(open(path)?)? else {
             return Ok(None);
-        }
+        };
         let there = std::fs::symlink_metadata(path).map(|f| f.ino()).ok();
         if there == Some(file.metadata()?.ino()) {
             return Ok(Some(file));
@@ -154,8 +178,8 @@ pub(crate) fn started(pid: Pid) -> io::Result<Option<String>> {
 }
 
 /// The start in what `ps` told. It says nothing of a process that is gone, and one that failed says why
-/// or was killed.
-#[cfg(not(target_os = "linux"))]
+/// or was killed. Its test runs everywhere, so a build for tests has it everywhere.
+#[cfg(any(test, not(target_os = "linux")))]
 fn start_told(told: &std::process::Output) -> io::Result<Option<String>> {
     let text = |bytes| String::from_utf8_lossy(bytes).trim().to_string();
     if told.status.code().is_none() || !told.stderr.is_empty() {
@@ -300,7 +324,7 @@ impl Turn {
 
     /// The program that one of the locks names, when it lives.
     fn program(&self) -> Option<Program> {
-        let named = self.locks.iter().filter_map(Program::read);
+        let named = self.locks.iter().filter_map(|lock| Program::read(lock));
         named.into_iter().find(Program::lives)
     }
 
@@ -353,23 +377,10 @@ mod tests {
         std::fs::canonicalize(dir).unwrap()
     }
 
-    /// What needs a free lock, once it is free: a process that another test starts at the same moment
-    /// holds a copy of it until it becomes another program.
-    fn given<T>(ask: impl Fn() -> Result<T, String>) -> T {
-        let pause = std::time::Duration::from_millis(20);
-        let given = (0..500u32).find_map(|n| {
-            std::thread::sleep(pause * n.min(1));
-            ask().ok()
-        });
-        given.unwrap()
-    }
-
-    /// What is refused with these words, for the same reason: at first the lock itself may be held.
-    fn refused<T>(ask: impl Fn() -> Result<T, String>, words: &str) {
-        given(|| {
-            let why = ask().err().unwrap_or_default();
-            why.contains(words).then_some(()).ok_or(why)
-        });
+    /// What is refused with these words.
+    fn refused<T>(asked: Result<T, String>, words: &str) {
+        let why = asked.err().unwrap_or_default();
+        assert!(why.contains(words), "{why}");
     }
 
     #[test]
@@ -378,8 +389,8 @@ mod tests {
         let (file, link) = (dir.join("engagement.toml"), dir.join("link.toml"));
         std::fs::write(&file, "").unwrap();
         symlink(&file, &link).unwrap();
-        let first = given(|| Turn::first(&file));
-        let guard = given(|| Turn::guard(&file));
+        let first = Turn::first(&file).unwrap();
+        let guard = Turn::guard(&file).unwrap();
         for path in [&file, &link] {
             let why = Turn::first(path).unwrap_err();
             assert!(why.contains("one runs at a time"), "{why}");
@@ -387,14 +398,29 @@ mod tests {
         drop(first);
         assert!(Turn::first(&link).is_err());
         drop(guard);
-        drop(given(|| Turn::first(&link)));
+        drop(Turn::first(&link).unwrap());
         // A run that was refused holds nothing back.
-        drop(given(|| Turn::first(&file)));
+        drop(Turn::first(&file).unwrap());
         assert!(Turn::first(&dir.join("none")).is_err());
         let copy = dir.join("copy.toml");
         std::fs::write(&copy, "").unwrap();
-        let _one = given(|| Turn::first(&file));
-        drop(given(|| Turn::first(&copy)));
+        let _one = Turn::first(&file).unwrap();
+        drop(Turn::first(&copy).unwrap());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// What a process has of a file between its start and the start of its program.
+    #[test]
+    fn a_lock_that_was_let_go_is_free_while_a_copy_of_its_file_is_open() {
+        let dir = folder("copy");
+        let path = dir.join("lock");
+        let held = Lock::take(open(&path).unwrap()).unwrap().unwrap();
+        let _copy = held.try_clone().unwrap();
+        assert!(!Lock::is_free(open(&path).unwrap()).unwrap());
+        assert!(Lock::take(open(&path).unwrap()).unwrap().is_none());
+        drop(held);
+        assert!(Lock::is_free(open(&path).unwrap()).unwrap());
+        Lock::take(open(&path).unwrap()).unwrap().unwrap();
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -411,41 +437,41 @@ mod tests {
         let mut program = sleeps("exec sleep 60");
         let group = Pid::from_child(&program);
         let number = i64::from(program.id());
-        let guard = given(|| Turn::guard(&file));
+        let guard = Turn::guard(&file).unwrap();
         guard.tell(group).unwrap();
         // While its guard lives nobody else ends it.
         assert!(end_left(&file, Some(number))
             .unwrap_err()
             .contains("not over yet"));
         drop(guard);
-        refused(|| Turn::first(&file), &format!("process group {number}"));
+        refused(Turn::first(&file), &format!("process group {number}"));
         // Another number, or another process with this one, is not touched.
-        assert!(!given(|| end_left(&file, Some(number + 1))));
-        refused(|| Turn::guard(&file), "stop its job");
-        let guard = given(|| take(&locks(), &file, 1));
+        assert!(!end_left(&file, Some(number + 1)).unwrap());
+        refused(Turn::guard(&file), "stop its job");
+        let guard = take(&locks(), &file, 1).unwrap();
         let text = format!("{number} another time");
         guard.note(&text).unwrap();
         drop(guard);
-        assert!(!given(|| end_left(&file, Some(number))));
+        assert!(!end_left(&file, Some(number)).unwrap());
         assert!(program.try_wait().unwrap().is_none());
-        given(|| Turn::first(&file));
-        let guard = given(|| Turn::guard(&file));
+        Turn::first(&file).unwrap();
+        let guard = Turn::guard(&file).unwrap();
         guard.tell(group).unwrap();
         drop(guard);
         let waits = std::thread::spawn(move || program.wait().unwrap());
-        assert!(given(|| end_left(&file, Some(number))));
+        assert!(end_left(&file, Some(number)).unwrap());
         assert!(!waits.join().unwrap().success());
-        assert!(!given(|| end_left(&file, Some(number))));
-        assert!(given(|| Turn::guard(&file)).tell(group).is_err());
+        assert!(!end_left(&file, Some(number)).unwrap());
+        assert!(Turn::guard(&file).unwrap().tell(group).is_err());
         // Its first process ended, and a child of it goes on.
         let mut program = sleeps("sleep 60 & read -r go < /dev/null; sleep 1");
         let (group, number) = (Pid::from_child(&program), i64::from(program.id()));
-        let guard = given(|| Turn::guard(&file));
+        let guard = Turn::guard(&file).unwrap();
         guard.tell(group).unwrap();
         drop(guard);
         program.wait().unwrap();
         assert!(Turn::first(&file).is_err());
-        refused(|| end_left(&file, Some(number)), "what it started");
+        refused(end_left(&file, Some(number)), "what it started");
         kill_process_group(group, Signal::KILL).unwrap();
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -457,7 +483,7 @@ mod tests {
         let (file, moved) = (dir.join("engagement.toml"), dir.join("moved.toml"));
         std::fs::write(&file, "").unwrap();
         std::fs::hard_link(&file, &moved).unwrap();
-        let first = given(|| Turn::first(&file));
+        let first = Turn::first(&file).unwrap();
         assert!(Turn::first(&moved)
             .unwrap_err()
             .contains("one runs at a time"));
@@ -465,20 +491,20 @@ mod tests {
         let mut sleep = std::process::Command::new("/bin/sleep");
         let mut program = sleep.arg("60").process_group(0).spawn().unwrap();
         let number = i64::from(program.id());
-        let guard = given(|| Turn::guard(&file));
+        let guard = Turn::guard(&file).unwrap();
         guard.tell(Pid::from_child(&program)).unwrap();
         drop(guard);
         // Moved, or written anew in the same place: the program is found either way.
         std::fs::remove_file(&file).unwrap();
         let group = format!("process group {number}");
-        refused(|| Turn::first(&moved), &group);
+        refused(Turn::first(&moved), &group);
         std::fs::write(&file, "").unwrap();
-        refused(|| Turn::first(&file), &group);
+        refused(Turn::first(&file), &group);
         // Nobody knows whose it is, so it is named and left alone.
-        refused(|| end_left(&file, None), &format!("kill -9 -{number}"));
+        refused(end_left(&file, None), &format!("kill -9 -{number}"));
         assert!(program.try_wait().unwrap().is_none());
         // Whoever ends it needs no file any more.
-        let held = given(|| take(&locks(), &file, 1));
+        let held = take(&locks(), &file, 1).unwrap();
         for (asked, wanted) in [(Some(number), &*group), (None, "left a program")] {
             assert!(end_left(&file, asked).unwrap_err().contains(wanted));
         }
@@ -486,12 +512,12 @@ mod tests {
         // Another engagement lies in its place by now, and a run is inside it.
         let other = dir.join("other.toml");
         std::fs::write(&other, "").unwrap();
-        let running = given(|| Turn::guard(&other));
+        let running = Turn::guard(&other).unwrap();
         std::fs::rename(&other, &file).unwrap();
         let waits = std::thread::spawn(move || program.wait().unwrap());
-        assert!(given(|| end_left(&file, Some(number))));
+        assert!(end_left(&file, Some(number)).unwrap());
         assert!(!waits.join().unwrap().success());
-        assert!(!given(|| end_left(&file, None)));
+        assert!(!end_left(&file, None).unwrap());
         drop(running);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -545,17 +571,12 @@ mod tests {
                 Ok(file)
             }
         };
-        given(|| hold(&path, &replaced(1)).unwrap().ok_or("held".into()));
+        hold(&path, &replaced(1)).unwrap().unwrap();
         assert_eq!(times.get(), 2);
-        let why = given(|| {
-            hold(&path, &replaced(usize::MAX))
-                .err()
-                .ok_or("held".into())
-        });
+        let why = hold(&path, &replaced(usize::MAX)).unwrap_err();
         assert!(why.to_string().contains("again and again"));
     }
 
-    #[cfg(not(target_os = "linux"))]
     #[test]
     fn a_ps_that_failed_does_not_say_that_a_process_is_gone() {
         let told = |script: &str| {
@@ -566,6 +587,7 @@ mod tests {
         assert_eq!(told("exit 1").unwrap(), None);
         let why = told("echo no room >&2; exit 1").unwrap_err().to_string();
         assert!(why.contains("no room"), "{why}");
-        assert!(told("kill -9 $").is_err());
+        let why = told("kill -9 $$").unwrap_err().to_string();
+        assert!(why.contains("signal: 9"), "{why}");
     }
 }

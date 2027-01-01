@@ -86,7 +86,7 @@ fn a_mistake_is_answered_with_what_to_do() {
         (
             limited("nmap", "192.0.2.1"),
             vec![],
-            vec!["needs elevated mode; `elevated = true` under `[modes]` of the configuration or WEAPON_ELEVATED=1"],
+            vec!["needs elevated mode. To open all that is high for one start, set WEAPON_ELEVATED=1; for every start, write `elevated = true` under `[modes]`"],
         ),
         (
             limited("nmap", "192.0.2.1"),
@@ -120,6 +120,22 @@ fn a_mistake_is_answered_with_what_to_do() {
             assert!(said.contains(part), "{words:?}: {said} / {part}");
         }
     }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A note of an id, or a rule for it, holds however the folder is named.
+#[test]
+fn a_folder_gives_the_same_ids_by_either_name() {
+    let dir = folder("names");
+    let whole = dir.canonicalize().unwrap().display().to_string();
+    let ids = [".", &whole].map(|root| {
+        let out = weapon(&dir, &["--root", root, "discover"], &[]);
+        let all: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        let all = all.as_array().unwrap().iter();
+        all.map(|c| c["id"].clone()).collect::<Vec<_>>()
+    });
+    assert_eq!(ids[0], ["local-root-just-build"]);
+    assert_eq!(ids[0], ids[1]);
     std::fs::remove_dir_all(dir).unwrap();
 }
 

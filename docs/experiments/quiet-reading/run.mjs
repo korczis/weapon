@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { build } from '../host-inventory/tree.mjs';
+import { build } from '../host-inventory/tree.shared.mjs';
 
 if (!process.argv[2]) {
   console.error('usage: node run.mjs <weapon binary>');
@@ -118,12 +118,12 @@ try {
   const named = (folder) => configure('named', `plugins_dir = ${JSON.stringify(folder)}\n`);
   const inside = /lies inside/.test(discover(named(plugins)).warnings) ? 'yes' : 'no';
   report(`planted folder named in the configuration: refused=${inside} ran=${ran()}`);
-  // The library does run once the operator puts it into a folder of their own.
+  // In a folder of the operator it is listed as one that has no description, and still nothing opens it.
   const own = join(temp, 'own');
   mkdirSync(own);
   copyFileSync(library, join(own, basename(library)));
-  const version = /reports ABI 99/.test(discover(named(own)).warnings) ? 'yes' : 'no';
-  report(`library in the operator's own folder: wrong version=${version} ran=${ran()}`);
+  const listed = /plugin-[a-z0-9-]*describe/.test(discover(named(own)).warnings) ? 'yes' : 'no';
+  report(`library in the operator's own folder: listed=${listed} ran=${ran()}`);
   rmSync(plugins, { recursive: true });
 
   if (MAC) {

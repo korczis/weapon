@@ -1,13 +1,20 @@
 //! What was tested: the tests as the sources name them, and how they ended as the logs tell it.
 
 use std::path::{Path, PathBuf};
-use weapon_site::results::{join, JOBS};
-use weapon_site::suites::{found, Evidence, State, Test};
+use weapon_site::project::operations;
+use weapon_site::results::{join, JOBS, OWN};
+use weapon_site::suites::{found, twins, Evidence, State, Test};
 
 const COMMIT: &str = "0123456789012345678901234567890123456789";
 
 /// A repository in small: one thing of each kind that has to be read.
-const FILES: [(&str, &str); 10] = [
+const FILES: [(&str, &str); 18] = [
+    (
+        "crates/weapon-core/benches/hot.rs",
+        "/// What one line costs.\nfn bench_line(c: &mut Criterion) {\n    c.bench_function(\"line\", |b| b.iter(work));\n    \
+         c.bench_function(\"a_line_with_a_long_name_1024\", |b| b.iter(work));\n}\n\n\
+         fn bench_survey(c: &mut Criterion) {\n    c.bench_function(\"survey\", |b| b.iter(work));\n}\n",
+    ),
     (
         "crates/weapon-core/src/lib.rs",
         r#"//! The library.
@@ -128,15 +135,46 @@ mod tests {
     ),
     (
         "docs/experiments/gate/run.mjs",
-        "#!/usr/bin/env node\n// Every case\n// of the gate. See README.md.\nimport 'node:fs';\n",
+        "#!/usr/bin/env node\n// Every case\n// of the gate. See README.md.\n// Usage: node docs/experiments/gate/run.mjs\nimport 'node:fs';\n",
     ),
     (
         "docs/experiments/log/lines.mjs",
-        "// Which calls leave a line.\n// Usage: node lines.mjs\n",
+        "// Which calls leave a line.\n// Usage: node lines.mjs\nexport const a = 1;\n",
     ),
     (
-        "docs/experiments/log/tree.mjs",
+        "docs/experiments/log/tree.shared.mjs",
         "// Shared.\nexport const a = 1;\n",
+    ),
+    (
+        "tests/site-suite.mjs",
+        "import { first } from './first.mjs';\n\n/** An old address\n    leads on. */\nasync function \
+         old(browser) {}\n\n/** The menus open. */\nexport async function menus() {}\n\nconst ONCE = \
+         [old, first];\nconst EACH = [menus, ...consoles];\n",
+    ),
+    (
+        "tests/console-suite.mjs",
+        "import { scanner } from './scanner.mjs';\n/** A scan ends. */\nasync function scans() {}\n\
+         export const consoles = [scans].map((part) => part);\n",
+    ),
+    (
+        "tests/first.mjs",
+        "// The guide, as a reader does it.\nexport async function first() {}\n",
+    ),
+    (
+        "tests/gates.test.mjs",
+        "test('done: only a \"merged\" one passes', () => {\n  test('not this');\n});\n",
+    ),
+    (
+        "tests/record.mjs",
+        "// The record is what the real one says.\nimport 'node:fs';\n",
+    ),
+    (
+        "scripts/neighbours.sh",
+        "passed() {\n    echo \"passed: $1\"\n}\nnode tests/record.mjs --check\npassed tests/record.mjs\n",
+    ),
+    (
+        "demo/tests/e2e.test.sh",
+        "#!/usr/bin/env bash\n# The demo finds its lab.\n#\n# More.\nset -e\n",
     ),
 ];
 
@@ -170,16 +208,38 @@ test crates/weapon-core/src/lib.rs - Right (line 11) - compile fail ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 ";
+const BENCH: &str = "Benchmarking line: Analyzing
+line                    time:   [21.673 µs 21.695 µs 21.726 µs]
+a_line_with_a_long_name_1024
+                        time:   [1.0 ms 1.5 ms 2.0 ms]
+survey: SKIPPED, no survey
+";
 const NEIGHBOURS: &str = "     Running tests/scope.rs (target/debug/deps/scope-0b)
 
 running 1 test
 test the_real_one_refuses ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 2.50s
+survey                  time:   [3.0 ms 3.5 ms 4.0 ms]
+passed: tests/record.mjs in 4s
 ";
 const LEAN: &str = "Build completed\n2 theorems, all from Lean's own axioms\nrefused: a sorry\n";
 const EXPERIMENTS: &str = "== docs/experiments/gate/run.mjs\nfine\npassed: docs/experiments/gate/run.mjs in 3s
 == docs/experiments/log/lines.mjs\npassed: docs/experiments/log/lines.mjs in 0s\n2 experiments, 0 failed\n";
+
+const DEMO: &str = "weapon demo e2e test\n  ok   found\n  ok   listed\nweapon demo e2e test: 2 assertions passed\n";
+const BUILD: &str =
+    "compiled\n✔ done: only a \"merged\" one passes (3.1ms)\nℹ tests 1\nℹ pass 1\nℹ fail 0\n";
+/// No file of the fixture is tested by the second run, so it holds none.
+const GATES: &str = "✔ a second one (0.1ms)\nℹ tests 1\nℹ pass 1\n";
+const BROWSER: &str = "  ok    old (1.0 s)
+  ok    cs menus, 3 pages (1.0 s)
+  ok    first (0.1 s)
+  ok    en menus (1.0 s)
+  ok    en console-scans (1.0 s)
+  ok    cs console-scans (1.0 s)
+site e2e: OK, both languages, every line of app.js ran
+";
 
 fn repository(name: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("weapon-evidence-{name}-{}", std::process::id()));
@@ -187,7 +247,10 @@ fn repository(name: &str) -> PathBuf {
     for (file, text) in FILES {
         write(&root.join(file), text);
     }
-    for (job, said) in JOBS.iter().zip([RUST, NEIGHBOURS, LEAN, EXPERIMENTS]) {
+    for (job, said) in JOBS
+        .iter()
+        .zip([RUST, BENCH, NEIGHBOURS, LEAN, EXPERIMENTS, DEMO])
+    {
         write(&root.join(format!("evidence/{job}.log")), &log(job, said));
     }
     root
@@ -287,10 +350,40 @@ fn every_kind_of_test_is_found_with_what_it_proves() {
             1,
             State::Measured,
         ),
+        (
+            "browser/old",
+            "An old address leads on.",
+            5,
+            State::Published,
+        ),
+        (
+            "browser/first",
+            "The guide, as a reader does it.",
+            2,
+            State::Published,
+        ),
+        ("browser/menus", "The menus open.", 8, State::Published),
+        ("browser/console-scans", "A scan ends.", 3, State::Published),
+        (
+            "scripts/gates::done-only-a-merged-one-passes",
+            "done: only a \"merged\" one passes",
+            1,
+            State::Published,
+        ),
+        ("scripts/demo", "The demo finds its lab.", 1, State::Code),
+        (
+            "neighbours/record",
+            "The record is what the real one says.",
+            1,
+            State::Neighbour,
+        ),
     ] {
         assert_eq!(about(id), (wanted.to_string(), line, kind), "{id}");
     }
-    assert_eq!(tests.len(), 13);
+    assert_eq!(tests.len(), 23);
+    // A part says when something stands in for the scanner.
+    assert!(named(&tests, "browser/console-scans").note.is_some());
+    assert_eq!(named(&tests, "browser/menus").note, None);
     let note = named(&tests, "weapon-core/remote::tests::a_call_is_made")
         .note
         .clone();
@@ -309,7 +402,10 @@ fn every_kind_of_test_is_found_with_what_it_proves() {
             "weapon",
             "neighbours",
             "proofs",
-            "experiments"
+            "experiments",
+            "benchmarks",
+            "browser",
+            "scripts"
         ]
     );
 
@@ -350,11 +446,24 @@ fn a_result_comes_from_the_log_and_from_nowhere_else() {
         "2.50s"
     );
     assert_eq!(took("experiments/gate").unwrap(), "3s");
+    // A benchmark has its middle time; the one that needs a neighbour was timed beside it.
+    assert_eq!(took("benchmarks/line").unwrap(), "21.695 µs");
+    assert_eq!(
+        took("benchmarks/a_line_with_a_long_name_1024").unwrap(),
+        "1.5 ms"
+    );
+    assert_eq!(took("benchmarks/survey").unwrap(), "3.5 ms");
+    let line = named(&tests, "benchmarks/line");
+    assert_eq!(
+        (line.line, line.note.as_deref()),
+        (3, Some("What one line costs."))
+    );
     assert_eq!(
         took("weapon-core/doc::Right::1"),
         None,
         "the time is of two tests"
     );
+    assert_eq!(took("neighbours/record").unwrap(), "4s");
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -436,6 +545,20 @@ fn a_log_that_does_not_hold_is_refused() {
             "the run has no total",
         ),
         ("neighbours", NEIGHBOURS, "", "it holds no test"),
+        ("bench", BENCH, "", "it timed no benchmark"),
+        (
+            "neighbours",
+            "passed: tests/record.mjs in 4s\n",
+            "",
+            "no log mentions neighbours/record",
+        ),
+        ("demo", "  ok   listed\n", "", "1 assertions held"),
+        (
+            "demo",
+            "2 assertions passed",
+            "3 assertions passed",
+            "2 assertions held",
+        ),
         (
             "lean",
             "2 theorems",
@@ -516,11 +639,91 @@ fn a_log_that_does_not_hold_is_refused() {
 }
 
 #[test]
+fn a_paper_shows_everything_it_can_be_checked_by() {
+    let root = repository("connected");
+    write(&root.join("docs/log.md"), "# The log\n");
+    write(&root.join("docs/log.cs.md"), "# Log\n");
+    write(&root.join("docs/alone.md"), "# Alone\n");
+    let spec = serde_json::json!({ "x-mcp-tools": ["weapon_lookup", "weapon_list"], "paths": {
+        "/lookup": { "post": {} }, "/live": { "get": {} } } });
+    let mut tests = found(&root).unwrap();
+    join(&mut tests, &root.join("evidence"), COMMIT, true).unwrap();
+    let mut evidence = Evidence {
+        tests,
+        operations: operations(&spec).unwrap(),
+        twins: twins(&root).unwrap(),
+        ..Evidence::default()
+    };
+    let url = |path: &str| format!("/w/{path}");
+    let text = "[Log](src:docs/log.md), [again](src:docs/log.md), [part](src:docs/log.md#a), \
+                [alone](src:docs/alone.md), [code](src:a.rs), [line](test:benchmarks/line), \
+                [asked](test:weapon/scope::it_is_asked), [closed](test:proofs/Gate.closed), \
+                [gate](test:experiments/gate) and [whois](op:lookup).";
+    let shown = evidence.connections(text, 1, COMMIT, &url);
+    let names = |kind: &str| -> Vec<&str> {
+        let rows = shown[kind].as_array().unwrap().iter();
+        rows.map(|r| r["name"].as_str().unwrap()).collect()
+    };
+    assert_eq!(
+        names("documents"),
+        ["docs/log.md", "docs/log.md#a", "docs/alone.md"]
+    );
+    assert_eq!(names("tests"), ["scope::it_is_asked"]);
+    assert_eq!(names("theorems"), ["Gate.closed"]);
+    assert_eq!(names("experiments"), ["gate"]);
+    // Two examples of one comment say the same, so the second is numbered.
+    for t in evidence
+        .tests
+        .iter_mut()
+        .filter(|t| t.name.starts_with("doc::Right::"))
+    {
+        t.about = "One right".into();
+    }
+    let twice = "[a](test:weapon-core/doc::Right::1) [b](test:weapon-core/doc::Right::2)";
+    let twice = evidence.connections(twice, 0, COMMIT, &url);
+    let about = |i: usize| twice["tests"][i]["about"].as_str().unwrap();
+    assert_eq!((about(0), about(1)), ("One right", "One right (2)"));
+    // A benchmark shows the time of this build and what kind of claim that is.
+    let line = &shown["benchmarks"][0];
+    assert_eq!(
+        (&line["state"], &line["took"]),
+        (&"timed".into(), &"21.695 µs".into())
+    );
+    // An operation leads to its row on the API page and names its tool over MCP.
+    let lookup = &shown["operations"][0];
+    assert_eq!(lookup["tool"], "weapon_lookup");
+    assert_eq!(lookup["url"], "/w/api/#post--lookup");
+    assert!(evidence
+        .linked(text, &url)
+        .contains("[whois](/w/api/#post--lookup)"));
+    // A Czech reader gets the Czech twin, where the document has one and no part of it is named.
+    let sources = evidence.sources(text, 1, COMMIT);
+    for file in [
+        "docs/log.cs.md)",
+        "docs/log.md#a)",
+        "docs/alone.md)",
+        "a.rs)",
+    ] {
+        assert!(
+            sources.contains(&format!("/blob/{COMMIT}/{file}")),
+            "{file}: {sources}"
+        );
+    }
+    assert!(!evidence.sources(text, 0, COMMIT).contains(".cs.md"));
+    let named = ["lookup", "live"].map(|name| ("vet".to_string(), name.to_string()));
+    assert_eq!(
+        evidence.strange(named.into_iter()),
+        ["vet: weapon has no operation `live`"]
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn a_text_leads_to_the_tests_it_names() {
     let root = repository("linked");
     let evidence = Evidence {
         tests: found(&root).unwrap(),
-        known: None,
+        ..Evidence::default()
     };
     let url = |path: &str| format!("/w/{path}");
     let text = "It is [closed](test:proofs/Gate.closed), [asked](test:weapon/scope::it_is_asked), \
@@ -542,6 +745,186 @@ fn a_text_leads_to_the_tests_it_names() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+#[test]
+fn a_script_that_cannot_be_read_as_a_test_is_refused() {
+    let root = repository("scripts");
+    for (file, from, to, wanted) in [
+        (
+            "tests/site-suite.mjs",
+            "const EACH",
+            "const ALL",
+            "no list `const EACH = [`",
+        ),
+        (
+            "tests/site-suite.mjs",
+            "[old, first]",
+            "[old, second]",
+            "no script holds its part second",
+        ),
+        (
+            "tests/site-suite.mjs",
+            "/** The menus open. */\n",
+            "",
+            "tests/site-suite.mjs:7: no comment says what menus shows",
+        ),
+        (
+            "tests/console-suite.mjs",
+            "consoles = [",
+            "consoles = all([",
+            "no list `export const consoles = [`",
+        ),
+        (
+            "scripts/neighbours.sh",
+            "passed tests/record.mjs",
+            "passed tests/lost.mjs",
+            "no tests/lost.mjs",
+        ),
+    ] {
+        let path = root.join(file);
+        let whole = std::fs::read_to_string(&path).unwrap();
+        assert!(whole.contains(from), "{from}");
+        write(&path, &whole.replacen(from, to, 1));
+        let said = found(&root).unwrap_err();
+        assert!(said.contains(wanted), "{said}");
+        write(&path, &whole);
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+/// The site says of the tests of its own build that they passed, before they ran. So the last look
+/// before the publication has to find each of them in a log of this build, and no other.
+#[test]
+fn what_the_site_says_of_its_own_tests_has_to_come_true() {
+    let root = repository("own");
+    let (site, evidence) = (root.join("site"), root.join("evidence"));
+    let public = site.join("public/data/tests.json");
+    let logs = [BUILD, "ran no test of its own\n", BROWSER];
+    let ask = || weapon_site::run(&["passed", site.to_str().unwrap(), evidence.to_str().unwrap()]);
+    assert!(
+        ask().unwrap_err().contains("tests.json"),
+        "nothing is built"
+    );
+    write(&public, "no");
+    assert!(ask().unwrap_err().contains("tests.json: expected"));
+
+    let mut tests = found(&root).unwrap();
+    join(&mut tests, &evidence, COMMIT, true).unwrap();
+    let own = |t: &&Test| t.suite == "browser" || t.name.starts_with("gates");
+    assert!(tests
+        .iter()
+        .filter(own)
+        .all(|t| t.state == State::Published));
+    let rows = tests
+        .iter()
+        .map(|t| serde_json::json!({ "suite": t.suite, "name": t.name, "state": t.state.key() }));
+    let shown =
+        serde_json::json!({ "commit": COMMIT, "suites": [{ "tests": rows.collect::<Vec<_>>() }] });
+    write(&public, &shown.to_string());
+    let missing = ask().unwrap_err();
+    for job in OWN {
+        assert!(
+            missing.contains(&format!("the results of {job}")),
+            "{missing}"
+        );
+    }
+    // Both runs of `node --test` have a log, and each has to hold tests.
+    let split = "test('a second one', () => {});\n";
+    let gates = std::fs::read_to_string(root.join("tests/gates.test.mjs")).unwrap();
+    let whole = |job: usize, said: &str| {
+        write(
+            &evidence.join(format!("{}.log", OWN[job])),
+            &log(OWN[job], said),
+        );
+    };
+    (0..3).for_each(|i| whole(i, logs[i]));
+    assert!(ask()
+        .unwrap_err()
+        .contains("the results of gates: a run has no total"));
+    write(
+        &root.join("tests/gates.test.mjs"),
+        &format!("{gates}{split}"),
+    );
+    whole(1, GATES);
+    let said = ask().unwrap_err();
+    assert!(
+        said.contains("scripts/gates::a-second-one: the site and the sources do not agree on it"),
+        "{said}"
+    );
+    let row = r#"{"name":"gates::a-second-one","state":"published","suite":"scripts"},"#;
+    let all = shown
+        .to_string()
+        .replacen("\"tests\":[", &format!("\"tests\":[{row}"), 1);
+    write(&public, &all);
+    assert_eq!(
+        ask().unwrap(),
+        "site results: 6 tests ran on this build, all passed"
+    );
+    write(&public, &all.replacen("console-scans", "console-other", 1));
+    assert!(ask()
+        .unwrap_err()
+        .contains("browser/console-other: the site"));
+    write(&public, &all.replacen(COMMIT, "another", 1));
+    assert!(ask().unwrap_err().contains("not with this job of another"));
+    write(&public, &all);
+
+    let said = [BUILD, GATES, BROWSER];
+    for (job, from, to, wanted) in [
+        (
+            2,
+            "site e2e: OK, both",
+            "site e2e: the chosen",
+            "did not run whole",
+        ),
+        (
+            2,
+            "  ok    cs menus, 3 pages (1.0 s)\n",
+            "",
+            "menus ran in [\"en\"]",
+        ),
+        (
+            2,
+            "  ok    old (1.0 s)\n",
+            "",
+            "no log mentions browser/old",
+        ),
+        (
+            2,
+            "  ok    old",
+            "  ok    older",
+            "no source holds older of browser",
+        ),
+        (0, "✔ done", "✖ done", "not every test passed"),
+        (0, "✔ done", "﹣ done", "not every test passed"),
+        (
+            0,
+            "ℹ tests 1",
+            "ℹ tests 2",
+            "1 tests found, and then `ℹ tests 2`",
+        ),
+        (
+            0,
+            "ℹ pass 1",
+            "ℹ pass 0",
+            "1 tests found, and then `ℹ pass 0`",
+        ),
+        (0, "ℹ pass 1\n", "", "a run has no total"),
+        (
+            1,
+            "✔ a second",
+            "✔ a third",
+            "no source holds a third one of node",
+        ),
+    ] {
+        assert!(said[job].contains(from), "{from}");
+        whole(job, &said[job].replacen(from, to, 1));
+        let told = ask().unwrap_err();
+        assert!(told.contains(wanted), "{to}: {told}");
+        whole(job, said[job]);
+    }
+    assert!(ask().is_ok());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 /// The sources of this repository are read whole: nothing in them looks like a test and is none.
 #[test]
 fn the_tests_of_this_repository_are_all_found() {
@@ -549,7 +932,8 @@ fn the_tests_of_this_repository_are_all_found() {
     let tests = found(&root).unwrap();
     let count = |kind: State| tests.iter().filter(|t| t.kind == kind).count();
     let listed = std::fs::read_to_string(root.join("lean/theorems.txt")).unwrap();
-    let names = listed.lines().filter_map(|l| l.split_once(": "));
+    let names = listed.lines().filter(|l| !l.starts_with(' '));
+    let names = names.filter_map(|l| l.split_once(": "));
     let mut names: Vec<&str> = names.map(|(name, _)| name).collect();
     let mut models: Vec<&str> = tests
         .iter()
@@ -560,6 +944,31 @@ fn the_tests_of_this_repository_are_all_found() {
     models.sort_unstable();
     assert_eq!(models, names);
     assert!(count(State::Neighbour) > 0 && count(State::Measured) > 0);
+    // Each script beside them that is started as a test has its row, and a text leads to that row.
+    assert!(count(State::Published) > 70);
+    for id in [
+        "browser/console-scans",
+        "browser/firstScan",
+        "scripts/demo",
+        "neighbours/console-neighbours",
+    ] {
+        named(&tests, id);
+    }
+    let evidence = Evidence {
+        tests,
+        ..Evidence::default()
+    };
+    let files = [
+        "tests/console-suite.mjs",
+        "tests/scanner.mjs",
+        "crates/weapon/src/live.rs",
+    ];
+    let files = files.map(|file| ("topics/a".to_string(), file.to_string()));
+    assert_eq!(
+        evidence.whole_files(files.into_iter()),
+        ["topics/a: `src:tests/console-suite.mjs` names no test of it, `test:` does"]
+    );
+    let tests = evidence.tests;
     // The source this file makes up, in its raw strings, holds none.
     assert!(!tests.iter().any(|t| t.name.ends_with("a_call_is_made")));
     // A stand-in is seen through the helpers of its own file and of another.
@@ -596,4 +1005,28 @@ fn the_tests_of_this_repository_are_all_found() {
     ] {
         assert_eq!(named(&tests, id).kind, kind, "{id}");
     }
+}
+
+/// A file that the library declares for its tests alone has no line that says so itself.
+#[test]
+fn a_file_that_only_tests_see_is_read_whole() {
+    let root = repository("whole");
+    let library = root.join("crates/weapon-core/src/lib.rs");
+    let text = std::fs::read_to_string(&library).unwrap();
+    write(
+        &library,
+        &format!("{text}\n#[cfg(test)]\nmod table;\nmod open;\n"),
+    );
+    for file in ["table", "open"] {
+        let test = "#[test]\nfn every_row_holds() {}\n";
+        write(
+            &root.join(format!("crates/weapon-core/src/{file}.rs")),
+            test,
+        );
+    }
+    let tests = found(&root).unwrap();
+    let rows = tests.iter().filter(|t| t.name.ends_with("every_row_holds"));
+    let rows: Vec<String> = rows.map(Test::id).collect();
+    assert_eq!(rows, ["weapon-core/table::every_row_holds"]);
+    std::fs::remove_dir_all(root).unwrap();
 }

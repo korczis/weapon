@@ -3,21 +3,29 @@
 //! Resolution order: built-in defaults -> optional TOML file -> environment
 //! overrides. Exec mode is off by default and must be turned on explicitly.
 
-use std::collections::BTreeMap;
-use std::num::NonZeroU64;
+use std::collections::{BTreeMap, BTreeSet};
+use std::num::{NonZeroU16, NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{json, Map, Value};
 
 use crate::capability::Danger;
 use crate::library::LibraryEntry;
+use crate::lookup::Lookups;
+use crate::program::Programs;
 use crate::remote::Effect;
+use crate::risk::Dangers;
 use crate::secret::Secret;
 use crate::transport::Locals;
+use weapon_cases::who::{Kind, Who};
 
 /// Why no shell opens to anybody, and what the operator sets for one.
 pub const NO_EXEC: &str = "exec mode is disabled; it takes `exec = true` under `[modes]` of the configuration or WEAPON_EXEC=1, and a token in WEAPON_EXEC_TOKEN";
+
+/// How the operator opens what is marked `high`. It follows what [`Modes::permit`] says.
+pub const ELEVATE: &str = "To open all that is high for one start, set WEAPON_ELEVATED=1; for every start, write `elevated = true` under `[modes]` of the configuration.";
 
 /// Which exposure modes the server offers.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,15 +58,16 @@ impl Modes {
     pub fn permit(&self, id: &str, danger: Danger) -> Result<(), String> {
         if danger == Danger::High && !self.elevated {
             return Err(format!(
-                "capability `{id}` is marked high danger and needs elevated mode; `elevated = true` under `[modes]` of the configuration or WEAPON_ELEVATED=1 turns it on"
+                "capability `{id}` is marked high danger and needs elevated mode"
             ));
         }
         Ok(())
     }
 }
 
-/// When a script ends that does not end by itself. A program or a call it waits for is not cut short:
-/// the bound holds from the script's next step.
+/// When a script ends that does not end by itself, and how large a value of it may grow. Reading the
+/// script counts as well. A program or a call it waits for is not cut short: the bound holds from the
+/// script's next step.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ScriptLimits {
@@ -66,14 +75,29 @@ pub struct ScriptLimits {
     pub seconds: NonZeroU64,
     /// The most steps it takes, as Rhai counts them.
     pub operations: NonZeroU64,
+    /// The same two for one handler of a reaction and one event.
+    pub reaction_seconds: NonZeroU64,
+    pub reaction_operations: NonZeroU64,
+    /// The most bytes of text in one value, with everything inside it.
+    pub text_bytes: NonZeroUsize,
+    /// The most entries of lists, and of maps, in one value, with everything inside it.
+    pub items: NonZeroUsize,
+    /// The most variables of the script, and of each function that runs, at a time.
+    pub variables: NonZeroUsize,
 }
 
 impl Default for ScriptLimits {
     fn default() -> Self {
         let most = |n| NonZeroU64::new(n).expect("a bound is not zero");
+        let size = |n| NonZeroUsize::new(n).expect("a bound is not zero");
         Self {
             seconds: most(3600),
             operations: most(100_000_000),
+            reaction_seconds: most(120),
+            reaction_operations: most(1_000_000),
+            text_bytes: size(1 << 20),
+            items: size(100_000),
+            variables: size(64),
         }
     }
 }
@@ -84,8 +108,28 @@ impl Default for ScriptLimits {
 #[serde(deny_unknown_fields)]
 pub struct RemoteMcp {
     pub name: String,
-    /// `http://…` of a server of its own, or `local:<name>` of one inside weapon.
+    /// `http://…` of a server of its own, or `local:<name>` of one inside weapon. It is shown to
+    /// callers and written to the log, so it holds no user and no password.
+    #[serde(default)]
     pub url: String,
+    /// In place of `url`: the program that is the server, and its arguments. weapon starts it at the
+    /// first question and speaks with it over its standard input and output. No shell reads it. Callers
+    /// learn only that there is one: `/summary` answers without a token.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", serialize_with = "yes")]
+    pub command: Vec<String>,
+    /// The folder the program starts in. Left out, it is the folder of the configuration file.
+    #[serde(default, skip_serializing)]
+    pub folder: PathBuf,
+    /// The entry named no folder, so it is that of the configuration file. It is not a setting.
+    #[serde(skip)]
+    pub folder_left_out: bool,
+    /// The names of the variables the program gets, such as `PATH`. It gets no others but those below.
+    #[serde(default, skip_serializing)]
+    pub pass_env: Vec<String>,
+    /// The names of the variables that hold a secret of this program. Nothing else that weapon starts
+    /// gets them.
+    #[serde(default, skip_serializing)]
+    pub secret_env: Vec<String>,
     #[serde(default)]
     pub description: String,
     /// Tools that may change something and may still be called.
@@ -115,6 +159,10 @@ pub struct RemoteMcp {
     /// How long one call may take.
     #[serde(default = "default_timeout")]
     pub timeout_seconds: u64,
+    /// How many seconds this caller waits for one answer, when it is in more of a hurry than the entry. A
+    /// program that others share keeps the time of the entry. It is not a setting.
+    #[serde(skip)]
+    pub hurry: Option<u64>,
 }
 
 /// One scanner of a flow.
@@ -356,6 +404,10 @@ pub struct ScanAnswer {
     pub steps: Option<String>,
 }
 
+fn yes<S: Serializer>(_: &[String], to: S) -> Result<S::Ok, S::Error> {
+    to.serialize_bool(true)
+}
+
 fn default_timeout() -> u64 {
     60
 }
@@ -374,6 +426,12 @@ impl Default for RemoteMcp {
         Self {
             name: String::new(),
             url: String::new(),
+            command: Vec::new(),
+            folder: PathBuf::new(),
+            folder_left_out: false,
+            pass_env: Vec::new(),
+            secret_env: Vec::new(),
+            hurry: None,
             description: String::new(),
             allow: Vec::new(),
             effects: BTreeMap::new(),
@@ -383,6 +441,144 @@ impl Default for RemoteMcp {
             steps: Vec::new(),
             token_env: String::new(),
             timeout_seconds: default_timeout(),
+        }
+    }
+}
+
+impl RemoteMcp {
+    /// Whether the entry names one way to its server, and nothing that belongs to the other. `all` are
+    /// the entries of the configuration: the tokens they name are weapon's own.
+    pub(crate) fn one_way(&self, all: &[Self]) -> Result<(), String> {
+        let wrong = |why: &str| Err(format!("the server {} {why}", self.name));
+        match (self.url.is_empty(), self.command.is_empty()) {
+            (false, false) => {
+                return wrong("names both `url` and `command`; keep the one it is reached by")
+            }
+            (true, true) => {
+                return wrong("names no `url` and no `command`, so nobody knows how to reach it")
+            }
+            (false, true)
+                if !self.pass_env.is_empty()
+                    || !self.secret_env.is_empty()
+                    || !self.folder.as_os_str().is_empty() =>
+            {
+                return wrong("has a `url`; `folder`, `pass_env` and `secret_env` are for a `command`")
+            }
+            (false, true) => return Ok(()),
+            (true, false) if self.command[0].is_empty() => {
+                return wrong("has a `command` whose first word, the program, is empty")
+            }
+            (true, false) if !self.token_env.is_empty() => {
+                return wrong("has a `command`; name the variable with its token in `secret_env`, and not in `token_env`")
+            }
+            (true, false) => {}
+        }
+        let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN", "WEAPON_TOKEN"];
+        for name in self.pass_env.iter().chain(&self.secret_env) {
+            if name.is_empty() || name.contains(['=', '\0']) {
+                return wrong("names something else than a variable in `pass_env` or `secret_env`");
+            }
+            if own.contains(&name.as_str()) || all.iter().any(|r| r.token_env == *name) {
+                return wrong(&format!(
+                    "asks for {name}, which holds a token of weapon; no program gets it"
+                ));
+            }
+            // Its own entry is one of them.
+            let holders = all.iter().filter(|r| r.secret_env.contains(name)).count();
+            if holders > usize::from(self.secret_env.contains(name)) {
+                return wrong(&format!(
+                    "asks for {name}, which is in `secret_env` of another server; only one gets it"
+                ));
+            }
+        }
+        for name in &self.pass_env {
+            let big = name.to_uppercase();
+            let secret = ["TOKEN", "SECRET", "PASSWORD", "KEY", "CREDENTIAL"];
+            if self.secret_env.contains(name) || secret.iter().any(|s| big.contains(s)) {
+                return wrong(&format!(
+                    "passes {name} in `pass_env`, which looks like a secret; name it in `secret_env` alone, so that nothing else weapon starts gets it"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Refuses an address with a user or a password in it. The reason does not repeat it.
+    fn bare(&self) -> Result<(), String> {
+        let rest = self
+            .url
+            .split_once("://")
+            .map_or(&*self.url, |(_, rest)| rest);
+        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        match host.contains('@') {
+            false => Ok(()),
+            true => Err(format!(
+                "the `url` of the server {} holds a user or a password, and an address is shown to callers; name the variable that holds its token in `token_env`",
+                self.name
+            )),
+        }
+    }
+}
+
+/// The fewest characters of a token of a principal. 32 hexadecimal digits hold 128 random bits.
+const SHORTEST: usize = 32;
+
+/// A person, a service or an agent that weapon can tell from others by a token of their own. It opens the
+/// same doors as the local token.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Principal {
+    pub id: String,
+    pub kind: Kind,
+    /// The person an agent acts for, by their `id`.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub acts_for: Option<String>,
+    /// When the right ends. Without it, it lasts as long as the entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<DateTime<Utc>>,
+    /// The variable that holds the token. Unset, nobody can show it.
+    #[serde(default)]
+    pub token_env: String,
+    #[serde(skip)]
+    pub token: Secret,
+}
+
+impl Principal {
+    pub fn who(&self) -> Who {
+        Who {
+            id: self.id.clone(),
+            kind: self.kind,
+            acts_for: self.acts_for.clone(),
+        }
+    }
+}
+
+/// Somebody with a key that weapon does not have: a program on another machine, or the recipient of an export.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Witness {
+    pub name: String,
+    /// The public key, as `ssh-keygen` writes it: the kind and the key, without a comment.
+    pub key: String,
+    /// The program that reaches the witness, and its words. It reads a statement and answers it with a
+    /// signature. Without it the statement is signed and handed back by hand.
+    #[serde(default)]
+    pub command: Vec<String>,
+}
+
+impl Witness {
+    /// Its name and its key become one line of a list of signers, so neither may hold more than itself.
+    fn fits(&self) -> Result<(), String> {
+        let wrong = |why: &str| Err(format!("the witness `{}` {why}", self.name));
+        if !weapon_verify::statement::is_name(&self.name) {
+            return wrong("needs a `name` of letters, digits and . _ @ -");
+        }
+        let parts: Vec<_> = self.key.split(' ').collect();
+        let plain = |b: u8| b.is_ascii_alphanumeric() || b"+/=-@.".contains(&b);
+        let whole = |p: &&str| !p.is_empty() && p.bytes().all(plain);
+        match parts.len() == 2 && parts.iter().all(whole) {
+            true => Ok(()),
+            false => wrong("needs a `key` of two words, such as `ssh-ed25519 AAAA...`"),
         }
     }
 }
@@ -399,7 +595,17 @@ pub struct Config {
     /// The servers inside weapon that a `[[federation]]` entry may name. It is not a setting.
     #[serde(skip)]
     pub locals: Locals,
-    /// The file with the authorization of the test (`engagement.example.toml`). Empty: nothing is sent.
+    /// Who runs the passive programs of the arsenal for a caller. It is not a setting.
+    #[serde(skip)]
+    pub asks: Lookups,
+    /// How many passive programs of the arsenal may run at once for the callers of `lookup`, in each
+    /// process of weapon. 0: none.
+    pub lookups: usize,
+    /// The servers that weapon started by a `command`, one process for all callers. It is not a setting.
+    #[serde(skip)]
+    pub programs: Programs,
+    /// The file with the authorization of the test (`engagement.example.toml`). Empty: no scan and
+    /// no active program of the arsenal starts. Recipes, scripts and passive programs do not ask it.
     pub engagement: PathBuf,
     /// Libraries of other projects, loaded when they are first asked.
     #[serde(rename = "library")]
@@ -412,11 +618,17 @@ pub struct Config {
     pub bind: String,
     /// Enabled exposure modes.
     pub modes: Modes,
+    /// The danger of single capabilities by their identifier, where the operator knows better than
+    /// the signs that weapon finds. Each entry gives its reason, which callers see and the log keeps.
+    pub danger: Dangers,
     /// The bounds of a script, whoever starts it.
     pub script: ScriptLimits,
     /// JSONL audit log path. A relative one starts at the folder of the configuration file, and
     /// without a file at the current folder.
     pub audit_log: PathBuf,
+    /// After how many days a job of nmap or of a flow is deleted once nothing of it runs. Without it
+    /// every job is kept.
+    pub keep_jobs_days: Option<NonZeroU16>,
     /// Directory of Rhai pipeline scripts (relative paths resolve under `root`).
     pub rhai_dir: PathBuf,
     /// Directory of native plugins (.so/.dll/.dylib). Empty, the default, loads none. Loading
@@ -431,6 +643,17 @@ pub struct Config {
     /// makes a new one at each start and writes it beside the audit log.
     #[serde(default, skip_serializing)]
     pub local_token: Secret,
+    /// Who may show a token of their own instead of the local one, so that the log and the cases say who
+    /// worked and not only through which door.
+    #[serde(default, rename = "principal", skip_serializing_if = "Vec::is_empty")]
+    pub principals: Vec<Principal>,
+    /// Who signs how far a case stood, so that somebody else can tell whether it was changed since.
+    #[serde(default, rename = "witness", skip_serializing_if = "Vec::is_empty")]
+    pub witnesses: Vec<Witness>,
+    /// Who runs this process, for the command line and `weapon mcp`; [`Config::myself`] finds it. A server
+    /// asks each caller instead. It is not a setting.
+    #[serde(skip)]
+    pub me: Option<Who>,
     /// Origins of web pages, besides this server's own, that may open `/live`.
     #[serde(default)]
     pub live_origins: Vec<String>,
@@ -445,19 +668,27 @@ impl Default for Config {
             root: home_dir().join("dev"),
             base: PathBuf::new(),
             locals: Locals::default(),
+            asks: Lookups::default(),
+            lookups: 4,
+            programs: Programs::default(),
             engagement: PathBuf::new(),
             libraries: Vec::new(),
             groups: None,
             modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),
+            danger: Dangers::default(),
             script: ScriptLimits::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
+            keep_jobs_days: None,
             rhai_dir: PathBuf::from(".weapon/scripts"),
             plugins_dir: PathBuf::new(),
             max_depth: 4,
             exec_token: Secret::default(),
             local_token: Secret::default(),
+            principals: Vec::new(),
+            witnesses: Vec::new(),
+            me: None,
             live_origins: Vec::new(),
             federation: Vec::new(),
         }
@@ -506,6 +737,35 @@ impl Config {
     /// A source that is not there is an error: it would close nothing, and the scanner it was meant
     /// for would run.
     fn settle(&mut self, base: &Path) -> Result<(), String> {
+        for entry in &self.federation {
+            entry.bare()?;
+            entry.one_way(&self.federation)?;
+        }
+        for entry in self.federation.iter_mut().filter(|e| !e.command.is_empty()) {
+            entry.folder_left_out = entry.folder.as_os_str().is_empty();
+            entry.folder = base.join(expand_tilde(&entry.folder));
+            // A bare name is looked for in PATH when it is started.
+            if entry.command[0].contains('/') {
+                let program = base.join(expand_tilde(Path::new(&entry.command[0])));
+                entry.command[0] = program.display().to_string();
+            }
+        }
+        self.danger.whole()?;
+        let mut names = BTreeSet::new();
+        if let Some(twice) = self
+            .witnesses
+            .iter()
+            .find(|w| !names.insert(w.name.clone()))
+        {
+            return Err(format!("two witnesses are named `{}`", twice.name));
+        }
+        for one in &mut self.witnesses {
+            one.fits()?;
+            if one.command.first().is_some_and(|c| c.contains('/')) {
+                let program = base.join(expand_tilde(Path::new(&one.command[0])));
+                one.command[0] = program.display().to_string();
+            }
+        }
         let sources = self.federation.iter_mut().flat_map(|f| &mut f.sources);
         let libraries = self.libraries.iter_mut().map(|l| &mut l.path);
         let own = [&mut self.root, &mut self.audit_log, &mut self.engagement];
@@ -542,6 +802,12 @@ impl Config {
             let scanner = self.federation.iter().find(|r| r.name == *name);
             let scanner = scanner.filter(|r| r.scan.is_some() && !r.is_flow());
             let scanner = scanner.ok_or_else(|| format!("its step `{name}` is no scanner"))?;
+            // The process that keeps a flow is another one than the process that ends what it left.
+            if !scanner.command.is_empty() {
+                return Err(format!(
+                    "its step `{name}` is started by a `command`, so nobody but the flow could stop its jobs"
+                ));
+            }
             own += usize::from(scanner.url.starts_with(crate::transport::LOCAL));
         }
         match own {
@@ -575,6 +841,16 @@ impl Config {
         }
     }
 
+    /// The trees that weapon examines, whole and without links. What lies there may be anybody's. A
+    /// module may be a link that leads elsewhere, and discovery goes there.
+    pub(crate) fn examined(&self) -> Vec<PathBuf> {
+        let modules = self.root.join(&self.modules_dir);
+        let mut trees = vec![self.root.clone(), modules.clone()];
+        let each = std::fs::read_dir(modules).into_iter().flatten().flatten();
+        trees.extend(each.map(|m| m.path()).filter(|m| m.is_dir()));
+        trees.iter().filter_map(|t| t.canonicalize().ok()).collect()
+    }
+
     /// Whether there is a folder to look in. Without it every list would be empty.
     pub fn has_root(&self) -> Result<(), String> {
         let missing = || {
@@ -592,14 +868,21 @@ impl Config {
                 let named = |e: &dyn std::fmt::Display| anyhow::anyhow!("{}: {e}", p.display());
                 let text = std::fs::read_to_string(p).map_err(|e| named(&e))?;
                 let mut cfg: Config = toml::from_str(&text).map_err(|e| {
+                    // Not the line itself, as `e` would quote it: a token can stand there.
+                    let before = e.span().map_or("", |at| &text[..at.start]);
+                    let at = before.matches('\n').count() + 1;
+                    // The head of a table is told: it names what lacks a field.
+                    let line = text.lines().nth(at - 1).unwrap_or_default().trim();
+                    let head = line.starts_with('[') && !line.contains(['"', '\'']);
+                    let head = if head {
+                        format!(" {line}")
+                    } else {
+                        String::new()
+                    };
                     // A table copied from an older version lacks what weapon has learned to ask.
                     let lacks = e.message().starts_with("missing field");
-                    let hint = "add it as weapon.example.toml has it";
-                    named(&if lacks {
-                        format!("{e}{hint}")
-                    } else {
-                        e.to_string()
-                    })
+                    let hint = ["", "; add it as weapon.example.toml has it"][usize::from(lacks)];
+                    named(&format!("line {at}{head}: {}{hint}", e.message()))
                 })?;
                 // The file itself, not a link to it: the paths in it were written for its folder.
                 let whole = p.canonicalize()?;
@@ -610,6 +893,7 @@ impl Config {
             None => Config::default(),
         };
         cfg.apply_env().map_err(anyhow::Error::msg)?;
+        cfg.principals_fit().map_err(anyhow::Error::msg)?;
         cfg.root = expand_tilde(&cfg.root);
         Ok(cfg)
     }
@@ -633,6 +917,12 @@ impl Config {
         self.modes.elevated |= env_flag("WEAPON_ELEVATED")?;
         if let Some(v) = env_text("WEAPON_LOCAL_TOKEN")? {
             self.local_token = v.into();
+        }
+        let named = self.principals.iter_mut();
+        for one in named.filter(|p| !p.token_env.is_empty()) {
+            if let Some(v) = env_text(&one.token_env)? {
+                one.token = v.into();
+            }
         }
         if let Some(v) = env_text("WEAPON_LIVE_ORIGINS")? {
             self.live_origins = v.split_whitespace().map(String::from).collect();
@@ -687,6 +977,24 @@ impl Config {
         open.ok_or_else(|| "introspect mode is disabled".into())
     }
 
+    /// Refuses whoever has no right any more. A session outlives the moment in which a token was shown, so
+    /// this is asked before each thing that runs. The right of an agent ends with that of its person.
+    pub fn in_force(&self, who: Option<&Who>) -> Result<(), String> {
+        let now = Utc::now();
+        let of = |who: &Who, id: &str| id == who.id || Some(id) == who.acts_for.as_deref();
+        let mut all = self.principals.iter();
+        let ended = all.find_map(|p| {
+            let theirs = who.is_some_and(|who| of(who, &p.id));
+            p.until
+                .filter(|end| theirs && *end <= now)
+                .map(|end| (&p.id, end))
+        });
+        match ended {
+            Some((id, end)) => Err(format!("the right of `{id}` ended {end}")),
+            None => Ok(()),
+        }
+    }
+
     /// Refuses a caller that wants to run something while `modes.orchestrate` is off.
     pub fn may_run(&self) -> Result<(), String> {
         let open = self.modes.orchestrate.then_some(());
@@ -707,11 +1015,78 @@ impl Config {
 
     /// The variables that hold weapon's own secrets. No program it starts gets them.
     pub fn secrets(&self) -> Vec<String> {
-        let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN"].map(String::from);
-        let remote = self.federation.iter().map(|r| r.token_env.clone());
-        own.into_iter()
-            .chain(remote.filter(|name| !name.is_empty()))
-            .collect()
+        let mut all = secrets(&self.federation);
+        let own = self.principals.iter().map(|p| p.token_env.clone());
+        all.extend(own.filter(|name| !name.is_empty()));
+        all
+    }
+
+    /// Whether the principals can be told apart, and whether their tokens stay with weapon.
+    fn principals_fit(&self) -> Result<(), String> {
+        let mut seen: Vec<&Principal> = Vec::new();
+        for one in &self.principals {
+            let wrong = |why: &str| Err(format!("the principal `{}` {why}", one.id));
+            if !weapon_verify::statement::is_name(&one.id) {
+                return wrong("needs an `id` of letters, digits and . _ @ -");
+            }
+            let person = |id: &String| {
+                let mut all = self.principals.iter();
+                all.any(|p| p.id == *id && p.kind == Kind::Person)
+            };
+            match (one.kind, &one.acts_for) {
+                (Kind::Agent, None) => {
+                    return wrong("is an agent; name in `for` the person it acts for")
+                }
+                (Kind::Agent, Some(id)) if !person(id) => {
+                    return wrong("acts for somebody who is no principal of the kind `person`")
+                }
+                (Kind::Person | Kind::Service, Some(_)) => {
+                    return wrong("has `for`, and only an agent acts for somebody")
+                }
+                _ => {}
+            }
+            let taken = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN", "WEAPON_TOKEN"];
+            let given = |r: &RemoteMcp| {
+                let mut all = r.pass_env.iter().chain(&r.secret_env).chain([&r.token_env]);
+                all.any(|name| *name == one.token_env)
+            };
+            if !one.token_env.is_empty()
+                && (taken.contains(&one.token_env.as_str()) || self.federation.iter().any(given))
+            {
+                return wrong("names in `token_env` a variable that has another use");
+            }
+            let token = one.token.reveal();
+            if one.token.is_set() && token.len() < SHORTEST {
+                return wrong(&format!("has a token of less than {SHORTEST} characters"));
+            }
+            let own = [&self.local_token, &self.exec_token].map(Secret::reveal);
+            let same = |other: &&Principal| {
+                other.id == one.id || (one.token.is_set() && other.token.reveal() == token)
+            };
+            if seen.iter().any(same) || (one.token.is_set() && own.contains(&token)) {
+                return wrong(
+                    "shares its `id` or its token with another, so nobody could tell them apart",
+                );
+            }
+            seen.push(one);
+        }
+        Ok(())
+    }
+
+    /// Who runs this process, for the command line and for `weapon mcp`: the one whose token stands in
+    /// WEAPON_TOKEN. A token that is nobody's is an error, or the work would be noted without a name.
+    pub fn myself(&self) -> Result<Option<Who>, String> {
+        let shown = env_text("WEAPON_TOKEN")?.unwrap_or_default();
+        self.of_token(&shown)
+    }
+
+    fn of_token(&self, shown: &str) -> Result<Option<Who>, String> {
+        if shown.is_empty() {
+            return Ok(None);
+        }
+        let known = self.knows(&shown.into()).and_then(|known| known.who());
+        let nobody = "WEAPON_TOKEN holds a token of no [[principal]] of the configuration, or of one whose `until` has passed";
+        known.map(Some).ok_or_else(|| nobody.into())
     }
 
     /// True when exec mode is both enabled and protected by a non-empty token.
@@ -721,7 +1096,7 @@ impl Config {
 }
 
 /// The text of a variable, if it is set.
-fn env_text(key: &str) -> Result<Option<String>, String> {
+pub(crate) fn env_text(key: &str) -> Result<Option<String>, String> {
     let text = std::env::var_os(key).map(|v| v.into_string());
     text.transpose()
         .map_err(|_| format!("{key} cannot be read; it takes text in UTF-8"))
@@ -737,6 +1112,16 @@ fn env_flag(key: &str) -> Result<bool, String> {
             "{key} cannot be read; it takes 1, true, yes or on, in small letters, to turn the mode on, and 0, false, no or off to leave it as the configuration has it"
         )),
     }
+}
+
+fn secrets(federation: &[RemoteMcp]) -> Vec<String> {
+    let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN", "WEAPON_TOKEN"].map(String::from);
+    let remote = federation
+        .iter()
+        .flat_map(|r| r.secret_env.iter().chain([&r.token_env]).cloned());
+    own.into_iter()
+        .chain(remote.filter(|name| !name.is_empty()))
+        .collect()
 }
 
 /// Best-effort home directory from the environment (no extra dependency).
@@ -839,6 +1224,132 @@ mod tests {
         let cfg = Config::load(None).unwrap();
         assert_eq!(cfg.audit_log, PathBuf::from(".weapon/audit.jsonl"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_address_with_a_password_is_refused_and_not_repeated() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let file = std::env::temp_dir().join(format!("weapon-url-{}.toml", std::process::id()));
+        let read = |url: &str| {
+            let text = format!("[[federation]]\nname = 'm'\nurl = '{url}'\n");
+            std::fs::write(&file, text).unwrap();
+            Config::load(Some(&file)).map_err(|e| e.to_string())
+        };
+        for url in [
+            "http://user:pw9@127.0.0.1:1/mcp",
+            "http://pw9@127.0.0.1/mcp",
+            "http://:pw9@127.0.0.1?x",
+            "user:pw9@127.0.0.1",
+        ] {
+            let why = read(url).unwrap_err();
+            assert!(why.contains("server m"), "{why}");
+            assert!(why.contains("token_env"), "{why}");
+            assert!(!why.contains("pw9"), "{why}");
+        }
+        for url in [
+            "http://127.0.0.1:1/a@b",
+            "http://a.example?u=a@b",
+            "local:x",
+        ] {
+            assert_eq!(read(url).unwrap().federation[0].url, url);
+        }
+        std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn an_entry_names_one_way_to_its_server_and_nothing_of_the_other() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let file = std::env::temp_dir().join(format!("weapon-ways-{}.toml", std::process::id()));
+        let read = |lines: &str| {
+            let text = format!(
+                "[[federation]]\nname = 'm'\n{lines}\n\
+                 [[federation]]\nname = 'n'\nurl = 'u'\ntoken_env = 'N_TOKEN'\n\
+                 [[federation]]\nname = 'o'\ncommand = ['o']\nsecret_env = ['OTHERS']\n"
+            );
+            std::fs::write(&file, text).unwrap();
+            Config::load(Some(&file)).map_err(|e| e.to_string())
+        };
+        for (lines, wanted) in [
+            ("", "no `url` and no `command`"),
+            ("url = 'u'\ncommand = ['c']", "both `url` and `command`"),
+            ("url = 'u'\nfolder = 'f'", "are for a `command`"),
+            ("url = 'u'\npass_env = ['A']", "are for a `command`"),
+            ("url = 'u'\nsecret_env = ['A']", "are for a `command`"),
+            ("command = ['']", "the program, is empty"),
+            (
+                "command = ['c']\ntoken_env = 'T'",
+                "in `secret_env`, and not",
+            ),
+            ("command = ['c']\npass_env = ['']", "else than a variable"),
+            (
+                "command = ['c']\npass_env = ['A=b']",
+                "else than a variable",
+            ),
+            (
+                "command = ['c']\npass_env = ['WEAPON_LOCAL_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\npass_env = ['A', 'WEAPON_EXEC_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\npass_env = ['N_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\nsecret_env = ['N_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\nsecret_env = ['WEAPON_EXEC_TOKEN']",
+                "no program gets it",
+            ),
+            (
+                "command = ['c']\npass_env = ['o_token']",
+                "looks like a secret",
+            ),
+            (
+                "command = ['c']\npass_env = ['MY_API_KEY']",
+                "looks like a secret",
+            ),
+            (
+                "command = ['c']\nsecret_env = ['A']\npass_env = ['A']",
+                "looks like a secret",
+            ),
+            ("command = ['c']\nsecret_env = ['OTHERS']", "another server"),
+            ("command = ['c']\npass_env = ['OTHERS']", "another server"),
+            ("command = 'c --serve'", "invalid type: string"),
+        ] {
+            let why = read(lines).unwrap_err();
+            assert!(why.contains(wanted), "{lines}: {why}");
+        }
+        let folder = file.parent().unwrap().canonicalize().unwrap();
+        let entry = |lines: &str| read(lines).unwrap().federation.remove(0);
+        let lines =
+            "command = ['c', '--key=s3cret', 'b']\npass_env = ['A']\nsecret_env = ['B_KEY']";
+        let one = entry(lines);
+        // Nothing else that weapon starts gets a secret of the program.
+        let secrets = read(lines).unwrap().secrets();
+        assert!(["B_KEY", "OTHERS", "N_TOKEN"]
+            .iter()
+            .all(|n| secrets.contains(&n.to_string())));
+        assert!(!secrets.contains(&"A".into()));
+        assert_eq!((&*one.command[0], &one.folder), ("c", &folder.join("")));
+        // Whoever is shown the configuration learns that it is a program, and nothing of it.
+        let shown = json!(one);
+        assert_eq!(shown["command"], true);
+        for name in ["folder", "pass_env", "secret_env"] {
+            assert!(shown.get(name).is_none(), "{shown}");
+        }
+        assert!(json!(RemoteMcp::default()).get("command").is_none());
+        let own = entry("command = ['bin/c', '~/x']\nfolder = 'f'");
+        let program = folder.join("bin/c").display().to_string();
+        assert_eq!(own.command, [program, "~/x".into()]);
+        assert_eq!(own.folder, folder.join("f"));
+        let home = entry("command = ['~/c']").command.remove(0);
+        assert_eq!(PathBuf::from(home), home_dir().join("c"));
+        std::fs::remove_file(file).unwrap();
     }
 
     #[cfg(unix)]
@@ -969,6 +1480,22 @@ mod tests {
         assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(false));
     }
 
+    #[test]
+    fn a_principal_gets_the_token_of_its_variable() {
+        let _g = ENV_LOCK.lock().unwrap();
+        // A person without a variable, one whose variable is not set, and one who can show a token.
+        let named = ["", "WEAPON_TEST_NOBODY", "WEAPON_TEST_ANN"].map(|name| {
+            format!("[[principal]]\nid = 'a'\nkind = 'person'\ntoken_env = '{name}'\n")
+        });
+        let mut cfg: Config = toml::from_str(&named.concat()).unwrap();
+        std::env::set_var("WEAPON_TEST_ANN", "token-of-ann");
+        let read = cfg.apply_env();
+        std::env::remove_var("WEAPON_TEST_ANN");
+        read.unwrap();
+        let shown: Vec<_> = cfg.principals.iter().map(|p| p.token.reveal()).collect();
+        assert_eq!(shown, ["", "", "token-of-ann"]);
+    }
+
     /// A switch in another spelling opens nothing, and nobody is left to believe that it did. The
     /// value is not repeated: it can be a token in the wrong variable.
     #[test]
@@ -1009,6 +1536,21 @@ mod tests {
                 let wanted = format!("{key} cannot be read; it takes text in UTF-8");
                 assert_eq!(read(key, odd), wanted);
             }
+            // A token that is dropped without a word would leave the work without a name.
+            let ann = "[[principal]]\nid = 'a'\nkind = 'person'\ntoken_env = 'WEAPON_TEST_ODD'\n";
+            let mut cfg: Config = toml::from_str(ann).unwrap();
+            std::env::set_var("WEAPON_TEST_ODD", odd);
+            let why = cfg.apply_env();
+            std::env::remove_var("WEAPON_TEST_ODD");
+            let wanted = "WEAPON_TEST_ODD cannot be read; it takes text in UTF-8";
+            assert_eq!(why, Err(wanted.into()));
+            std::env::set_var("WEAPON_TOKEN", odd);
+            let why = cfg.myself();
+            std::env::remove_var("WEAPON_TOKEN");
+            assert_eq!(
+                why,
+                Err("WEAPON_TOKEN cannot be read; it takes text in UTF-8".into())
+            );
         }
     }
 
@@ -1035,7 +1577,7 @@ mod tests {
         std::fs::write(&file, older).unwrap();
         let why = Config::load(Some(&file)).unwrap_err().to_string();
         assert!(why.contains("[federation.scan.records]"), "{why}");
-        let wanted = "missing field `presence`\nadd it as weapon.example.toml has it";
+        let wanted = "missing field `presence`; add it as weapon.example.toml has it";
         assert!(why.ends_with(wanted), "{why}");
         std::fs::remove_file(file).unwrap();
     }
@@ -1054,6 +1596,16 @@ mod tests {
         assert!(cfg.modes.exec);
         assert_eq!(cfg.root, home_dir().join("work"));
         let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_names_the_line_and_does_not_quote_it() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let p = std::env::temp_dir().join(format!("weapon-bad-{}.toml", std::process::id()));
+        std::fs::write(&p, "bind = '127.0.0.1:1'\nexec_token = 'secret\n").unwrap();
+        let why = Config::load(Some(&p)).unwrap_err().to_string();
+        assert!(why.contains("line 2: ") && !why.contains("secret"), "{why}");
+        std::fs::remove_file(&p).unwrap();
     }
 
     #[test]
@@ -1180,6 +1732,15 @@ mod tests {
             flow.steps = steps.into_iter().map(step).collect();
             assert!(cfg.steps_fit(&flow).unwrap_err().contains(wanted));
         }
+        flow.steps = ["masscan", "nmap"].map(step).into();
+        let first = |cfg: &mut Config, command: &[&str]| {
+            let entry = cfg.federation.iter_mut().find(|r| r.name == "masscan");
+            entry.unwrap().command = command.iter().map(|w| w.to_string()).collect();
+        };
+        first(&mut cfg, &["scanner"]);
+        let why = cfg.steps_fit(&flow).unwrap_err();
+        assert!(why.contains("nobody but the flow could stop"), "{why}");
+        first(&mut cfg, &[]);
         cfg.federation.last_mut().unwrap().steps.clear();
         cfg.federation.iter_mut().for_each(|r| r.sources.clear());
         let why = cfg.settle(Path::new("")).unwrap_err();

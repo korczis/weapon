@@ -3,25 +3,28 @@
 //
 //   - a sentence of docs/claims.toml fills it in from its source (crates/weapon/tests/claims.rs),
 //   - it stands in a list that the program writes (scripts/gates/generated.json),
-//   - the same sentence cites the work it is from, `[@key]`, or
+//   - the same sentence cites the work it is from, `[@key]`,
+//   - a calculation of docs/experiments lists it for that text in its numbers.json, which CI
+//     calculates again (scripts/experiments.sh) and refuses when it differs, or
 //   - numbers-baseline.json lists it. That list only shrinks, and holds each number once per file.
 //
 // Read are README.md, docs without the decision records, and the texts of the site in both languages.
-// Not found: a number in words, one without a word after it, one in code marks, a year, a date and a
+// A Czech document has the numbers of its English: translations.mjs compares them.
+// Not found: the section or article of a law, which is an address; a number in words, one without a word after it, one in code marks, a year, a date and a
 // version. A number beside a citation is taken for the cited work's own.
 //
 //   node scripts/gates/numbers.mjs [--list]     prints what no source holds, by file
 
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { entriesBefore, entriesOf, refusals, SEEDS } from './baseline.mjs';
+import { sources } from './sources.mjs';
 
 const CLAIMS = 'docs/claims.toml';
 const BASELINE = 'scripts/gates/numbers-baseline.json';
-const READ = ['README.md', 'docs/*.md', 'site/i18n/*.toml'];
-const LEFT = /^docs\/adr\/|^site\/i18n\/references\.toml$/;
-const NUMBER = /(?<![\p{L}\d.,:/#@^_-])(\d{1,3}(?:[,\u00a0\u202f ]\d{3})+|\d+)([.,]\d+)?(?![\d.]*\d)[\s\u00a0-]?(%|\p{L}+)/gu;
+const READ = /^README\.md$|^docs\/.*\.md$|^site\/i18n\/.*\.toml$/;
+const LEFT = /^docs\/adr\/|\.cs\.md$|^site\/i18n\/references\.toml$/;
+// Two numbers with a dash or a slash between them count one noun, and marks may stand around either.
+const NUMBER = /(?<![\p{L}\d.,:/#@^_-])((?:\d+(?:[.,]\d+)?[-–/])?(?:\d{1,3}(?:[,\u00a0\u202f ]\d{3})+|\d+))([.,]\d+)?(?![\d.]*\d)[*_"”“]*[\s\u00a0-]?[*_"'`„“”]*(%|\p{L}+)/gu;
 const NO_NOUN = new Set(`and or of to in on at is are was were be by for from with without the a an that than then when where which who it its as if but not only
   after before over under between because so while here there has have had can may must did does do
   a i o u v z s k ve ze se ke na do od po za při pro nad pod před přes bez mezi je jsou byl byla bylo byly aby že když kde kdy jen ale nebo než jak tedy protože
@@ -41,6 +44,16 @@ export function claims(toml) {
   return all;
 }
 
+/** The address of a provision: `§§ 172, 173 and 189`, `Article 6`, `čl. 6 odst. 1`. */
+const PROVISION = /(?:§§?|(?<!\p{L})(?:Articles?|čl\.|člán(?:ek|ku|ky)))\s*\d+[a-z]?(?:\(\d+\))*(?:(?:,| and| a| až| to| odst\.| písm\.)\s*\d+[a-z]?\b(?:\(\d+\))*)*/gu;
+
+/** The numbers that the calculations of the papers hold, by the text they are for. */
+export function calculated(lists) {
+  const all = new Map();
+  for (const { text, numbers } of lists) all.set(text, new Set([...(all.get(text) ?? []), ...numbers.map(Number)]));
+  return all;
+}
+
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const plain = (text) => text.replace(/\*\*/g, '').replace(/\s+/g, ' ');
 
@@ -56,23 +69,29 @@ function unclaimed(text, sentences) {
 }
 
 /** The numbers of a text that nothing holds, each once, as `41 alerts`. */
-export function loose(text, file, sentences = []) {
+export function loose(text, file, sentences = [], results = new Set()) {
   const bare = text
     .replace(/<!-- ([a-z][\w-]*)(?::[\w-]+)? -->[\s\S]*?<!-- \/\1 -->/g, '\n\n')
     .replace(/^```[\s\S]*?^```$/gm, '')
-    .replace(/^(?:(?:sources|links|code|id|href|date)\b|\w+ = [\d[]).*$/gm, (line) => (file.endsWith('.toml') ? '' : line))
+    .replace(/^(?:(?:sources|links|code|id|href|date) = |\w+ = [\d[]).*$/gm, (line) => (file.endsWith('.toml') ? '' : line))
     // The mark of the English that a Czech text was made from is no number of the text.
     .replace(/, of = "[0-9a-f]{8}"/g, '')
     .replace(/\\n/g, '\n')
+    .replace(PROVISION, '§')
+    .replace(/\\"/g, '"')
+    .replace(/&(?:nbsp|thinsp|ensp|emsp|#160|#8239);/g, '\u00a0')
     .replace(/\[([^\]]*)\]\(test:[^)]*\)/g, '$1')
     // A paragraph becomes one line; a row, an item, a heading and a key keep their own.
     .replace(/\n(?=[^\n|#\-\d\w])|\n(?=[\p{L}\d][^\n=]*$)(?!\d+\. )/gmu, ' ');
-  const read = unclaimed(bare.split('\n').map(plain).join('\n'), sentences).replace(/\]\([^)\s]*\)/g, ']').replace(/`[^`\n]*`/g, '`');
+  const read = unclaimed(bare.split('\n').map(plain).join('\n'), sentences).replace(/\]\([^)\s]*\)/g, ']')
+    // Code is no text, but the first word of a name in code marks can be what a number counts.
+    .replace(/`([^`\n]*)`/g, (_, own) => `\`${/\d/.test(own) ? '' : /\p{L}+/u.exec(own)?.[0] ?? ''}\``);
   const found = new Set();
   for (const sentence of read.split(/(?<=[.!?])\s+(?=\p{Lu})|\n/u).filter((s) => !s.includes('[@'))) {
     for (const [, whole, part = '', word] of sentence.matchAll(NUMBER)) {
-      const year = !part && /^(?:19|20)\d\d$/.test(whole);
-      if (!year && !NO_NOUN.has(word.toLowerCase())) found.add(`${whole}${part} ${word}`);
+      const year = !part && /^(?:\d+\/)?(?:19|20)\d\d$/.test(whole);
+      const value = Number(whole.replace(/[,\u00a0\u202f ]/g, '') + part.replace(',', '.'));
+      if (!year && !results.has(value) && !NO_NOUN.has(word.toLowerCase())) found.add(`${whole}${part} ${word}`);
     }
   }
   return [...found];
@@ -82,10 +101,12 @@ export function loose(text, file, sentences = []) {
 const single = (entries) => entries?.flatMap((e) => e.finding.split('; ').map((finding) => ({ ...e, finding }))) ?? null;
 
 export function main(options, root = resolve(import.meta.dirname, '../..')) {
-  const text = (file) => readFileSync(join(root, file), 'utf8');
-  const files = execFileSync('git', ['ls-files', ...READ], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f && !LEFT.test(f));
+  const { files: listed, text } = sources(root);
+  const files = listed().filter((f) => READ.test(f) && !LEFT.test(f));
   const held = claims(text(CLAIMS));
-  const all = files.map((file) => [file, loose(text(file), file, held.get(file))]).filter(([, found]) => found.length);
+  const lists = listed().filter((f) => /^docs\/experiments\/[^/]+\/numbers\.json$/.test(f));
+  const results = calculated(lists.map((file) => JSON.parse(text(file))));
+  const all = files.map((file) => [file, loose(text(file), file, held.get(file), results.get(file))]).filter(([, found]) => found.length);
   if (options.includes('--list')) {
     for (const [file, found] of all) console.log(`${file}: ${found.join('; ')}`);
     return 0;

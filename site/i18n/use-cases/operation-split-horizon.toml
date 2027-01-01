@@ -1,8 +1,7 @@
 category = "grey"
 audience = "dfir"
-status = "partial"
 capabilities = []
-applications = ["authorized-compromise-assessment", "osint-due-diligence"]
+services = ["online-presence-review"]
 
 title = { en = "Interrupting repeated online extortion by lawful notice", cs = "Přerušení opakovaného online vydírání zákonnou cestou" }
 about = { en = "How a victim's representative can choose what to report, to whom and on which day, so that an extortion operation loses a function it cannot quickly replace.", cs = "Jak zástupce oběti zvolí, co, komu a který den oznámit, aby vyděračská operace přišla o funkci, kterou rychle nenahradí." }
@@ -141,7 +140,7 @@ The protocol in [fig:protocol] has six steps.
 5. **Aligned notices.** Notices are sent on different days, so that the expected removals coincide. In the European Union a platform notice contains a reasoned explanation, the exact location, a contact and a statement of good faith [@dsa].
 6. **Watch and repeat.** Replacements are recorded and reported against the original file.
 
-weapon has a small part in this. A [pipeline](topic:rhai-pipelines) can run the analyst's own hashing and checking scripts in a fixed order, and the [audit log](topic:audit-log) records each call the script makes. weapon does not acquire evidence, link accounts or send notices. Its [scanner gate](topic:scoped-recon) has no role either: an [engagement](src:crates/weapon-core/src/engagement.rs) needs a reference to a signed authorization, and an extortionist's server has nobody who would sign one for the victim.
+weapon has a small part in this. A [pipeline](topic:rhai-pipelines) can run the analyst's own hashing and checking scripts in a fixed order, and the [audit log](topic:audit-log) records each call the script makes: [a call that cannot be logged is not made](test:weapon-core/rhai_engine::tests::a_call_that_cannot_be_logged_is_not_made). weapon does not acquire evidence, link accounts or send notices. Its [scanner gate](topic:scoped-recon) has no role either: an [engagement](src:crates/weapon-core/src/engagement.rs) needs a reference to a signed authorization, and an extortionist's server has nobody who would sign one for the victim.
 '''
 cs = '''
 Postup na [fig:protocol] má šest kroků.
@@ -153,7 +152,7 @@ Postup na [fig:protocol] má šest kroků.
 5. **Sladěná oznámení.** Oznámení se posílají v různé dny tak, aby se očekávaná odstranění sešla. V Evropské unii obsahuje oznámení platformě odůvodnění, přesné umístění, kontakt a prohlášení o dobré víře [@dsa].
 6. **Sledování a opakování.** Náhradní účty se zaznamenají a oznámí s odkazem na původní spis.
 
-weapon v tom má malou roli. [Pipeline](topic:rhai-pipelines) může v pevném pořadí spouštět analytikovy vlastní skripty na výpočet a kontrolu otisků a [auditní log](topic:audit-log) zachytí každé volání, které skript provede. weapon důkazy nezajišťuje, účty nepropojuje a oznámení neposílá. Uplatnění tu nemá ani jeho [brána skeneru](topic:scoped-recon): [zakázka](src:crates/weapon-core/src/engagement.rs) vyžaduje odkaz na podepsané oprávnění a u vyděračova serveru není nikdo, kdo by je oběti podepsal.
+weapon v tom má malou roli. [Pipeline](topic:rhai-pipelines) může v pevném pořadí spouštět analytikovy vlastní skripty na výpočet a kontrolu otisků a [auditní log](topic:audit-log) zachytí každé volání, které skript provede: [co nejde zapsat, to se nezavolá](test:weapon-core/rhai_engine::tests::a_call_that_cannot_be_logged_is_not_made). weapon důkazy nezajišťuje, účty nepropojuje a oznámení neposílá. Uplatnění tu nemá ani jeho [brána skeneru](topic:scoped-recon): [zakázka](src:crates/weapon-core/src/engagement.rs) vyžaduje odkaz na podepsané oprávnění a u vyděračova serveru není nikdo, kdo by je oběti podepsal.
 '''
 [sections.figure]
 caption = { en = "The reporting protocol; the safety rule leads straight to the police and the platform", cs = "Postup oznamování; bezpečnostní pravidlo vede přímo k policii a platformě" }
@@ -288,12 +287,12 @@ cs = '''
 en = '''
 The protocol uses the victim's own material, public pages and notices to parties with authority. It excludes access to the offender's accounts, impersonation, threats, publication of a suspect's identity and scanning of the offender's infrastructure. It is not legal advice; reporting duties and the rules on recording evidence differ between countries.
 
-The status of this case is *partial*. weapon can repeat an analyst's scripts and keep a log of calls. It has no function for evidence acquisition, account linkage, scheduling or notices. The log is append-only by habit and [carries no cryptographic seal](topic:audit-log), so it cannot replace the chain of custody that step 2 asks for. It records the calls weapon started and the requests it refused. It does not say how a call ended, except for a run of the arsenal, a flow of scanners, a scan whose start went wrong or that is followed in the console, and a reaction. The days in the example are assumptions, and a representative has to replace them with response times observed for the intermediaries concerned.
+weapon can repeat an analyst's scripts and keep a log of calls. It has no function for evidence acquisition, account linkage, scheduling or notices. The analyst and the representative do that work. The log is append-only by habit, and [its chain of hashes](topic:audit-log) shows a rewritten file only against a hash that was kept elsewhere, so it cannot replace the chain of custody that step 2 asks for. It records the calls weapon started and [the requests it refused](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). It says how a call ended and not what it returned. The days in the example are assumptions, and a representative has to replace them with response times observed for the intermediaries concerned.
 '''
 cs = '''
 Postup pracuje s materiálem oběti, s veřejnými stránkami a s oznámeními těm, kdo mají pravomoc jednat. Vylučuje přístup k účtům pachatele, vydávání se za někoho jiného, výhrůžky, zveřejnění totožnosti podezřelého i skenování pachatelovy infrastruktury. Není to právní rada: oznamovací povinnosti i pravidla pro pořizování důkazů se v jednotlivých zemích liší.
 
-Stav tohoto případu je *zčásti*. weapon umí opakovat analytikovy skripty a vést záznam volání. Nemá funkci pro zajištění důkazů, propojování účtů, rozvrhování ani oznamování. Do logu se jen připisuje, [kryptografickou pečeť ale nemá](topic:audit-log), takže nenahradí doložitelný řetězec držení důkazů, který žádá krok 2. Zapisují se do něj spuštěná volání a odmítnuté žádosti. Jak volání skončilo, log neříká. Výjimkou je běh arzenálu, flow, sken, jehož spuštění se nepovedlo nebo který sleduje konzole, a reakce. Dny v příkladu jsou předpoklady a zástupce je musí nahradit dobami reakce, které u daných prostředníků skutečně pozoroval.
+weapon umí opakovat analytikovy skripty a vést záznam volání. Nemá funkci pro zajištění důkazů, propojování účtů, rozvrhování ani oznamování. Tuto práci dělají analytik a zástupce. Do logu se jen připisuje a [jeho řetěz otisků](topic:audit-log) prozradí přepsaný soubor, jen když je otisk uložený jinde, takže nenahradí doložitelný řetězec držení důkazů, který žádá krok 2. Zapisují se do něj spuštěná volání a [odmítnuté žádosti](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). Log říká, jak volání skončilo, a ne co vrátilo. Dny v příkladu jsou předpoklady a zástupce je musí nahradit dobami reakce, které u daných prostředníků skutečně pozoroval.
 '''
 
 [outcome]

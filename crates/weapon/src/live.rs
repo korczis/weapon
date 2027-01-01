@@ -22,7 +22,9 @@
 //! (`door.rs`). `run`, `save` and `follow` also carry the server's local token in `local`.
 //!
 //! Anybody who passes the door may open a socket, so there are at most [`MOST`], and one that never
-//! showed the token is closed when nothing was said on it for [`IDLE`].
+//! showed the token is closed when nothing was said on it for [`IDLE`]. What waits for a reader is
+//! bounded in frames and in bytes (`outbox.rs`), and one that takes no frame for [`READS`] is closed,
+//! whatever it showed.
 
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -37,27 +39,27 @@ use axum::Json;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, Map, Value};
-use tokio::sync::mpsc::{channel, Receiver, Sender};
 use tokio::sync::OwnedSemaphorePermit;
 use tokio::task::JoinError;
 use tokio::time::timeout;
 use weapon_core::config::RemoteMcp;
 use weapon_core::operations::OPERATIONS;
-use weapon_core::rhai_engine::{check, Fault, FUNCTIONS};
+use weapon_core::rhai_engine::{Fault, FUNCTIONS};
 use weapon_core::scripts;
 use weapon_core::secret::{Known, Shown};
 
 use crate::app::AppState;
 use crate::follow::{self, Follow, Follows};
+use crate::outbox::{outbox, Frame, Tell, Told};
 
 /// The largest frame a client may send, and so the largest script.
 const MAX_FRAME: usize = 256 * 1024;
-/// Events a run or a follow may be ahead of its reader; then it waits.
-const AHEAD: usize = 256;
 /// The sockets that a server keeps open at a time.
 pub const MOST: usize = 64;
 /// How long a socket stays that shows no token and says nothing.
 pub const IDLE: Duration = Duration::from_secs(600);
+/// How long a socket may take for one frame.
+pub const READS: Duration = Duration::from_secs(30);
 
 /// The requests, once: the word on the wire, and what stands beside it. The list of the document
 /// comes from here, and the compiler asks for an answer to each.
@@ -137,9 +139,10 @@ impl<'de, T> Deserialize<'de> for Locked<T> {
 }
 
 impl<T: DeserializeOwned> Locked<T> {
-    fn open(self, session: &mut Session, kind: &str) -> Result<(Known, T), String> {
-        let known = session.state.knows(&self.shown, kind, "live")?;
+    async fn open(self, session: &mut Session, kind: &str) -> Result<(Known, T), String> {
+        let known = session.state.knows(&self.shown, kind, "live").await?;
         session.known = true;
+        session.state = session.state.by(known.who());
         let asked = serde_json::from_value(self.asked.into());
         Ok((known, asked.map_err(|e| e.to_string())?))
     }
@@ -148,7 +151,7 @@ impl<T: DeserializeOwned> Locked<T> {
 pub(crate) async fn upgrade(State(state): State<AppState>, socket: WebSocketUpgrade) -> Response {
     let Ok(place) = state.sockets.clone().try_acquire_owned() else {
         let why = format!("a server keeps at most {MOST} sockets open");
-        state.turn_away("GET /live", "live", &why);
+        state.turn_away("GET /live", "live", &why).await;
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(json!({ "error": why })),
@@ -160,7 +163,7 @@ pub(crate) async fn upgrade(State(state): State<AppState>, socket: WebSocketUpgr
 }
 
 async fn serve(state: AppState, mut socket: WebSocket, _place: OwnedSemaphorePermit) {
-    let (tell, mut told) = channel(AHEAD);
+    let (tell, mut told) = outbox();
     let mut session = Session {
         state,
         tell,
@@ -168,7 +171,7 @@ async fn serve(state: AppState, mut socket: WebSocket, _place: OwnedSemaphorePer
         running: None,
         follows: Follows::default(),
     };
-    let mut frame = Some(session.hello().await);
+    let mut frame = Some(Frame::new(session.hello().await));
     loop {
         let (known, idle) = (session.known, session.state.idle);
         let turn = turn(&mut socket, &mut told, &mut session, frame);
@@ -184,12 +187,13 @@ async fn serve(state: AppState, mut socket: WebSocket, _place: OwnedSemaphorePer
 /// Send `frame`, then wait for the next thing to say; `None` when the client is gone.
 async fn turn(
     socket: &mut WebSocket,
-    told: &mut Receiver<Value>,
+    told: &mut Told,
     session: &mut Session,
-    frame: Option<Value>,
-) -> Option<Option<Value>> {
-    if let Some(frame) = frame {
-        socket.send(Message::Text(frame.to_string())).await.ok()?;
+    frame: Option<Frame>,
+) -> Option<Option<Frame>> {
+    if let Some(mut frame) = frame {
+        let sent = socket.send(Message::Text(frame.text()));
+        timeout(session.state.reads, sent).await.ok()?.ok()?;
     }
     tokio::select! {
         event = told.recv() => {
@@ -197,7 +201,7 @@ async fn turn(
             Some(event)
         }
         message = socket.recv() => match message?.ok()? {
-            Message::Text(text) => Some(session.answer(&text).await),
+            Message::Text(text) => Some(session.answer(&text).await.map(Frame::new)),
             Message::Close(_) => None,
             _ => Some(None),
         },
@@ -211,7 +215,7 @@ fn ended(run: Result<Result<String, Fault>, JoinError>) -> Result<String, Fault>
 
 struct Session {
     state: AppState,
-    tell: Sender<Value>,
+    tell: Tell,
     /// Its client has shown the local token.
     known: bool,
     running: Option<Running>,
@@ -289,11 +293,10 @@ impl Session {
 
     /// Notice the last word of a script or of a follow. Only the id says whose it is: a follow
     /// that fails must leave the running script where `stop` finds it.
-    fn told(&mut self, event: &Value) {
-        let last = ["result", "error", "followed"];
-        if last.iter().any(|t| event["type"] == *t) {
-            self.follows.over(&event["id"]);
-            self.running.take_if(|script| script.id == event["id"]);
+    fn told(&mut self, event: &Frame) {
+        if let Some(id) = &event.ends {
+            self.follows.over(id);
+            self.running.take_if(|script| script.id == *id);
         }
     }
 
@@ -324,11 +327,11 @@ impl Session {
         let asked = serde_json::from_value(asked.into()).map_err(|e| e.to_string())?;
         match asked {
             Ask::Check(Check { script }) => {
-                let items: Vec<_> = check(&script).into_iter().collect();
+                let items = self.state.check(script).await;
                 Ok(json!({ "type": "diagnostics", "items": items }))
             }
             Ask::Run(locked) => {
-                let (known, asked) = locked.open(self, "run")?;
+                let (known, asked) = locked.open(self, "run").await?;
                 self.run(&known, id.clone(), asked).await?;
                 Ok(Value::Null)
             }
@@ -337,10 +340,11 @@ impl Session {
                 Ok(Value::Null)
             }
             Ask::Follow(locked) => {
-                let (known, asked) = locked.open(self, "follow")?;
+                let (known, asked) = locked.open(self, "follow").await?;
                 self.unused(id)?;
                 self.follows
-                    .begin(&known, &self.state, &self.tell, id, asked)?;
+                    .begin(&known, &self.state, &self.tell, id, asked)
+                    .await?;
                 Ok(Value::Null)
             }
             Ask::Unfollow(Nothing {}) => {
@@ -348,16 +352,16 @@ impl Session {
                 Ok(Value::Null)
             }
             Ask::Files(Nothing {}) => {
-                self.state.may_look("files", "live")?;
+                self.state.may_look("files", "live").await?;
                 Ok(json!({ "type": "files", "names": self.files() }))
             }
             Ask::Open(Open { name }) => {
-                self.state.may_look("open", "live")?;
+                self.state.may_look("open", "live").await?;
                 let script = scripts::open(&self.state.cfg, &name).map_err(|e| e.to_string())?;
                 Ok(json!({ "type": "file", "name": name, "script": script }))
             }
             Ask::Save(locked) => {
-                let (known, Save { name, script }) = locked.open(self, "save")?;
+                let (known, Save { name, script }) = locked.open(self, "save").await?;
                 self.state.save_script(&known, &name, &script).await?;
                 let names = self.files();
                 let ids = self.ids().await;
@@ -380,7 +384,7 @@ impl Session {
             .rhai_run(known, asked.script, &token, stop.clone(), move |event| {
                 let mut frame = json!(event);
                 frame["id"] = tag.clone();
-                let _ = events.blocking_send(frame);
+                events.blocking_send(frame);
             });
         let run = run.await?;
         self.running = Some(Running {
@@ -395,7 +399,7 @@ impl Session {
             };
             last["id"] = id;
             last["duration_ms"] = json!(began.elapsed().as_millis() as u64);
-            let _ = tell.send(last).await;
+            tell.send(last).await;
         });
         Ok(())
     }
@@ -405,6 +409,7 @@ impl Session {
 pub(crate) mod tests {
     use super::*;
     use futures_util::{SinkExt, StreamExt};
+    use std::sync::atomic::AtomicU64;
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
     use tokio_tungstenite::tungstenite::Message as Frame;
     use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
@@ -412,9 +417,18 @@ pub(crate) mod tests {
 
     pub type Client = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
-    pub async fn server(name: &str, change: impl Fn(&mut Config)) -> (String, std::path::PathBuf) {
-        let root = std::env::temp_dir().join(format!("weapon-live-{name}-{}", std::process::id()));
+    /// A folder of this server alone, also when two tests give one name.
+    fn place(name: &str) -> std::path::PathBuf {
+        static SERVERS: AtomicU64 = AtomicU64::new(0);
+        let (own, nth) = (std::process::id(), SERVERS.fetch_add(1, Ordering::Relaxed));
+        let root = std::env::temp_dir().join(format!("weapon-live-{name}-{own}-{nth}"));
         let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    pub async fn server(name: &str, change: impl Fn(&mut Config)) -> (String, std::path::PathBuf) {
+        let root = place(name);
         std::fs::create_dir_all(root.join("scripts")).unwrap();
         std::fs::write(root.join("scripts/say.sh"), "echo \"said $1\"\n").unwrap();
         let mut cfg = Config {
@@ -450,8 +464,10 @@ pub(crate) mod tests {
         client.send(Frame::text(frame.to_string())).await.unwrap();
     }
 
+    /// The next frame. A server that says nothing more fails the test, which would wait for ever.
     pub async fn next(client: &mut Client) -> Value {
-        let frame = client.next().await.unwrap().unwrap();
+        let frame = timeout(Duration::from_secs(60), client.next()).await;
+        let frame = frame.expect("the server says nothing").unwrap().unwrap();
         serde_json::from_str(frame.to_text().unwrap()).unwrap()
     }
 
@@ -482,10 +498,9 @@ pub(crate) mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
-    #[tokio::test]
-    async fn a_socket_without_a_token_does_not_stay_in_silence() {
-        let root = std::env::temp_dir().join(format!("weapon-live-idle-{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
+    /// A server whose state is not as at every start.
+    async fn altered(name: &str, change: impl Fn(&mut AppState)) -> (String, std::path::PathBuf) {
+        let root = place(name);
         let cfg = Config {
             root: root.clone(),
             audit_log: root.join("audit.jsonl"),
@@ -493,18 +508,64 @@ pub(crate) mod tests {
             ..Config::default()
         };
         let mut state = AppState::new(cfg);
-        state.idle = Duration::from_millis(500);
+        change(&mut state);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let host = listener.local_addr().unwrap().to_string();
         let app = crate::http::router(state);
         tokio::spawn(async move { axum::serve(listener, app).await });
+        (host, root)
+    }
+
+    /// A stranger may ask for the faults of a script. One frame held every request of the server: with
+    /// each `switch` in another the time doubled.
+    #[tokio::test]
+    async fn a_stranger_cannot_hold_the_server_with_a_script() {
+        let (host, root) = server("nested", |_| ()).await;
+        let mut c = join(&host, None).await.unwrap();
+        next(&mut c).await;
+        let begun = Instant::now();
+        let nested = format!("{}1{}", "switch 1 { _ => ".repeat(24), "}".repeat(24));
+        let said = ask(
+            &mut c,
+            json!({ "type": "check", "id": 1, "script": nested }),
+        )
+        .await;
+        assert_eq!(said["items"], json!([]));
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(5), "{took:?}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Whoever showed the token may be silent, but not leave what it asked for unread.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_socket_that_takes_no_frame_is_closed() {
+        let (host, root) = altered("takes-nothing", |state| {
+            state.reads = Duration::from_millis(500)
+        })
+        .await;
+        let mut c = join(&host, None).await.unwrap();
+        next(&mut c).await;
+        let script = r#"let s = "x"; s.pad(500000, "x"); loop { print(s) }"#;
+        send(&mut c, json!({ "type": "run", "id": 1, "script": script })).await;
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        // What the system still held comes, and then the end; the script does not go on.
+        let rest = async { while let Some(Ok(_)) = c.next().await {} };
+        let ended = timeout(Duration::from_secs(5), rest).await;
+        assert!(ended.is_ok(), "the socket is still open");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_socket_without_a_token_does_not_stay_in_silence() {
+        let (host, root) = altered("idle", |state| state.idle = Duration::from_millis(500)).await;
         let (mut quiet, mut known) = (join(&host, None).await, join(&host, None).await);
         let (quiet, known) = (quiet.as_mut().unwrap(), known.as_mut().unwrap());
         next(quiet).await;
         next(known).await;
         let said = ask(known, json!({ "type": "run", "id": 1, "script": "1" })).await;
         assert_eq!(said["type"], "result", "{said}");
-        let ended = quiet.next().await;
+        let ended = timeout(Duration::from_secs(10), quiet.next()).await;
+        let ended = ended.expect("the silent socket is still open");
         assert!(!matches!(ended, Some(Ok(Frame::Text(_)))), "{ended:?}");
         tokio::time::sleep(Duration::from_secs(1)).await;
         assert_eq!(

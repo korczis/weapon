@@ -47,8 +47,8 @@ try {
   chmodSync(join(dir, 'hook.sh'), 0o755);
   file('direct.mjs', "import { spawnSync } from 'node:child_process';\nspawnSync('just', ['-f', 'ws/justfile', 'probe']);\n");
   file('shell.mjs', "import { execSync } from 'node:child_process';\nexecSync('just -f ws/justfile probe; true');\n");
-  file('probe.rhai', 'invoke("local-ws-just-probe")');
-  file('weapon.toml', `root = "ws"\naudit_log = "audit.jsonl"\nbind = "${address}"\nlocal_token = "local"\n`);
+  file('probe.rhai', 'invoke("local-root-just-probe")');
+  file('weapon.toml', `root = "ws"\naudit_log = "audit.jsonl"\nbind = "${address}"\nlocal_token = "local"\n[modes]\nelevated = true\n`);
   const own = [weapon, '--config', 'weapon.toml'];
   const typed = 'just -f ws/justfile probe; true';
 
@@ -56,7 +56,7 @@ try {
     const child = spawn(own[0], [...own.slice(1), 'mcp'], { cwd: dir, detached: true, stdio: ['pipe', 'pipe', 'ignore'] });
     child.on('error', fail).on('exit', done);
     child.stdout.once('data', () => child.kill());
-    const params = { name: 'weapon_invoke', arguments: { id: 'local-ws-just-probe' } };
+    const params = { name: 'weapon_invoke', arguments: { id: 'local-root-just-probe' } };
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params })}\n`);
   });
   server = spawn(own[0], [...own.slice(1), 'serve'], { cwd: dir, detached: true, stdio: 'ignore' });
@@ -66,7 +66,7 @@ try {
     await new Promise((go) => setTimeout(go, 50));
   }
   const http = () => fetch(`http://${address}/invoke`, {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer local' }, body: '{"id":"local-ws-just-probe"}',
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer local' }, body: '{"id":"local-root-just-probe"}',
   }).then((r) => r.text());
 
   const conditions = [
@@ -80,7 +80,7 @@ try {
     ['node', terminal('node', 'direct.mjs')],
     ['node through a shell', terminal('node', 'shell.mjs')],
     ['node in the background', background('node', 'direct.mjs')],
-    ['weapon invoke', terminal(...own, 'invoke', 'local-ws-just-probe')],
+    ['weapon invoke', terminal(...own, 'invoke', 'local-root-just-probe')],
     ['weapon rhai', terminal(...own, 'rhai', 'probe.rhai')],
     ['weapon rhai in the background', background(...own, 'rhai', 'probe.rhai')],
     ['weapon mcp', mcp],

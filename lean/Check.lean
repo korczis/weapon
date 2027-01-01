@@ -2,11 +2,13 @@
   What `scripts/lean.sh` asks after the build. It is not part of the library.
 
   * Every theorem of `Weapon` rests on Lean's own three axioms and nothing else. A `sorry`, an
-    `axiom` of ours and `native_decide` all show here. The list it prints is `lean/theorems.txt`.
+    `axiom` of ours and `native_decide` all show here. The list it prints is `lean/theorems.txt`, with
+    the statement of each, so that a bound which was weakened stands in the diff.
   * The models answer the questions below, borders included. The answers are `tests/proof-cases.json`,
     and Rust tests put the same cases to the code: a constant or a comparison that changes on one side
     only fails on the other.
-  * A definition of the library that no question reaches is named there too, under `unasked`.
+  * A definition, a structure or an inductive relation of the library that no question reaches is named
+    there too, under `unasked`, and so is the default of a structure's field.
     `scripts/gates/proofs.mjs` refuses one that is not agreed.
 -/
 import Lean
@@ -39,6 +41,16 @@ def theorems : CoreM (List (Name × List Name)) := do
 def field (α : Type) [FromJson α] (case : Json) (name : String) : Except String α :=
   case.getObjValAs? α name
 
+def stateName : Cases.State → String
+  | .draft => "draft" | .confirmed => "confirmed" | .undecided => "undecided" | .rejected => "rejected"
+  | .reviewed => "reviewed" | .authorized => "authorized" | .performed => "performed"
+  | .verified => "verified" | .unverified => "unverified" | .failed => "failed" | .cancelled => "cancelled"
+
+def stateNamed (name : String) : Except String Cases.State :=
+  match Cases.State.all.find? (stateName · == name) with
+  | some state => return state
+  | none => throw s!"no state {name}"
+
 /-- Which of `count` events, `every` apart, run. -/
 def fired (g : Guard) (every count : Nat) : List Bool := Id.run do
   let mut recent := []
@@ -47,6 +59,29 @@ def fired (g : Guard) (every count : Nat) : List Bool := Id.run do
     out := out ++ [decide (admits g 0 (i * every) recent)]
     recent := step g 0 (i * every) recent
   return out
+
+/-- A log of `old` lines from before the chain and `count` of it, the oldest first. The texts are numbers. -/
+def written (old count : Nat) : List (Log.Line (Log.Ideal Nat) Nat) :=
+  let before := (List.range old).map fun text => { n := none, prev := none, text }
+  (Log.write Log.ideal before.reverse ((List.range count).map (· + old))).reverse
+
+/-- What somebody makes of it at one place. A line put in has the text 99. -/
+def edited (log : List (Log.Line (Log.Ideal Nat) Nat)) (at_ : Nat) :
+    String → Except String (List (Log.Line (Log.Ideal Nat) Nat))
+  | "none" => .ok log
+  | "change" => .ok (log.modify at_ ({ · with text := 99 }))
+  | "number" => .ok (log.modify at_ ({ · with n := some 99 }))
+  | "prev" => .ok (log.modify at_ ({ · with prev := some (.first none 99) }))
+  | "twice" => .ok ((log.modify at_ ({ · with text := 99 })).modify (at_ + 2) ({ · with n := some 99 }))
+  | "remove" => .ok (log.eraseIdx at_)
+  | "repeat" => .ok (log.take (at_ + 1) ++ log.drop at_)
+  | "insert" => .ok (log.insertIdx at_ { n := none, prev := none, text := 99 })
+  | "begin" => .ok (log.insertIdx at_ { n := some 1, prev := none, text := 99 })
+  | "swap" => .ok (log.take at_ ++ ((log.drop at_).take 2).reverse ++ log.drop (at_ + 2))
+  | "cut" => .ok (log.take at_)
+  -- Without the line, and written anew from there on.
+  | "rewrite" => .ok (Log.write Log.ideal (log.take at_).reverse ((log.drop (at_ + 1)).map (·.text))).reverse
+  | other => .error s!"no edit: {other}"
 
 /-- One question to a model: the cases it gets, and how it answers one. -/
 structure Question where
@@ -102,6 +137,62 @@ def scanner (job page total skew : Nat) (at_ : Nat) : Findings.Page Nat :=
   let behind := at_ + records.length
   ⟨records, if behind < job then some (behind + skew) else none, total⟩
 
+/-- The state of the guard after events, each a depth and the time since the one before, with the proof
+that `Reached` speaks of it. The history it keeps is the one `firings_bounded` bounds. -/
+def walk (g : Guard) (events : List (Nat × Nat)) :
+    { at_ : Nat × List Nat × List Nat // Reached g at_.1 at_.2 } :=
+  events.foldl
+    (fun ⟨(last, state), reached⟩ (depth, wait) =>
+      ⟨(last + wait, stepLog g depth (last + wait) state), .event reached (Nat.le_add_right ..)⟩)
+    ⟨(0, [], []), .start⟩
+
+/-- The chain after some tries to make it one longer, with the proof that it is a `Chain`. -/
+def grow (g : Guard) : Nat → { at_ : Nat × Nat // Chain g at_.1 at_.2 }
+  | 0 => ⟨(0, 1), .first⟩
+  | tries + 1 =>
+    let ⟨(depth, length), chain⟩ := grow g tries
+    if bound : depth + 1 ≤ g.maxDepth then ⟨(depth + 1, length + 1), .next chain bound⟩
+    else ⟨(depth, length), chain⟩
+
+def effectName : Tools.Effect → String
+  | .read => "read"
+  | .change => "change"
+  | .emit => "emit"
+
+/-- The effect of a name. An empty one says that the operator has no word on the tool. -/
+def effectNamed : String → Except String (Option Tools.Effect)
+  | "" => .ok none
+  | "read" => .ok (some .read)
+  | "change" => .ok (some .change)
+  | "emit" => .ok (some .emit)
+  | other => .error s!"no effect: {other}"
+
+/-- A hint that is not `true` or `false` is absent. -/
+def hint : String → Option Bool
+  | "true" => some true
+  | "false" => some false
+  | _ => none
+
+def levelName : Danger.Level → String
+  | .low => "low"
+  | .medium => "medium"
+  | .high => "high"
+
+/-- The level of a name. An empty one says that there is no rule. -/
+def levelNamed : String → Except String (Option Danger.Level)
+  | "" => .ok none
+  | "low" => .ok (some .low)
+  | "medium" => .ok (some .medium)
+  | "high" => .ok (some .high)
+  | other => .error s!"no level: {other}"
+
+def driftName : Danger.State → String
+  | .added => "added"
+  | .removed => "removed"
+  | .changed => "changed"
+  | .same => "same"
+  | .unread => "unread"
+
 def host (x : Nat) : Json := toJson x
 def idle (most : Nat) : Json := toJson [most]
 
@@ -114,12 +205,136 @@ def questions : List Question := [
     answer := fun case => do
       let b := Correlation.base (← field Bool case "model")
       return toJson (Correlation.score (← field Nat case "gap") b (← field Nat case "window")) },
+  { name := "modes"
+    cases := ["introspect", "orchestrate", "exec"].map fun mode => json% { "mode": $(mode) }
+    answer := fun case => do
+      match ← field String case "mode" with
+      | "introspect" => return toJson defaultModes.introspect
+      | "orchestrate" => return toJson defaultModes.orchestrate
+      | _ => return toJson defaultModes.exec },
   { name := "exec"
     cases := [true, false].flatMap fun on => ["", " ", "secret"].map fun token =>
       json% { "on": $(on), "token": $(token) }
     answer := fun case => do
       let modes := { defaultModes with exec := ← field Bool case "on" }
       return toJson (execAllowed { modes, execToken := ← field String case "token" }) },
+  { name := "effect"
+    cases := ["true", "false", ""].flatMap fun reads => ["true", "false", ""].flatMap fun opens =>
+      ["read", "change", "emit", ""].flatMap fun word => [true, false].map fun allowed =>
+        json% { "read_only": $(reads), "open_world": $(opens), "operator": $(word),
+          "allowed": $(allowed) }
+    answer := fun case => do
+      let word ← effectNamed (← field String case "operator")
+      let reads := hint (← field String case "read_only")
+      let effect := Tools.effectOf reads (hint (← field String case "open_world")) word
+      let allowed ← field Bool case "allowed"
+      return json% { "effect": $(effectName effect), "runs": $(Tools.runs effect allowed) } },
+  { name := "needs"
+    cases := [true, false].flatMap fun shows => [true, false].flatMap fun introspect =>
+      [true, false].map fun orchestrate =>
+        json% { "shows": $(shows), "introspect": $(introspect), "orchestrate": $(orchestrate) }
+    answer := fun case => do
+      let needs := if ← field Bool case "shows" then .introspect else .orchestrate
+      let modes := { defaultModes with
+        introspect := ← field Bool case "introspect", orchestrate := ← field Bool case "orchestrate" }
+      return toJson (Tools.met needs modes) },
+  { name := "danger"
+    cases := [true, false].flatMap fun signs => [true, false].flatMap fun raised =>
+      [true, false].flatMap fun plugin => [true, false].flatMap fun read =>
+        [(false, true), (true, false), (true, true)].flatMap fun (code, strict) =>
+        [0, 1, 2].flatMap fun bound => ["low", "medium", "high", ""].map fun rule =>
+          json% { "code": $(code), "strict": $(strict), "signs": $(signs), "raised": $(raised), "plugin": $(plugin), "read": $(read),
+            "bound": $(bound), "rule": $(rule) }
+    -- The capability has the hash 1. A rule with nought has none.
+    answer := fun case => do
+      let own := Danger.coded (Danger.found (← field Bool case "signs")) (← field Bool case "code")
+        (← field Bool case "strict")
+      let own := Danger.through own (← field Bool case "raised")
+      let bound ← field Nat case "bound"
+      let hash := if bound = 0 then none else some bound
+      let rule := (← levelNamed (← field String case "rule")).map (Danger.Rule.mk · hash)
+      let now := if ← field Bool case "read" then some 1 else none
+      let level := Danger.settled own ⟨← field Bool case "plugin", now⟩ rule
+      return json% { "level": $(levelName level), "closed": $(!Danger.permitted level false),
+        "elevated": $(Danger.permitted level true) } },
+  { name := "drift"
+    cases := [true, false].flatMap fun read => [0, 1, 2].flatMap fun before =>
+      [0, 1, 2].map fun after =>
+        json% { "read": $(read), "before": $(before), "after": $(after) }
+    -- Nought says that the manifest does not name it.
+    answer := fun case => do
+      let hash := fun (n : Nat) => if n = 0 then none else some n
+      let state := Danger.state (← field Bool case "read") (hash (← field Nat case "before"))
+        (hash (← field Nat case "after"))
+      return toJson (state.map driftName) },
+  { name := "review"
+    cases := [true, false].flatMap fun action => Cases.State.all.flatMap fun s => Cases.State.all.map fun t =>
+      json% { "action": $(action), "from": $(stateName s), "to": $(stateName t) }
+    answer := fun case => do
+      let s ← stateNamed (← field String case "from")
+      let t ← stateNamed (← field String case "to")
+      return toJson (if ← field Bool case "action" then Cases.moves s t else Cases.judges s t) },
+  { name := "went"
+    cases := [[], ["draft"], ["reviewed"], ["reviewed", "draft"],
+        ["verified", "performed", "authorized", "reviewed", "draft"], ["verified", "performed", "reviewed", "draft"],
+        ["verified", "authorized", "reviewed", "draft"], ["performed", "authorized", "draft"],
+        ["verified", "unverified", "performed", "authorized", "reviewed", "draft"],
+        ["verified", "performed", "authorized", "reviewed"], ["cancelled", "reviewed", "draft"]].map
+      fun (way : List String) => json% { "way": $(way) }
+    answer := fun case => do
+      let way ← (← field (List String) case "way").mapM stateNamed
+      return toJson (Cases.went way) },
+  { name := "together"
+    cases := [[], ["found"], ["nothing_found"], ["partial"], ["found", "nothing_found"],
+        ["nothing_found", "nothing_found"], ["found", "unavailable"], ["nothing_found", "denied"],
+        ["cancelled", "cancelled"], ["found", "found", "limit_exceeded"]].map fun (all : List String) =>
+      json% { "all": $(all) }
+    answer := fun case => do
+      let all ← field (List String) case "all"
+      let told := Cases.together (all.map fun word =>
+        { whole := word == "found" || word == "nothing_found", found := word == "found" })
+      -- What was found beside a part is told by the runs, so only a whole answer says it here.
+      return json% { "whole": $(told.whole), "found": $(told.whole && told.found) } },
+  { name := "ending"
+    cases := [0, 1].flatMap fun left => [true, false].flatMap fun decided => [true, false].flatMap fun cannot =>
+      [true, false].map fun asks =>
+        json% { "left": $(left), "decided": $(decided), "cannot_decide": $(cannot), "asks": $(asks) }
+    answer := fun case => do
+      let stands : Cases.Stands := {
+        left := ← field Nat case "left", decided := ← field Bool case "decided",
+        cannotDecide := ← field Bool case "cannot_decide", asks := ← field Bool case "asks" }
+      return toJson (match Cases.ending stands with
+        | .open => "open" | .answered => "answered" | .cannotDecide => "cannot_decide") },
+  { name := "verdict"
+    cases := [true, false].flatMap fun broken => [true, false].flatMap fun out => [1, 4].flatMap fun lines =>
+      [0, 1, 3, 4].map fun confirmed =>
+        json% { "broken": $(broken), "left_out": $(out), "lines": $(lines), "confirmed": $(Nat.min confirmed lines) }
+    answer := fun case => do
+      let seen : Evidence.Seen := {
+        broken := ← field Bool case "broken", leftOut := ← field Bool case "left_out",
+        lines := ← field Nat case "lines", confirmed := ← field Nat case "confirmed" }
+      return toJson (match Evidence.verdict seen with
+        | .holds => "holds" | .unknown => "cannot tell" | .broken => "BROKEN") },
+  { name := "signs"
+    cases := [[], [(4, 4)], [(4, 4), (6, 6)]].flatMap fun (past : Ranges) => [3, 4, 5, 6, 7].flatMap fun lines =>
+      [4, 6].map fun head => json% { "past": $(pairs past), "lines": $(lines), "head": $(head) }
+    answer := fun case => do
+      let past := (← ranges case "past").foldl Evidence.asked []
+      return toJson (Evidence.signs past (← field Nat case "lines") (← field Nat case "head")) },
+  { name := "eyes"
+    cases :=
+      let all := ["", "person 1", "person 2", "agent 1", "agent 2", "service 1"]
+      all.flatMap fun wrote => all.map fun reviewed => json% { "wrote": $(wrote), "reviewed": $(reviewed) }
+    answer := fun case => do
+      let who := fun (word : String) => match word with
+        | "person 1" => some (⟨.person, 1, 0⟩ : Evidence.Who)
+        | "person 2" => some ⟨.person, 2, 0⟩
+        | "agent 1" => some ⟨.agent, 3, 1⟩
+        | "agent 2" => some ⟨.agent, 3, 2⟩
+        | "service 1" => some ⟨.service, 1, 0⟩
+        | _ => none
+      return toJson (match Evidence.eyes (who (← field String case "wrote")) (who (← field String case "reviewed")) with
+        | .two => "two" | .same => "same" | .unknown => "unknown") },
   { name := "guard"
     cases := [0, 1, 2].flatMap fun limit => [0, 5, 10].flatMap fun window =>
       [0, 4, 5, 6].map fun every =>
@@ -133,6 +348,23 @@ def questions : List Question := [
     answer := fun case => do
       let g : Guard := ⟨← field Nat case "most", 1, 1⟩
       return toJson (decide (admits g (← field Nat case "depth") 0 [])) },
+  { name := "firings"
+    cases :=
+      let events : List Ranges := [[], [(0, 0)], [(0, 3), (0, 3), (0, 3), (0, 3), (0, 3), (0, 3)],
+        [(0, 0), (1, 0), (2, 0), (3, 0), (1, 0)], [(0, 0), (0, 4), (0, 0), (0, 1), (0, 4), (0, 1)],
+        [(3, 0), (0, 9), (3, 1), (1, 0), (0, 10), (0, 100)]]
+      events.flatMap fun events => [0, 1, 2, 3].flatMap fun limit => [0, 5, 10].map fun window =>
+        json% { "most": 2, "limit": $(limit), "window": $(window), "events": $(pairs events) }
+    answer := fun case => do
+      let g : Guard := ⟨← field Nat case "most", ← field Nat case "limit", ← field Nat case "window"⟩
+      let ⟨(last, _, log), _⟩ := walk g (← ranges case "events")
+      return json% { "log": $(log), "inside": $((kept g last log).length) } },
+  { name := "chain"
+    cases := [0, 1, 4].flatMap fun most => [0, 1, 3, 4, 5, 9].map fun tries =>
+      json% { "most": $(most), "tries": $(tries) }
+    answer := fun case => do
+      let g : Guard := ⟨← field Nat case "most", 1, 1⟩
+      return toJson (grow g (← field Nat case "tries")).1.2 },
   { name := "door"
     cases := [
         ("", "x", false, false),
@@ -270,7 +502,24 @@ def questions : List Question := [
       -- A batch is told in order, since the code tells it as ranges.
       let begun := line.begun.map (·.mergeSort)
       return json% { "begun": $(begun), "waiting": $(line.waiting.length),
-        "known": $(line.known.length) } }]
+        "known": $(line.known.length) } },
+  { name := "sealed"
+    cases :=
+      let edits := ["none", "change", "number", "prev", "twice", "remove", "repeat", "insert", "begin", "swap", "cut", "rewrite"]
+      -- The lines of the log, those from before the chain, the places of the edits and of the noted line.
+      ([(0, 4), (2, 3)] : List (Nat × Nat)).flatMap fun (old, count) =>
+        edits.flatMap fun edit => (List.range (if edit = "none" then 1 else 4)).flatMap fun at_ =>
+          ([0, 2, 3] : List Nat).map fun noted =>
+            json% { "old": $(old), "count": $(count), "edit": $(edit), "at": $(at_), "noted": $(noted) }
+    answer := fun case => do
+      let log := written (← field Nat case "old") (← field Nat case "count")
+      let some noted := log[← field Nat case "noted"]? | throw "no such line"
+      let log ← edited log (← field Nat case "at") (← field String case "edit")
+      let sound := Log.whole Log.ideal log.reverse
+      let chained := if sound then (Log.chain log.reverse).length else 0
+      let held := Log.held Log.ideal (Log.ideal noted) log
+      return json% { "breaks": $(Log.breaks Log.ideal none 1 log), "whole": $(sound),
+        "chained": $(chained), "line": $(held.map (·.1 + 1)), "from": $(held.map (·.2 + 1)) } }]
 
 /-- What a definition is made of, through the library and this file, and no further. -/
 partial def reach (env : Environment) (seen : NameSet) (name : Name) : NameSet :=
@@ -284,18 +533,31 @@ def made (env : Environment) (name : Name) : Bool :=
   isAuxRecursor env name || (name matches .str _ "noConfusion") || env.isProjectionFn name
     || Meta.isInstanceCore env name || Meta.isInstanceCore env name.getPrefix
 
-/-- The definitions of the library that no question reaches. -/
+/-- Whether it is what a structure puts where nobody names a value. Lean writes it, and we chose it. -/
+def isDefault : Name → Bool
+  | .str _ last => last == "_default" || last == "_inherited_default"
+  | _ => false
+
+/-- The definitions, structures and relations of the library that no question reaches. -/
 def unasked : CoreM (List String) := do
   let env ← getEnv
   let asked := reach env {} ``questions
   let mut out := []
   for (name, info) in env.constants.map₁.toList do
     let stated := match info with
-      | .defnInfo _ => !made env name
+      | .defnInfo _ | .opaqueInfo _ => !made env name
+      | .inductInfo _ => true
       | _ => false
-    if ours env name && stated && (← findDeclarationRanges? name).isSome && !asked.contains name then
+    let written := (stated && (← findDeclarationRanges? name).isSome) || isDefault name
+    if ours env name && written && !asked.contains name then
       out := name.toString :: out
   return out.mergeSort (· ≤ ·)
+
+/-- What a theorem states, on one line. -/
+def statement (name : Name) : CoreM String := do
+  let said ← (PrettyPrinter.ppSignature name).run'
+  let words := said.fmt.pretty (width := 1000000) |>.splitToList Char.isWhitespace
+  return " ".intercalate (words.filter (· ≠ ""))
 
 /-- The answers of one question, a case to a line. -/
 def answers (q : Question) : Except String String := do
@@ -309,6 +571,7 @@ def answers (q : Question) : Except String String := do
   let mut bad := []
   for (name, axs) in ← theorems do
     IO.println s!"{name}: {if axs.isEmpty then "none" else ", ".intercalate (axs.map (·.toString))}"
+    IO.println s!"    {← statement name}"
     unless axs.all [``propext, ``Classical.choice, ``Quot.sound].contains do
       bad := name :: bad
   unless bad.isEmpty do throwError "not proven from Lean's own axioms: {bad}"

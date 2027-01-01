@@ -24,6 +24,8 @@ It does not install the programs, and it does not hold the rate itself: nmap has
 
 ## Made of
 
-- Commands: arsenal
+- Commands: arsenal, lookup
+- Routes: /lookup
+- Tools: weapon_lookup
+- Functions: operate
 - Topic: local-arsenal
-- webmcp: not applicable, only operations are offered to a page, and its command is none

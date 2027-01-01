@@ -1,0 +1,152 @@
+{
+  "refusals": {
+    "at_least": 3,
+    "among": 10
+  },
+  "steps": [
+    "discovery",
+    "listing",
+    "recon pipeline",
+    "recipes through weapon",
+    "the same recipes typed",
+    "six refused requests",
+    "developer types the recipes",
+    "developer runs them through weapon",
+    "hook script starts a recipe",
+    "two names mistyped",
+    "script retries a missing recipe"
+  ],
+  "verdicts": {
+    "parent-name": [
+      "not covered",
+      "not covered",
+      "not covered",
+      "seen",
+      "missed",
+      "not covered",
+      "quiet",
+      "false alarm",
+      "false alarm",
+      "false alarm",
+      "not covered"
+    ],
+    "refused-calls": [
+      "not covered",
+      "not covered",
+      "not covered",
+      "missed",
+      "not covered",
+      "seen",
+      "not covered",
+      "quiet",
+      "not covered",
+      "quiet",
+      "false alarm"
+    ]
+  },
+  "counts": {
+    "parent-name": {
+      "seen": 1,
+      "missed": 1,
+      "not covered": 5,
+      "false alarm": 3,
+      "quiet": 1
+    },
+    "refused-calls": {
+      "seen": 1,
+      "missed": 1,
+      "not covered": 6,
+      "false alarm": 1,
+      "quiet": 2
+    }
+  },
+  "uncovered": [
+    "discovery",
+    "listing",
+    "recon pipeline"
+  ],
+  "unseen": [
+    "the same recipes typed"
+  ],
+  "thresholds": [
+    {
+      "at_least": 1,
+      "seen": 1,
+      "false_alarms": 2
+    },
+    {
+      "at_least": 2,
+      "seen": 1,
+      "false_alarms": 2
+    },
+    {
+      "at_least": 3,
+      "seen": 1,
+      "false_alarms": 1
+    },
+    {
+      "at_least": 4,
+      "seen": 1,
+      "false_alarms": 1
+    },
+    {
+      "at_least": 5,
+      "seen": 1,
+      "false_alarms": 1
+    },
+    {
+      "at_least": 6,
+      "seen": 1,
+      "false_alarms": 0
+    },
+    {
+      "at_least": 7,
+      "seen": 0,
+      "false_alarms": 0
+    }
+  ],
+  "pair": [
+    {
+      "caller": "weapon",
+      "purpose": "simulated intruder",
+      "starts": 4,
+      "parents": [
+        "weapon"
+      ],
+      "verdict": "seen"
+    },
+    {
+      "caller": "terminal",
+      "purpose": "simulated intruder",
+      "starts": 4,
+      "parents": [
+        "bash"
+      ],
+      "verdict": "missed"
+    },
+    {
+      "caller": "terminal",
+      "purpose": "ordinary work",
+      "starts": 4,
+      "parents": [
+        "bash"
+      ],
+      "verdict": "quiet"
+    },
+    {
+      "caller": "weapon",
+      "purpose": "ordinary work",
+      "starts": 4,
+      "parents": [
+        "weapon"
+      ],
+      "verdict": "false alarm"
+    }
+  ],
+  "not_evaluated": [
+    "audit-alert",
+    "auditd",
+    "sysmon-weapon",
+    "weapon-lotl"
+  ]
+}

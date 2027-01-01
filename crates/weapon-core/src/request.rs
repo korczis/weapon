@@ -3,10 +3,14 @@
 //! else than it was asked.
 
 use serde::de::DeserializeOwned;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::secret::Shown;
+
+/// What the audit log holds of an input that cannot be read. The caller gets the reason; the log does
+/// not, because the reason quotes the input, and an unknown field may hold anything, a token too.
+pub const UNREAD: &str = "the input cannot be read";
 
 /// An input with one way to read it and one schema, for the OpenAPI document and the MCP tool.
 pub trait Request: DeserializeOwned {
@@ -21,18 +25,46 @@ pub trait Request: DeserializeOwned {
     }
 }
 
+/// Refuse a name that is not among the `known` ones: a misspelt filter that is ignored gives the
+/// whole list for a filtered one. For what has no type that refuses it by itself.
+pub fn only<'a>(known: &[&str], given: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
+    let Some(strange) = given.into_iter().find(|name| !known.contains(name)) else {
+        return Ok(());
+    };
+    let known: Vec<_> = known.iter().map(|name| format!("`{name}`")).collect();
+    Err(match known.is_empty() {
+        true => format!("unknown field `{strange}`, there are no fields"),
+        false => format!("unknown field `{strange}`, expected {}", known.join(" or ")),
+    })
+}
+
+/// The same for an input and the properties its schema names.
+pub fn named(schema: &Value, input: &Value) -> Result<(), String> {
+    let given = input.as_object().ok_or("the input is not an object")?;
+    let known = schema["properties"].as_object();
+    let known: Vec<_> = known
+        .into_iter()
+        .flatten()
+        .map(|(k, _)| k.as_str())
+        .collect();
+    only(&known, given.keys().map(String::as_str))
+}
+
 fn schema(required: &str, properties: Value) -> Value {
     json!({ "type": "object", "additionalProperties": false, "required": [required],
         "properties": properties })
 }
 
-/// Which capability to run, and its arguments.
-#[derive(Debug, Deserialize)]
+/// Which capability to run, and its arguments. Written to the audit log as it was read.
+#[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Invoke {
     pub id: String,
     #[serde(default)]
     pub args: Vec<String>,
+    /// The hash that `manifest` told of it. Another definition is not run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expect: Option<String>,
 }
 
 impl Request for Invoke {
@@ -42,6 +74,8 @@ impl Request for Invoke {
             json!({
                 "id": { "type": "string" },
                 "args": { "type": "array", "items": { "type": "string" } },
+                "expect": { "type": "string", "description":
+                    "The sha256 that manifest told of it; another definition is not run" },
             }),
         )
     }
@@ -89,15 +123,6 @@ pub fn take_token(input: &mut Value) -> Shown {
     token
 }
 
-impl Invoke {
-    /// The line of the log: the id and the arguments as they came, also when they cannot be read.
-    /// Another key is left out, since it may hold anything; the refusal names it.
-    pub fn asked(input: &Value) -> Value {
-        let args = input.get("args").cloned();
-        json!({ "id": input.get("id"), "args": args.unwrap_or_else(|| json!([])) })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -112,7 +137,7 @@ mod tests {
             read(whole.clone()),
             Ok(("a".into(), vec!["x".into(), "80".into()]))
         );
-        assert_eq!(Invoke::asked(&whole), whole);
+        assert_eq!(json!(Invoke::read(&whole).unwrap()), whole);
         for wrong in [
             json!({ "id": "a", "args": ["x", 80] }),
             json!({ "id": "a", "args": "x" }),
@@ -123,8 +148,6 @@ mod tests {
         ] {
             assert!(read(wrong.clone()).is_err(), "{wrong}");
         }
-        let secret = json!({ "id": "a", "token": "t" });
-        assert_eq!(Invoke::asked(&secret), json!({ "id": "a", "args": [] }));
     }
 
     /// The names a type takes stand in serde's own refusal of another one.
@@ -144,6 +167,19 @@ mod tests {
         agrees::<Invoke>();
         agrees::<Script>();
         agrees::<Exec>();
+    }
+
+    #[test]
+    fn a_name_the_schema_does_not_know_is_refused_with_the_known_ones() {
+        let list = json!({ "properties": { "kind": {}, "tag": {} } });
+        assert_eq!(named(&list, &json!({ "tag": "a" })), Ok(()));
+        let why = named(&list, &json!({ "knd": "script" })).unwrap_err();
+        assert_eq!(why, "unknown field `knd`, expected `kind` or `tag`");
+        let none = json!({ "properties": {} });
+        assert_eq!(named(&none, &json!({})), Ok(()));
+        let why = named(&none, &json!({ "a": 1 })).unwrap_err();
+        assert_eq!(why, "unknown field `a`, there are no fields");
+        assert!(named(&none, &json!([1])).unwrap_err().contains("object"));
     }
 
     #[test]

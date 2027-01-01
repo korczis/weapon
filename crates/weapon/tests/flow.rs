@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
+use weapon_core::audit::Audit;
 use weapon_core::Ipv4Range;
 
 mod common;
@@ -52,6 +53,10 @@ struct Play {
     delay: Duration,
     /// How many records the end of a job tells too many.
     lost: usize,
+    /// How many plans are answered. The others wait.
+    plans: Option<usize>,
+    /// How many plans wait.
+    hung: usize,
 }
 
 fn record(ip: &str, port: u16) -> Value {
@@ -251,6 +256,21 @@ fn serve(stream: TcpStream, play: &Mutex<Play>) -> Option<()> {
             std::thread::sleep(Duration::from_millis(50));
         }
         let starts = asked["params"]["name"].as_str();
+        if starts.is_some_and(|name| name.ends_with("scan_plan")) {
+            let mut hangs = false;
+            loop {
+                let mut play = play.lock().unwrap();
+                if play.plans != Some(0) {
+                    play.plans = play.plans.map(|n| n - 1);
+                    play.hung -= usize::from(hangs);
+                    break;
+                }
+                play.hung += usize::from(!hangs);
+                hangs = true;
+                drop(play);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
         if starts.is_some_and(|name| name.ends_with("scan_start")) {
             let delay = play.lock().unwrap().delay;
             std::thread::sleep(delay);
@@ -316,7 +336,7 @@ impl Desk {
         let deep = masscan.replace("closed = [\"closed\"]", silent);
         let flow = include_str!("../../../federation/flow.toml");
         let mut text = String::from(
-            "engagement = 'engagement.toml'\naudit_log = 'audit.jsonl'\n[modes]\nelevated = true\n",
+            "root = '.'\nengagement = 'engagement.toml'\naudit_log = 'audit.jsonl'\n[modes]\nelevated = true\n",
         );
         for (name, url, more, table) in [
             (
@@ -376,6 +396,12 @@ impl Desk {
             true => Ok(serde_json::from_slice(&out.stdout).unwrap()),
             false => Err(String::from_utf8(out.stderr).unwrap()),
         }
+    }
+
+    /// Why a keeper refuses.
+    fn kept(&self, args: &[&str]) -> String {
+        let audit = Audit::new(self.dir.join("audit.jsonl"));
+        weapon_flow::ask(self.command(args), &audit).unwrap_err()
     }
 
     fn scan(&self, action: Value) -> Result<String, String> {
@@ -565,7 +591,18 @@ fn a_host_is_looked_at_while_the_first_scanner_still_runs() {
     let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
     // The flow, one job of the first scanner and two of the second.
     assert_eq!(log.matches("\"remote.emit\"").count(), 4);
-    assert!(log.contains("flow.start") && log.contains("flow.end"));
+    // The flow is the last to end, and its end names its beginning. So does that of each request.
+    let all: Vec<Value> = log.lines().map(|l| l.parse().unwrap()).collect();
+    let end = all.iter().find(|l| l["action"] == "flow.end").unwrap();
+    let start = all.iter().find(|l| l["action"] == "flow.start").unwrap();
+    assert_eq!(end["of"], hash_of(start), "{log}");
+    let audit = weapon_core::audit::Audit::new(desk.dir.join("audit.jsonl"));
+    let told = json!(audit.check(None, &|| true).unwrap());
+    assert_eq!(
+        (&told["state"], &told["open"]["count"]),
+        (&json!("whole"), &json!(0)),
+        "{told}"
+    );
 }
 
 #[test]
@@ -1088,13 +1125,58 @@ fn a_program_that_runs_in_the_engagement_holds_a_flow_back() {
     desk.over(&id);
 }
 
+/// A server that is told to stop asks no scanner any more and starts no scan, neither in its own process
+/// nor in the one that would have kept the flow.
+#[test]
+fn a_server_that_is_told_to_stop_begins_no_flow() {
+    let desk = Desk::new("term");
+    let door = "bind = '127.0.0.1:0'\nlocal_token = 'door'\n[modes]";
+    desk.change("weapon.toml", "[modes]", door);
+    let of_this = format!(
+        "--kept.*{}|{}.*--kept",
+        desk.dir.display(),
+        desk.dir.display()
+    );
+    let keeps = || {
+        let mut pgrep = Command::new("pgrep");
+        let found = pgrep.env("LC_ALL", "C").args(["-f", "--", &of_this]);
+        found.output().unwrap().status.success()
+    };
+    // The server's plans and the start's are answered, or none is.
+    for answered in [0, 4] {
+        desk.play().plans = Some(answered);
+        let mut server = serving(desk.command(&["serve"]));
+        let url = format!("{}/scan", server.url);
+        let asked = std::thread::spawn(move || {
+            let input = json!({ "remote": "look", "action": action(), "plan": false });
+            let asked = ureq::post(&url).set("authorization", "Bearer door");
+            asked.send_json(input).is_ok()
+        });
+        until("a plan that hangs", || desk.play().hung == 1);
+        assert_eq!(keeps(), answered > 0, "who asks for it");
+        assert!(server.stop().success());
+        assert!(!asked.join().unwrap(), "no scan is told of");
+        desk.play().plans = None;
+        until("the end of the keeper", || !keeps());
+        until("the end of the question", || desk.play().hung == 0);
+        let started = desk.play().jobs.values().map(Vec::len).sum::<usize>();
+        assert_eq!(started, 0, "no scan was started");
+    }
+    let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
+    assert!(!log.contains("flow.start"), "{log}");
+    let told = desk.ask(&["audit"]).unwrap();
+    assert_eq!(
+        (&told["state"], &told["open"]["count"]),
+        (&json!("whole"), &json!(0))
+    );
+}
+
 #[test]
 fn a_keeper_believes_nothing_of_what_it_is_told() {
     let desk = Desk::new("keeper");
     let keep = |config: &str, name: &str| {
         let kept = json!({ "caller": "x", "label": null, "config": config }).to_string();
-        desk.ask(&["--kept", &kept, "scan", name, &action().to_string()])
-            .unwrap_err()
+        desk.kept(&["--kept", &kept, "scan", name, &action().to_string()])
     };
     let why = keep("another", "look");
     assert!(why.contains("another configuration"), "{why}");
@@ -1104,9 +1186,7 @@ fn a_keeper_believes_nothing_of_what_it_is_told() {
     assert!(why.contains("`wide` is no flow"), "{why}");
     let config = weapon_flow::server::fingerprint(&cfg);
     let kept = json!({ "caller": "x", "label": null, "config": config }).to_string();
-    let why = desk
-        .ask(&["--kept", &kept, "scan", "look", "{}"])
-        .unwrap_err();
+    let why = desk.kept(&["--kept", &kept, "scan", "look", "{}"]);
     assert!(why.contains("targets"), "{why}");
 }
 
@@ -1418,6 +1498,11 @@ fn nmap_does_not_outlive_the_flow_that_started_it() {
     }
 }
 
+/// What an end names a line of the log by.
+fn hash_of(line: &Value) -> String {
+    weapon_core::library::hash(format!("{line}\n").as_bytes())
+}
+
 #[test]
 fn a_flow_whose_process_is_killed_ends_its_scans_itself() {
     let desk = Desk::new("alone");
@@ -1440,7 +1525,16 @@ fn a_flow_whose_process_is_killed_ends_its_scans_itself() {
     );
     assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
     let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
-    assert!(log.contains("flow.left") && log.contains("flow.end"));
+    assert!(log.contains("flow.left"));
+    let line = |action: &str| -> Value {
+        let mut all = log.lines().map(|l| l.parse::<Value>().unwrap());
+        all.find(|l| l["action"] == action).unwrap()
+    };
+    assert_eq!(
+        line("flow.end")["of"],
+        hash_of(&line("flow.start")),
+        "{log}"
+    );
     // Somebody stops the next one while it is cleaned up after: that is how it ended.
     let next = desk.scan(action()).unwrap();
     desk.jobs("wide", 2);
@@ -1451,9 +1545,14 @@ fn a_flow_whose_process_is_killed_ends_its_scans_itself() {
         let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
         let ends = log
             .lines()
-            .filter(|l| l.contains("flow.left") || l.contains("\"last\""));
+            .filter(|l| l.contains("flow.left") || l.contains("\"flow.end\""));
         ends.filter(|l| l.contains(&next)).count() == 2
     });
+    // The stop and the guard are at it at once, and one of them tells the end.
+    std::thread::sleep(Duration::from_secs(2));
+    let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
+    let ends = log.lines().filter(|l| l.contains("\"flow.end\""));
+    assert_eq!(ends.filter(|l| l.contains(&next)).count(), 1, "{log}");
     assert_eq!(desk.over(&next)["state"], "cancelled");
     assert_eq!(desk.jobs("wide", 2)[1].state, "cancelled");
 }

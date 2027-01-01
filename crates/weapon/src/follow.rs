@@ -18,15 +18,17 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tokio::sync::mpsc::Sender;
 use tokio::task::JoinError;
+use weapon_core::audit::{Ending, Start};
 use weapon_core::config::RemoteMcp;
 use weapon_core::jobs;
 use weapon_core::reactor::Event;
 use weapon_core::remote::Hub;
 use weapon_core::secret::Known;
+use weapon_core::transport::MEETING;
 
-use crate::app::AppState;
+use crate::app::{message, AppState};
+use crate::outbox::Tell;
 
 /// Jobs that all sockets together may follow at a time; each holds a thread.
 pub const MOST: usize = 16;
@@ -39,8 +41,8 @@ const LONGEST_WAIT: u64 = 1000;
 /// one that hangs would otherwise hold a place of [`MOST`] all that time.
 const LONGEST_ANSWER: u64 = 10;
 
-/// The most questions between two frames: a server is met anew with three, and then asked.
-const QUESTIONS: u64 = 4;
+/// The most questions between two frames: a server is met, and then asked.
+const QUESTIONS: u64 = MEETING + 1;
 
 /// The seconds that a follow waits for one answer of this scanner.
 fn patience(entry: &RemoteMcp) -> u64 {
@@ -95,11 +97,11 @@ impl Follows {
     }
 
     /// Start one, or say why not. The audit log has a line when it begins and one when it ends.
-    pub fn begin(
+    pub async fn begin(
         &mut self,
         _: &Known,
         state: &AppState,
-        tell: &Sender<Value>,
+        tell: &Tell,
         id: &Value,
         asked: Follow,
     ) -> Result<(), String> {
@@ -114,36 +116,44 @@ impl Follows {
         }
         let mut heard = jobs::Heard::after(after.unwrap_or(0));
         let detail = json!({ "remote": remote, "job": job, "after": heard.cursor });
-        state.may_orchestrate("follow", "live", detail.clone())?;
-        let refuse = |why: String| state.refuse("follow", "live", detail.clone(), &why);
-        state.cfg.may_look().map_err(refuse)?;
+        state
+            .may_orchestrate("follow", "live", detail.clone())
+            .await?;
+        if let Err(why) = state.cfg.may_look() {
+            return Err(state.refuse("follow", "live", detail, &why).await);
+        }
         let mut table = state.cfg.job_events(&remote)?.clone();
         state.cfg.job_records(&remote)?;
         table.wait_ms = table.wait_ms.min(LONGEST_WAIT);
         if self.0.len() == MOST_PER_SOCKET {
             let why = format!("a socket follows at most {MOST_PER_SOCKET} jobs at a time");
-            return Err(refuse(why));
+            return Err(state.refuse("follow", "live", detail, &why).await);
         }
-        let permit = state.follows.clone().try_acquire_owned();
-        let full = |_| refuse(format!("a server follows at most {MOST} jobs at a time"));
-        let permit = permit.map_err(full)?;
-        let noted = state.audit.write("follow", "live", detail.clone());
-        noted.map_err(|e| format!("not followed, the audit log cannot be written: {e}"))?;
+        let Ok(permit) = state.follows.clone().try_acquire_owned() else {
+            let why = format!("a server follows at most {MOST} jobs at a time");
+            return Err(state.refuse("follow", "live", detail, &why).await);
+        };
+        // Another process may hold the log, so this waits on a thread of its own, as the end does.
+        let audit = state.audit.clone();
+        let write = move || audit.begin(Start::Follow, "live", detail);
+        let noted = tokio::task::spawn_blocking(write).await;
+        let begun = noted
+            .map_err(message)?
+            .map_err(|e| format!("not followed, the audit log cannot be written: {e}"))?;
 
         let stop = Arc::new(AtomicBool::new(false));
         self.0.insert(id.to_string(), stop.clone());
         let (state, out, tag) = (state.clone(), tell.clone(), id.clone());
-        let audit = state.audit.clone();
         let read = move || {
             let _permit = permit;
             let mut cfg = (*state.cfg).clone();
             for entry in &mut cfg.federation {
-                entry.timeout_seconds = patience(entry);
+                entry.hurry = Some(patience(entry));
             }
             let mut hub = Hub::new(&cfg, state.audit.clone(), "live");
             let on = || !stop.load(Ordering::Relaxed);
             let mut read = |cursor| jobs::page(&mut hub, &remote, &table, &job, cursor);
-            let say = |frame: Value| out.blocking_send(frame).is_ok();
+            let say = |frame: Value| out.blocking_send(frame);
             let each = |e: Event| {
                 say(json!({ "type": "event", "id": tag, "name": e.name, "data": e.data }))
             };
@@ -166,12 +176,12 @@ impl Follows {
         tokio::spawn(async move {
             let mut end = last(thread.await);
             end["id"] = id;
-            let mut told = detail;
-            told["end"] = end.clone();
-            if tell.send(end).await.is_err() {
-                told["end"] = "the socket closed".into();
+            let mut how = Ending::told(&end);
+            if !tell.send(end).await {
+                how = how.because("the socket closed");
             }
-            audit.record("follow.end", "live", told);
+            // Nobody waits for it here.
+            tokio::task::spawn_blocking(move || begun.end(how));
         });
         Ok(())
     }
@@ -187,6 +197,11 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::time::{Duration, Instant};
     use weapon_core::config::{Config, ScanTools};
+
+    /// A follow that still runs may write a line while the folder goes.
+    fn clear(root: &std::path::Path) {
+        while std::fs::remove_dir_all(root).is_err() && root.exists() {}
+    }
 
     /// A scanner that behaves by the name of the job, and counts how often it is asked for events.
     async fn scanner() -> (RemoteMcp, Arc<AtomicUsize>) {
@@ -255,15 +270,15 @@ mod tests {
     fn page(job: &str, after: u64, most: u64) -> Value {
         let last = match job {
             "quiet" => 0,
-            "endless" => u64::MAX,
+            "endless" | "wide" => u64::MAX,
             "again" => 1,
             _ => 8,
         };
         let end = (after + most).min(last.max(after));
-        let text = if job == "endless" {
-            "x".repeat(4096)
-        } else {
-            String::new()
+        let text = match job {
+            "endless" => "x".repeat(4096),
+            "wide" => "x".repeat(256 * 1024),
+            _ => String::new(),
         };
         let event = |n| json!({ "type": "record", "data": { "n": n, "text": text } });
         json!({ "events": (after..end).map(event).collect::<Vec<_>>(), "cursor": end,
@@ -362,7 +377,7 @@ mod tests {
         let end = next(&mut c).await;
         let why = end["message"].as_str().unwrap();
         assert!(why.contains("the state of nameless"), "{why}");
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
     }
 
     /// A scanner that was started again numbers its events anew, so its log ends before the cursor.
@@ -379,7 +394,7 @@ mod tests {
                 (&json!(if after == 0 { 2 } else { 0 }), &json!(true))
             );
         }
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
     }
 
     /// Cut after every single frame, between two pages and in the middle of one.
@@ -421,7 +436,7 @@ mod tests {
             assert!(hear(&mut c, 99, &mut kept, &mut at).await);
             assert_eq!(kept, whole, "cut after {cut} frames");
         }
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
     }
 
     /// A page that waits that long and no longer never leaves a living follow.
@@ -439,12 +454,64 @@ mod tests {
                     .as_u64()
                     .unwrap(),
             );
-            std::fs::remove_dir_all(root).unwrap();
+            clear(&root);
         }
         let grows = told[0] < told[1] && told[1] < told[2];
         assert!(told[0] > 2_000 && grows, "{told:?}");
         // No longer than a follow waits itself, however patient the entry is.
         assert!(told[2] < 60_000, "{told:?}");
+    }
+
+    /// A scanner may answer a page with megabytes, so what waits for a reader is bounded in bytes too.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_reader_that_does_not_read_holds_the_scanner_back() {
+        let (host, root, asked) = all("wide").await;
+        let mut c = client(&host).await;
+        send(&mut c, follow(1, "wide", 0)).await;
+        let mut before = usize::MAX;
+        while before != asked.load(Ordering::Relaxed) {
+            before = asked.load(Ordering::Relaxed);
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+        // A page has 768 KiB of text; the system's own buffers take a few of them.
+        assert!((1..=16).contains(&before), "{before} pages were read ahead");
+        clear(&root);
+    }
+
+    /// A server may cut its tools into pages without end, each of them quick. Its list has the time of
+    /// one question all the same, so the follow ends before a page takes the link for dead.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_follow_is_never_silent_for_longer_than_it_says() {
+        let route = post(|Json(said): Json<Value>| async move {
+            let result = match said["method"].as_str().unwrap() {
+                "tools/list" => {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    json!({ "tools": [], "nextCursor": "more" })
+                }
+                _ => json!({ "protocolVersion": "2025-06-18" }),
+            };
+            Json(json!({ "jsonrpc": "2.0", "id": said["id"], "result": result }))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+        tokio::spawn(
+            async move { axum::serve(listener, Router::new().route("/mcp", route)).await },
+        );
+        let (mut entry, _) = scanner().await;
+        (entry.url, entry.timeout_seconds) = (url, 2);
+        let one = |cfg: &mut Config| cfg.federation = vec![entry.clone()];
+        let (host, root) = server("pages", one).await;
+        let mut c = join(&host, None).await.unwrap();
+        let silence = next(&mut c).await["scanners"][0]["silence_ms"]
+            .as_u64()
+            .unwrap();
+        send(&mut c, follow(1, "short", 0)).await;
+        let said = tokio::time::timeout(Duration::from_millis(silence), next(&mut c)).await;
+        let said = said.expect("nothing was said within silence_ms");
+        let why = said["message"].as_str().unwrap();
+        let late = why.contains("timed out") || why.contains("took longer");
+        assert!(late, "{why}");
+        clear(&root);
     }
 
     /// A scanner that hangs keeps one of the 16 places only for a short time.
@@ -456,7 +523,7 @@ mod tests {
         send(&mut c, follow(1, "hung", 0)).await;
         assert_eq!(next(&mut c).await["type"], "error");
         assert!(begun.elapsed() < Duration::from_secs(30));
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
     }
 
     #[tokio::test]
@@ -485,7 +552,7 @@ mod tests {
             assert!(said["message"].as_str().unwrap().contains(wanted), "{said}");
         }
         assert_eq!(asked.load(Ordering::Relaxed), 0);
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
 
         let (mut entry, _) = scanner().await;
         entry.scan.as_mut().unwrap().records = None;
@@ -495,7 +562,7 @@ mod tests {
         let said = ask(&mut c, follow(1, "short", 0)).await;
         let why = said["message"].as_str().unwrap();
         assert!(why.contains("how m tells records"), "{why}");
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
 
         let (entry, asked) = scanner().await;
         let closed = |cfg: &mut Config| {
@@ -515,7 +582,7 @@ mod tests {
         );
         assert_eq!(ask(&mut c, follow(1, "short", 0)).await["message"], why);
         log(&root, "\"asked\":\"follow\"", 1).await;
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
 
         let blind = |cfg: &mut Config| {
             cfg.modes.introspect = false;
@@ -527,7 +594,7 @@ mod tests {
         let said = ask(&mut c, follow(1, "short", 0)).await;
         assert_eq!(said["message"], "introspect mode is disabled");
         log(&root, "\"asked\":\"follow\"", 1).await;
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
 
         let deaf = |cfg: &mut Config| {
             cfg.audit_log = cfg.root.clone();
@@ -539,7 +606,7 @@ mod tests {
         let why = said["message"].as_str().unwrap();
         assert!(why.contains("not followed"), "{why}");
         assert_eq!(asked.load(Ordering::Relaxed), 0);
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
     }
 
     #[tokio::test]
@@ -572,7 +639,7 @@ mod tests {
         log(&root, "the socket closed", 15).await;
         let said = ask(&mut late, follow(1, "short", 8)).await;
         assert_eq!(said["type"], "at");
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
     }
 
     #[tokio::test]
@@ -601,7 +668,7 @@ mod tests {
         send(&mut c, follow(6, "quiet", 0)).await;
         send(&mut c, run(6)).await;
         assert_eq!(word(&mut c).await["message"], "the id 6 is still in use");
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
     }
 
     #[tokio::test]
@@ -628,6 +695,6 @@ mod tests {
         assert!(still().await > held, "it goes on once it is read");
         drop(c);
         log(&root, "the socket closed", 1).await;
-        std::fs::remove_dir_all(root).unwrap();
+        clear(&root);
     }
 }

@@ -1,8 +1,7 @@
 category = "dark"
 audience = "research"
-status = "research"
+modelled = true
 capabilities = []
-applications = ["security-research-teaching"]
 
 title = { en = "Networked extortion: where interruption costs most", cs = "Síťové vydírání: kde přerušení stojí nejvíc" }
 about = { en = "A defender's cost model of online extortion as a chain of stages, and what it says about reducing exposure compared with interrupting payment.", cs = "Obráncův nákladový model online vydírání jako řetězce fází a co z něj plyne pro snižování expozice ve srovnání se zásahem do plateb." }

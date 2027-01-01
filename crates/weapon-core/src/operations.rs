@@ -2,30 +2,67 @@
 //! the commands, written by hand, call the same entries. All four pass the same gates, because there
 //! is one way in: [`Desk::run`].
 
+use std::cell::RefCell;
 use std::path::Path;
-use std::time::Instant;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use crate::audit::Audit;
-use crate::config::Config;
+use crate::audit::{Audit, Ending, Start};
+use crate::cases::form;
+use crate::config::{Config, JobEvents};
+use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
+use crate::evidence;
 use crate::findings;
 use crate::jobs;
-use crate::library::Library;
+use crate::library::{hash, Library};
+use crate::lookup::{Lookup, Question};
+use crate::manifest::{drift, Manifest};
+use crate::observation::{Observation, Provenance, TimeSpan};
+use crate::reactor::{Limits, Reactor};
 use crate::remote::{Caller, Effect, Hub};
+use crate::rhai_engine::on_its_stack;
 
-/// The mode that has to be on. [`Desk::run`] asks it before the operation, for every caller.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
+/// The modes that have to be on. [`Desk::run`] asks for them before the operation, for every caller,
+/// and the documents, the OpenAPI document and the page read them here. In JSON it is the list of
+/// the modes. Modelled in `lean/Weapon/Tools.lean`.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Needs {
-    /// The answer shows a neighbour or the engagement. A neighbour is asked only with orchestrate
-    /// mode on as well.
-    Introspect,
-    /// Something runs.
+    /// It runs, and its answer shows neither a neighbour nor the engagement.
     Orchestrate,
+    /// Its answer, or its refusal, shows a neighbour or the engagement.
+    Introspect,
+}
+
+impl Needs {
+    /// The names of the modes, in the order they are asked for.
+    pub fn modes(self) -> &'static [&'static str] {
+        match self {
+            Self::Orchestrate => &["orchestrate"],
+            Self::Introspect => &["introspect", "orchestrate"],
+        }
+    }
+
+    /// Refuses a caller while one of the modes is off.
+    pub fn met(self, cfg: &Config) -> Result<(), String> {
+        match self {
+            Self::Orchestrate => cfg.may_run(),
+            Self::Introspect => cfg.may_look().and_then(|()| cfg.may_run()),
+        }
+    }
+}
+
+impl Serialize for Needs {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        self.modes().serialize(to)
+    }
 }
 
 /// One operation: how it is called, what it takes and what it does.
@@ -39,14 +76,14 @@ pub struct Operation {
     #[serde(serialize_with = "called")]
     pub input: fn() -> Value,
     #[serde(skip)]
-    run: fn(&Desk, Value) -> Result<Value, String>,
+    run: fn(&Desk, &Self, Value) -> Result<Value, String>,
 }
 
 fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S::Error> {
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 10] = [
+pub const OPERATIONS: [Operation; 31] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -59,13 +96,13 @@ pub const OPERATIONS: [Operation; 10] = [
                 json!({ "remote": "waveglass" }),
             )
         },
-        run: |desk, input| desk.tools(read(input)?),
+        run: |desk, own, input| desk.open(own, input, Desk::tools),
     },
     Operation {
         name: "call",
         about: "Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused",
         effect: Effect::Change,
-        needs: Needs::Orchestrate,
+        needs: Needs::Introspect,
         input: || {
             object(
                 &["remote", "tool"],
@@ -77,13 +114,13 @@ pub const OPERATIONS: [Operation; 10] = [
                 json!({ "remote": "waveglass", "tool": "spectrum", "args": { "points": 128 } }),
             )
         },
-        run: |desk, input| desk.call(read(input)?),
+        run: |desk, own, input| desk.open(own, input, Desk::call),
     },
     Operation {
         name: "scan",
         about: "Run one scan inside the engagement of the configuration, or only plan it",
         effect: Effect::Emit,
-        needs: Needs::Orchestrate,
+        needs: Needs::Introspect,
         input: || {
             // One address or network holds no comma, so a form may take a list with commas.
             let one = json!({ "type": "string", "pattern": r"^[^,\s]+$" });
@@ -113,7 +150,7 @@ pub const OPERATIONS: [Operation; 10] = [
                     "targets": ["192.0.2.0/28"], "ports": "80,443", "rate": 100, "seconds": 60 } }),
             )
         },
-        run: |desk, input| desk.scan(read(input)?),
+        run: |desk, own, input| desk.open(own, input, Desk::scan),
     },
     Operation {
         name: "jobs",
@@ -127,7 +164,7 @@ pub const OPERATIONS: [Operation; 10] = [
                 json!({ "remote": "masscan" }),
             )
         },
-        run: |desk, input| desk.jobs(read(input)?),
+        run: |desk, own, input| desk.open(own, input, Desk::jobs),
     },
     Operation {
         name: "records",
@@ -146,7 +183,7 @@ pub const OPERATIONS: [Operation; 10] = [
                 json!({ "remote": "masscan", "job": "j-1" }),
             )
         },
-        run: |desk, input| desk.records(read(input)?),
+        run: |desk, own, input| desk.open(own, input, Desk::records),
     },
     Operation {
         name: "engagement",
@@ -154,16 +191,17 @@ pub const OPERATIONS: [Operation; 10] = [
         effect: Effect::Read,
         needs: Needs::Introspect,
         input: || object(&[], json!({}), json!({})),
-        run: |desk, input| {
-            let Nothing {} = read(input)?;
-            Ok(engagement(&desk.cfg.engagement, chrono::Utc::now()))
+        run: |desk, own, input| {
+            desk.open(own, input, |desk, Nothing {}| {
+                Ok(engagement(&desk.cfg.engagement, chrono::Utc::now()))
+            })
         },
     },
     Operation {
         name: "stop",
         about: "Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so",
         effect: Effect::Change,
-        needs: Needs::Orchestrate,
+        needs: Needs::Introspect,
         input: || {
             object(
                 &["remote", "job"],
@@ -174,7 +212,7 @@ pub const OPERATIONS: [Operation; 10] = [
                 json!({ "remote": "masscan", "job": "j-1" }),
             )
         },
-        run: |desk, input| desk.stop(read(input)?),
+        run: |desk, own, input| desk.open(own, input, Desk::stop),
     },
     Operation {
         name: "events",
@@ -192,7 +230,7 @@ pub const OPERATIONS: [Operation; 10] = [
                 json!({ "remote": "masscan", "job": "j-1", "after": 0 }),
             )
         },
-        run: |desk, input| desk.events(read(input)?),
+        run: |desk, own, input| desk.open(own, input, Desk::events),
     },
     Operation {
         name: "compare",
@@ -211,7 +249,7 @@ pub const OPERATIONS: [Operation; 10] = [
                 json!({ "remote": "masscan", "before": "j-1", "after": "j-2" }),
             )
         },
-        run: |desk, input| desk.compare(read(input)?),
+        run: |desk, own, input| desk.open(own, input, Desk::compare),
     },
     Operation {
         name: "library",
@@ -229,30 +267,278 @@ pub const OPERATIONS: [Operation; 10] = [
                     "args": {}, "here": 0 }] }),
             )
         },
-        run: |desk, input| desk.library(read(input)?),
+        run: |desk, own, input| desk.open(own, input, Desk::library),
+    },
+    Operation {
+        name: "lookup",
+        about: "Ask a passive program on this machine, such as whois or dig, about a name; registries, archives or name servers learn the name, and the answer is untrusted text",
+        effect: Effect::Emit,
+        needs: Needs::Orchestrate,
+        input: || {
+            object(
+                &["tool", "target"],
+                json!({
+                    "tool": text("whois, dig, subfinder, gau or dnstwist; it has to be installed"),
+                    "target": text("A host name, or for whois also an address; no URL"),
+                }),
+                json!({ "tool": "whois", "target": "example.com" }),
+            )
+        },
+        run: |desk, own, input| desk.open(own, input, Desk::lookup),
+    },
+    Operation {
+        name: "correlate",
+        about: "Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent",
+        effect: Effect::Read,
+        needs: Needs::Orchestrate,
+        input: || {
+            let sighting = |about: &str| {
+                json!({
+                    "type": "object", "description": about, "additionalProperties": false,
+                    "required": ["source", "simulated", "clock_error"],
+                    "properties": {
+                        "source": text("Who saw it, such as waveglass"),
+                        "simulated": { "type": "boolean", "description": "It comes from a simulator" },
+                        "at": { "type": "integer", "minimum": 0, "description":
+                            "When it was seen, in seconds; left out when nobody knows, as in a replay" },
+                        "clock_error": { "type": "integer", "minimum": 0, "description":
+                            "By how many seconds that clock may be wrong" },
+                        "vendor": text("The maker of the device, if known"),
+                        "model": text("Its model, if known"),
+                    },
+                })
+            };
+            object(
+                &["radio", "network", "window"],
+                json!({
+                    "radio": sighting("What a radio receiver saw"),
+                    "network": sighting("What a scan saw"),
+                    "window": { "type": "integer", "minimum": 0, "description":
+                        "The most seconds that may lie between the two" },
+                }),
+                json!({
+                    "radio": { "source": "waveglass", "simulated": true, "at": 1000, "clock_error": 1,
+                        "vendor": "acme", "model": "gate-9" },
+                    "network": { "source": "masscan", "simulated": true, "at": 1006, "clock_error": 1,
+                        "vendor": "acme", "model": "gate-9" },
+                    "window": 30,
+                }),
+            )
+        },
+        run: |desk, own, input| desk.open(own, input, Desk::correlate),
+    },
+    Operation {
+        name: "react",
+        about: "Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || {
+            object(
+                &["remote", "job", "script"],
+                json!({
+                    "remote": text("The scanner's name in the configuration"),
+                    "job": text("The job's id, from the answer of scan or jobs"),
+                    "script": { "type": "string", "contentMediaType": "text/x-rhai", "description":
+                        "The handlers, a Rhai script of on(name, handler)" },
+                }),
+                json!({ "remote": "masscan", "job": "j-1",
+                    "script": "on(\"masscan.record\", |event| log(event.data.ip));" }),
+            )
+        },
+        run: |desk, own, input| on_its_stack(|| desk.open(own, input, Desk::react))?,
+    },
+    Operation {
+        name: "audit",
+        about: concat!("Check the audit log: whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. ", crate::limit_of_the_log!()),
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || {
+            object(
+                &[],
+                json!({
+                    "hash": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description":
+                        "The hash of a line that you noted, such as `last.hash` of an earlier answer" },
+                    "line": text("Instead of the hash, the noted line itself, exactly as it stood in the log"),
+                }),
+                json!({}),
+            )
+        },
+        run: |desk, own, input| desk.open(own, input, Desk::audit),
+    },
+    Operation {
+        name: "manifest",
+        about: "Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || object(&[], json!({}), json!({})),
+        run: |desk, own, input| {
+            desk.open(own, input, |desk, Nothing {}| {
+                Manifest::of(desk.cfg).map(|made| json!(made))
+            })
+        },
+    },
+    Operation {
+        name: "drift",
+        about: "What was added, removed, changed or not read whole since a manifest, against the tree as it is now or a second manifest",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || {
+            object(
+                &["before"],
+                json!({
+                    "before": { "type": "object", "description": "The answer of manifest, kept from before" },
+                    "after": { "type": "object", "description":
+                        "A later answer of manifest. Without it the tree is read now" },
+                }),
+                json!({ "before": Manifest::empty() }),
+            )
+        },
+        run: |desk, own, input| desk.open(own, input, Desk::drift),
+    },
+    Operation {
+        name: "cases",
+        about: "The cases on this machine and the services they can follow, each with what the client gets, its steps and its limits",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || object(&[], json!({}), json!({})),
+        run: |desk, own, input| desk.open(own, input, Desk::cases),
+    },
+    Operation {
+        name: "open_case",
+        about: "Open a case for a question of a client. It gets a folder of its own on this machine, and nothing of it is found from another case",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::open,
+        run: |desk, own, input| desk.open(own, input, Desk::open_case),
+    },
+    Operation {
+        name: "case",
+        about: "What a case holds and what it still lacks: its artifacts, statements, runs or timeline. Its texts are untrusted",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: form::look,
+        run: |desk, own, input| desk.open(own, input, Desk::case),
+    },
+    Operation {
+        name: "add_evidence",
+        about: "Hand a document, mail or export over to a case. The exact bytes are kept with their SHA-256; the same ones are taken once",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::hand,
+        run: |desk, own, input| desk.open(own, input, Desk::add_evidence),
+    },
+    Operation {
+        name: "evidence",
+        about: "Read an artifact of a case line by line, each line with the place to cite. The text is untrusted, and known forms of secrets are left out",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: form::show,
+        run: |desk, own, input| desk.open(own, input, Desk::evidence),
+    },
+    Operation {
+        name: "read_evidence",
+        about: "Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::read_out,
+        run: |desk, own, input| desk.open(own, input, Desk::read_evidence),
+    },
+    Operation {
+        name: "source",
+        about: "Keep in a case that a source was asked and how it answered, also when it did not. weapon asks nobody here",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::asked,
+        run: |desk, own, input| desk.open(own, input, Desk::source),
+    },
+    Operation {
+        name: "state",
+        about: "Add a statement to a case: a claim, an event, an entity, a relation, a finding, an open question, a decision or an action. A place it cites has to exist",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::say,
+        run: |desk, own, input| desk.open(own, input, Desk::state),
+    },
+    Operation {
+        name: "review",
+        about: "Judge a statement or move an action on. What was judged stays; carried out and verified need a place that shows it",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::judge,
+        run: |desk, own, input| desk.open(own, input, Desk::review),
+    },
+    Operation {
+        name: "report",
+        about: "Write the report of a case with the source of every statement, what contradicts it, what nobody reviewed and what is missing",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::tell,
+        run: |desk, own, input| desk.open(own, input, Desk::report),
+    },
+    Operation {
+        name: "gather",
+        about: "Run a call or a lookup for a case and keep its whole answer there, with the run, the contract and what is not known of it. The answer is untrusted",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: evidence::form::gather,
+        run: |desk, own, input| desk.open(own, input, Desk::gather),
+    },
+    Operation {
+        name: "handle",
+        about: "Enter what happened to the material of a case: verified again, copied, handed over, received, kept longer, or a copy destroyed",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: evidence::form::handle,
+        run: |desk, own, input| desk.open(own, input, Desk::handle),
+    },
+    Operation {
+        name: "witness",
+        about: "Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: evidence::form::attest,
+        run: |desk, own, input| desk.open(own, input, Desk::witness),
+    },
+    Operation {
+        name: "export_case",
+        about: "Write a case to a folder that a recipient verifies without weapon. It holds the originals as they are, with every name and secret in them; each witness is asked first",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: evidence::form::export,
+        run: |desk, own, input| desk.open(own, input, Desk::export_case),
+    },
+    Operation {
+        name: "forget_case",
+        about: "Delete a case with all it holds, for good. The title has to be repeated",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::forget,
+        run: |desk, own, input| desk.open(own, input, Desk::forget_case),
     },
 ];
 
-fn text(about: &str) -> Value {
+/// What one rehearsal does at most, so that a request ends: firings it tells, the time after which it
+/// takes no further event, and the time of one firing.
+const FIRINGS: usize = 500;
+const REHEARSAL: Duration = Duration::from_secs(30);
+const ONE_FIRING: Duration = Duration::from_secs(10);
+
+pub(crate) fn text(about: &str) -> Value {
     json!({ "type": "string", "description": about })
 }
 
-fn object(required: &[&str], properties: Value, example: Value) -> Value {
+pub(crate) fn object(required: &[&str], properties: Value, example: Value) -> Value {
     json!({ "type": "object", "additionalProperties": false, "required": required,
         "properties": properties, "examples": [example] })
 }
 
-fn read<T: serde::de::DeserializeOwned>(input: Value) -> Result<T, String> {
-    serde_json::from_value(input).map_err(|e| e.to_string())
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Tools {
     remote: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Call {
     remote: String,
@@ -261,7 +547,7 @@ struct Call {
     args: Map<String, Value>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Scan {
     remote: String,
@@ -270,11 +556,11 @@ struct Scan {
     plan: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Nothing {}
+pub(crate) struct Nothing {}
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Records {
     remote: String,
@@ -283,14 +569,14 @@ struct Records {
     offset: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Stop {
     remote: String,
     job: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Events {
     remote: String,
@@ -299,7 +585,7 @@ struct Events {
     after: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Compare {
     remote: String,
@@ -307,11 +593,92 @@ struct Compare {
     after: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Ask {
     name: String,
     questions: Vec<Value>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Drift {
+    before: Given,
+    #[serde(default)]
+    after: Option<Given>,
+}
+
+/// A manifest that a caller hands over. The log keeps its hash alone.
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Given(Manifest);
+
+impl Serialize for Given {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        self.0.sha256.serialize(to)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Rehearsal {
+    remote: String,
+    job: String,
+    /// The log names a script by its hash. Its text may be long, and may hold anything.
+    #[serde(serialize_with = "hashed")]
+    script: String,
+}
+
+pub(crate) fn hashed<S: serde::Serializer>(script: &str, to: S) -> Result<S::Ok, S::Error> {
+    to.serialize_str(&hash(script.as_bytes()))
+}
+
+/// One side of a correlation. Which layer it is of follows from its place, so nobody can mistake it.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Sighting {
+    source: String,
+    simulated: bool,
+    at: Option<u64>,
+    clock_error: u64,
+    vendor: Option<String>,
+    model: Option<String>,
+}
+
+impl Sighting {
+    fn observed(self, layer: fn(TimeSpan, Provenance) -> Observation) -> Observation {
+        let time = TimeSpan {
+            observed_at: self.at,
+            received_at: Utc::now().timestamp().unsigned_abs(),
+            clock_error_s: self.clock_error,
+        };
+        let source = Provenance {
+            capability_id: self.source,
+            bridge_id: None,
+            frame_seq: None,
+            simulated: self.simulated,
+        };
+        let mut seen = layer(time, source);
+        // Two devices that nobody knows are not of one maker.
+        let known = |name: Option<String>| name.filter(|n| !n.trim().is_empty());
+        (seen.vendor, seen.model) = (known(self.vendor), known(self.model));
+        seen
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Pair {
+    radio: Sighting,
+    network: Sighting,
+    window: u64,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Check {
+    hash: Option<String>,
+    line: Option<String>,
 }
 
 /// The engagement as a reader sees it, with nothing but its state when it cannot be used.
@@ -340,24 +707,52 @@ pub struct Desk<'a> {
     pub cfg: &'a Config,
     pub audit: Audit,
     pub caller: &'a str,
+    /// Set when nobody waits for the answer any more. A scan is then not started, and a program that
+    /// `lookup` asks is stopped.
+    pub gone: Arc<AtomicBool>,
+    /// When the time of the one who asks is over, for a script. It ends a check of the log.
+    pub until: Option<Instant>,
 }
 
 impl Desk<'_> {
     pub fn run(&self, name: &str, input: Value) -> Result<Value, String> {
         let known = OPERATIONS.iter().find(|o| o.name == name);
         let operation = known.ok_or_else(|| format!("no operation `{name}`"))?;
-        let open = match operation.needs {
-            Needs::Introspect => self.cfg.may_look(),
-            Needs::Orchestrate => self.cfg.may_run(),
+        (operation.run)(self, operation, input)
+    }
+
+    /// Read the input into its type, ask for the modes, and go on. A refusal is logged with the input
+    /// as it was read. One that cannot be read leaves nothing of itself in the log, because an unknown
+    /// field may hold anything, a token too.
+    fn open<T: DeserializeOwned + Serialize>(
+        &self,
+        operation: &Operation,
+        input: Value,
+        go: impl FnOnce(&Self, T) -> Result<Value, String>,
+    ) -> Result<Value, String> {
+        // serde would also take a list, by the order of the fields.
+        let asked = match input.is_object() {
+            true => serde_json::from_value::<T>(input).map_err(|e| e.to_string()),
+            false => Err("the input is not an object".into()),
         };
-        match open {
-            Ok(()) => (operation.run)(self, input),
-            Err(why) => Err(self.audit.refuse(name, self.caller, input, why)),
-        }
+        let may = self.cfg.in_force(self.audit.who());
+        may.and_then(|()| operation.needs.met(self.cfg))
+            .map_err(|why| {
+                let detail = asked.as_ref().map_or_else(|_| json!({}), |a| json!(a));
+                self.audit.refuse(operation.name, self.caller, detail, why)
+            })?;
+        go(self, asked?)
     }
 
     fn hub(&self) -> Hub {
-        Hub::new(self.cfg, self.audit.clone(), self.caller)
+        let hub = Hub::new(self.cfg, self.audit.clone(), self.caller);
+        hub.awaited(self.gone.clone())
+    }
+
+    fn drift(&self, asked: Drift) -> Result<Value, String> {
+        let now = || Manifest::of(self.cfg);
+        let after = asked.after.map_or_else(now, |Given(after)| Ok(after))?;
+        drift(&asked.before.0, &after)
     }
 
     fn tools(&self, asked: Tools) -> Result<Value, String> {
@@ -454,15 +849,16 @@ impl Desk<'_> {
         let (mut opened, mut closed) = findings::changes(&before, &after);
         let unanswered = findings::unanswered(&before, &after, &mut opened, &mut closed);
         let mut caveats = findings::caveats(&before, &after);
-        let opened = findings::first("opened", opened, &mut caveats);
-        let closed = findings::first("closed", closed, &mut caveats);
-        let unanswered = findings::first("unanswered", unanswered, &mut caveats).into_iter();
+        let opened = findings::first(findings::List::Opened, opened, &mut caveats);
+        let closed = findings::first(findings::List::Closed, closed, &mut caveats);
+        let unanswered =
+            findings::first(findings::List::Unanswered, unanswered, &mut caveats).into_iter();
         let unanswered: Vec<_> = unanswered
             .map(|port| findings::Unanswered {
                 open_in: if before.open.contains(&port) {
-                    "before"
+                    findings::Side::Before
                 } else {
-                    "after"
+                    findings::Side::After
                 },
                 port,
             })
@@ -485,20 +881,133 @@ impl Desk<'_> {
         }))
     }
 
+    /// Never live: to act on a finding takes the command line and its operator.
+    fn react(&self, asked: Rehearsal) -> Result<Value, String> {
+        let table = self.cfg.job_events(&asked.remote)?;
+        let begun = self
+            .audit
+            .begin(Start::React, self.caller, json!(asked))
+            .map_err(|e| format!("not run, the audit log cannot be written: {e}"))?;
+        let told = self.rehearse(&asked, table);
+        begun.end(match &told {
+            Ok(told) => {
+                let firings = told["firings"].as_array().map_or(0, Vec::len);
+                Ending::done().count("firings", firings as i64)
+            }
+            Err(_) => Ending::failed("the rehearsal failed"),
+        });
+        told
+    }
+
+    fn rehearse(&self, asked: &Rehearsal, table: &JobEvents) -> Result<Value, String> {
+        let (remote, job) = (&asked.remote, &asked.job);
+        let hub = Rc::new(RefCell::new(self.hub()));
+        let mut limits = Limits::of(&self.cfg.script);
+        limits.script.time = limits.script.time.min(ONE_FIRING);
+        let mut reactor = Reactor::load(
+            &asked.script,
+            hub.clone(),
+            limits,
+            false,
+            self.audit.clone(),
+        )
+        .map_err(|why| why.to_string())?;
+        let started = Instant::now();
+        let (mut firings, mut events, mut cursor) = (Vec::new(), 0, 0);
+        loop {
+            let page = jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor)?;
+            cursor = page.cursor;
+            for event in page.events {
+                let passed = started.elapsed();
+                if firings.len() >= FIRINGS || passed >= REHEARSAL {
+                    firings.truncate(FIRINGS);
+                    return Ok(
+                        json!({ "firings": firings, "events": events, "finished": false,
+                        "cut": true }),
+                    );
+                }
+                events += 1;
+                firings.extend(reactor.dispatch(event, passed.as_millis() as u64));
+            }
+            // An open job is read as far as it has got. To follow it is for the command.
+            if page.finished || !page.full {
+                let cut = firings.len() > FIRINGS;
+                firings.truncate(FIRINGS);
+                return Ok(json!({ "firings": firings, "events": events,
+                    "finished": page.finished, "cut": cut }));
+            }
+        }
+    }
+
+    fn lookup(&self, asked: Lookup) -> Result<Value, String> {
+        self.cfg.asks.ask(&Question {
+            cfg: self.cfg,
+            audit: &self.audit,
+            caller: self.caller,
+            asked: &asked,
+            gone: &self.gone,
+        })
+    }
+
+    /// A join that a rule refuses is an error and not a low score.
+    fn correlate(&self, asked: Pair) -> Result<Value, String> {
+        let radio = asked.radio.observed(Observation::physical);
+        let network = asked.network.observed(Observation::network);
+        let found = correlate(&radio, &network, asked.window).map_err(|why| why.to_string())?;
+        if let Some(found) = &found {
+            found.audit(&self.audit, self.caller);
+        }
+        Ok(json!({
+            "joined": found.is_some(),
+            "confidence": found.as_ref().map_or(0, |f| f.confidence),
+            "most": VENDOR_TIME_CAP,
+            "basis": found.map_or(Vec::new(), |f| f.basis),
+        }))
+    }
+
+    /// An answer leaves no line of its own, so the last line is still the last one. A check that a mode
+    /// turns down is logged as refused, before this.
+    fn audit(&self, asked: Check) -> Result<Value, String> {
+        let noted = match (asked.hash, asked.line) {
+            (Some(_), Some(_)) => return Err("give `hash` or `line`, not both".into()),
+            (Some(hash), _) if hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                Some(hash.to_ascii_lowercase())
+            }
+            (Some(_), _) => return Err("`hash` is a SHA-256 in 64 hex digits".into()),
+            (None, line) => line.map(|line| crate::chain::hash_of(&line)),
+        };
+        let waited = || {
+            let late = self.until.is_some_and(|until| Instant::now() >= until);
+            !late && !self.gone.load(Ordering::Relaxed)
+        };
+        let told = self.audit.check(noted.as_deref(), &waited);
+        let told = told.map_err(|e| format!("the audit log cannot be checked: {e}"))?;
+        Ok(json!(told))
+    }
+
     fn library(&self, asked: Ask) -> Result<Value, String> {
         let name = &asked.name;
         let entry = self.cfg.libraries.iter().find(|l| l.name == *name);
         let mut library = Library::open(entry.ok_or_else(|| {
+            // The operation needs no introspect mode, so without it the names stay untold.
+            if self.cfg.may_look().is_err() {
+                return format!("no library `{name}`");
+            }
             let names = crate::remote::known(self.cfg.libraries.iter().map(|l| &l.name));
             format!("no library `{name}`; {names} in `[[library]]`")
         })?)?;
         let mut answers = Vec::new();
         for question in &asked.questions {
             let detail = json!({ "library": name, "question": question });
-            self.audit
-                .write("library.call", self.caller, detail)
-                .map_err(|e| format!("not asked, the audit log cannot be written: {e}"))?;
-            answers.push(library.call(question)?);
+            let begun = self.audit.begin(Start::Library, self.caller, detail);
+            let begun =
+                begun.map_err(|e| format!("not asked, the audit log cannot be written: {e}"))?;
+            let answer = library.call(question);
+            begun.end(match &answer {
+                Ok(_) => Ending::done(),
+                Err(_) => Ending::failed("the library failed"),
+            });
+            answers.push(answer?);
         }
         Ok(answers.into())
     }
@@ -522,9 +1031,14 @@ mod tests {
     }
 
     fn run(cfg: &Config, name: &str, input: Value) -> Result<Value, String> {
-        let audit = Audit::new(&cfg.audit_log);
-        let caller = "test";
-        Desk { cfg, audit, caller }.run(name, input)
+        let desk = Desk {
+            cfg,
+            audit: Audit::new(&cfg.audit_log),
+            caller: "test",
+            gone: Arc::default(),
+            until: None,
+        };
+        desk.run(name, input)
     }
 
     fn listing() -> Value {
@@ -667,8 +1181,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// Beside the ranges, a reader wants to know how long it runs and what is left out. The
-    /// engagement itself is not shown with introspect off, and a plan is.
+    /// Beside the ranges, a reader wants to know how long it runs and what is left out.
     #[test]
     fn a_plan_tells_how_long_the_scan_may_take_and_what_it_leaves_out() {
         let dir = dir("left-out");
@@ -678,7 +1191,6 @@ mod tests {
         let mut cfg = scanner(&dir, vec![]);
         cfg.locals = locals;
         cfg.federation[0].url = "local:here".into();
-        cfg.modes.introspect = false;
         let grant = std::fs::read_to_string(&cfg.engagement).unwrap();
         std::fs::write(&cfg.engagement, grant + "\nexclude = ['192.0.2.200']").unwrap();
         let mut input = asked(true);
@@ -696,8 +1208,37 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// A session goes on after its token was shown, and the right behind it may end in the meantime.
     #[test]
-    fn with_introspect_off_no_neighbour_is_looked_at() {
+    fn a_right_that_ended_starts_nothing() {
+        let dir = dir("ended");
+        let mut cfg = scanner(&dir, vec![]);
+        let principals = json!([
+            { "id": "ann", "kind": "person", "until": "2026-01-01T00:00:00Z" },
+            { "id": "ben", "kind": "person", "until": "9999-01-01T00:00:00Z" },
+            { "id": "assistant", "kind": "agent", "for": "ann" },
+        ]);
+        cfg.principals = serde_json::from_value(principals).unwrap();
+        let asks = |n: usize| Desk {
+            cfg: &cfg,
+            audit: Audit::new(&cfg.audit_log).by(Some(cfg.principals[n].who())),
+            caller: "test",
+            gone: Arc::default(),
+            until: None,
+        };
+        // Neither the person nor the agent of theirs, whose own entry has no end.
+        for n in [0, 2] {
+            let why = asks(n).run("engagement", json!({})).unwrap_err();
+            assert_eq!(why, "the right of `ann` ended 2026-01-01 00:00:00 UTC");
+        }
+        asks(1).run("engagement", json!({})).unwrap();
+        let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        assert_eq!(log.matches("the right of `ann` ended").count(), 2, "{log}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn with_introspect_off_nothing_tells_of_a_neighbour_or_the_engagement() {
         let dir = dir("blind");
         let mut cfg = scanner(&dir, vec![]);
         cfg.modes.introspect = false;
@@ -709,8 +1250,17 @@ mod tests {
             ("jobs", &whole),
             ("records", &one),
             ("events", &one),
+            ("stop", &one),
             ("compare", &two),
             ("engagement", &json!({})),
+            // A plan names the targets that the engagement leaves out, and a refusal of a call
+            // names the servers that are joined.
+            ("scan", &asked(true)),
+            ("scan", &asked(false)),
+            (
+                "call",
+                &json!({ "remote": "x", "tool": "masscan_jobs_list" }),
+            ),
         ] {
             let why = run(&cfg, name, input.clone()).unwrap_err();
             assert_eq!(why, "introspect mode is disabled", "{name}");
@@ -722,43 +1272,43 @@ mod tests {
         assert!(run(&cfg, "tools", whole).is_ok());
         // The table itself says what each one needs, and no caller comes past it.
         for o in &OPERATIONS {
-            let mut shut = cfg.clone();
-            let mode = json!(o)["needs"].clone();
-            (shut.modes.introspect, shut.modes.orchestrate) =
-                (mode != "introspect", mode != "orchestrate");
             let (name, example) = (o.name, (o.input)()["examples"][0].clone());
-            let wanted = format!("{} mode is disabled", mode.as_str().unwrap());
-            assert_eq!(run(&shut, name, example), Err(wanted), "{name}");
+            assert!(o.needs.modes().contains(&"orchestrate"), "{name}");
+            assert_eq!(json!(o)["needs"], json!(o.needs.modes()), "{name}");
+            for mode in o.needs.modes() {
+                let mut shut = cfg.clone();
+                (shut.modes.introspect, shut.modes.orchestrate) =
+                    (*mode != "introspect", *mode != "orchestrate");
+                let wanted = format!("{mode} mode is disabled");
+                assert_eq!(run(&shut, name, example.clone()), Err(wanted), "{name}");
+            }
         }
-        // What a tool that only reads would answer shows the neighbour as well. A plan shows what a
-        // scan would do, and to stop a job is no look at it.
-        let state = json!({ "id": "j", "state": "cancelled" });
-        for (name, input, answer, wanted) in [
-            (
-                "call",
-                json!({ "remote": "m", "tool": "masscan_jobs_list" }),
-                json!({}),
-                false,
-            ),
-            (
-                "call",
-                json!({ "remote": "m", "tool": "masscan_jobs_cancel" }),
-                state.clone(),
-                true,
-            ),
-            ("scan", asked(true), plan("192.0.2.0/25", "f"), true),
-            ("stop", one, state, true),
-        ] {
-            let mut cfg = scanner(&dir, vec![answer]);
-            cfg.modes.introspect = false;
-            cfg.federation[0].allow.push("masscan_jobs_cancel".into());
-            let told = run(&cfg, name, input.clone());
-            let refused = Err("introspect mode is disabled".to_string());
-            let right = told.is_ok() == wanted && (wanted || told == refused);
-            assert!(right, "{input}: {told:?}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// What is asked is written down as it was read. What cannot be read leaves nothing of itself
+    /// there, whether the mode is on or off, and its caller hears what is wrong with it.
+    #[test]
+    fn an_input_that_cannot_be_read_never_reaches_the_log() {
+        let dir = dir("secret");
+        for introspect in [true, false] {
+            let mut cfg = scanner(&dir, vec![]);
+            cfg.modes.introspect = introspect;
+            cfg.modes.orchestrate = !introspect;
+            for o in &OPERATIONS {
+                let mut input = (o.input)()["examples"][0].clone();
+                input["token"] = "s3cret".into();
+                assert!(run(&cfg, o.name, input).is_err(), "{}", o.name);
+            }
+            let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
+            assert!(log.lines().count() > 1 && !log.contains("s3cret"), "{log}");
+            let last: Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+            assert_eq!(last["detail"]["request"], json!({}));
+            // With the modes on, the one who asked hears of the field.
+            cfg.modes = Default::default();
+            let why = run(&cfg, "tools", json!({ "remote": "m", "token": "s" })).unwrap_err();
+            assert!(why.contains("unknown field `token`"), "{why}");
         }
-        let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
-        assert!(log.contains("\"tool\":\"masscan_jobs_list\""), "{log}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -970,7 +1520,7 @@ mod tests {
         assert_eq!(alone["unanswered"], json!([]));
         let caveats = alone["caveats"].as_array().unwrap();
         assert_eq!(caveats.len(), 2, "{alone}");
-        assert!(caveats[0].as_str().unwrap().contains("lost packet"));
+        assert!(caveats[0]["says"].as_str().unwrap().contains("lost packet"));
         let same = json!({ "remote": "m", "before": "a", "after": "a" });
         assert!(run(&cfg, "compare", same).unwrap_err().contains("same job"));
         assert!(alone["not_grouped"]
@@ -1019,7 +1569,19 @@ mod tests {
         let alone = run(&cfg, "library", twice.clone()).unwrap();
         assert_eq!(alone.as_array().unwrap().len(), 2);
         let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
-        assert_eq!(log.matches("library.call").count(), 2);
+        let ends = log.matches("\"action\":\"end\"").count();
+        assert_eq!((log.matches("library.call").count(), ends), (2, 2));
+        // One that fails has its end too, and the next question is not asked.
+        let bytes = library::module(&library::FROM_ZERO, &library::answers("no answer"), false);
+        let mut broken = library::entry(&bytes);
+        (broken.name, broken.path) = ("b".into(), dir.join("b.wasm"));
+        std::fs::write(&broken.path, &bytes).unwrap();
+        cfg.libraries.push(broken);
+        let asked = json!({ "name": "b", "questions": [{ "q": 1 }, { "q": 2 }] });
+        run(&cfg, "library", asked).unwrap_err();
+        let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        assert_eq!(log.matches("library.call").count(), 3);
+        assert_eq!(log.matches("\"error\":\"the library failed\"").count(), 1);
         let other = json!({ "name": "x", "questions": [] });
         assert!(run(&cfg, "library", other)
             .unwrap_err()
@@ -1036,8 +1598,198 @@ mod tests {
     }
 
     #[test]
+    fn a_radio_and_a_network_sighting_are_joined_weakly_or_refused() {
+        let dir = dir("correlate");
+        let cfg = Config {
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let known = OPERATIONS.iter().find(|o| o.name == "correlate").unwrap();
+        let pair = (known.input)()["examples"][0].clone();
+        let log = || std::fs::read_to_string(&cfg.audit_log).unwrap_or_default();
+
+        let told = run(&cfg, "correlate", pair.clone()).unwrap();
+        // The cap of 25, less a fifth of it: 6 of the 30 seconds.
+        assert_eq!(
+            told,
+            json!({ "joined": true, "confidence": 20, "most": 25,
+                "basis": ["vendor=acme", "time_window", "model=gate-9"] })
+        );
+        assert_eq!(log().lines().count(), 1);
+        assert!(log().contains("correlate") && log().contains("gate-9"));
+
+        for (radio, network) in [("acme", "globex"), (" ", " ")] {
+            let mut other = pair.clone();
+            other["radio"]["vendor"] = json!(radio);
+            other["network"]["vendor"] = json!(network);
+            let told = run(&cfg, "correlate", other).unwrap();
+            assert_eq!(
+                told,
+                json!({ "joined": false, "confidence": 0, "most": 25, "basis": [] })
+            );
+        }
+        assert_eq!(log().lines().count(), 1, "nothing was joined");
+
+        let refused = |change: fn(&mut Value), why: &str| {
+            let mut asked = pair.clone();
+            change(&mut asked);
+            let said = run(&cfg, "correlate", asked).unwrap_err();
+            assert!(said.contains(why), "{said}");
+        };
+        refused(|p| p["network"]["simulated"] = json!(false), "simulated");
+        refused(|p| p["radio"]["at"] = Value::Null, "no observed time");
+        refused(|p| p["window"] = json!(1), "clock error 2s exceeds");
+        refused(|p| p["radio"]["when"] = json!(1), "unknown field");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A rehearsal reads a caller's script too, so the stack of whoever asks does not bound it.
+    #[test]
+    fn a_rehearsal_has_the_stack_of_a_script() {
+        let ask = || {
+            let dir = dir("react-deep");
+            let script = format!(
+                "fn f(n) {{ {}f(n - 1){} }} f(1000)",
+                "(".repeat(20),
+                ")".repeat(20)
+            );
+            let input = json!({ "remote": "m", "job": "j", "script": script });
+            let mut cfg = scanner(&dir, vec![]);
+            let why = run(&cfg, "react", input.clone()).unwrap_err();
+            assert!(why.contains("call each other more than"), "{why}");
+            // A script that nobody can look up later is not run.
+            cfg.audit_log = dir.clone();
+            let why = run(&cfg, "react", input).unwrap_err();
+            assert!(why.starts_with("not run, the audit log"), "{why}");
+            std::fs::remove_dir_all(dir).unwrap();
+        };
+        let small = std::thread::Builder::new().stack_size(256 << 10);
+        small.spawn(ask).unwrap().join().unwrap();
+    }
+
+    #[test]
+    fn handlers_are_rehearsed_on_a_job_and_change_nothing() {
+        let dir = dir("react");
+        let found =
+            |ip: u64| json!({ "type": "record", "data": { "ip": format!("192.0.2.{ip}") } });
+        let page = |cursor: u64, finished: bool, events: Vec<Value>| json!({ "cursor": cursor, "missed": 0, "finished": finished, "events": events });
+        let ask = |answers: Vec<Value>, size: u64, script: &str| {
+            let mut cfg = scanner(&dir, answers);
+            let scan = cfg.federation[0].scan.as_mut().unwrap();
+            scan.events.as_mut().unwrap().page = size;
+            // The operator would let a live handler do it. A rehearsal does not.
+            cfg.federation[0].allow.push("masscan_jobs_cancel".into());
+            let input = json!({ "remote": "m", "job": "j", "script": script });
+            run(&cfg, "react", input)
+        };
+        let handler = "on(\"m.record\", |event| {
+            let told = tool(\"m\", \"masscan_jobs_cancel\", #{ ip: event.data.ip });
+            if told.planned { emit(\"would\", #{ ip: event.data.ip }); }
+        });
+        on(\"local.would\", |event| log(event.data.ip));";
+
+        // Two pages, the second with the end. The call that changes something is listed and not made.
+        let pages = vec![
+            page(1, false, vec![found(1)]),
+            page(2, true, vec![json!({ "type": "end" })]),
+        ];
+        let told = ask(pages, 1, handler).unwrap();
+        assert_eq!(
+            (&told["events"], &told["finished"], &told["cut"]),
+            (&json!(2), &json!(true), &json!(false))
+        );
+        let firings = told["firings"].as_array().unwrap();
+        assert_eq!(firings.len(), 2, "{told}");
+        assert_eq!(firings[0]["calls"][0]["tool"], "masscan_jobs_cancel");
+        assert_eq!(firings[0]["calls"][0]["made"], false);
+        assert_eq!(firings[1]["event"]["name"], "local.would");
+        let log = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+        let line = log.lines().find(|l| l.contains("\"react\"")).unwrap();
+        assert!(line.contains(&hash(handler.as_bytes())), "{line}");
+        let of = format!("\"of\":\"{}\"", crate::chain::hash_of(line));
+        let end = log.lines().find(|l| l.contains(&of)).unwrap();
+        assert!(end.contains("\"firings\":2"), "{end}");
+
+        // A job that still runs is read as far as it has got.
+        let told = ask(vec![page(1, false, vec![found(1)])], 9, handler).unwrap();
+        assert_eq!(told["finished"], false);
+
+        // Many firings are cut, within a page and at its end.
+        let many = |n: u64| page(n, true, (0..n).map(found).collect());
+        let told = ask(vec![many(502)], 999, "on(\"m.record\", |event| ());").unwrap();
+        assert_eq!((&told["events"], &told["cut"]), (&json!(500), &json!(true)));
+        let two =
+            "on(\"m.*\", |event| ()); on(\"m.record\", |event| ()); on(\"m.r*\", |event| ());";
+        let told = ask(vec![many(167)], 999, two).unwrap();
+        assert_eq!(told["firings"].as_array().unwrap().len(), 500);
+        assert_eq!((&told["events"], &told["cut"]), (&json!(167), &json!(true)));
+
+        let none = ask(vec![], 1, "let nothing = 1;").unwrap_err();
+        assert!(none.contains("registers no handler"), "{none}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_log_is_checked_and_a_noted_line_is_looked_for() {
+        let dir = dir("audit");
+        let cfg = Config {
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let why = run(&cfg, "audit", json!({})).unwrap_err();
+        assert!(why.starts_with("the audit log cannot be checked"), "{why}");
+        let audit = Audit::new(&cfg.audit_log);
+        audit.record("log", "test", json!({}));
+        audit.record("log", "test", json!({}));
+        let text = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        let told = run(&cfg, "audit", json!({})).unwrap();
+        assert_eq!(
+            (&told["state"], &told["lines"]),
+            (&json!("whole"), &json!(2))
+        );
+        assert!(told.get("noted").is_none());
+        let hash = told["last"]["hash"].as_str().unwrap().to_uppercase();
+        let held = |input| run(&cfg, "audit", input).unwrap()["noted"]["held"].clone();
+        assert_eq!(held(json!({ "hash": hash })), true);
+        assert_eq!(held(json!({ "line": text.lines().next() })), true);
+        assert_eq!(held(json!({ "line": "another" })), false);
+        for (input, wanted) in [
+            (json!({ "hash": hash, "line": "x" }), "not both"),
+            (json!({ "hash": "12" }), "64 hex digits"),
+        ] {
+            let why = run(&cfg, "audit", input).unwrap_err();
+            assert!(why.contains(wanted), "{why}");
+        }
+        // The last line is cut off: the answer cannot show it, and says so.
+        std::fs::write(&cfg.audit_log, text.split_inclusive('\n').next().unwrap()).unwrap();
+        let cut = run(&cfg, "audit", json!({})).unwrap();
+        assert_eq!((&cut["state"], &cut["lines"]), (&json!("whole"), &json!(1)));
+        let limit = cut["limit"].as_str().unwrap();
+        assert!(limit.contains("a cut end") && limit.contains("a deleted file"));
+        assert_eq!(held(json!({ "hash": hash })), false);
+        std::fs::write(&cfg.audit_log, &text).unwrap();
+        // Nothing was written by all that. A check that is turned down leaves a line.
+        assert_eq!(std::fs::read_to_string(&cfg.audit_log).unwrap(), text);
+        let about = OPERATIONS.iter().find(|o| o.name == "audit").unwrap().about;
+        assert!(about.contains(crate::chain::LIMIT), "{about}");
+        let mut shut = cfg.clone();
+        shut.modes.introspect = false;
+        assert!(run(&shut, "audit", json!({})).is_err());
+        let now = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        assert!(now[text.len()..].contains("\"asked\":\"audit\""), "{now}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn every_operation_describes_an_input_it_takes() {
-        let cfg = Config::default();
+        // An empty folder, or the operations that read a tree would read that of whoever tests.
+        let dir = dir("examples");
+        std::fs::create_dir_all(dir.join("root")).unwrap();
+        let cfg = Config {
+            root: dir.join("root"),
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
         for operation in &OPERATIONS {
             let told = json!(operation);
             assert_eq!(told["name"], operation.name);
@@ -1060,5 +1812,6 @@ mod tests {
         assert!(run(&cfg, "nope", json!({}))
             .unwrap_err()
             .contains("no operation"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

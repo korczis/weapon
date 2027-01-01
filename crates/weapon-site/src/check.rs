@@ -1,7 +1,7 @@
 //! The gate over the built pages: both languages, whole, on every page.
 
 use crate::html::{attr, is_void, pieces, Piece};
-use crate::{read, LANGS, ORIGIN, ROOT};
+use crate::{read, typeset, LANGS, ORIGIN, ROOT};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -60,8 +60,16 @@ struct Page {
     title: String,
     h1: usize,
     ids: BTreeSet<String>,
+    /// The anchors of its sections, in their order.
+    parts: Vec<String>,
+    /// The parts each of its lists of contents leads to.
+    contents: Vec<Vec<String>>,
     /// `(address, hreflang of the link)`
     links: Vec<(String, String)>,
+    /// What a reader takes a link for: its text and where it leads.
+    named: Vec<(String, String)>,
+    /// What `weapon-site set` should have done.
+    unset: Vec<String>,
     meta: BTreeMap<String, String>,
     /// `link rel` or `alternate:<lang>` to its address.
     rel: BTreeMap<String, String>,
@@ -97,10 +105,19 @@ pub fn faults(built: &BTreeMap<String, String>, same: &[String]) -> Vec<String> 
     let mut reached = BTreeSet::new();
     for (path, page) in &pages {
         links(path, page, &pages, built, &mut reached, &mut out);
+        alike(path, page, &mut out);
+        out.extend(page.unset.iter().map(|why| format!("{path}: {why}")));
         if *path == "404.html" {
             continue;
         }
         head(path, page, &mut out);
+        for list in page.contents.iter().filter(|list| **list != page.parts) {
+            out.push(format!(
+                "{path}: the contents name {}, the page has {}",
+                list.join(", "),
+                page.parts.join(", ")
+            ));
+        }
         if !sitemap.contains(&format!("<loc>{}</loc>", address(path))) {
             out.push(format!("{path}: not in sitemap.xml"));
         }
@@ -180,6 +197,27 @@ fn head(path: &str, page: &Page, out: &mut Vec<String>) {
     let ld: Vec<Value> = ld.filter_map(Result::ok).collect();
     let spoken = |v: &Value| v["@graph"][0]["inLanguage"] == lang;
     must(ld.iter().any(spoken), "no JSON-LD in its language");
+}
+
+/// Two links of one text lead to one place, or a reader cannot tell them apart.
+fn alike(path: &str, page: &Page, out: &mut Vec<String>) {
+    let own = address(path);
+    let whole = |href: &str| match href {
+        h if h.starts_with('#') => format!("{own}{h}"),
+        h if h.starts_with('/') => format!("{ORIGIN}{h}"),
+        h => h.to_string(),
+    };
+    let mut known: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    for (text, href) in &page.named {
+        known.entry(text).or_default().insert(whole(href));
+    }
+    for (text, to) in known.iter().filter(|(_, to)| to.len() > 1) {
+        let to: Vec<&str> = to.iter().map(String::as_str).collect();
+        out.push(format!(
+            "{path}: “{text}” is the text of links to {}",
+            to.join(" and ")
+        ));
+    }
 }
 
 fn links<'a>(
@@ -265,6 +303,11 @@ fn page(html: &str) -> Page {
     // One entry per open element: its name, and whether its text is judged.
     let mut open: Vec<(String, bool)> = Vec::new();
     let mut data = false;
+    // How many elements stood open where the list of contents began.
+    let mut listing = None;
+    // The link that is open: its text so far, where it leads, and whether a label says it all.
+    let mut link: Option<(Vec<String>, String, bool)> = None;
+    page.unset = typeset::faults(html);
     for piece in pieces(html) {
         match piece {
             Piece::Open(name, attrs) => {
@@ -276,7 +319,26 @@ fn page(html: &str) -> Page {
                 match name.as_str() {
                     "html" => page.lang = get("lang"),
                     "h1" => page.h1 += 1,
-                    "a" => page.links.push((get("href"), get("hreflang"))),
+                    "section" if !get("id").is_empty() => page.parts.push(get("id")),
+                    "a" => {
+                        page.links.push((get("href"), get("hreflang")));
+                        let label = Some(get("aria-label")).filter(|l| !l.is_empty());
+                        link = Some((
+                            label.clone().into_iter().collect(),
+                            get("href"),
+                            label.is_some(),
+                        ));
+                        let list = page.contents.last_mut().filter(|_| listing.is_some());
+                        if let Some(list) = list.filter(|_| attr(&attrs, "data-to-rests").is_none())
+                        {
+                            list.push(get("href").trim_start_matches('#').into());
+                        }
+                    }
+                    "img" => {
+                        if let Some((said, _, false)) = &mut link {
+                            said.push(get("alt"));
+                        }
+                    }
                     "meta" => meta(&mut page, &attrs),
                     "link" if attr(&attrs, "hreflang").is_some() => {
                         let key = format!("alternate:{}", get("hreflang"));
@@ -294,17 +356,33 @@ fn page(html: &str) -> Page {
                     say(&mut page, &get(spoken));
                 }
                 data = name == "script" && get("type") == "application/ld+json";
+                if attr(&attrs, "data-contents").is_some() {
+                    listing = Some(open.len());
+                    page.contents.push(Vec::new());
+                }
                 if !is_void(&name) {
                     open.push((name, judged));
                 }
             }
             Piece::Close(name) => {
+                if name == "a" {
+                    let (said, href, _) = link.take().unwrap_or_default();
+                    let said = said.join(" ").to_lowercase();
+                    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !said.is_empty() {
+                        page.named.push((said, href));
+                    }
+                }
                 if let Some(at) = open.iter().rposition(|(n, _)| *n == name) {
                     open.truncate(at);
+                    listing = listing.filter(|from| at > *from);
                 }
             }
             Piece::Text(text) => {
                 let (name, judged) = open.last().cloned().unwrap_or_default();
+                if let Some((said, _, false)) = &mut link {
+                    said.push(text.clone());
+                }
                 if data && name == "script" {
                     page.jsonld.push(text);
                 } else {
@@ -334,8 +412,16 @@ fn meta(page: &mut Page, attrs: &[(String, String)]) {
     }
 }
 
-/// Keep a text that holds at least one word.
+/// Keep a text that holds at least one word. A number with its unit, such as `15 min`, holds none.
 fn say(page: &mut Page, text: &str) {
+    let mut parts = text.split_whitespace();
+    let number =
+        |w: &str| w.starts_with(|c: char| c.is_ascii_digit()) && !w.contains(char::is_alphabetic);
+    let unit = |w: &str| w.len() <= 3 && w.chars().all(|c| c.is_ascii_lowercase());
+    if parts.next().is_some_and(number) && parts.next().is_some_and(unit) && parts.next().is_none()
+    {
+        return;
+    }
     let word = |w: &str| w.chars().filter(|c| c.is_alphabetic()).count() > 1;
     if text.split_whitespace().any(word) {
         page.said.insert(text.trim().into());
@@ -344,6 +430,18 @@ fn say(page: &mut Page, text: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_contents_and_the_sections_of_a_page_are_read_in_their_order() {
+        let page = super::page(
+            "<a href=\"#out\">x</a><ul data-contents><li><a href=\"#one\">1</a><ul><li>\
+             <a href=\"#one-rests\" data-to-rests>r</a></li></ul></li><li><a href=\"#two\">2</a></li></ul>\
+             <a href=\"#three\">x</a><section id=\"one\"></section><section>no anchor</section>\
+             <section id=\"two\"></section>",
+        );
+        assert_eq!(page.contents, [["one", "two"]]);
+        assert_eq!(page.parts, ["one", "two"]);
+    }
+
     #[test]
     fn a_mailbox_is_one_whole_address() {
         for good in ["mailto:a@b.org", "mailto:a@b.org?subject=Due%20diligence"] {

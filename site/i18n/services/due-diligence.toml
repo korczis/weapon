@@ -1,27 +1,64 @@
-# A service: what the client brings, what they get, on what lawful basis, and where it ends.
-# `status` is the state of the software behind it. `applications` links one way; the
-# application's page derives the other.
+# A service, written as a paper: what the client brings, what they get, on what lawful basis, where it
+# ends, and the argument behind it. `applications` links one way; the application's page derives the
+# other. The numbers of the example are calculated in docs/experiments/service-due-diligence.
 
-status = "partial"
 applications = ["osint-due-diligence"]
 
 title = { en = "Due diligence before you sign", cs = "Due diligence před podpisem" }
-about = { en = "Who owns the company, who runs it, what the registries hold on it, and what nobody could confirm.", cs = "Kdo firmu vlastní, kdo ji řídí, co o ní vedou rejstříky a co se nepodařilo potvrdit." }
+about = { en = "Who owns the company, who runs it, what the registers hold on it, how old and how independent that evidence is, and what nobody could confirm.", cs = "Kdo firmu vlastní, kdo ji řídí, co o ní vedou rejstříky, jak jsou ty doklady staré a nezávislé a co se nepodařilo potvrdit." }
+keywords = { en = "due diligence, beneficial owner, age of evidence, independence of sources, bounds on ownership, public registers", cs = "due diligence, skutečný majitel, stáří dokladů, nezávislost zdrojů, meze vlastnictví, veřejné rejstříky" }
 
 [abstract]
 en = '''
-You are about to invest, buy or sign. We trace the counterparty through public records and hand you a file in which every finding names its source and its date, and every gap is written down as a gap.
+You are about to invest, buy or sign. We trace the counterparty through public records and hand you a file in which every finding names its source and its date, and every gap is written down as a gap. This paper explains how the file reaches a verdict. An ownership entry counts only when a public register or a document filed with one supports it and that record is recent enough. What fails either test becomes an unknown share, and the share of each person is then given as a lower and an upper bound. In a constructed company, everything that is said gives one person 67.1 % and another 32.9 %. After both tests the first lies between 20.0 and 75.0 %, the second between 25.0 and 80.0 %. One missing list of shareholders explains the whole difference. The example shows the method and its failure. It is not a case.
 '''
 cs = '''
-Chystáte se investovat, koupit nebo podepsat. Protistranu dohledáme ve veřejných záznamech a předáme vám spis, kde má každé zjištění zdroj a datum a každá mezera je zapsaná jako mezera.
+Chystáte se investovat, koupit nebo podepsat. Protistranu dohledáme ve veřejných záznamech a předáme vám spis, kde má každý nález zdroj a datum a každá mezera je zapsaná jako mezera. Tento text vysvětluje, jak se ve spisu dochází k závěru. Údaj o vlastnictví se započítá, jen když ho dokládá veřejný rejstřík nebo listina do něj uložená a ten záznam je dost čerstvý. Co v jedné z těch zkoušek neobstojí, stane se neznámým podílem a podíl každého člověka se pak uvádí dolní a horní mezí. V sestavené firmě vychází ze všeho, co se o ní říká, jedné osobě 67,1 % a druhé 32,9 %. Po obou zkouškách má první něco mezi 20,0 a 75,0 % a druhá mezi 25,0 a 80,0 %. Celý rozdíl způsobil jeden chybějící seznam společníků. Příklad ukazuje metodu i to, kde selže. Není to popis případu.
+'''
+
+[question]
+en = '''
+When the records about a company differ in age and some of them copy each other, what can be said about who owns it, what has to stay open, and which single document should you ask for before you sign?
+'''
+cs = '''
+Záznamy o firmě jsou různě staré a některé opisují jeden od druhého. Co se dá říct o tom, kdo ji vlastní, co musí zůstat otevřené a o kterou jedinou listinu si máte před podpisem říct?
+'''
+
+[[contributions]]
+en = "A test of admission for each ownership entry that asks for its origin and for the day it speaks for, with three classes of findings ([eq:findings], [tab:findings])."
+cs = "Zkouška, kterou musí projít každý údaj o vlastnictví a která se ptá na jeho původ a na den, ke kterému platí, a k ní tři třídy nálezů ([eq:findings], [tab:findings])."
+[[contributions]]
+en = "Bounds on a person's share, through chains and rings, that turn a rejected entry into an unknown share instead of dropping it ([eq:bounds])."
+cs = "Meze podílu jednoho člověka v řetězci i v kruhu, které z vyřazeného údaje udělají neznámý podíl a nezahodí ho ([eq:bounds])."
+[[contributions]]
+en = "A constructed example in which age and dependence each change a different verdict ([tab:example])."
+cs = "Sestavený příklad, ve kterém stáří mění jeden závěr a závislost zdrojů jiný ([tab:example])."
+[[contributions]]
+en = "An order of the open questions by what an answer would decide ([tab:questions])."
+cs = "Pořadí otevřených otázek podle toho, co by odpověď rozhodla ([tab:questions])."
+
+[evidence]
+en = '''
+The numbers come from a constructed company. Its firms and people are letters, its shares were chosen, and [a script calculates every result again and compares it with both languages of this text](test:experiments/service-due-diligence). The legal statements rest on Czech and Union law read in December 2026. The statements about weapon rest on its documents, tests and proofs at the revision named on this page. No client, company or person is described, and no result of an engagement is reported.
+'''
+cs = '''
+Čísla pocházejí ze sestavené firmy. Její společnosti a lidé jsou písmena, podíly jsme zvolili a [skript každý výsledek počítá znovu a porovnává ho s oběma jazykovými verzemi tohoto textu](test:experiments/service-due-diligence). Právní tvrzení stojí na českém a unijním právu, jak jsme ho četli v prosinci 2026. Tvrzení o weaponu stojí na jeho dokumentech, testech a důkazech v revizi uvedené na této stránce. Nepopisujeme žádného klienta, firmu ani člověka a neuvádíme výsledek žádné zakázky.
 '''
 
 [context]
 en = '''
-The costly fact is rarely hidden. It sits in a deed nobody opened, in an insolvency filed under a former name, or in a director's other company. A presentation from the seller will not mention it.
+The costly fact is rarely hidden. It sits in a deed nobody opened, in an insolvency filed under a former name, or in a director's other company. A presentation from the seller will not mention it. The seller knows more than you do, and when buyers cannot tell good from bad, the good seller suffers as well [@akerlof].
+
+The obvious place to look would be a register of beneficial owners. In 2022 the Court of Justice declared invalid the rule that opened such registers in all cases to any member of the general public [@sovim]. The Czech register was closed to the public on 17 December 2025 [@esm]. What remains open was not written on the same day, nor by independent hands.
+
+This paper is about those two defects. A companion paper, [who really stands behind a company](use-case:operation-paper-trail), gives the states of evidence and solves a ring of owners when every entry is taken as true. Here we ask what is left of such a result when an entry is old, or when all its copies lead back to the company itself.
 '''
 cs = '''
-Drahá skutečnost bývá málokdy utajená. Leží v listině, kterou nikdo neotevřel, v insolvenci vedené pod dřívějším názvem nebo v jiné firmě téhož jednatele. Prezentace od prodávajícího ji nezmíní.
+Skutečnost, která vás přijde draho, bývá málokdy utajená. Leží v listině, kterou nikdo neotevřel, v insolvenci vedené pod dřívějším názvem nebo v jiné firmě téhož jednatele. Prezentace od prodávajícího ji nezmíní. Prodávající ví víc než vy, a když kupující nerozeznají dobré od špatného, doplácí na to i poctivý prodávající [@akerlof].
+
+Nejspíš byste hledali v evidenci skutečných majitelů. Pravidlo, které takové evidence otevíralo ve všech případech komukoli z veřejnosti, ale Soudní dvůr v roce 2022 prohlásil za neplatné [@sovim]. Česká evidence je veřejnosti uzavřená od 17. prosince 2025 [@esm]. Co zůstalo otevřené, nevzniklo ve stejný den ani nezávisle na sobě.
+
+O těchto dvou vadách je tento text. Související text [Kdo za firmou opravdu stojí](use-case:operation-paper-trail) popisuje stavy důkazů a řeší kruh vlastníků, když se každý údaj bere za pravdivý. Tady se ptáme, co z takového výsledku zbude, když je některý údaj starý nebo když všechny jeho opisy vedou zpátky k samotné firmě.
 '''
 
 [supplies]
@@ -29,54 +66,413 @@ en = '''
 - the company's name and registration number, or the closest thing you have to them
 - the countries it operates in
 - the decision you face and the date by which you must take it
+- what the other side has told or sent you, with the day you received it
 '''
 cs = '''
 - název a IČO firmy, nebo to, co se jim nejvíc blíží
 - země, ve kterých působí
 - rozhodnutí, které máte před sebou, a termín, do kdy ho musíte udělat
+- co vám druhá strana řekla nebo poslala a kdy jste to dostali
 '''
 
 [deliverable]
 en = '''
-A written file and a graph of the people and companies around the target. Findings are sorted into confirmed, inferred and unresolved. Each confirmed finding carries its record, so your lawyer can open the same source.
+A written file and a graph of the people and companies around the target. Findings are sorted into confirmed, inferred and unresolved. Each confirmed finding carries its record, the day the record speaks for and the day we read it, so your lawyer can open the same source. Shares that cannot be fixed are given as bounds. The open questions come in order, each with the document that would answer it.
 '''
 cs = '''
-Písemný spis a graf osob a firem kolem prověřovaného subjektu. Zjištění jsou rozdělená na potvrzená, odvozená a nevyřešená. Každé potvrzené má u sebe záznam, takže váš právník otevře tentýž zdroj.
+Písemný spis a graf osob a firem kolem prověřovaného subjektu. Nálezy jsou rozdělené na potvrzené, odvozené a nevyřešené. Každý potvrzený má u sebe záznam, den, ke kterému záznam platí, a den, kdy jsme ho četli, takže váš právník otevře tentýž zdroj. Podíly, které se nedají určit přesně, uvádíme mezemi. Otevřené otázky jsou seřazené a u každé je listina, která by na ni odpověděla.
 '''
 
 [basis]
 en = '''
-Registers are public, but the people in them are still protected. We work on a documented legitimate interest under [Article 6(1)(f) of the GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), weighed before collection starts, and collect what the decision needs. Unless an exception applies, the people concerned must be told under Article 14: within a month at the latest, and no later than their data first reach someone else, you included. Who tells them, you or we, is settled in the mandate.
+Registers are public, but the people in them are still protected. We work on a documented legitimate interest under Article 6(1)(f) of the GDPR, weighed before collection starts, and collect what the decision needs. Unless an exception applies, the people concerned must be told under Article 14: within a month at the latest, and no later than their data first reach someone else, you included. Who tells them, you or we, is settled in the mandate. Article 5(1)(d) also requires personal data to be accurate and, where necessary, up to date [@gdpr], which is one more reason to write the day beside each finding.
+
+The register of beneficial owners has a door of its own. Article 12(2)(c) of Directive (EU) 2024/1640 deems a person to have a legitimate interest when they are likely to enter into a transaction with a legal entity and wish to prevent a link between it and money laundering [@amld6]. Member States had to carry this article over by 10 July 2026. The page of the Czech register that we read in December 2026 speaks only of the companies themselves, public authorities, obliged entities and others entitled by law [@esm]. Whether you belong to the last group is a question for your lawyer. The simplest way is to ask the company for its own extract.
 '''
 cs = '''
-Rejstříky jsou veřejné, lidé v nich jsou ale pořád chránění. Pracujeme na základě doloženého oprávněného zájmu podle [čl. 6 odst. 1 písm. f) GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), který posoudíme před začátkem sběru, a sbíráme jen to, co rozhodnutí potřebuje. Pokud neplatí výjimka, musí se to dotčené osoby podle článku 14 dozvědět: nejpozději do měsíce, a pokud se jejich údaje dostanou k někomu dalšímu dřív, třeba k vám, tak nejpozději tehdy. Kdo jim to oznámí, jestli vy, nebo my, určí mandát.
+Rejstříky jsou veřejné, lidé v nich jsou ale pořád chránění. Pracujeme na základě doloženého oprávněného zájmu podle čl. 6 odst. 1 písm. f) GDPR, který posoudíme před začátkem sběru, a sbíráme jen to, co rozhodnutí potřebuje. Pokud neplatí výjimka, musí se to dotčené osoby podle článku 14 dozvědět: nejpozději do měsíce, a pokud se jejich údaje dostanou k někomu dalšímu dřív, třeba k vám, tak nejpozději tehdy. Kdo jim to oznámí, jestli vy, nebo my, určí mandát. Článek 5 odst. 1 písm. d) navíc žádá, aby osobní údaje byly přesné a v případě potřeby aktualizované [@gdpr]. I proto u každého nálezu stojí den.
+
+Do evidence skutečných majitelů vede zvláštní cesta. Podle čl. 12 odst. 2 písm. c) směrnice (EU) 2024/1640 má oprávněný zájem i ten, kdo pravděpodobně vstoupí do transakce s právnickou osobou a chce zabránit jejímu spojení s praním peněz [@amld6]. Členské státy měly tento článek provést ve svém právu do 10. července 2026. Stránka české evidence, kterou jsme četli v prosinci 2026, mluví jen o samotných firmách, orgánech veřejné moci, povinných osobách a dalších subjektech oprávněných zákonem [@esm]. Zda patříte do té poslední skupiny, je otázka pro vašeho právníka. Nejjednodušší je požádat firmu o její vlastní výpis.
 '''
 
 [does_not_fit]
 en = '''
-It is not a background check on a private person, and it is not a guarantee against fraud. A clean file means the sources we read held nothing, on the day we read them. It is not legal, tax or accounting advice.
+It is not a background check on a private person, and it is not a guarantee against fraud. Logging in under a false name, buying leaked data and calling people under a pretext are not part of this service. A clean file means the sources we read held nothing, on the day we read them.
+
+The bounds hold only if the admitted entries are true. They say nothing about a side agreement between shareholders, a holder who acts for somebody else, or a transfer that was signed and not yet entered. They describe shares and not control. A person can decide for a company through a contract, a loan or the right to appoint its management.
+
+The limit of age is chosen for each engagement, and nobody has measured which one is best.
+
+The service is not legal, tax or accounting advice. Whether somebody is a beneficial owner under the law is for a lawyer to judge, and whether to sign remains your decision.
 '''
 cs = '''
-Není to prověrka soukromé osoby ani záruka proti podvodu. Čistý spis znamená, že zdroje, které jsme četli, v den čtení nic neobsahovaly. Není to právní, daňové ani účetní poradenství.
+Není to prověrka soukromé osoby ani záruka proti podvodu. Přihlašování pod falešným jménem, nákup uniklých dat ani telefonáty pod záminkou do této služby nepatří. Čistý spis znamená, že zdroje, které jsme četli, v den čtení nic neobsahovaly.
+
+Meze platí, jen když jsou uznané údaje pravdivé. Nevypovídají nic o vedlejší dohodě společníků, o vlastníkovi, který jedná za někoho jiného, ani o převodu, který je podepsaný, ale ještě nezapsaný. Popisují podíly, ne ovládání. Rozhodovat za firmu může i ten, kdo k tomu má smlouvu, úvěr nebo právo jmenovat vedení.
+
+Hranice stáří se volí pro každou zakázku a nikdo nezměřil, která je nejlepší.
+
+Služba není právní, daňové ani účetní poradenství. Zda je někdo skutečným majitelem podle zákona, posoudí právník a rozhodnutí, zda podepsat, zůstává na vás.
 '''
 
 [[sections]]
-id = "sources"
-title = { en = "What is read", cs = "Co se čte" }
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
 [sections.text]
 en = '''
-In Czechia we read ARES, the commercial register and the insolvency register. People open the collection of deeds by hand. Other court proceedings cannot be searched by a company's name, so we look up, by hand, only cases whose court and file number we know, and the file says so. Abroad we read company registers and sanctions lists where they are open. Registry collection runs in prismatic, our due-diligence engine, a separate program that is not connected to weapon yet. A person checks each match before it enters the file, because two people with one name are the most common error in this work.
+**Copies.** A false value spreads by copying, so Dong, Berti-Equille and Srivastava look for dependence between sources before they decide what is true [@copying]. People do this badly. In the experiments of Enke and Zimmermann many participants neglected that their signals were correlated and counted the same information twice. Pointing them to the independent signals underneath had a large effect [@correlation-neglect].
+
+**Age.** Heinrich and Klier measure the currency of stored data by probability, for data that decline with time [@currency]. The approach needs data on how fast an attribute changes. For the shareholders of one company we have none, so we use a plain limit and show what happens when it moves.
+
+**Unknown shares.** Work on partial identification asks what incomplete data imply without guessing the rest, and answers with a set of possible values [@manski]. We apply that to shares. The share through several companies follows the integrated ownership of a study of global corporate control, whose authors warn about cycles [@vitali]. Control by majority is a separate calculation [@majority].
+
+**What an entry is worth.** A register can be wrong at the source. Findley, Nielson and Sharman asked 1,264 firms in 182 countries for a confidential incorporation [@shell-study]. Those told of legal penalties replied less often, and they also kept to the international rules less often than the control group. A register entry proves that something was entered.
 '''
 cs = '''
-V Česku čteme ARES, obchodní rejstřík a insolvenční rejstřík. Sbírku listin otevírají lidé ručně. Ostatní soudní řízení se podle názvu firmy hledat nedají, takže ručně dohledáme jen ta, u kterých známe soud a spisovou značku, a ve spisu to uvedeme. V zahraničí rejstříky firem a sankční seznamy tam, kde jsou otevřené. Sběr z rejstříků běží v prismaticu, našem enginu pro due diligence. Je to samostatný program, s weaponem zatím nepropojený. Každou shodu před zařazením do spisu ověří člověk, protože dva lidé téhož jména jsou v této práci nejčastější chyba.
+**Opisy.** Nepravdivý údaj se šíří opisováním. Dong, Berti-Equille a Srivastava proto hledají závislost mezi zdroji dřív, než rozhodnou, co je pravda [@copying]. Lidem to moc nejde. V pokusech, které dělali Enke a Zimmermann, mnoho účastníků přehlíželo, že spolu signály souvisejí, a tutéž informaci započítalo dvakrát. Silně pomohlo, když je někdo upozornil na nezávislé signály pod nimi [@correlation-neglect].
+
+**Stáří.** Heinrich a Klier měří aktuálnost uložených dat pravděpodobností, a to u dat, která s časem zastarávají [@currency]. K tomu je potřeba vědět, jak rychle se údaj mění. O společnících jedné firmy to nevíme, a tak používáme prostou hranici a ukazujeme, co se stane, když se posune.
+
+**Neznámé podíly.** Práce o částečné identifikaci se ptají, co plyne z neúplných dat, aniž by zbytek odhadovaly, a odpovídají množinou možných hodnot [@manski]. My to používáme na podíly. Podíl přes několik firem vychází z integrovaného vlastnictví, se kterým pracuje studie o globálním ovládání korporací. Její autoři varují před cykly [@vitali]. Ovládání většinou hlasů je samostatný výpočet [@majority].
+
+**Co zápis dokazuje.** Rejstřík se může mýlit už u zdroje. Findley, Nielson a Sharman požádali 1 264 firem ve 182 zemích o důvěrné založení společnosti [@shell-study]. Ty, kterým připomněli právní postihy, odpovídaly méně často, a mezinárodní pravidla také dodržovaly méně často než kontrolní skupina. Zápis v rejstříku dokazuje, že se něco zapsalo.
 '''
+
+[[sections]]
+id = "findings"
+role = "model"
+title = { en = "When an ownership entry counts", cs = "Kdy se údaj o vlastnictví započítá" }
+formula = "R = { e : ∃ z ∈ Z(e) ,  q(o(z)) = 1  ∧  0 ≤ t − s(z) ≤ L }"
+[sections.text]
+en = '''
+An entry *e* says that one holder has a certain share of one firm. *Z* is the set of documents that state it. For each document we ask two things.
+
+**Who said it first?** That is the origin *o*. Ten pages that repeat the register have one origin, the register. The value *q* is 1 when the origin is a public register or a document filed with one, and 0 when it is a free statement of the company or its owners. A filed document was also written by the company. We admit it because it was given under a legal duty and has a date and somebody who signed it.
+
+**Which day does it speak for?** That is *s*. It is neither the day on which we opened the page nor the day of the latest copy. Accounts read this morning speak for their balance sheet date. The day of the decision is *t*, and *L* is the greatest age the engagement allows.
+
+[eq:findings] keeps an entry in the relied-on set *R* when at least one document passes both tests. The number of documents plays no part. [tab:findings] shows how the result is written into the file. If two admitted records contradict each other, the entry is unresolved whatever their number.
+'''
+cs = '''
+Údaj *e* říká, že určitý vlastník má určitý podíl v jedné firmě. *Z* je množina dokumentů, které to uvádějí. U každého dokumentu se ptáme na dvě věci.
+
+**Kdo to řekl první?** To je původ *o*. Deset stránek, které opakují rejstřík, má jeden původ, rejstřík. Hodnota *q* je 1, když je původem veřejný rejstřík nebo listina do něj uložená, a 0, když je to volné prohlášení firmy nebo jejích vlastníků. Uloženou listinu napsala také firma. Uznáváme ji, protože vznikla ze zákonné povinnosti, má datum a někdo ji podepsal.
+
+**Ke kterému dni platí?** To je *s*. Není to den, kdy jsme stránku otevřeli, ani den posledního opisu. Závěrka, kterou jsme četli dnes ráno, platí k rozvahovému dni. Den rozhodnutí je *t* a *L* je největší stáří, které zakázka připouští.
+
+Podle [eq:findings] zůstane údaj v množině *R*, o kterou se opíráme, když oběma zkouškami projde aspoň jeden dokument. Na počtu dokumentů nezáleží. [tab:findings] ukazuje, jak se výsledek zapíše do spisu. Když si dva uznané záznamy odporují, je údaj nevyřešený, ať je jich kolik chce.
+'''
+[sections.table]
+caption = { en = "Three classes of findings in the file", cs = "Tři třídy nálezů ve spisu" }
+[sections.table.body]
+en = '''
+| Class | Condition | What stands beside it | Use in the calculation |
+|---|---|---|---|
+| Confirmed | a register or a filed document says so, for a day within the limit | origin, day it speaks for, day it was read | a known share |
+| Inferred | it follows from confirmed findings by a stated calculation | the findings and the calculation | a result, never an input |
+| Unresolved | too old, only the company's word, contradicted, or not found | what was searched, and the missing document | an unknown share |
+'''
+cs = '''
+| Třída | Podmínka | Co stojí vedle | Použití ve výpočtu |
+|---|---|---|---|
+| Potvrzený | říká to rejstřík nebo uložená listina, ke dni, který nepřekračuje hranici stáří | původ, den, ke kterému platí, a den čtení | známý podíl |
+| Odvozený | plyne z potvrzených nálezů uvedeným výpočtem | ty nálezy a výpočet | výsledek, nikdy vstup |
+| Nevyřešený | příliš starý, jen slovo firmy, v rozporu, nebo nenalezený | co se hledalo a která listina chybí | neznámý podíl |
+'''
+
+[[sections]]
+id = "bounds"
+role = "model"
+title = { en = "Bounds instead of one share", cs = "Meze místo jednoho podílu" }
+formula = "e⁻ = (I − S)⁻¹ · d ,     e⁺ = (I − S)⁻¹ · (d + u)"
+[sections.text]
+en = '''
+For one person, *d* holds the admitted direct shares in each firm and *S* the admitted shares that firms hold in each other. What the admitted entries of a firm do not cover is its unknown share *u*. The lower bound in [eq:bounds] gives none of the unknown shares to the person, the upper bound gives all of them. Both solve one equation for each firm, together, so chains and rings are treated alike. A ring must have some owner outside it.
+
+The upper bounds of two people cannot both be reached, because each assumes that the whole unknown part belongs to one of them. A person nobody has named has an upper bound as well.
+
+The bounds are then compared with a legal line. Czech law asks for a share of more than 25 %, multiplies shares along a chain and adds the branches [@esm-act]. Article 52(1) of Regulation (EU) 2024/1624, which applies from 10 July 2027, asks for 25 % or more, with the same multiplication and addition unless Article 54 on ownership combined with control applies [@amlr]. If the lower bound meets the line, the answer is *over*. If the upper bound misses it, the answer is *not over*. Otherwise the file says *open*. The words speak only about a share. Both laws also reach people who control a company by other means.
+'''
+cs = '''
+Pro jednoho člověka obsahuje *d* uznané přímé podíly v jednotlivých firmách a *S* uznané podíly, které mají firmy v sobě navzájem. Co uznané údaje o firmě nepokryjí, je její neznámý podíl *u*. Dolní mez v [eq:bounds] nedá z neznámých podílů člověku nic, horní mu je dá všechny. Obě řeší pro každou firmu jednu rovnici, všechny najednou, takže s řetězcem a s kruhem zacházejí stejně. Kruh musí mít nějakého vlastníka zvenčí.
+
+Horní meze dvou lidí nemohou nastat zároveň, protože každá předpokládá, že celá neznámá část patří právě jednomu z nich. Horní mez má i člověk, kterého nikdo nejmenoval.
+
+Meze se pak porovnají se zákonnou hranicí. Český zákon žádá podíl větší než 25 %, podíly v řetězci násobí a větve sčítá [@esm-act]. Článek 52 odst. 1 nařízení (EU) 2024/1624, které se použije od 10. července 2027, žádá 25 % a víc a násobí a sčítá stejně, pokud se neuplatní článek 54 o souběhu vlastnictví a ovládání [@amlr]. Když hranici splní už dolní mez, zní odpověď *nad*. Když ji nesplní ani horní, zní *není nad*. Jinak je ve spisu *otevřené*. Ta slova mluví jen o podílu. Oba předpisy míří i na lidi, kteří firmu ovládají jinak.
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "How the file is made", cs = "Jak spis vzniká" }
+[sections.text]
+en = '''
+1. **Mandate.** Write down the decision, its date, the lawful basis, the limit of age and the line that matters to you.
+2. **Identity.** Fix the company by its registration number, with its earlier names and seats.
+3. **Reading.** In Czechia we read ARES, the commercial register and the insolvency register. ARES passes on data from other registers and calls them informative [@ares], so it adds no origin. People open the collection of deeds by hand. Other court proceedings cannot be searched by a company's name, so we look up, by hand, only cases whose court and file number we know, and the file says so. Abroad we read company registers and sanctions lists where they are open.
+4. **Matching.** A person checks each match before it enters the file, because two people with one name are the most common error in this work. Record linkage leaves the uncertain pairs to a person as well [@fellegi].
+5. **Calculation.** Every document gets its origin and its days. Entries are admitted by [eq:findings], and shares bounded by [eq:bounds].
+6. **Questions.** Every open verdict becomes a request for one document. The answer enters as a new document, and the earlier entry stays visible.
+
+Registry collection runs in prismatic, our due-diligence engine, a separate program that is not connected to weapon yet. weapon reads no company register, matches no names and calculates no shares. [fig:procedure] shows who does which step. The wider enquiry is described in [the application for open-source investigation](application:osint-due-diligence).
+'''
+cs = '''
+1. **Mandát.** Zapíše se, o čem se rozhoduje a kdy, na jakém právním základě, jaké stáří dokladů se připouští a která hranice je pro vás důležitá.
+2. **Totožnost.** Firma se určí podle IČO a k němu se doplní dřívější názvy a sídla.
+3. **Čtení.** V Česku čteme ARES, obchodní rejstřík a insolvenční rejstřík. ARES předává údaje z jiných registrů a označuje je za informativní [@ares], takže žádný další původ nepřidává. Sbírku listin otevírají lidé ručně. Ostatní soudní řízení se podle názvu firmy hledat nedají, takže ručně dohledáme jen ta, u kterých známe soud a spisovou značku, a ve spisu to uvedeme. V zahraničí čteme rejstříky firem a sankční seznamy tam, kde jsou otevřené.
+4. **Shody.** Každou shodu před zařazením do spisu ověří člověk, protože záměna dvou lidí téhož jména je v této práci nejčastější chyba. Nejisté dvojice nechává na člověku i teorie párování záznamů [@fellegi].
+5. **Výpočet.** Každý dokument dostane původ a své dny. Údaje se uznají podle [eq:findings] a podílům se určí meze podle [eq:bounds].
+6. **Otázky.** Z každého otevřeného závěru vznikne žádost o jednu listinu. Odpověď se zařadí jako nový dokument a dřívější údaj zůstane vidět.
+
+Sběr z rejstříků běží v prismaticu, našem enginu pro due diligence. Je to samostatný program, s weaponem zatím nepropojený. weapon žádný rejstřík firem nečte, jména nepáruje a podíly nepočítá. Kdo dělá který krok, ukazuje [fig:procedure]. Širší šetření popisuje [stránka o vyšetřování z otevřených zdrojů](application:osint-due-diligence).
+'''
+[sections.figure]
+caption = { en = "From the mandate to a question. weapon asks about domains and keeps the record of having asked; people and prismatic do the rest", cs = "Od mandátu k otázce. weapon se ptá na domény a vede záznam o tom, že se ptal; ostatní dělají lidé a prismatic" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Mandate: line and limit of age", cs = "Mandát: hranice a stáří" } },
+  { id = "registers", kind = "surface", label = { en = "Registers and deeds: people, prismatic", cs = "Rejstříky a listiny: lidé, prismatic" } },
+  { id = "domains", kind = "core", label = { en = "Domain records: weapon", cs = "Záznamy o doménách: weapon" } },
+  { id = "log", kind = "core", label = { en = "Audit log: weapon", cs = "Auditní log: weapon" } },
+  { id = "origins", kind = "surface", label = { en = "Origins and days: a person", cs = "Původ a dny: člověk" } },
+  { id = "bounds", kind = "defense", label = { en = "Bounds on shares", cs = "Meze podílů" } },
+  { id = "file", kind = "defense", label = { en = "File with open questions", cs = "Spis s otevřenými otázkami" } },
+]
+edges = [
+  ["mandate", "registers", "defense"],
+  ["mandate", "domains", "defense"],
+  ["domains", "log", "default"],
+  ["registers", "origins", "default"],
+  ["domains", "origins", "default"],
+  ["origins", "bounds", "default"],
+  ["bounds", "file", "default"],
+  ["log", "file", "default"],
+  ["file", "origins", "surface"],
+]
+legend.defense = { en = "sets the limits", cs = "určuje meze" }
+legend.default = { en = "hands over a record or a result", cs = "předává záznam nebo výsledek" }
+legend.surface = { en = "an answer returns as a new document", cs = "odpověď se vrací jako nový dokument" }
+
+[[sections]]
+id = "domain-records"
+role = "method"
+title = { en = "What weapon adds: domains and a record of the asking", cs = "Co přidává weapon: domény a záznam o dotazech" }
+[sections.text]
+en = '''
+A company's website is often the origin behind the copies. When a presentation claims years of trade under a domain, the domain registry is an outside record to compare it with. The operation [`lookup`](op:lookup) asks one passive program, such as whois or dig, about one name; [the document on the arsenal](src:docs/arsenal.md) lists the programs and who learns of the question. [The same question gets the same answer from the command line, over HTTP, over MCP and in a script](test:weapon/surfaces::a_passive_program_is_asked_alike_on_every_surface). [A program that sends packets to a target, such as nmap, is refused there and not started](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started).
+
+Two details matter for evidence. [An answer that took too long says that it was cut](test:weapon/lookup::an_answer_that_takes_too_long_is_cut_and_its_program_ends), so its silence must not be filed as "nothing found". And [the answer goes to the caller, while the log gets the beginning and the end of the run and the surface the question came through](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked). The log keeps neither the answer nor the name of the person who asked. The investigator saves both in the file, with the origin and the day. The registry may name no holder, and even a named holder of a domain is not thereby an owner of the company.
+
+The [audit log](topic:audit-log) shows that the question was asked. Each line carries the hash of the one before it, as [the architecture document](src:docs/ARCHITECTURE.md) describes. If the mandate asks for it, the hash of the last line is written into the client's file at the end of the collection. Later the operation [`audit`](op:audit) [says whether the log still holds the noted line](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). [A theorem about a model of the log](test:proofs/Log.other_lines_before_it_are_found) shows this: if the log was whole, all lines, the old and the new, are numbered and no two of them share a hash, then other lines put before the noted one break the chain. Without a hash noted elsewhere, a rewritten log can look whole.
+
+The line is written before the program starts, so every question waits for it. [A benchmark times the writing of one line](test:benchmarks/audit_line), because a record that slowed the work would tempt people to go around it. The waiting for a registry is not part of that measurement.
+'''
+cs = '''
+Původem mnoha opisů bývá web samotné firmy. Když prezentace tvrdí, že firma pod svou doménou obchoduje léta, dá se to porovnat s vnějším záznamem, s registrem domén. Operace [`lookup`](op:lookup) se zeptá jednoho pasivního programu, třeba whois nebo dig, na jedno jméno. [Dokument o arzenálu](src:docs/arsenal.md) uvádí, které programy to jsou a kdo se o dotazu dozví. [Na stejnou otázku přijde stejná odpověď z příkazové řádky, přes HTTP, přes MCP i ve skriptu](test:weapon/surfaces::a_passive_program_is_asked_alike_on_every_surface). [Program, který posílá cíli pakety, jako nmap, weapon touto cestou odmítne a nespustí](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started).
+
+Pro důkaz jsou důležité dvě podrobnosti. [Odpověď, která trvala příliš dlouho, o sobě říká, že je useknutá](test:weapon/lookup::an_answer_that_takes_too_long_is_cut_and_its_program_ends), takže se její mlčení nesmí zapsat jako „nic nenalezeno“. A [odpověď dostane ten, kdo se ptal, kdežto do logu přijde začátek a konec běhu a rozhraní, kterým dotaz přišel](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked). Samotnou odpověď ani jméno člověka, který se ptal, log neuchovává. Obojí uloží do spisu ten, kdo prověrku vede, i s původem a dnem. Registr držitele uvést nemusí, a i když ho uvede, držitel domény tím ještě není vlastníkem firmy.
+
+Že dotaz proběhl, dokládá [auditní log](topic:audit-log). Každý jeho řádek nese otisk předchozího, jak popisuje [dokument o architektuře](src:docs/ARCHITECTURE.md). Pokud to mandát žádá, zapíše se na konci sběru otisk posledního řádku do spisu pro klienta. Operace [`audit`](op:audit) později [řekne, zda log poznamenaný řádek ještě obsahuje](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). [Věta o modelu logu](test:proofs/Log.other_lines_before_it_are_found) říká: když byl log celý, všechny řádky, staré i nové, jsou očíslované a žádné dva nemají stejný otisk, pak jiné řádky podstrčené před ten poznamenaný řetěz poruší. Bez otisku poznamenaného jinde může i přepsaný log vypadat jako celý.
+
+Řádek se zapisuje dřív, než se program spustí, takže na něj čeká každý dotaz. [Benchmark měří zápis jednoho řádku](test:benchmarks/audit_line), protože záznam, který by práci zdržoval, by lidi sváděl k tomu, aby ho obcházeli. Čekání na registr v tom měření není.
+'''
+
+[[sections]]
+id = "entries"
+role = "evaluation"
+title = { en = "Constructed example: seven entries", cs = "Sestavený příklad: sedm údajů" }
+[sections.text]
+en = '''
+You want to buy into company T. Firms H and K hold shares in it, and they also hold shares in each other. Persons M and N stand behind them. [fig:entries] draws the holdings and [tab:entries] lists what supports each. The limit of age is 12 months.
+
+There are 19 documents. The best documented entry is the share of M in K: a presentation, a website, a portal and an article. All four repeat the company. The share of H in K rests on the notes to filed accounts and a portal that copied them. That origin passes, but it speaks for a day long past. The remaining five entries come from recent register extracts.
+
+Both rejected entries concern K. For T and H the admitted entries cover everything. For K they cover nothing.
+'''
+cs = '''
+Chcete vstoupit do firmy T. Podíly v ní mají firmy H a K, které mají podíly i v sobě navzájem. Za nimi stojí osoby M a N. [fig:entries] podíly kreslí a [tab:entries] uvádí, o co se který opírá. Hranice stáří je 12 měsíců.
+
+K dispozici je 19 dokumentů. Nejlíp doložený se zdá podíl osoby M v K: mluví o něm prezentace, web, portál a článek. Všechny čtyři jen opakují, co říká firma. Podíl H v K stojí na příloze uložené účetní závěrky a na portálu, který ji opsal. Takový původ obstojí, závěrka ale platí k dávno minulému dni. Zbylých pět údajů pochází z čerstvých výpisů z rejstříku.
+
+Oba vyřazené údaje se týkají firmy K. U firem T a H pokrývají uznané údaje všechno. U firmy K nepokrývají nic.
+'''
+[sections.figure]
+caption = { en = "Constructed holdings around company T. An arrow leads from the holder to the firm. H holds 50 %, K 30 % and M 20 % of T; N and K hold 50 % of H each; H holds 25 % and M 75 % of K", cs = "Sestavené podíly kolem firmy T. Šipka vede od vlastníka k firmě. H má 50 %, K 30 % a M 20 % v T, N a K mají po 50 % v H, H má 25 % a M 75 % v K" }
+nodes = [
+  { id = "m", kind = "surface", label = { en = "Person M", cs = "Osoba M" } },
+  { id = "n", kind = "surface", label = { en = "Person N", cs = "Osoba N" } },
+  { id = "k", kind = "core", label = { en = "Firm K", cs = "Firma K" } },
+  { id = "h", kind = "core", label = { en = "Firm H", cs = "Firma H" } },
+  { id = "t", kind = "defense", label = { en = "Company T, under review", cs = "Prověřovaná firma T" } },
+]
+edges = [
+  ["h", "t", "default"],
+  ["k", "t", "default"],
+  ["m", "t", "default"],
+  ["n", "h", "default"],
+  ["k", "h", "default"],
+  ["h", "k", "peer"],
+  ["m", "k", "offense"],
+]
+legend.default = { en = "admitted", cs = "uznaný údaj" }
+legend.peer = { en = "too old", cs = "příliš starý" }
+legend.offense = { en = "only the company says so", cs = "říká to jen firma" }
+[sections.table]
+caption = { en = "Entries, their origins and their age in months at the decision (constructed)", cs = "Údaje, jejich původ a stáří v měsících ke dni rozhodnutí (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| Entry | Share | Documents | Origin | Age | Result |
+|---|---:|---:|---|---:|---|
+| H in T | 50 % | 3 | register | 1 | kept |
+| K in T | 30 % | 3 | register | 1 | kept |
+| M in T | 20 % | 3 | register | 1 | kept |
+| N in H | 50 % | 2 | register | 3 | kept |
+| K in H | 50 % | 2 | register | 3 | kept |
+| H in K | 25 % | 2 | filed accounts | 20 | out: too old |
+| M in K | 75 % | 4 | the company | 2 | out: one origin, the company |
+'''
+cs = '''
+| Údaj | Podíl | Dokumenty | Původ | Stáří | Výsledek |
+|---|---:|---:|---|---:|---|
+| H v T | 50 % | 3 | rejstřík | 1 | platí |
+| K v T | 30 % | 3 | rejstřík | 1 | platí |
+| M v T | 20 % | 3 | rejstřík | 1 | platí |
+| N v H | 50 % | 2 | rejstřík | 3 | platí |
+| K v H | 50 % | 2 | rejstřík | 3 | platí |
+| H v K | 25 % | 2 | uložená závěrka | 20 | vyřazený: příliš starý |
+| M v K | 75 % | 4 | sama firma | 2 | vyřazený: jediný původ, firma |
+'''
+
+[[sections]]
+id = "example"
+role = "evaluation"
+title = { en = "The same company, read four ways", cs = "Tatáž firma, čtená čtyřmi způsoby" }
+[sections.text]
+en = '''
+[tab:example] solves [eq:bounds] four times. If everything is believed, the shares add up and both people are over the line.
+
+Judging only origins opens the verdict on M. The large share of M depended on the company's own word, and four documents did not make it stronger. The verdict on N stands, because the old accounts are still believed.
+
+Judging only age leaves M over the line and opens N under Czech law. Without the ring, N has half of H, which has half of T: exactly 25 %. That is not more than the line, but it is the line. The Czech condition stays open, and the condition of Article 52 of the Union regulation is met.
+
+With both tests, only one verdict is left: N reaches the line of the regulation. A third result has no name in any document. Somebody nobody mentioned may hold up to 55.0 % of T through K.
+
+**The limit is a choice.** The Czech verdict on N turns when the limit reaches 20 months; with 24 months it is *over*. If holders changed at a constant rate, on average once in two, five or ten years, an entry of this age would be unchanged with a probability of 43 %, 72 % or 85 %. We do not know the rate for K. So the file states the limit beside the verdict.
+'''
+cs = '''
+[tab:example] řeší [eq:bounds] čtyřikrát. Když se uvěří všemu, podíly dají dohromady celek a oba lidé jsou nad hranicí.
+
+Když se posoudí jen původ, otevře se závěr o osobě M. Její velký podíl stál na slovu firmy a čtyři dokumenty mu na síle nepřidaly. Závěr o N platí dál, protože se pořád věří staré závěrce.
+
+Když se posoudí jen stáří, zůstane M nad hranicí a podle českého zákona se otevře závěr o N. Bez kruhu má N polovinu H a ta má polovinu T: přesně 25 %. To není víc než hranice, ale je to hranice. Česká podmínka zůstává otevřená, podmínka článku 52 unijního nařízení je splněná.
+
+Po obou zkouškách zbude jediný závěr: N dosahuje hranice podle nařízení. A je tu ještě výsledek, který nemá jméno v žádném dokumentu. Někdo, koho nikdo nezmínil, může mít přes K až 55,0 % firmy T.
+
+**Hranice stáří je volba.** Český závěr o N se obrátí, když hranice dosáhne 20 měsíců, a s 24 měsíci zní *nad*. Kdyby se vlastníci měnili stálým tempem, v průměru jednou za dva roky, za pět nebo za deset let, byl by takto starý údaj beze změny s pravděpodobností 43 %, 72 % nebo 85 %. Skutečné tempo u firmy K neznáme. Proto spis uvádí hranici stáří hned vedle závěru.
+'''
+[sections.table]
+caption = { en = "Shares in T and their verdicts under the Czech line (more than a quarter) and the Union line (a quarter or more). For M the two lines agree (constructed; the Union line is Article 52(1) alone, Article 54 is not applied)", cs = "Podíly v T a závěry podle české hranice (víc než čtvrtina) a unijní hranice (čtvrtina a víc). U osoby M se obě shodnou (sestavený příklad; unijní hranice je jen čl. 52 odst. 1, článek 54 se tu nepoužívá)" }
+[sections.table.body]
+en = '''
+| Reading | Share of M | M, both lines | Share of N | N, Czech line | N, Union line |
+|---|---:|---|---:|---|---|
+| Everything that is said | 67.1 % | over | 32.9 % | over | over |
+| Origins judged, age ignored | 20.0 to 67.1 % | open | 32.9 to 80.0 % | over | over |
+| Age judged, origins ignored | 61.3 to 75.0 % | over | 25.0 to 38.8 % | open | over |
+| Both judged | 20.0 to 75.0 % | open | 25.0 to 80.0 % | open | over |
+'''
+cs = '''
+| Čtení | Podíl M | M, obě hranice | Podíl N | N, česká hranice | N, unijní hranice |
+|---|---:|---|---:|---|---|
+| Všechno, co se říká | 67,1 % | nad | 32,9 % | nad | nad |
+| Posouzen původ, stáří ne | 20,0 až 67,1 % | otevřené | 32,9 až 80,0 % | nad | nad |
+| Posouzeno stáří, původ ne | 61,3 až 75,0 % | nad | 25,0 až 38,8 % | otevřené | nad |
+| Posouzeno obojí | 20,0 až 75,0 % | otevřené | 25,0 až 80,0 % | otevřené | nad |
+'''
+
+[[sections]]
+id = "questions"
+role = "evaluation"
+title = { en = "Which document to ask for, and a wrong answer", cs = "O kterou listinu požádat a chybná odpověď" }
+[sections.text]
+en = '''
+[tab:questions] starts from the reading with both tests and adds one possible answer at a time. Proof of the share of H alone settles N. Proof of the share of M alone settles M. A dated list of all holders of K, with the deeds behind it, settles both, so it is the first request.
+
+The second row shows why the request cannot be answered in advance. Suppose H has sold and M now holds all of K. The ring is gone, and N has exactly 25 % by plain multiplication. Under the Czech condition on shares, N is not over the line. Under Article 52(1) N reaches it. Article 54 can replace that calculation where ownership and control coexist on different layers, which has to be examined in every reading where M holds more than half of K. That is a question for a lawyer.
+
+**Where the method is wrong.** Suppose N sold the share in H to somebody else shortly after the day of the extract, and nobody has entered it. Every admitted entry still passes both tests, and the bounds for N do not move. The true share of N is 0 %, outside the bounds. Recent, independent evidence was simply overtaken. A dated confirmation on the day of signing and a warranty in the contract address that risk; a calculation does not.
+'''
+cs = '''
+[tab:questions] vychází ze čtení s oběma zkouškami a přidává vždy jednu možnou odpověď. Samotný doklad o podílu H rozhodne o osobě N. Samotný doklad o podílu M rozhodne o osobě M. Datovaný seznam všech vlastníků firmy K s listinami, na kterých stojí, rozhodne o obou, a proto se o něj žádá jako o první.
+
+Druhý řádek ukazuje, proč se odpověď nedá předjímat. Dejme tomu, že H svůj podíl prodala a M dnes vlastní celou K. Kruh zmizel a N má prostým násobením přesně 25 %. Podle české podmínky o podílu N nad hranicí není. Podle čl. 52 odst. 1 jí dosahuje. Tento výpočet může nahradit článek 54 tam, kde se vlastnictví a ovládání potkávají v různých patrech, a to je třeba posoudit v každém čtení, ve kterém má M víc než polovinu K. Je to otázka pro právníka.
+
+**Kde se metoda mýlí.** Dejme tomu, že N krátce po dni výpisu prodala podíl v H někomu jinému a nikdo to nezapsal. Všechny uznané údaje dál procházejí oběma zkouškami a meze pro N se nepohnou. Skutečný podíl osoby N je 0 %, tedy mimo meze. Čerstvý a nezávislý doklad události prostě předběhly. Proti tomu pomáhá potvrzení ke dni podpisu a záruka ve smlouvě, výpočet ne.
+'''
+[sections.table]
+caption = { en = "What one answer would decide, starting from both tests (constructed; the Union line is Article 52(1) alone, Article 54 is not applied)", cs = "Co by rozhodla jedna odpověď, vycházíme-li z obou zkoušek (sestavený příklad; unijní hranice je jen čl. 52 odst. 1, článek 54 se tu nepoužívá)" }
+[sections.table.body]
+en = '''
+| Answer | Share of M | M, both lines | Share of N | N, Czech line | N, Union line |
+|---|---:|---|---:|---|---|
+| A list confirms both entries of K | 67.1 % | over | 32.9 % | over | over |
+| A list shows M as the only holder of K | 75.0 % | over | 25.0 % | not over | over |
+| Only the share of H in K is confirmed | 20.0 to 67.1 % | open | 32.9 to 80.0 % | over | over |
+| Only the share of M in K is confirmed | 61.3 to 75.0 % | over | 25.0 to 38.8 % | open | over |
+'''
+cs = '''
+| Odpověď | Podíl M | M, obě hranice | Podíl N | N, česká hranice | N, unijní hranice |
+|---|---:|---|---:|---|---|
+| Seznam potvrdí oba údaje o K | 67,1 % | nad | 32,9 % | nad | nad |
+| Seznam uvede jako jediného vlastníka K osobu M | 75,0 % | nad | 25,0 % | není nad | nad |
+| Potvrdí se jen podíl H v K | 20,0 až 67,1 % | otevřené | 32,9 až 80,0 % | nad | nad |
+| Potvrdí se jen podíl M v K | 61,3 až 75,0 % | nad | 25,0 až 38,8 % | otevřené | nad |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**A wide interval is a result.** It shows that the documents do not carry the sentence somebody wants to write. Friedman and Zeckhauser separate the probability of a judgement from the confidence behind it [@confidence]. We do the same: the bounds say what is possible, and the class of each finding says what they stand on. We give no probability inside the bounds, because nothing in the records supports one.
+
+**The same rule elsewhere in weapon.** weapon joins a radio sighting with a network one only as [weak evidence](topic:weak-evidence). [A theorem about its model](test:proofs/Correlation.score_capped) shows that the score of a match in maker and time never passes a fixed ceiling, and [the program is tested on the same cases](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model). That code knows devices and not companies, and we do not use it here. The rule is what we borrow: weak agreement must not add up to proof.
+
+**Origin is a judgement.** A person decides that two pages share an origin, and can be wrong. The file gives the reason, so that you or the other side can dispute it. If we cannot tell, we treat the two as one.
+
+**The cut is crude.** An entry one day past the limit loses everything. We accept that, because moving the limit shows which verdicts depend on it.
+'''
+cs = '''
+**Široké meze jsou také výsledek.** Ukazují, že dokumenty větu, kterou by někdo rád napsal, neunesou. Friedman a Zeckhauser oddělují pravděpodobnost úsudku od důvěry, která za ním stojí [@confidence]. Děláme totéž: meze říkají, co je možné, a třída každého nálezu říká, na čem stojí. Uvnitř mezí žádnou pravděpodobnost neuvádíme, protože pro ni v záznamech není podklad.
+
+**Totéž pravidlo jinde ve weaponu.** weapon spojuje rádiové pozorování se síťovým jen jako [slabý důkaz](topic:weak-evidence). [Věta o jeho modelu](test:proofs/Correlation.score_capped) ukazuje, že skóre za shodu výrobce a času nikdy nepřekročí pevný strop, a [program se zkouší na stejných případech](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model). Ten kód zná zařízení, ne firmy, a tady ho nepoužíváme. Přebíráme z něj pravidlo: ze slabých shod se nesmí nasčítat důkaz.
+
+**Původ je úsudek.** Že dvě stránky mají společný původ, rozhoduje člověk a může se splést. Spis uvádí důvod, abyste ho mohli zpochybnit vy nebo druhá strana. Když to nepoznáme, bereme obě jako jednu.
+
+**Ostrá hranice je hrubá.** Údaj, který ji překročí o jediný den, ztratí všechno. Přijímáme to, protože posun hranice ukáže, které závěry na ní visí.
+'''
+
 [[sections]]
 id = "timing"
+role = "discussion"
 title = { en = "Before the deal and after it", cs = "Před obchodem a po něm" }
 [sections.text]
 en = '''
-Ordered before you sign, the file can still change the price, the warranties or the decision. Ordered after, it separates what the surviving records show for that date from what stays uncertain.
+Ordered before you sign, the file can still change the price, the warranties or the decision. Ordered after, it separates what the surviving records show for that date from what stays uncertain. The day *t* in [eq:findings] is then the day of the signature, and a record that speaks for a later day cannot by itself prove who held the share before.
 '''
 cs = '''
-Před podpisem může spis ještě změnit cenu, záruky nebo samotné rozhodnutí. Po podpisu oddělí, co dochované záznamy k tomu dni dokládají, od toho, co zůstává nejisté.
+Před podpisem může spis ještě změnit cenu, záruky nebo samotné rozhodnutí. Po podpisu oddělí, co dochované záznamy k tomu dni dokládají, od toho, co zůstává nejisté. Dnem *t* v [eq:findings] je pak den podpisu a záznam, který platí k pozdějšímu dni, sám nedokáže, kdo podíl držel předtím.
+'''
+
+[outcome]
+en = '''
+Age and dependence are two different defects. In the example the company's own word carried the verdict on one person, and an old filing carried the verdict on the other. The unknown share kept in the calculation also showed how much room there is for an owner nobody has named.
+
+For you this means one request before you sign: a dated list of the holders of the firm where the evidence ends, with the deeds behind it. A refusal is a finding too, and the mandate can ask for it to be recorded with its day. The arithmetic was checked on one constructed company. How often it would change a real decision is not known, and would have to be measured on companies whose owners were established by other means.
+'''
+cs = '''
+Stáří a závislost jsou dvě různé vady. V příkladu stál závěr o jednom člověku na slovu firmy a závěr o druhém na staré listině. Neznámý podíl ponechaný ve výpočtu navíc ukázal, kolik místa zbývá pro vlastníka, kterého nikdo nejmenoval.
+
+Pro vás z toho plyne jedna žádost před podpisem: datovaný seznam vlastníků té firmy, u které doklady končí, i s listinami, na kterých stojí. I odmítnutí je nález a mandát může žádat, aby se zapsalo i s datem. Výpočet je ověřený na jedné sestavené firmě. Jak často by změnil skutečné rozhodnutí, se neví. Muselo by se to změřit na firmách, jejichž vlastníci jsou zjištění jinak.
 '''

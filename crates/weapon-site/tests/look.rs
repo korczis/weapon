@@ -96,7 +96,7 @@ fn a_class_in_a_script_is_judged_like_one_in_a_page() {
     assert_eq!(written("a.js", code), Vec::<String>::new());
     // Every script that is served counts, but the libraries.
     let served = served(include_str!("../../weapon/src/pages.rs"));
-    for name in ["live.js", "graph.js", "console.js", "webmcp.js"] {
+    for name in ["parts.js", "live.js", "graph.js", "console.js", "webmcp.js"] {
         assert!(served.iter().any(|path| path.ends_with(name)), "{name}");
     }
     assert!(!served.iter().any(|path| path.ends_with("elk.js")));

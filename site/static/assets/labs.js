@@ -71,7 +71,7 @@
     if (read_only === 'true') danger = 'low';
     else if (destructive === 'false') danger = 'medium';
     let effect = 'emit';
-    if (read_only === 'true') effect = 'read';
+    if (read_only === 'true' && open_world !== 'true') effect = 'read';
     else if (open_world === 'false') effect = 'change';
     return { danger, effect, permitted: effect === 'read' || (effect === 'change' && allowed) };
   }
@@ -178,6 +178,19 @@
     });
   }
 
+  // correlation.rs, correlate and score: a number, or why the pair has none.
+  const MOST = 25;
+  function correlate({ radio_vendor, network_vendor, radio_model, network_model, gap, window, error, replay, mixed }) {
+    if (![gap, window, error].every(whole)) return 'invalid';
+    if (mixed) return 'mixed';
+    if (replay) return 'replay';
+    if (error > window) return 'clock';
+    const match = (one, other) => one.trim() !== '' && one === other;
+    if (gap > window || !match(radio_vendor, network_vendor)) return 'none';
+    const base = match(radio_model, network_model) ? MOST : Math.floor(MOST / 2);
+    return base - Math.floor((gap * base) / Math.max(window, 1));
+  }
+
   // guard.rs, Guard::admit without keys: which of `count` events run.
   function guard({ limit, window, every, count }) {
     let recent = [];
@@ -239,7 +252,69 @@
     }
   }
 
-  window.weaponLabs = { recipes, permission, rpc, scope, flow, guard, reactions, audit, detect, odds, doors, plugin };
+  // lookup.rs of weapon-core and of weapon-flow, then target.rs and catalog.rs: the first thing that is
+  // wrong ends the question. A command line has the place of a NAME, or of ANY target.
+  const PROGRAMS = {
+    whois: 'whois ANY', dig: 'dig +short -q NAME', subfinder: 'subfinder -silent -duc -d NAME', gau: 'gau NAME',
+    dnstwist: 'dnstwist --registered --format csv NAME',
+  };
+  function lookup({ tool, target, orchestrate, lookups }) {
+    if (!orchestrate) return { refused: 'mode' };
+    if (/[^A-Za-z0-9._/-]/.test(target) || target.length > 253) return { refused: 'url' };
+    if (!lookups) return { refused: 'closed' };
+    const line = PROGRAMS[tool];
+    if (!line) return { refused: 'active' };
+    const addresses = range(target);
+    const labels = target.split('.');
+    const name = !/^\d/.test(labels.at(-1))
+      && labels.every((label) => label.length <= 63 && /^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(label));
+    if (!addresses && !name) return { refused: 'target' };
+    if (!addresses) return { runs: line.replace(/ANY|NAME/, target.toLowerCase()) };
+    if (line.endsWith('NAME')) return { refused: 'name' };
+    const [first, last] = addresses;
+    const bits = Math.log2(last - first + 1);
+    const block = Number.isInteger(bits) && first % 2 ** bits === 0;
+    const written = first === last ? dotted(first) : block ? `${dotted(first)}/${32 - bits}` : `${dotted(first)}-${dotted(last)}`;
+    return { runs: line.replace('ANY', written) };
+  }
+
+  // library.rs, convention, load and the two envelopes: the first fault ends the loading.
+  const WAYS = [['entry', 'alloc', 'free'], ['input', 'run', 'output']];
+  function library(asked) {
+    const { changed, imports, answer } = asked;
+    const [first, second] = WAYS.map((way) => way.filter((name) => asked[name]).length);
+    if (!first && !second) return { refused: 'nothing' };
+    if (first && second) return { refused: 'both' };
+    if (first + second < 3) return { refused: 'part' };
+    if (changed) return { refused: 'changed' };
+    if (imports.trim()) return { refused: 'imports' };
+    let told;
+    try { told = JSON.parse(answer); } catch { return { refused: 'no_json' }; }
+    const has = (key) => told !== null && typeof told === 'object' && Object.hasOwn(told, key);
+    if (second && told?.ok === true) return { value: has('result') ? told.result : told };
+    if (first && !has('error')) return { value: has('ok') ? told.ok : told };
+    const error = has('error') ? told.error : told;
+    const words = (first ? [error?.message] : [error?.code, error?.reason]).filter((word) => typeof word === 'string');
+    return { error: words.join(': ') || JSON.stringify(error) };
+  }
+
+  // outcome.rs of weapon-cases, together: the answer is whole only when every run is.
+  function together(all) {
+    const whole = (outcome) => outcome === 'found' || outcome === 'nothing_found';
+    if (!all.length) return 'not_verified_live';
+    if (!all.every(whole)) return all.length === 1 ? all[0] : 'partial';
+    return all.includes('found') ? 'found' : 'nothing_found';
+  }
+
+  // weapon-verify over a case of 20 lines: what its recipient can say with the reference they have.
+  function received({ change, at, reference, signed }) {
+    const outside = { none: 0, head: 20, key: signed }[reference];
+    // Whoever chains the journal anew contradicts a reference to that line or to a later one.
+    if (change === 'original' || change === 'line' || (change === 'anew' && outside >= at)) return 'broken';
+    return change === 'left' || outside < 20 ? 'unknown' : 'holds';
+  }
+
+  window.weaponLabs = { received, together, lookup, recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin, library };
 
   /** What an address says of a number: null when it is none, as an emptied field gives. */
   const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
@@ -302,6 +377,14 @@
       },
       get seconds() { return this.rate ? this.addresses * this.ports / this.rate : Infinity; },
     }),
+    correlateLab: lab({
+      radio_vendor: 'acme', network_vendor: 'acme', radio_model: 'gate-9', network_model: 'gate-9',
+      gap: 6, window: 30, error: 2, replay: false, mixed: false,
+    }, {
+      most: MOST,
+      get answer() { return correlate(this); },
+      get joined() { return typeof this.answer === 'number'; },
+    }),
     flowLab: lab({ targets: '192.0.2.0/27', excluded: '192.0.2.20', most: 256, found: '' }, {
       preset: (found) => ({ found }),
       get told() { return flow(this); },
@@ -323,8 +406,12 @@
       lines: [],
       last: '',
       act(name) {
-        const wrote = audit(name).map(([action, detail]) =>
-          JSON.stringify({ action, caller: 'http', detail, ts: new Date().toISOString() }));
+        // The hashes are not reckoned here.
+        const wrote = audit(name).map(([action, detail], i) => {
+          const n = this.lines.length + i + 1;
+          const of = action === 'end' ? '…' : undefined;
+          return JSON.stringify({ action, caller: 'http', detail, n, of, prev: n > 1 ? '…' : null, salt: '…', ts: new Date().toISOString() });
+        });
         this.lines.push(...wrote);
         this.last = wrote.length ? 'wrote' : 'silent';
       },
@@ -333,8 +420,25 @@
       get flagged() { return detect(this.parent); },
       get odds() { return odds(this); },
     }),
+    lookupLab: lab({ tool: 'whois', target: 'example.com', orchestrate: true, lookups: 4 }, {
+      get said() { return lookup(this); },
+    }),
     doorsLab: lab({ on: true, set: true, sent: false }, {
       get doors() { return doors(this); },
+    }),
+    casesLab: lab({ first: 'found', second: 'unavailable', third: 'found' }, {
+      get said() { return together([this.first, this.second, this.third]); },
+    }),
+    exportLab: lab({ change: 'anew', at: 8, reference: 'none', signed: 12 }, {
+      get said() {
+        const within = (value, least) => Math.min(20, Math.max(least, Math.trunc(Number(value)) || least));
+        return received({ change: this.change, reference: this.reference, at: within(this.at, 1), signed: within(this.signed, 0) });
+      },
+    }),
+    libraryLab: lab({ entry: true, alloc: true, free: true, input: false, run: false, output: false, changed: false, imports: '', answer: '' }, {
+      preset: (answer) => ({ answer }),
+      get said() { return library(this); },
+      get told() { return this.said.error ?? JSON.stringify(this.said.value, null, 2); },
     }),
     pluginLab: lab({ abi: 1, json: '' }, {
       preset: (json) => ({ json }),

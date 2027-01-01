@@ -1,23 +1,64 @@
-status = "partial"
+# A service is a paper too (rule project.use-case-is-a-paper): a question, contributions, evidence,
+# five section roles, numbered floats and cited work. Its numbers are calculated by
+# docs/experiments/service-supplier-vetting/run.mjs.
+
 applications = ["osint-due-diligence", "control-assurance-review"]
 
 title = { en = "Supplier vetting for critical operations", cs = "Prověření dodavatelů kritických provozů" }
-about = { en = "Which of your suppliers could stop you, who stands behind them, and how that bears on your duties under the law.", cs = "Kteří dodavatelé vás mohou zastavit, kdo za nimi stojí a jak to souvisí s vašimi zákonnými povinnostmi." }
+about = { en = "Which of your suppliers could stop you, which of their statements hold when somebody checks them, and what changed since the last time.", cs = "Kteří dodavatelé vás mohou zastavit, co z jejich tvrzení obstojí při kontrole a co se od minula změnilo." }
+keywords = { en = "supplier risk, supply-chain security, value of information, must-pass conditions, weighted scoring", cs = "riziko dodavatelů, bezpečnost dodavatelského řetězce, hodnota informace, nezbytné podmínky, vážené skóre" }
 
 [abstract]
 en = '''
-For operators who answer for their supply chain under the cybersecurity or critical-infrastructure acts. We check the suppliers your operation depends on, record who owns them and what is on file against them, and map the result to the duties you name.
+A supplier is usually judged by what it says about itself: a questionnaire, a certificate, a reference. This paper describes how we turn such statements into checks with a named source, and how we decide which checks are worth their price. A check has value only if its result could change what you do. Conditions you cannot do without stand in a list of their own beside the weighted score, because a sum lets a good price pay for a missing backup. Later the same checks are repeated and only the change is reported. In a constructed example the supplier with the highest score is the one that fails a necessary condition, a certificate adds nothing once a restore has been witnessed, and a slow decline stays unreported when each reading is compared only with the one before. The example shows the method. It is not field data.
 '''
 cs = '''
-Pro provozovatele, kteří za svůj dodavatelský řetězec odpovídají podle zákona o kybernetické bezpečnosti nebo o kritické infrastruktuře. Prověříme dodavatele, na kterých váš provoz stojí, zapíšeme, kdo je vlastní a co je o nich vedeno, a výsledek přiřadíme k povinnostem, které určíte.
+Dodavatel se většinou posuzuje podle toho, co o sobě sám řekne: podle dotazníku, certifikátu a reference. Text popisuje, jak z takových tvrzení děláme kontroly s uvedeným zdrojem a jak rozhodujeme, které z nich stojí za svou cenu. Kontrola má hodnotu, jen když její výsledek může změnit to, co uděláte. Podmínky, bez kterých se neobejdete, stojí v samostatném seznamu vedle váženého skóre, protože v součtu dobrá cena zaplatí i chybějící zálohu. Později se tytéž kontroly opakují a hlásí se jen změna. V sestaveném příkladu má nejvyšší skóre právě ten dodavatel, který nesplnil nezbytnou podmínku. Certifikát nepřidá nic, jakmile někdo viděl obnovu ze zálohy na vlastní oči. A pomalé zhoršování se neohlásí, když se každé čtení porovnává jen s předchozím. Příklad ukazuje metodu, nejsou to data z praxe.
+'''
+
+[question]
+en = '''
+Given a list of suppliers and their statements about themselves, which statements should be checked, against what source and in what order, so that the result can change a contract, and how do you notice later that an answer no longer holds?
+'''
+cs = '''
+Máte seznam dodavatelů a jejich tvrzení o sobě. Která tvrzení se mají ověřit, podle jakého zdroje a v jakém pořadí, aby výsledek mohl změnit smlouvu? A jak později poznáte, že některá odpověď už neplatí?
+'''
+
+[[contributions]]
+en = "A table that turns common supplier statements into checks, each with its source and with what a pass leaves open ([tab:statements])."
+cs = "Tabulka, která z běžných tvrzení dodavatele dělá kontroly, u každé se zdrojem a s tím, co ani úspěch neukáže ([tab:statements])."
+[[contributions]]
+en = "A way to price a check: what a result is worth, given what you could do with it ([eq:value], [tab:priced])."
+cs = "Výpočet, zda kontrola stojí za svou cenu: jakou hodnotu má výsledek podle toho, co s ním můžete udělat ([eq:value], [tab:priced])."
+[[contributions]]
+en = "A condition that says exactly when a weighted sum hides a missing necessity, and a list of must-pass conditions that does not ([eq:necessity], [tab:scores])."
+cs = "Podmínka, která přesně říká, kdy vážený součet skryje chybějící nezbytnost, a seznam nezbytných podmínek, který ji neskryje ([eq:necessity], [tab:scores])."
+[[contributions]]
+en = "A form of repeated vetting that reports only the change and keeps a source that did not answer apart from one that says the same ([tab:change])."
+cs = "Podoba opakované prověrky, která hlásí jen změnu a odlišuje zdroj, který neodpověděl, od zdroje, který říká totéž ([tab:change])."
+
+[evidence]
+en = '''
+The paper rests on published studies, on standards and laws read in December 2026, on the documents, tests and proofs of weapon at the revision named above, and on one constructed example that a script calculates. Its suppliers are letters, and its probabilities and costs were chosen by us. No client, supplier or engagement is described, and nothing here was measured in practice.
+'''
+cs = '''
+Text stojí na publikovaných studiích, na normách a předpisech čtených v prosinci 2026, na dokumentech, testech a důkazech weaponu v revizi uvedené výše a na jednom sestaveném příkladu, který počítá skript. Dodavatelé v něm jsou písmena a pravděpodobnosti i náklady jsme zvolili sami. Žádný klient, dodavatel ani zakázka tu popsaná není a nic z toho není měření z praxe.
 '''
 
 [context]
 en = '''
 A supplier fails you in two ways: it goes under, or it is the way in. Purchasing sees the first one late, and nobody owns the second. The questionnaire the supplier filled in describes the supplier it would like to be.
+
+There is a reason for that. People who answer questions on sensitive topics often misreport, and they do so more or less on purpose, to avoid embarrassment or consequences [@sensitive]. That finding comes from surveys of individuals. A company that answers its customer's security questions has at least as clear a motive, because the answer decides about an order. That is a reason to check, not a proof that suppliers lie.
+
+This service is for operators who answer for their supply chain, by law or because their operation would stop. We check the suppliers it depends on and map the result to the duties you name.
 '''
 cs = '''
 Dodavatel vás může zklamat dvěma způsoby: zkrachuje, nebo se přes něj někdo dostane k vám. Prvního si nákup všimne pozdě a za druhý nikdo neodpovídá. Dotazník, který dodavatel vyplnil, popisuje firmu, jakou by chtěl být.
+
+Má to svůj důvod. Na citlivé otázky lidé často odpovídají nepravdivě a dělají to víceméně záměrně, aby se vyhnuli trapnosti nebo následkům [@sensitive]. Toto zjištění pochází z průzkumů mezi jednotlivci. Firma, která odpovídá zákazníkovi na otázky o bezpečnosti, má důvod přinejmenším stejně zřejmý, protože odpověď rozhoduje o zakázce. To je důvod ke kontrole, ne důkaz, že dodavatelé lžou.
+
+Služba je pro provozovatele, kteří za svůj dodavatelský řetězec odpovídají, ať ze zákona, nebo proto, že by se jim zastavil provoz. Prověříme dodavatele, na kterých provoz stojí, a výsledek přiřadíme k povinnostem, které určíte.
 '''
 
 [supplies]
@@ -25,54 +66,458 @@ en = '''
 - the list of suppliers and what stops if each of them stops
 - the duties you fall under, or the question whether you do
 - the contracts, where they give you a right to ask
+- the statements you already hold: questionnaires, certificates, references
+- the conditions without which you would not sign
 '''
 cs = '''
-- seznam dodavatelů a co se zastaví, když se zastaví každý z nich
+- seznam dodavatelů a u každého to, co se zastaví, když vypadne
 - povinnosti, které se vás týkají, nebo otázku, zda se vás týkají
 - smlouvy, pokud vám dávají právo se ptát
+- tvrzení, která už máte: dotazníky, certifikáty, reference
+- podmínky, bez kterých byste nepodepsali
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Certificates.** Where quality is hard to see, doubt lowers the price for everyone, the honest seller included [@akerlof]. A certificate should help, but only if somebody verified something. Edelman found that sites with the best-known web trust seal were more likely to be untrustworthy than sites without it, and explains it by seals issued without substantial verification [@edelman].
+
+**Who pays the auditor.** In a two-year field experiment in the Indian state of Gujarat, auditors chosen and paid by the audited plants systematically reported emissions just below the limit. When the incentives changed, they reported more truthfully [@duflo]. So we ask of every report who ordered it and what it covered.
+
+**Scores.** Dawes showed that even a linear model with crude or equal weights predicts a numerical criterion better than clinical intuition [@dawes]. That speaks for writing a score down. It does not say that every shortage can be bought off. Einhorn described rules in which one attribute does not make up for another, and showed that they fit some decision data better than the linear model [@einhorn].
+
+**The value of a check.** Howard derived the value of information from its effect on a decision and noted that the joint value of two pieces of information can differ from the sum of their separate values [@howard]. We use both results.
+
+**Guidance.** NIST describes how an organisation identifies, assesses and mitigates supply-chain risk at all its levels [@sp161]. ISO/IEC 27036-1 introduces the security of supplier relationships from the side of the acquirer and of the supplier [@iso27036]. We add a narrow thing: how to choose the checks and how to report them.
+'''
+cs = '''
+**Certifikáty.** Kde se kvalita špatně pozná, sráží pochybnost cenu všem, i poctivému prodávajícímu [@akerlof]. Certifikát má pomoci, ale pomůže jen tehdy, když někdo opravdu něco ověřil. Edelman zjistil, že weby s nejznámější pečetí důvěryhodnosti byly nedůvěryhodné častěji než weby bez ní, a vysvětluje to tím, že se pečetě vydávaly bez důkladného ověření [@edelman].
+
+**Kdo platí auditora.** Ve dvouletém terénním experimentu v indickém státě Gudžarát auditoři, které si vybíraly a platily samy kontrolované závody, soustavně vykazovali emise těsně pod limitem. Když se změnily pobídky, hlásili pravdivěji [@duflo]. Proto se u každé zprávy ptáme, kdo si ji objednal a čeho se týkala.
+
+**Skóre.** Dawes ukázal, že i lineární model s hrubě odhadnutými nebo stejnými vahami předpovídá číselnou veličinu lépe než klinická intuice [@dawes]. To mluví pro to, aby se skóre napsalo. Neříká to, že se dá každý nedostatek vykoupit. Einhorn popsal pravidla, ve kterých jedna vlastnost druhou nenahradí, a ukázal, že některým rozhodovacím datům odpovídají lépe než lineární model [@einhorn].
+
+**Hodnota kontroly.** Howard odvodil hodnotu informace z toho, jak působí na rozhodnutí, a upozornil, že společná hodnota dvou informací se může lišit od součtu jejich hodnot [@howard]. Používáme obojí.
+
+**Návody.** NIST popisuje, jak organizace na všech svých úrovních rozpozná, posoudí a zmírní rizika dodavatelského řetězce [@sp161]. ISO/IEC 27036-1 uvádí do bezpečnosti dodavatelských vztahů z pohledu odběratele i dodavatele [@iso27036]. My přidáváme úzkou věc: jak kontroly vybrat a jak o nich podat zprávu.
+'''
+
+[[sections]]
+id = "statements"
+role = "model"
+title = { en = "From a statement to a check", cs = "Od tvrzení ke kontrole" }
+[sections.text]
+en = '''
+A statement can be used in a decision once it is clear who else could confirm it. [tab:statements] rewrites the usual ones. Each check names a source that is more than the supplier's free word, such as a register, a document filed or signed under a duty, or another party, or an event that somebody saw. The sheet keeps the day of the check, because a source speaks only for that day.
+
+A result is **yes**, **no** or **unknown**. Unknown covers a source that did not answer, a document the supplier refused and a question nobody has asked yet. It becomes an open question to the supplier. It is never rounded to yes, and it is no proof of bad faith either.
+
+Two neighbouring methods have papers of their own. How to follow owners through several companies is described in [who really stands behind a company](use-case:operation-paper-trail). How to test statements about software that a supplier writes for you is described in [the second opinion on a software project](use-case:operation-second-opinion).
+'''
+cs = '''
+Tvrzení se dá při rozhodování použít, jakmile je jasné, kdo jiný ho může potvrdit. [tab:statements] takto přepisuje ta obvyklá. Každá kontrola uvádí zdroj, který je víc než volné slovo dodavatele, třeba rejstřík, listinu uloženou nebo podepsanou z povinnosti či jinou stranu, nebo událost, kterou někdo viděl. Na listu stojí i den kontroly, protože zdroj vypovídá jen o tomto dni.
+
+Výsledek je **ano**, **ne**, nebo **nevíme**. Nevíme platí pro zdroj, který neodpověděl, pro listinu, kterou dodavatel odmítl vydat, i pro otázku, kterou ještě nikdo nepoložil. Stane se z něj otevřená otázka na dodavatele. Nikdy se nezaokrouhluje na ano a není ani důkazem zlého úmyslu.
+
+Dvě příbuzné metody mají vlastní text. Jak sledovat vlastníky přes několik firem, popisuje [kdo za firmou opravdu stojí](use-case:operation-paper-trail). Jak ověřovat tvrzení o softwaru, který pro vás dodavatel píše, popisuje [druhý názor na softwarový projekt](use-case:operation-second-opinion).
+'''
+[sections.table]
+caption = { en = "Statements of a supplier, the check and its source, and what a pass leaves open", cs = "Tvrzení dodavatele, kontrola a její zdroj a co zůstává otevřené i po úspěchu" }
+[sections.table.body]
+en = '''
+| Statement | Check | Source | Left open by a pass |
+|---|---|---|---|
+| We are a stable company | accounts, insolvency, changes of officers | commercial and insolvency registers | what happened since the last entry |
+| No sanctions apply to us | company, owners and officers against the list | consolidated list of the European Union | owners who appear in no register |
+| We are certified | scope, site, validity and issuer | the certificate, its annex and the issuer | what lies outside the scope |
+| We restore your data within a day | a restore while you watch | the record of that restore | the next failure |
+| You can leave whenever you like | notice, format and price of the return of data | the contract | whether it works in a dispute |
+| Our customers are satisfied | a talk with a customer the supplier did not choose | that customer | how you will be treated |
+| The domain is ours | who the registry says holds it | registry, through whois | who controls the account |
+'''
+cs = '''
+| Tvrzení | Kontrola | Zdroj | Co úspěch nechává otevřené |
+|---|---|---|---|
+| Jsme stabilní firma | závěrky, insolvence, změny ve vedení | obchodní a insolvenční rejstřík | co se stalo od posledního zápisu |
+| Žádné sankce se nás netýkají | porovnání firmy, vlastníků a členů orgánů se seznamem | konsolidovaný seznam Evropské unie | vlastníci, kteří v žádném rejstříku nejsou |
+| Máme certifikát | rozsah, pracoviště, platnost a vydavatel | certifikát, jeho příloha a vydavatel | co leží mimo rozsah |
+| Vaše data obnovíme do jednoho dne | obnova, u které jste | záznam o této obnově | příští porucha |
+| Odejít můžete kdykoli | výpověď, formát a cena vrácení dat | smlouva | zda to bude fungovat ve sporu |
+| Zákazníci jsou spokojení | rozhovor se zákazníkem, kterého dodavatel nevybral | tento zákazník | jak se budou chovat k vám |
+| Doména je naše | kdo je podle registru držitelem | registr, přes whois | kdo ovládá účet |
+'''
+
+[[sections]]
+id = "value"
+role = "model"
+title = { en = "What a check is worth", cs = "Jakou má kontrola hodnotu" }
+formula = "V = minₐ E[ c(a) ] − Σₓ P(x) · minₐ E[ c(a) | x ]"
+[sections.text]
+en = '''
+Take one statement that is either true or false. You can act in three ways *a*: sign, sign with a safeguard such as a second source or a shorter term, or go elsewhere. Each has a cost *c*, which can depend on whether the statement is true. Without a check you choose the action with the lowest expected cost. With a check you first see its result *x* and choose afterwards. [eq:value] is the difference: how much the expected cost falls because you looked first.
+
+*V* is never negative, and it is zero when every result leads to the same action. That gives a question to ask before any check: **what would we do differently if it came out badly?** If nobody has an answer, the check is not bought, however interesting it is.
+
+A check is worth buying when *V* exceeds its own cost. The inputs are estimates of people who know the operation. We write them on the sheet, so that somebody else can dispute them, and we vary them.
+'''
+cs = '''
+Vezměme jedno tvrzení, které buď platí, nebo neplatí. Můžete jednat třemi způsoby *a*: podepsat, podepsat s pojistkou, třeba s druhým zdrojem nebo kratší dobou, nebo jít jinam. Každý má náklady *c*, které mohou záviset na tom, zda tvrzení platí. Bez kontroly zvolíte jednání s nejnižšími očekávanými náklady. S kontrolou nejdřív uvidíte její výsledek *x* a volíte až potom. [eq:value] je rozdíl: o kolik očekávané náklady klesnou, když se nejdřív podíváte.
+
+*V* není nikdy záporné a nulové je tehdy, když každý výsledek vede ke stejnému jednání. Z toho plyne otázka, která patří před každou kontrolu: **co bychom udělali jinak, kdyby dopadla špatně?** Když na ni nikdo nemá odpověď, kontrola se nekupuje, ať je jakkoli zajímavá.
+
+Kontrola se vyplatí, když *V* převyšuje její vlastní cenu. Vstupy jsou odhady lidí, kteří provoz znají. Zapisujeme je na list, aby je mohl zpochybnit i někdo jiný, a zkoušíme je měnit.
+'''
+
+[[sections]]
+id = "necessity"
+role = "model"
+title = { en = "A must-pass list beside the score", cs = "Nezbytné podmínky vedle skóre" }
+formula = "S = Σ wₖ · xₖ ,     Σ wₖ = 1 ,     xₖ = 0 ⇒ S < T     ⟺     100 · (1 − wₖ) < T"
+[sections.text]
+en = '''
+A weighted score *S* adds the points *x* of each criterion, from 0 to 100, times its weight *w*. The supplier passes when *S* reaches a threshold *T*. The right side of [eq:necessity] says when such a sum refuses every supplier that has nothing at all in criterion *k*: only if a supplier with full points everywhere else still stays below the threshold. A light criterion therefore needs a very high threshold. That threshold then refuses good suppliers for small shortages as well.
+
+So we keep two things apart. **Must-pass conditions** have the values yes, no and unknown. One *no* means that you do not sign in this form. One *unknown* means that the question goes out before the signature. The **score** ranks only those suppliers that pass the list. It may stay simple, since even crude weights predict better than intuition [@dawes].
+
+A must-pass list has to stay short. If everything is necessary, nobody passes and the list will be ignored. A condition belongs there when you would really walk away over it.
+'''
+cs = '''
+Vážené skóre *S* sčítá body *x* za každé kritérium, od 0 do 100, vynásobené vahou *w*. Dodavatel projde, když *S* dosáhne hranice *T*. Pravá strana [eq:necessity] říká, kdy takový součet odmítne každého, kdo v kritériu *k* nemá vůbec nic: jen tehdy, když pod hranicí zůstane i dodavatel s plným počtem bodů ve všem ostatním. Lehké kritérium proto potřebuje velmi vysokou hranici. Ta pak odmítá dobré dodavatele i za drobné nedostatky.
+
+Proto vedeme dvě věci zvlášť. **Nezbytné podmínky** mají hodnoty ano, ne a nevíme. Jediné *ne* znamená, že se v této podobě nepodepisuje. Jediné *nevíme* znamená, že otázka odejde dodavateli ještě před podpisem. **Skóre** řadí jen ty dodavatele, kteří seznamem prošli. Může zůstat jednoduché, protože i hrubé váhy předpovídají lépe než intuice [@dawes].
+
+Seznam nezbytných podmínek musí být krátký. Když je nezbytné všechno, neprojde nikdo a seznam se přestane brát vážně. Podmínka do něj patří tehdy, když byste kvůli ní opravdu odešli.
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "Dependence first, risk second", cs = "Nejdřív závislost, potom riziko" }
+[sections.text]
+en = '''
+The review follows [fig:procedure].
+
+1. **Dependence.** We start from what your operation cannot run without. A risky supplier you can replace in a day waits. A sound one you cannot replace gets a full sheet, because its first bad year is yours as well.
+2. **Conditions.** You name the must-pass conditions and the weights before anybody opens an offer.
+3. **Statements.** We collect what the supplier says and write a check and a source beside each statement.
+4. **Price.** Checks are ordered by value less cost. After each one that is chosen, the value of the rest is calculated again, because one check can make another worthless. Those that could not change your decision are crossed out, with the reason.
+5. **Checks.** We read the registers and documents. Whether we or you put the open questions to the supplier, and how it may answer a finding, is settled in the mandate.
+6. **Decision.** Before the contract, the findings go into its terms: a right to ask, a witnessed restore, the return of data. The decision is yours.
+7. **Repetition.** During the contract the same sources are read again and compared with earlier sheets, so that a new owner or an insolvency petition does not reach you from the press.
+'''
+cs = '''
+Prověrka postupuje podle [fig:procedure].
+
+1. **Závislost.** Začínáme tím, bez čeho váš provoz nepoběží. Rizikový dodavatel, kterého nahradíte za den, počká. Zdravý, kterého nahradit nejde, dostane celý list, protože jeho první špatný rok bude i váš.
+2. **Podmínky.** Nezbytné podmínky a váhy určíte dřív, než někdo otevře nabídku.
+3. **Tvrzení.** Sebereme, co dodavatel o sobě říká, a ke každému tvrzení napíšeme kontrolu a zdroj.
+4. **Cena.** Kontroly se řadí podle hodnoty po odečtení ceny. Po každé vybrané se hodnota zbylých počítá znovu, protože jedna kontrola může jinou znehodnotit. Ty, které vaše rozhodnutí změnit nemohou, se škrtnou a zapíše se proč.
+5. **Kontroly.** Čteme rejstříky a listiny. Zda otevřené otázky dodavateli položíme my, nebo vy, a jak může na zjištění odpovědět, určí mandát.
+6. **Rozhodnutí.** Před smlouvou se zjištění promítnou do jejích podmínek: právo se ptát, obnova před svědkem, vrácení dat. Rozhodujete vy.
+7. **Opakování.** Po dobu trvání smlouvy čteme tytéž zdroje znovu a porovnáváme je s dřívějšími listy, abyste se o novém vlastníkovi nebo insolvenčním návrhu nedozvěděli z tisku.
+'''
+[sections.figure]
+caption = { en = "Vetting, from dependence to the decision, and the repeated reading that reopens it", cs = "Prověrka od závislosti po rozhodnutí a opakované čtení, které rozhodnutí znovu otevírá" }
+nodes = [
+  { id = "dependence", kind = "defense", label = { en = "What stops without them", cs = "Co se bez nich zastaví" } },
+  { id = "conditions", kind = "defense", label = { en = "Conditions and weights", cs = "Podmínky a váhy" } },
+  { id = "statements", kind = "surface", label = { en = "Supplier's statements", cs = "Tvrzení dodavatele" } },
+  { id = "price", kind = "core", label = { en = "Value less cost", cs = "Hodnota minus cena" } },
+  { id = "checks", kind = "core", label = { en = "Checks with a source", cs = "Kontroly se zdrojem" } },
+  { id = "necessary", kind = "defense", label = { en = "Must-pass list", cs = "Nezbytné podmínky" } },
+  { id = "score", kind = "core", label = { en = "Weighted score", cs = "Vážené skóre" } },
+  { id = "decision", kind = "surface", label = { en = "Your decision", cs = "Vaše rozhodnutí" } },
+  { id = "change", kind = "core", label = { en = "Change since then", cs = "Změna od té doby" } },
+]
+edges = [
+  ["dependence", "conditions", "defense"],
+  ["dependence", "price", "default"],
+  ["statements", "price", "default"],
+  ["price", "checks", "default"],
+  ["conditions", "necessary", "defense"],
+  ["checks", "necessary", "default"],
+  ["necessary", "score", "default"],
+  ["score", "decision", "default"],
+  ["decision", "change", "surface"],
+  ["change", "decision", "surface"],
+]
+
+[[sections]]
+id = "program"
+role = "method"
+title = { en = "What weapon does in this work", cs = "Co v této práci dělá weapon" }
+[sections.text]
+en = '''
+Most of the work is reading, and people do it. weapon reads no commercial, insolvency or sanctions register, rates no supplier and calculates neither formula of this paper. It has four small tasks.
+
+**The supplier's domain.** The operation [`lookup`](op:lookup) asks a passive program such as whois or dig about a name. The answer is the text of a third party. [The caller gets it with its exit code, and the log gets the surface it was asked through and how it ended](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked). The log does not keep the answer, so the reviewer stores it with the sheet. The registry learns what was asked, and a query can reach a server the supplier runs, as [the description of these programs](src:docs/arsenal.md) says.
+
+**A scan, only with the supplier's signature.** Your contract with us permits nothing on the supplier's machines. If the supplier signs an engagement of its own and its limits are written into the configuration, [`scan`](op:scan) works inside it, and [a request outside the agreed addresses, ports or rate, or one that could outlast the end date, is refused](test:weapon-core/engagement::tests::every_limit_is_asked).
+
+**The difference of two scans.** Under such an engagement [`compare`](op:compare) tells which ports opened, which closed and which gave no answer. The third list needs a scanner that reports silence. nmap does and masscan does not, as [the document on joined scanners](src:docs/federation.md) explains.
+
+**The record.** Lookups and scans leave lines in the [audit log](topic:audit-log). At hand-over you can note the hash of its last line. Later [`audit`](op:audit) says [whether the log still holds the line you noted](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). It shows what weapon was asked to do, not that a finding is right.
+'''
+cs = '''
+Většina práce je čtení a dělají ji lidé. weapon nečte obchodní ani insolvenční rejstřík ani seznam sankcí, dodavatele nehodnotí a nepočítá ani jeden ze vzorců tohoto textu. Má čtyři malé úkoly.
+
+**Doména dodavatele.** Operace [`lookup`](op:lookup) se zeptá pasivního programu, například whois nebo dig, na jedno jméno. Odpovědí je text třetí strany. [Volající ho dostane i s návratovým kódem a do logu se zapíše, kterým rozhraním dotaz přišel a jak to skončilo](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked). Samotnou odpověď log neuchovává, proto ji posuzovatel ukládá k listu. Registr se dozví, na co se kdo ptal, a dotaz může dojít až na server, který provozuje sám dodavatel, jak uvádí [popis těchto programů](src:docs/arsenal.md).
+
+**Sken jen s podpisem dodavatele.** Vaše smlouva s námi nedovoluje na strojích dodavatele nic. Podepíše-li dodavatel vlastní zakázku a její meze se zapíšou do nastavení, pracuje [`scan`](op:scan) uvnitř ní a [žádost mimo dohodnuté adresy, porty nebo rychlost, nebo taková, která by mohla přesáhnout konec zakázky, se odmítne](test:weapon-core/engagement::tests::every_limit_is_asked).
+
+**Rozdíl dvou skenů.** V takové zakázce [`compare`](op:compare) řekne, které porty se otevřely, které zavřely a které neodpověděly. Třetí seznam potřebuje skener, který mlčení hlásí. nmap to dělá, masscan ne, jak vysvětluje [dokument o připojených skenerech](src:docs/federation.md).
+
+**Záznam.** Dotazy i skeny zanechají řádky v [auditním logu](topic:audit-log). Při předání si můžete poznamenat otisk jeho posledního řádku. Později [`audit`](op:audit) řekne, [zda log poznamenaný řádek pořád obsahuje](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). Ukazuje to, o co byl weapon požádán, ne že je zjištění správné.
+'''
+
+[[sections]]
+id = "priced"
+role = "evaluation"
+title = { en = "Constructed example: four checks of one statement", cs = "Sestavený příklad: čtyři kontroly jednoho tvrzení" }
+[sections.text]
+en = '''
+The supplier says: "We restore your data within a day." We assume a chance of 10 % that this is false. All numbers here are chosen, and [a script calculates the rest and compares it with this text](test:experiments/service-supplier-vetting). For an ordinary supplier a false statement costs 100 units and going elsewhere costs 20. The safeguard costs 12 units and leaves a fifth of the loss.
+
+[tab:priced] gives four checks. The first is a seal issued on request, which we assume weak suppliers seek more often. Its absence is the warning. The value of each check follows from [eq:value].
+
+- **The seal is worth nothing.** With it the chance of a false statement is 14.3 %, higher than before, and the best action stays the same.
+- **The answer in the questionnaire** is worth 0.14 units and costs 0.2.
+- **The certificate** is worth buying on its own: 2.32 units for 1. **The witnessed restore** is better: 6.30 units for 3.
+- **Together they are worth 6.30 units.** Their separate values add up to 8.62, more than certainty itself, which is worth 8. After the restore the certificate changes nothing.
+
+Dependence changes the answer. For a supplier you replace in a day, a false statement costs 8 units and leaving costs 2. No check pays for itself there. For a supplier without an alternative, leaving costs 1,000 units. Without the safeguard every check is then worth 0, because you would sign anyway. With it the restore is worth 5.58. So for an indispensable supplier, find a safeguard first and check afterwards.
+
+The guess of 10 % matters too. In steps of one per cent, the restore pays for an ordinary supplier when that chance lies between 6 and 59 %. At 1 % it is worth 0.02 units.
+'''
+cs = '''
+Dodavatel říká: „Vaše data obnovíme do jednoho dne.“ Předpokládáme, že s pravděpodobností 10 % to není pravda. Všechna čísla jsou zvolená a [zbytek počítá skript, který je porovnává s tímto textem](test:experiments/service-supplier-vetting). U běžného dodavatele stojí nepravdivé tvrzení 100 jednotek a odchod jinam 20. Pojistka stojí 12 jednotek a ponechá pětinu ztráty.
+
+[tab:priced] uvádí čtyři kontroly. První je pečeť vydávaná na požádání, o kterou podle našeho předpokladu slabí dodavatelé stojí častěji. Varováním je, když chybí. Hodnota každé kontroly plyne z [eq:value].
+
+- **Pečeť nemá žádnou hodnotu.** S ní je pravděpodobnost nepravdivého tvrzení 14,3 %, tedy vyšší než předtím, a nejlepší jednání se nemění.
+- **Odpověď v dotazníku** má hodnotu 0,14 jednotky a stojí 0,2.
+- **Certifikát** se sám o sobě vyplatí: 2,32 jednotky za 1. **Obnova před svědkem** je lepší: 6,30 jednotky za 3.
+- **Dohromady mají hodnotu 6,30 jednotky.** Součet jejich hodnot je 8,62, víc než úplná jistota, která má hodnotu 8. Po obnově už certifikát nic nezmění.
+
+Závislost odpověď mění. U dodavatele, kterého nahradíte za den, stojí nepravdivé tvrzení 8 jednotek a odchod 2. Tam se nevyplatí žádná kontrola. U dodavatele bez náhrady stojí odchod 1 000 jednotek. Bez pojistky má pak každá kontrola hodnotu 0, protože byste stejně podepsali. S pojistkou má obnova hodnotu 5,58. U nepostradatelného dodavatele proto nejdřív hledejte pojistku a kontrolujte až potom.
+
+Záleží i na odhadu 10 %. Při kroku po jednom procentu se obnova u běžného dodavatele vyplatí, když tato pravděpodobnost leží mezi 6 a 59 %. Při 1 % má hodnotu 0,02 jednotky.
+'''
+[sections.table]
+caption = { en = "Value of four checks of one statement in three situations; constructed, in units of cost", cs = "Hodnota čtyř kontrol jednoho tvrzení ve třech situacích; sestavený příklad, v jednotkách nákladů" }
+[sections.table.body]
+en = '''
+| Check | Warns when false | Warns when true | Its cost | Value, ordinary supplier | Value, replaced in a day | Value, no alternative, with safeguard |
+|---|---:|---:|---:|---:|---:|---:|
+| Seal issued on request | 10 % | 40 % | 0.1 | 0.00 | 0.00 | 0.00 |
+| Answer in the questionnaire | 10 % | 5 % | 0.2 | 0.14 | 0.00 | 0.14 |
+| Certificate, scope read | 50 % | 10 % | 1 | 2.32 | 0.12 | 2.32 |
+| Restore before a witness | 90 % | 5 % | 3 | 6.30 | 0.45 | 5.58 |
+'''
+cs = '''
+| Kontrola | Varuje, když neplatí | Varuje, když platí | Její cena | Hodnota, běžný dodavatel | Hodnota, náhrada za den | Hodnota, bez náhrady, s pojistkou |
+|---|---:|---:|---:|---:|---:|---:|
+| Pečeť vydávaná na požádání | 10 % | 40 % | 0,1 | 0,00 | 0,00 | 0,00 |
+| Odpověď v dotazníku | 10 % | 5 % | 0,2 | 0,14 | 0,00 | 0,14 |
+| Certifikát, přečtený rozsah | 50 % | 10 % | 1 | 2,32 | 0,12 | 2,32 |
+| Obnova před svědkem | 90 % | 5 % | 3 | 6,30 | 0,45 | 5,58 |
+'''
+
+[[sections]]
+id = "scores"
+role = "evaluation"
+title = { en = "Constructed example: the best score fails", cs = "Sestavený příklad: nejlepší skóre neprojde" }
+[sections.text]
+en = '''
+Three constructed suppliers compete in [tab:scores]. The conditions are a restore that somebody witnessed and an owner who is established. Recovery is also a criterion of the score, with a weight of 10 %.
+
+Supplier A leads with 82.5 points although its restore failed. The weight of recovery is so small that its absence costs at most 10 points. By [eq:necessity] a sum would catch it only with a threshold above 90 points, and none of the three gets there. Supplier C comes second and nobody knows who owns it. Only B passes the list.
+
+Other weights do not repair this. With equal weights A falls to the last place: C has 75.0 points, B 74.0 and A 73.0. If every weight may be halved or doubled, there are 32 combinations. A leads in 26 of them, C in 4 and B in 2. The must-pass list gives the same answer in all of them.
+
+The verdict on C is not a refusal. It is a question with a deadline: who owns you, and which document shows it? If the answer holds, C passes and its score puts it ahead of B.
+'''
+cs = '''
+V [tab:scores] soutěží tři sestavení dodavatelé. Podmínkami jsou obnova, kterou někdo viděl, a zjištěný vlastník. Obnova je zároveň kritériem skóre s vahou 10 %.
+
+Dodavatel A vede s 82,5 bodu, ačkoli se mu obnova nepovedla. Váha obnovy je tak malá, že její chybění stojí nejvýš 10 bodů. Podle [eq:necessity] by ji součet zachytil jen s hranicí nad 90 bodů a na tu nedosáhne ani jeden ze tří. Dodavatel C je druhý a nikdo neví, kdo ho vlastní. Seznamem prošel jen B.
+
+Jiné váhy to nespraví. Se stejnými vahami klesne A na poslední místo: C má 75,0 bodu, B 74,0 a A 73,0. Smí-li se každá váha zmenšit na polovinu nebo zdvojnásobit, vznikne 32 kombinací. A vede ve 26 z nich, C ve 4 a B ve 2. Seznam nezbytných podmínek odpoví ve všech stejně.
+
+Výrok o C není odmítnutí. Je to otázka s termínem: kdo vás vlastní a která listina to dokládá? Když odpověď obstojí, C projde a skóre ho postaví před B.
+'''
+[sections.table]
+caption = { en = "Three constructed suppliers: points from 0 to 100, the weighted sum, and the must-pass list", cs = "Tři sestavení dodavatelé: body od 0 do 100, vážený součet a nezbytné podmínky" }
+[sections.table.body]
+en = '''
+| Criterion | Weight | A | B | C |
+|---|---:|---:|---:|---:|
+| Quality of service | 30 % | 95 | 75 | 80 |
+| Price | 25 % | 90 | 70 | 85 |
+| Financial health | 20 % | 90 | 75 | 70 |
+| Security practice | 15 % | 90 | 70 | 75 |
+| Recovery | 10 % | 0 | 80 | 65 |
+| **Weighted sum** | | 82.5 | 73.5 | 77.0 |
+| Must pass: restore witnessed | | no | yes | yes |
+| Must pass: owner established | | yes | yes | unknown |
+| **Result** | | do not sign | may be signed | ask first |
+'''
+cs = '''
+| Kritérium | Váha | A | B | C |
+|---|---:|---:|---:|---:|
+| Kvalita služby | 30 % | 95 | 75 | 80 |
+| Cena | 25 % | 90 | 70 | 85 |
+| Finanční zdraví | 20 % | 90 | 75 | 70 |
+| Bezpečnostní praxe | 15 % | 90 | 70 | 75 |
+| Obnova | 10 % | 0 | 80 | 65 |
+| **Vážený součet** | | 82,5 | 73,5 | 77,0 |
+| Nezbytné: obnova před svědkem | | ne | ano | ano |
+| Nezbytné: zjištěný vlastník | | ano | ano | nevíme |
+| **Výsledek** | | nepodepsat | lze podepsat | nejdřív se zeptat |
+'''
+
+[[sections]]
+id = "change"
+role = "evaluation"
+title = { en = "Constructed example: the second reading", cs = "Sestavený příklad: druhé čtení" }
+[sections.text]
+en = '''
+You signed with B, and B signed an engagement of its own for two ports of one address. Later all eight checks are repeated. [tab:change] keeps both readings, but the report has only three lines: a new owner, a port that closed, and accounts that could not be read because the source gave no answer. The other five checks go into one sentence with their date.
+
+Leaving out the unchanged is safe only if nothing is lost by it. For ports this has a proof: in a model where a scan is the set of ports it saw open, [the first scan together with what opened and what closed gives back exactly the second](test:proofs/Findings.rebuilds). [No port is told as changed and as unanswered at once](test:proofs/Findings.told_once), and a test holds the program to that: [a port without an answer neither opened nor closed](test:weapon-core/findings::tests::a_port_without_an_answer_did_neither_open_nor_close). For the sheet a person applies the same rule. Had the silent source been told as unchanged, the report would have two lines and look complete.
+
+A repetition that costs too much is soon dropped. For the ports, [the comparison itself is timed](test:benchmarks/findings_changes_10000) on two large constructed scans that share half of their open ports. That time leaves out the scan, the reading of its records and the person who judges the result.
+
+**Where the rule fails.** Let B's financial health fall from 75 points to 71, 67, 63 and 59, and let a change of at least 5 points be reported. Compared with the reading before, each step is 4 points and nothing is ever reported. Compared with the reading at the signature, the second step already shows a fall of 8 points. We therefore compare with both.
+'''
+cs = '''
+Podepsali jste s B a B podepsal vlastní zakázku na dva porty jedné adresy. Později se všech osm kontrol zopakuje. [tab:change] uchovává obě čtení, zpráva má ale jen tři řádky: nový vlastník, zavřený port a závěrky, které se nedaly přečíst, protože zdroj neodpověděl. Zbylých pět kontrol se vejde do jedné věty s datem.
+
+Vynechat nezměněné je bezpečné jen tehdy, když se tím nic neztratí. Pro porty to má důkaz: v modelu, kde je sken množinou portů, které viděl otevřené, [dá první sken spolu s tím, co se otevřelo a zavřelo, přesně ten druhý](test:proofs/Findings.rebuilds). [Žádný port se nehlásí zároveň jako změněný a jako bez odpovědi](test:proofs/Findings.told_once) a test k tomu zavazuje i program: [port bez odpovědi se ani neotevřel, ani nezavřel](test:weapon-core/findings::tests::a_port_without_an_answer_did_neither_open_nor_close). U listu dodržuje totéž pravidlo člověk. Kdyby se mlčící zdroj ohlásil jako beze změny, měla by zpráva dva řádky a vypadala by úplná.
+
+Opakování, které stojí moc, se brzy přestane dělat. U portů [se samotné porovnání měří](test:benchmarks/findings_changes_10000) na dvou velkých sestavených skenech, které mají společnou polovinu otevřených portů. Do toho času se nepočítá sken, čtení jeho záznamů ani člověk, který výsledek posuzuje.
+
+**Kde pravidlo selže.** Ať finanční zdraví dodavatele B klesá ze 75 bodů na 71, 67, 63 a 59 a ať se hlásí změna aspoň o 5 bodů. Proti předchozímu čtení je každý krok 4 body a neohlásí se nikdy nic. Proti čtení při podpisu ukáže už druhý krok pokles o 8 bodů. Proto porovnáváme s oběma.
+'''
+[sections.table]
+caption = { en = "Eight checks of supplier B at the signature and at the second reading (constructed)", cs = "Osm kontrol dodavatele B při podpisu a při druhém čtení (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| Check | At the signature | Second reading | In the report |
+|---|---|---|---|
+| Registered owner | person P | person Q | changed |
+| Insolvency register | nothing found | nothing found | – |
+| Sanctions list | nothing found | nothing found | – |
+| Accounts filed | yes | no answer | unanswered |
+| Restore before a witness | yes | yes | – |
+| Return of data in the contract | yes | yes | – |
+| Holder of the domain | supplier B | supplier B | – |
+| Open ports of 192.0.2.10 | 80, 443 | 443 | changed |
+'''
+cs = '''
+| Kontrola | Při podpisu | Druhé čtení | Ve zprávě |
+|---|---|---|---|
+| Zapsaný vlastník | osoba P | osoba Q | změna |
+| Insolvenční rejstřík | nic nenalezeno | nic nenalezeno | – |
+| Seznam sankcí | nic nenalezeno | nic nenalezeno | – |
+| Podané závěrky | ano | bez odpovědi | nezodpovězeno |
+| Obnova před svědkem | ano | ano | – |
+| Vrácení dat ve smlouvě | ano | ano | – |
+| Držitel domény | dodavatel B | dodavatel B | – |
+| Otevřené porty 192.0.2.10 | 80, 443 | 443 | změna |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**The numbers are judgements.** Nobody knows the chance that a statement is false to one per cent. The calculation shows which guess the order of checks hangs on, and that guess is what to discuss.
+
+**Warnings can share a cause.** The example treats the errors of the certificate and of the restore as independent once the truth of the statement is given. Two checks that rest on the same document err together, and then the second one tells even less than the table suggests.
+
+**An empty register is weak evidence.** Under the Czech Insolvency Act the court removes a debtor from the list five years after the final decision that ends the proceedings, in some cases sooner [@insolvency-act]. "Nothing found" therefore belongs to a source and a day.
+
+**The must-pass list can be bent.** Someone who wants a particular supplier will call a failed condition a mere preference. That is why the conditions are written before the offers are opened, and why a later change stays on the sheet with a name and a reason.
+
+**What would refute the method.** The example proves only the arithmetic. Whether vetting of this kind prevents outages or intrusions would have to be shown on suppliers followed for years, with checks chosen by value for one group and by habit for another. We know of no such study and claim no such effect.
+'''
+cs = '''
+**Čísla jsou úsudky.** Pravděpodobnost, že tvrzení neplatí, nezná nikdo na jedno procento. Výpočet ale ukáže, na kterém odhadu pořadí kontrol stojí, a právě o něm je třeba mluvit.
+
+**Varování mohou mít společnou příčinu.** Příklad bere chyby certifikátu a obnovy jako nezávislé, je-li dáno, zda tvrzení platí. Dvě kontroly, které stojí na téže listině, se mýlí společně a druhá pak řekne ještě méně, než naznačuje tabulka.
+
+**Prázdný rejstřík je slabý důkaz.** Podle českého insolvenčního zákona soud vyškrtne dlužníka ze seznamu pět let po pravomocném rozhodnutí, kterým řízení končí, v některých případech dřív [@insolvency-act]. „Nic nenalezeno“ proto patří k jednomu zdroji a jednomu dni.
+
+**Seznam nezbytných podmínek se dá ohnout.** Kdo chce určitého dodavatele, označí nesplněnou podmínku za pouhé přání. Podmínky se proto píšou dřív, než se otevřou nabídky, a pozdější změna zůstává na listu se jménem a důvodem.
+
+**Co by metodu vyvrátilo.** Příklad dokládá jen správnost výpočtu. Zda taková prověrka brání výpadkům nebo průnikům, by se muselo ukázat na dodavatelích sledovaných řadu let, kde by se u jedné skupiny kontroly vybíraly podle hodnoty a u druhé ze zvyku. O takové studii nevíme a takový účinek netvrdíme.
 '''
 
 [deliverable]
 en = '''
-One sheet per supplier: ownership, insolvency, sanctions, court cases where the court and file number are known, and the open questions to put to them. Above the sheets, an order of priority by what their failure would cost your operation.
+One sheet per supplier: ownership, insolvency, sanctions, court cases where the court and file number are known, the checked statements with source and day, and the open questions to put to them. The must-pass conditions stand at the top, each with yes, no or unknown.
+
+Above the sheets, an order of priority by what their failure would cost your operation, and a list of the checks that were crossed out, with the reason. If the mandate covers a repetition, you get the changes and the sources that did not answer.
 '''
 cs = '''
-Ke každému dodavateli jeden list: vlastníci, insolvence, sankce, soudní spory se známým soudem a spisovou značkou a otevřené otázky, které mu máte položit. Nad listy je pořadí priorit podle toho, co by jeho výpadek udělal s vaším provozem.
+Ke každému dodavateli jeden list: vlastníci, insolvence, sankce, soudní spory se známým soudem a spisovou značkou, ověřená tvrzení se zdrojem a dnem a otevřené otázky, které mu máte položit. Nahoře stojí nezbytné podmínky, každá s hodnotou ano, ne, nebo nevíme.
+
+Nad listy je pořadí priorit podle toho, co by výpadek dodavatele udělal s vaším provozem, a seznam škrtnutých kontrol i s důvodem. Pokud mandát zahrnuje opakování, dostanete změny a zdroje, které neodpověděly.
 '''
 
 [basis]
 en = '''
-The duties come from [the NIS2 directive](https://eur-lex.europa.eu/eli/dir/2022/2555/oj), in Czechia Act 264/2025 Coll., and from [the CER directive](https://eur-lex.europa.eu/eli/dir/2022/2557/oj), in Czechia Act 266/2025 Coll. They require supplier risk to be managed; they do not prescribe this review. Ask your lawyer which duties apply to you. Processing personal data needs a lawful basis of its own, written down before collection starts.
+**Cybersecurity.** Article 21(2)(d) of the NIS2 directive requires the measures of essential and important entities to include supply-chain security, with the security aspects of relations to direct suppliers. Under Article 21(3) they take into account the vulnerabilities specific to each direct supplier and the overall quality of its products and cybersecurity practices [@nis2]. The directive binds you through national law, in Czechia Act 264/2025 Coll. For providers in its regime of higher duties, § 9 of the implementing decree goes further with significant suppliers: it requires a risk assessment before the contract, and during it a regular one together with a regular check of the security measures, by the provider's own means or through a third party [@cz-cyber-decree].
+
+**Critical infrastructure.** Article 13(1)(d) of the CER directive names the identification of alternative supply chains among what critical entities duly consider in order to recover from incidents [@cer]. In Czechia the directive is carried out by Act 266/2025 Coll.
+
+These rules require supplier risk to be managed. They do not prescribe this review, and buying it does not fulfil them. Ask your lawyer which duties apply to you.
+
+**Personal data.** Owners and officers are people. Processing their data needs a lawful basis under Article 6 of the GDPR, written down before collection starts, and people whose data were not obtained from them must as a rule be informed under Article 14 [@gdpr].
 '''
 cs = '''
-Povinnosti plynou ze [směrnice NIS2](https://eur-lex.europa.eu/eli/dir/2022/2555/oj), v Česku ze zákona č. 264/2025 Sb., a ze [směrnice CER](https://eur-lex.europa.eu/eli/dir/2022/2557/oj), v Česku ze zákona č. 266/2025 Sb. Ukládají řídit rizika dodavatelů, tuto prověrku ale nepředepisují. Které povinnosti se vás týkají, ověřte u svého právníka. Zpracování osobních údajů potřebuje vlastní právní základ, zapsaný před začátkem sběru.
+**Kybernetická bezpečnost.** Podle čl. 21 odst. 2 písm. d) směrnice NIS2 patří k opatřením základních a důležitých subjektů i bezpečnost dodavatelského řetězce včetně bezpečnostních stránek vztahů s přímými dodavateli. Podle čl. 21 odst. 3 přitom berou v úvahu zranitelnosti každého přímého dodavatele a celkovou kvalitu jeho produktů a postupů v kybernetické bezpečnosti [@nis2]. Vás směrnice zavazuje prostřednictvím vnitrostátního práva, v Česku zákona č. 264/2025 Sb. Poskytovatelům v režimu vyšších povinností ukládá § 9 prováděcí vyhlášky u významných dodavatelů víc: před uzavřením smlouvy hodnocení rizik a během ní pravidelné hodnocení rizik a pravidelnou kontrolu bezpečnostních opatření, vlastními zdroji nebo pomocí třetí strany [@cz-cyber-decree].
+
+**Kritická infrastruktura.** Čl. 13 odst. 1 písm. d) směrnice CER uvádí určení alternativních dodavatelských řetězců mezi tím, co kritické subjekty řádně zváží, aby se dokázaly zotavit z incidentů [@cer]. V Česku směrnici provádí zákon č. 266/2025 Sb.
+
+Tyto předpisy ukládají řídit rizika dodavatelů. Tuto prověrku nepředepisují a její objednání povinnosti nesplní. Které povinnosti se vás týkají, ověřte u svého právníka.
+
+**Osobní údaje.** Vlastníci a členové orgánů jsou lidé. Zpracování jejich údajů potřebuje právní základ podle čl. 6 GDPR, zapsaný před začátkem sběru, a lidé, od kterých údaje nepocházejí, musí být zpravidla informováni podle čl. 14 [@gdpr].
 '''
 
 [does_not_fit]
 en = '''
-It is not a certificate, and a supplier is not struck off by a score. It does not screen the supplier's employees. We do not test a supplier's systems: that needs the supplier's own written agreement and is a [scoped scan](topic:scoped-recon), not vetting.
+It is not a certificate, and a supplier is not struck off by a score. A failed must-pass condition is a finding with a source, the supplier may answer it, and you decide.
+
+We do not screen the supplier's employees. We buy no leaked data and open no accounts that are not ours. We give no legal opinion on which duties apply to you.
+
+We do not test a supplier's systems without the supplier's own written agreement. With it, a [scoped scan](topic:scoped-recon) can be one of the checks. A clean scan says little about the company anyway: it shows ports on agreed addresses on one day.
+
+The method gives no useful answer in three cases. If you would sign whatever the result, no check has value, and the money belongs in a safeguard. If nobody can say what a failure would cost, there is nothing to weigh, and that has to be found out first. And if a supplier refuses every document, the sheet holds questions and no findings.
 '''
 cs = '''
-Není to certifikát a dodavatele nevyřazuje skóre. Neprověřuje zaměstnance dodavatele. Systémy dodavatele netestujeme: k tomu je potřeba jeho vlastní písemný souhlas a je to [cílený sken](topic:scoped-recon), ne prověrka.
+Není to certifikát a dodavatele nevyřazuje skóre. Nesplněná nezbytná podmínka je zjištění se zdrojem, dodavatel na ně může odpovědět a rozhodujete vy.
+
+Neprověřujeme zaměstnance dodavatele. Nekupujeme uniklá data a nevstupujeme do účtů, které nejsou naše. Nedáváme právní stanovisko k tomu, které povinnosti se vás týkají.
+
+Bez vlastního písemného souhlasu dodavatele jeho systémy netestujeme. S ním může být [sken v dohodnutém rozsahu](topic:scoped-recon) jednou z kontrol. Čistý sken o firmě stejně řekne málo: ukazuje porty na dohodnutých adresách v jeden den.
+
+Ve třech případech metoda užitečnou odpověď nedá. Pokud byste podepsali při jakémkoli výsledku, nemá hodnotu žádná kontrola a peníze patří do pojistky. Pokud nikdo neumí říct, co by výpadek stál, není co vážit a musí se nejdřív zjistit právě to. A pokud dodavatel odmítne vydat jakoukoli listinu, jsou na listu otázky a žádná zjištění.
 '''
 
-[[sections]]
-id = "order"
-title = { en = "Dependence first, risk second", cs = "Nejdřív závislost, potom riziko" }
-[sections.text]
+[outcome]
 en = '''
-We start from what your operation cannot run without. A risky supplier you can replace in a day waits. A sound one you cannot replace gets a full sheet, because its first bad year is yours as well.
+A supplier's statement becomes useful when it has a source, a day and a consequence. Ask first what you would do if it were false. Pay for the check that could change that, keep the few conditions you cannot do without outside the score, and repeat the reading against both the last sheet and the signed one.
+
+In the constructed example this order made one witnessed restore worth more than a seal, a questionnaire and a certificate, and it stopped the supplier with the highest score. How often it would do so among real suppliers is not known. To start, you need one page: your suppliers, and what stops when each of them stops.
 '''
 cs = '''
-Začínáme tím, bez čeho váš provoz nepoběží. Rizikový dodavatel, kterého nahradíte za den, počká. Zdravý, kterého nahradit nejde, dostane celý list, protože jeho první špatný rok bude i váš.
-'''
-[[sections]]
-id = "timing"
-title = { en = "Before the contract and during it", cs = "Před smlouvou a během ní" }
-[sections.text]
-en = '''
-Before the contract, the findings go into its terms. During it, the same registers are read again and compared with the last sheet, so that a new owner or an insolvency petition does not reach you from the press.
-'''
-cs = '''
-Před smlouvou se zjištění promítnou do jejích podmínek. Během ní čteme tytéž rejstříky znovu a porovnáváme je s posledním listem, abyste se o novém vlastníkovi nebo insolvenčním návrhu nedozvěděli z tisku.
+Tvrzení dodavatele je k něčemu, když má zdroj, den a důsledek. Nejdřív se ptejte, co byste udělali, kdyby neplatilo. Zaplaťte kontrolu, která to může změnit, pár podmínek, bez kterých se neobejdete, držte mimo skóre a opakované čtení porovnávejte s posledním listem i s tím, podle kterého jste podepsali.
+
+V sestaveném příkladu měla při tomto postupu jedna obnova před svědkem větší hodnotu než pečeť, dotazník a certifikát a dodavatel s nejvyšším skóre neprošel. Jak často by to tak dopadlo u skutečných dodavatelů, se neví. Na začátek stačí jedna stránka: vaši dodavatelé a u každého to, co se zastaví, když vypadne.
 '''

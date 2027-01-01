@@ -49,10 +49,12 @@ const observe = (name, change = () => {}) => {
   const catalog = must(call('discover')).replaceAll(lab, 'LAB');
   const message = call('rhai', path.join(repo, 'demo/pipelines/pivot-map.rhai')).stdout;
   const log = fs.readFileSync(path.join(lab, '.weapon/audit.jsonl'), 'utf8')
-    .replace(/"ts":"[^"]*"/g, '"ts":"T"');
+    .replace(/"(ts|prev|of|salt)":"[^"]*"/g, '"$1":"T"').replace(/"ms":\d+/g, '"ms":D');
+  // What was asked, as the paper compared it. The lines with an end came later.
+  const asked = log.split('\n').filter((line) => !line.includes('"of":')).join('\n');
   const { status } = call('rhai', path.join(here, 'strict.rhai'));
   const strict = status === 0 ? 'completed' : 'stopped';
-  return { message, log, catalog, files, strict };
+  return { message, log: asked, catalog, files, strict, ends: log };
 };
 
 const edit = (from, to) => (lab) => {
@@ -90,6 +92,7 @@ try {
   report('unchanged', `${base.message.includes('pivot-map complete')} | ${base.strict}`,
     'true | completed');
   const noticed = signals.map(() => 0);
+  const byEnds = [];
   drifts.forEach(([label, change], index) => {
     const drifted = observe(`drift-${index + 1}`, change);
     const verdicts = signals.map((signal, column) => {
@@ -97,9 +100,11 @@ try {
       noticed[column] += differs ? 1 : 0;
       return differs ? 'yes' : 'no';
     });
+    if (drifted.ends !== base.ends) byEnds.push(label);
     report(label, `${verdicts.join(' ')} | ${drifted.strict}`, PUBLISHED.drifts[label]);
   });
   report(`noticed, of ${drifts.length}`, noticed.join(' '), PUBLISHED.noticed.join(' '));
+  report('log with ends', byEnds.join(', '), PUBLISHED.log_with_ends.join(', '));
   report('drifts tried', String(drifts.length), String(PUBLISHED.count));
   console.log(
     differences ? `${differences} result(s) differ from the paper` : 'equal to the paper',

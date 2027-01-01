@@ -1,23 +1,64 @@
-status = "partial"
+# A service is a paper, as a use case is: the build asks for its question, its contributions, its
+# evidence, five section roles, numbered floats and cited work. The numbers of the example are
+# calculated by docs/experiments/service-compliance-evidence/run.mjs.
+
 applications = ["control-assurance-review"]
 
 title = { en = "Evidence for compliance and enforcement", cs = "Důkazy pro compliance a vymáhání" }
-about = { en = "A rule was broken, or may have been. We establish what is on record and hand it over in a form that can be checked.", cs = "Někdo porušil pravidlo, nebo možná porušil. Zjistíme, co je doložitelné, a předáme to tak, aby se to dalo ověřit." }
+about = { en = "A rule was broken, or may have been. We establish what is on record, say of each requirement whether it was met, not met or not established, and hand the evidence over in a form that can be checked.", cs = "Pravidlo bylo porušeno, nebo je takové podezření. Zjistíme, co je doložitelné, u každého požadavku řekneme, zda je splněný, nesplněný, nebo neprokázaný, a důkazy předáme tak, aby se daly ověřit." }
+keywords = { en = "compliance evidence, web capture, three-valued verdict, time stamp, hash chain, enforcement", cs = "důkazy pro compliance, zachycení webu, trojhodnotový výrok, časové razítko, řetěz otisků, vymáhání" }
 
 [abstract]
 en = '''
-For a company whose confidential information has appeared in public, and for a body that has to enforce a rule. We compare what is published with the rule you name and give you dated evidence. The decision stays with you.
+For a company whose confidential information has appeared in public, and for a body that has to enforce a rule. We compare what is published with the rule you name and give you dated evidence. The decision stays with you. This paper describes how we reach a verdict. Every requirement ends as met, not met or not established, and its wording decides in advance which capture could settle it. A deadline is judged by the last capture that shows the content and the first that does not, with the error of the clock counted in. A chain of hashes protects the record only together with a hash kept elsewhere, and nothing of this protects against an entry that was false when it was written. On a constructed agreement with ten requirements the breach is certain after the first pass, while its extent lies anywhere between 20 and 70 % of requirements met. The example shows the method. It is not a case.
 '''
 cs = '''
-Pro firmu, jejíž důvěrné informace se objevily na veřejnosti, i pro orgán, který má pravidlo vymáhat. Porovnáme, co je zveřejněné, s pravidlem, které určíte, a dáme vám datované důkazy. Rozhodnutí zůstává na vás.
+Pro firmu, jejíž důvěrné informace se objevily na veřejnosti, i pro orgán, který má pravidlo vymáhat. Porovnáme, co je zveřejněné, s pravidlem, které určíte, a dáme vám datované důkazy. Rozhodnutí zůstává na vás. Text popisuje, jak docházíme k výroku. Každý požadavek skončí jako splněný, nesplněný, nebo neprokázaný a už jeho znění předem určuje, jaký záznam by ho mohl rozhodnout. Lhůta se posuzuje podle posledního záznamu, na kterém obsah ještě je, a prvního, na kterém už není, a započítává se i chyba hodin. Řetěz otisků chrání soupis záznamů jen spolu s otiskem uloženým jinde a nic z toho nepomůže proti položce, která byla nepravdivá už při zápisu. U sestavené dohody s deseti požadavky je porušení jisté po prvním průchodu, jeho rozsah ale zůstává kdekoli mezi 20 a 70 % splněných požadavků. Příklad ukazuje metodu, není to popis případu.
+'''
+
+[question]
+en = '''
+Given the wording of a rule and only what is lawfully visible, which requirements can be shown to be met or broken, on which day, and what must be said of the rest so that somebody who doubts the result can check it?
+'''
+cs = '''
+Máte přesné znění pravidla a k dispozici je jen to, co je zákonně viditelné. U kterých požadavků se dá doložit, že jsou splněné nebo porušené a kdy, a co se musí říct o ostatních, aby si výsledek mohl ověřit i ten, kdo mu nevěří?
+'''
+
+[[contributions]]
+en = "A decision table that derives from the wording of a requirement which capture can settle it, and which requirements no capture can ever confirm ([tab:verdicts], [eq:verdicts])."
+cs = "Rozhodovací tabulka, která ze znění požadavku odvodí, jaký záznam ho může rozhodnout a které požadavky žádný záznam potvrdit nemůže ([tab:verdicts], [eq:verdicts])."
+[[contributions]]
+en = "A rule for deadlines that counts in the error of the clock, and a schedule of captures that follows from it ([eq:deadline], [tab:schedule])."
+cs = "Pravidlo pro lhůty, které započítává chybu hodin, a rozvrh pořizování záznamů, který z něj plyne ([eq:deadline], [tab:schedule])."
+[[contributions]]
+en = "An account of what each safeguard of a capture supports, including the direction in which a time stamp proves nothing ([tab:safeguards], [tab:tampering])."
+cs = "Přehled toho, co dokládá která ochrana záznamu, včetně směru, ve kterém časové razítko nedokazuje nic ([tab:safeguards], [tab:tampering])."
+[[contributions]]
+en = "A constructed example, calculated in full, that separates what undecided requirements change in the conclusion from what they do not ([tab:file], [tab:readings])."
+cs = "Sestavený a celý propočtený příklad, který odděluje, co nerozhodnuté požadavky na závěru mění a co ne ([tab:file], [tab:readings])."
+
+[evidence]
+en = '''
+The example is constructed: the agreement, the companies and the findings are invented, and [a script calculates every result and compares it with this text](test:experiments/service-compliance-evidence). The rest stands on published work, on European and Czech law read in December 2026, and on the source code, tests and proofs of weapon at the revision named above. No client, engagement or dispute is described.
+'''
+cs = '''
+Příklad je sestavený: dohoda, firmy i zjištění jsou vymyšlené a [každý výsledek počítá skript, který ho porovná s tímto textem](test:experiments/service-compliance-evidence). Zbytek stojí na publikovaných pracích, na evropském a českém právu ve znění čteném v prosinci 2026 a na zdrojovém kódu, testech a důkazech weaponu v revizi uvedené výše. Text nepopisuje žádného klienta, zakázku ani spor.
 '''
 
 [context]
 en = '''
 A screenshot in an e-mail proves little. The post is deleted, the date is disputed and nobody noted who took the picture. By the time a lawyer asks, the evidence is a memory.
+
+The source will not wait. Zittrain, Albert and Lessig found that more than 70 % of the links in the law journals they examined, and half of those in opinions of the United States Supreme Court, no longer led to what had been cited [@perma]. Those were references that their authors wanted to last. A page that breaks a rule is taken down on purpose.
+
+Haste brings the opposite mistake. Somebody searches for an hour, finds nothing and writes "compliant". Somebody else cannot open a page and writes "failed". Both have turned a gap in their own work into a statement about another party. This paper gives the gap a verdict of its own and calculates what it costs.
 '''
 cs = '''
-Snímek obrazovky v e-mailu toho moc nedokáže. Příspěvek je smazaný, datum sporné a nikdo si nepoznamenal, kdo snímek pořídil. Než se zeptá právník, zbyde z důkazu vzpomínka.
+Snímek obrazovky v e-mailu je slabý důkaz. Příspěvek je smazaný, datum sporné a nikdo si nepoznamenal, kdo snímek pořídil. Než se zeptá právník, zbyde z důkazu vzpomínka.
+
+Zdroj čekat nebude. Zittrain, Albert a Lessig zjistili, že víc než 70 % odkazů ve zkoumaných právnických časopisech a polovina odkazů v rozhodnutích Nejvyššího soudu USA už nevedla k tomu, co autoři citovali [@perma]. A to šlo o odkazy, které měly vydržet. Stránku, která porušuje pravidlo, někdo smaže schválně.
+
+Spěch vede k opačné chybě. Jeden hodinu hledá, nic nenajde a napíše „v souladu“. Druhému se stránka neotevře a napíše „nesplněno“. Oba udělali z mezery ve vlastní práci tvrzení o někom jiném. Tento text dává mezeře vlastní výrok a počítá, jakou má tato mezera cenu.
 '''
 
 [supplies]
@@ -25,54 +66,497 @@ en = '''
 - the rule: a law, a contract, a licence or an internal policy, in its wording
 - what you suspect and where you saw it
 - your authority to act on it, and the name of the lawyer or officer responsible
+- the day on which a deadline began to run, with the notice that started it
 '''
 cs = '''
 - pravidlo: zákon, smlouvu, licenci nebo vnitřní předpis v přesném znění
-- co máte podezření, že se stalo, a kde jste to viděli
+- jaké máte podezření a kde jste věc viděli
 - vaše oprávnění věc řešit a jméno odpovědného právníka nebo pracovníka
+- den, od kterého běží lhůta, a oznámení, kterým začala
 '''
 
 [deliverable]
 en = '''
-A table that sets each requirement against what was found: met, not met, or not established. Every item has a capture, its address and its time. A second person can repeat the search from the record, as long as the source is still up.
+A table that sets each requirement against what was found: met, not met, or not established. Every item has a capture, its address and its time. An undecided item says what would decide it, or that nothing can any more. A second person can repeat the search from the record, as long as the source is still up. With the table comes the record of captures, its last hash, and the bounds that the undecided items leave.
 '''
 cs = '''
-Tabulka, která ke každému požadavku přiřadí zjištění: splněno, nesplněno, nebo neprokázáno. Každá položka má pořízený záznam, adresu a čas. Hledání může podle záznamu zopakovat někdo další, dokud zdroj existuje.
+Tabulka, která ke každému požadavku přiřadí zjištění: splněno, nesplněno, nebo neprokázáno. Každá položka má pořízený záznam, adresu a čas. U nerozhodnuté položky stojí, co by ji rozhodlo, nebo že už ji nerozhodne nic. Hledání může podle soupisu zopakovat někdo další, dokud zdroj existuje. K tabulce dostanete soupis záznamů, jeho poslední otisk a meze, ve kterých výsledek kvůli nerozhodnutým položkám zůstává.
 '''
 
 [basis]
 en = '''
-A legal obligation or a documented legitimate interest, named before work starts. A public authority cannot rely on legitimate interest when it carries out its tasks. Data on criminal convictions and offences may be processed only under official control or where EU or national law authorises it and sets safeguards for the people concerned ([Article 10 of the GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). Where employees are concerned, labour law decides what an employer may look at, and we ask for that assessment first.
+A basis under Article 6(1) of the GDPR, named before work starts. For a company it is as a rule a documented legitimate interest (point (f)), or an obligation that EU or national law lays on it (point (c)); a contract alone is not such an obligation. A public authority cannot rely on legitimate interest when it carries out its tasks and needs a task or an obligation laid down by law (points (e) and (c)) [@gdpr]. Data on criminal convictions and offences may be processed only under official control or where EU or national law authorises it and sets safeguards for the people concerned (Article 10 of the GDPR) [@gdpr]. Where employees are concerned, labour law decides what an employer may look at; in Czechia § 316 of the Labour Code limits the monitoring of employees [@labour]. We ask for that assessment first.
 '''
 cs = '''
-Právní povinnost nebo doložený oprávněný zájem, pojmenované před začátkem práce. Orgán veřejné moci se při plnění svých úkolů o oprávněný zájem opřít nemůže. Údaje o rozsudcích v trestních věcech a trestných činech lze zpracovávat jen pod dozorem orgánu veřejné moci, nebo když to dovoluje právo EU či členského státu, které zároveň stanoví záruky pro dotčené osoby ([článek 10 GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). U zaměstnanců určuje pracovní právo, na co se zaměstnavatel smí dívat, a toto posouzení chceme vidět jako první.
+Právní základ podle čl. 6 odst. 1 GDPR, pojmenovaný před začátkem práce. U firmy to bývá doložený oprávněný zájem (písm. f)), nebo povinnost, kterou jí ukládá právo EU či členského státu (písm. c)); samotná smlouva takovou povinností není. Orgán veřejné moci se při plnění svých úkolů o oprávněný zájem opřít nemůže a potřebuje úkol nebo povinnost stanovené právem (písm. e) a c)) [@gdpr]. Údaje o rozsudcích v trestních věcech a trestných činech lze zpracovávat jen pod dozorem orgánu veřejné moci, nebo když to dovoluje právo EU či členského státu, které zároveň stanoví záruky pro dotčené osoby (článek 10 GDPR) [@gdpr]. U zaměstnanců určuje pracovní právo, na co se zaměstnavatel smí dívat; v Česku omezuje sledování zaměstnanců § 316 zákoníku práce [@labour]. Toto posouzení chceme vidět jako první.
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Checking against incomplete records.** Garg, Jia and Datta check logs against privacy policies. Because a log may not say enough to tell whether a policy is violated, their algorithm checks what it can and returns the rest of the policy as a residue for later [@policy-audit]. Basin and co-authors give a policy language three truth values, so that it can speak of missing knowledge and of logs that disagree [@incomplete-logs]. We use the same idea by hand, on published pages in place of logs.
+
+**Two verdicts or three.** The assessment guide of NIST knows two findings, "satisfied" and "other than satisfied", and the second also covers an assessor who could not get enough information [@assess]. The reason stands in the report. In a dispute that would accuse another party of what was never seen, so we keep the two apart.
+
+**Bounds in place of guesses.** Manski shows what data with gaps support when nothing is assumed about the gaps: a range and not a number [@manski]. We report the share of requirements met in that way.
+
+**Records that show a change.** Haber and Stornetta bind a document to a time by linking its hash to those before it [@timestamp]. Schneier and Kelsey protect the entries that a log held before its machine was taken over [@schneier].
+
+**Handling evidence.** RFC 3227 asks for methods that others can repeat, for the drift of the clock, and for an account of how the evidence was found and handled [@rfc3227].
+'''
+cs = '''
+**Kontrola podle neúplných záznamů.** Garg, Jia a Datta porovnávají logy s pravidly ochrany soukromí. Protože z logu nemusí být poznat, zda je pravidlo porušené, jejich algoritmus ověří, co může, a zbytek pravidla vrátí na později [@policy-audit]. Basin a spoluautoři dávají jazyku pravidel tři pravdivostní hodnoty, aby v něm šlo mluvit o chybějících znalostech i o lozích, které si odporují [@incomplete-logs]. My tutéž myšlenku používáme ručně a místo logů čteme zveřejněné stránky.
+
+**Dva výroky, nebo tři.** Příručka NIST k posuzování opatření zná dvě zjištění, „splněno“ a „jiné než splněno“, a to druhé zahrnuje i případ, kdy posuzovatel nezískal dost informací [@assess]. Důvod uvádí zpráva. Ve sporu by to druhou stranu vinilo z něčeho, co nikdo neviděl. Proto obojí oddělujeme.
+
+**Meze místo odhadu.** Manski ukazuje, co plyne z údajů s mezerami, když se o mezerách nic nepředpokládá: rozmezí, ne číslo [@manski]. Tak uvádíme podíl splněných požadavků.
+
+**Záznamy, na kterých je změna vidět.** Haber a Stornetta spojují dokument s časem tím, že jeho otisk navážou na předchozí [@timestamp]. Schneier a Kelsey chrání položky, které v logu byly dřív, než stroj někdo ovládl [@schneier].
+
+**Zacházení s důkazy.** RFC 3227 žádá postupy, které může zopakovat někdo jiný, údaj o odchylce hodin a popis toho, jak se důkaz našel a co se s ním dělo [@rfc3227].
+'''
+
+[[sections]]
+id = "verdicts"
+role = "model"
+title = { en = "Three verdicts, derived from the wording", cs = "Tři výroky odvozené ze znění" }
+formula = "v(r) = { r(w) : w ∈ W }"
+[sections.text]
+en = '''
+Let *r* be one requirement and *W* the set of all states of the world that agree with the captures we hold. In [eq:verdicts] the verdict is the set of answers that *r* gets in those states. Only "yes" means met. Only "no" means not met. If both answers remain possible, the requirement is not established.
+
+"Not established" is a statement about our evidence. It does not say that the requirement was probably broken, or that it was probably kept.
+
+What can shrink *W* depends on how the requirement is worded. [tab:verdicts] distinguishes four kinds. The second row matters most. That something is published *nowhere* can be refuted by one page and confirmed by none, however long the search. The remedy lies in the rule and not in the search: a rule that names the places turns the second row into the first.
+
+The table assumes that a capture is genuine and that the page was the one that everybody gets. [tab:safeguards] says what supports the first assumption. The second fails where a site answers by country, by device or by who is signed in.
+'''
+cs = '''
+*r* je jeden požadavek a *W* je množina všech stavů světa, které souhlasí s pořízenými záznamy. Výrokem je podle [eq:verdicts] množina odpovědí, které v těchto stavech *r* dostane. Zbývá-li jen „ano“, je požadavek splněný. Zbývá-li jen „ne“, je nesplněný. Jsou-li možné obě odpovědi, je neprokázaný.
+
+„Neprokázáno“ vypovídá o našich důkazech. Neříká, že požadavek někdo nejspíš porušil, ani že ho nejspíš dodržel.
+
+Co dokáže množinu *W* zmenšit, záleží na tom, jak je požadavek napsaný. [tab:verdicts] rozlišuje čtyři druhy. Nejdůležitější je druhý řádek. Že něco není zveřejněné *nikde*, vyvrátí jediná stránka, a nepotvrdí to žádná, ať se hledá jakkoli dlouho. Náprava patří do pravidla, ne do hledání: pravidlo, které místa vyjmenuje, udělá z druhého řádku první.
+
+Tabulka předpokládá, že záznam je pravý a že stránka byla ta, kterou dostane každý. O co se opírá první předpoklad, říká [tab:safeguards]. Druhý neplatí tam, kde web odpovídá podle země, zařízení nebo přihlášeného uživatele.
+'''
+[sections.table]
+caption = { en = "What settles a requirement, by its kind", cs = "Co rozhodne požadavek podle jeho druhu" }
+[sections.table.body]
+en = '''
+| The rule says | Met when | Not met when | Not established when |
+|---|---|---|---|
+| Must not appear in the places listed | every listed place was read and none holds it | one listed place holds it | a listed place could not be read |
+| Must not appear anywhere | never by captures | one place holds it | nothing was found |
+| Must stand on a named page | the page shows it | the page was read and lacks it | the page could not be read |
+| Must be gone by a deadline | it was absent before the deadline, by at least the clock error | it was still there after the deadline, by more than the clock error | the captures and the clock error allow both |
+'''
+cs = '''
+| Pravidlo říká | Splněno, když | Nesplněno, když | Neprokázáno, když |
+|---|---|---|---|
+| Nesmí být na vyjmenovaných místech | všechna místa jsou přečtená a na žádném to není | je to na jednom z nich | některé místo se nepodařilo přečíst |
+| Nesmí být nikde | záznamy to potvrdit nemohou | je to na jednom místě | nic se nenašlo |
+| Musí být na určené stránce | stránka to ukazuje | stránka je přečtená a není to na ní | stránku se nepodařilo přečíst |
+| Musí zmizet do konce lhůty | před koncem lhůty to už chybělo, aspoň o chybu hodin | po konci lhůty to tam ještě bylo, o víc než chybu hodin | záznamy a chyba hodin připouštějí obojí |
+'''
+
+[[sections]]
+id = "deadline"
+role = "model"
+title = { en = "Deadlines and the error of the clock", cs = "Lhůty a chyba hodin" }
+formula = "b + ε ≤ D ⇒ v = {1} ,     a − ε > D ⇒ v = {0} ,     a − ε ≤ D < b + ε ⇒ v = {0, 1}"
+[sections.text]
+en = '''
+A removal is never seen. We see the content at one moment and miss it at a later one. In [eq:deadline], *a* is the time of the last capture that shows the content, *b* the time of the first that does not, *D* the deadline, and *ε* the most by which the clock of the captures may be wrong. The value 1 stands for met and 0 for not met.
+
+Two assumptions are built in. The clock is wrong by at most *ε*, so somebody has to have compared it with a reliable source. And content that is gone stays gone. If it returns, the first line of the equation gives a wrong answer, which is why the mandate should say whether captures go on after a removal.
+'''
+cs = '''
+Samotné smazání nikdo nevidí. Vidíme, že v jednu chvíli obsah na stránce je a v jinou, pozdější, už není. V [eq:deadline] je *a* čas posledního záznamu, na kterém obsah je, *b* čas prvního, na kterém není, *D* konec lhůty a *ε* největší možná chyba hodin, podle kterých se záznamy pořizovaly. Hodnota 1 znamená splněno, 0 nesplněno.
+
+Rovnice má dva předpoklady. Hodiny se mýlí nejvýš o *ε*, takže je někdo musel porovnat se spolehlivým zdrojem. A co zmizelo, už se nevrátí. Pokud se obsah vrátí, dá první část rovnice chybnou odpověď. Mandát by proto měl říct, zda se záznamy pořizují i po smazání.
+'''
+
+[[sections]]
+id = "extent"
+role = "model"
+title = { en = "What undecided requirements leave open", cs = "Co nechávají otevřené nerozhodnuté požadavky" }
+formula = "m / n ≤ s ≤ (m + u) / n"
+[sections.text]
+en = '''
+Of *n* requirements let *m* be met and *u* not established. The true share *s* of requirements met lies between the bounds of [eq:extent], and without further evidence nothing narrower is justified, as long as the undecided requirements could all be met and could all fail. The requirements count alike here. If they do not weigh alike for you, the weights are agreed before the search.
+
+The effect on a conclusion depends on what it says. "The rule was broken" needs one requirement that was not met, and no undecided one can take that away. "The rule was kept" needs all of them, so a single undecided one prevents it. A statement about extent, such as a number of missed deadlines that a contract puts a price on, moves with every one.
+'''
+cs = '''
+Z *n* požadavků je *m* splněných a *u* neprokázaných. Skutečný podíl splněných *s* leží v mezích, které udává [eq:extent], a bez dalších důkazů nic užšího tvrdit nejde, pokud nerozhodnuté požadavky mohou být všechny splněné i všechny nesplněné. Všechny požadavky tu mají stejnou váhu. Pokud ji pro vás nemají, dohodnou se váhy ještě před hledáním.
+
+Jak se to projeví v závěru, záleží na tom, co závěr říká. Na větu „pravidlo bylo porušeno“ stačí jeden nesplněný požadavek a žádný nerozhodnutý na tom nic nezmění. Věta „pravidlo bylo dodrženo“ potřebuje všechny, takže jí zabrání jediný nerozhodnutý. Tvrzení o rozsahu, třeba o počtu zmeškaných lhůt, za které smlouva stanoví pokutu, se mění s každým z nich.
+'''
+
+[[sections]]
+id = "safeguards"
+role = "model"
+title = { en = "What a dated capture proves", cs = "Co dokazuje datovaný záznam" }
+[sections.text]
+en = '''
+A capture says that a certain program, at a certain address, received certain content when a certain clock showed a certain time. Everything beyond that needs support. [tab:safeguards] lists the usual means and where each of them ends.
+
+A time stamp works in one direction. It is evidence that something existed *before* a given time [@rfc3161]. That is what you need to show that a page was already empty when the deadline came. To show that the content was *still* there after the deadline, it does not help: an older capture can be stamped later. For that direction the capture must hold something that nobody could have known before the deadline, or somebody must have been present. Haber and Stornetta use the same idea when they put into each stamp bits of the requests that came just before it, so that nobody can date a document forward [@timestamp].
+
+In the European Union a qualified electronic time stamp carries a presumption that its date and time are accurate and that the data bound to them are intact; a simpler stamp may not be refused as evidence only because it is not qualified (Article 41 of the eIDAS Regulation) [@eidas]. The presumption covers the data. Whether the page truly said so is another question.
+
+In Czechia a notary may certify the state of a thing if it can serve to prove a claim before a court or another authority and the notary has ascertained that state in person; the record names the place, the time and what was found (§ 79 of the Notarial Code) [@cz-notaries]. Whether a public archive helps depends on the archive: Lerner, Kohno and Roesner showed that the view of a page stored in the Wayback Machine could be changed from outside, without breaking into the archive [@rewriting-history].
+'''
+cs = '''
+Záznam říká, že určitý program na určité adrese dostal určitý obsah, když určité hodiny ukazovaly určitý čas. Každé další tvrzení potřebuje oporu. [tab:safeguards] uvádí obvyklé prostředky a u každého místo, kde končí.
+
+Časové razítko funguje jedním směrem. Dokládá, že něco existovalo *před* daným okamžikem [@rfc3161]. Přesně to potřebujete, když chcete ukázat, že na konci lhůty byla stránka už prázdná. Nepomůže ale ukázat, že tam obsah *ještě* byl po lhůtě, protože později jde orazítkovat i starší záznam. V tomto směru musí záznam obsahovat něco, co před koncem lhůty nikdo znát nemohl, nebo u toho musel někdo být. Stejnou myšlenku používají Haber a Stornetta: do každého razítka vkládají bity z žádostí, které přišly těsně před ním, aby dokument nikdo nemohl datovat dopředu [@timestamp].
+
+V Evropské unii platí u kvalifikovaného elektronického časového razítka domněnka, že datum a čas jsou správné a data s nimi spojená neporušená. Jednodušší razítko se nesmí jako důkaz odmítnout jen proto, že není kvalifikované (článek 41 nařízení eIDAS) [@eidas]. Domněnka se týká dat. Zda to na stránce opravdu stálo, je jiná otázka.
+
+V Česku může notář osvědčit stav věci, pokud jím lze prokázat nárok před soudem nebo jiným státním orgánem a pokud se o něm sám přesvědčil. V zápisu je místo, doba a popis zjištěného stavu (§ 79 notářského řádu) [@cz-notaries]. Zda pomůže veřejný archiv, záleží na archivu: Lerner, Kohno a Roesner ukázali, že pohled na stránku uloženou ve Wayback Machine šlo změnit zvenčí, bez vniknutí do archivu [@rewriting-history].
+'''
+[sections.table]
+caption = { en = "Safeguards of a capture and what each leaves open", cs = "Ochrany záznamu a co každá nechává otevřené" }
+[sections.table.body]
+en = '''
+| What is kept | What it supports | What stays open |
+|---|---|---|
+| Content, address, time and the name of the person | this reader received this, by this clock | what others received; whether the clock was right |
+| Hash of the capture | two copies are the same file | where the file came from, and when |
+| Entries chained by hashes | a change before a noted entry shows | without a noted hash, a record written anew |
+| Qualified time stamp on the hash | the file existed at that time | whether it was made earlier; whether it is true |
+| Czech notary's record | the state that the notary ascertained | what was there before and after |
+'''
+cs = '''
+| Co se uchová | Co to dokládá | Co zůstává otevřené |
+|---|---|---|
+| Obsah, adresa, čas a jméno toho, kdo záznam pořídil | tento čtenář dostal toto, podle těchto hodin | co dostali jiní a zda šly hodiny správně |
+| Otisk záznamu | dvě kopie jsou tentýž soubor | odkud soubor je a kdy vznikl |
+| Položky zřetězené otisky | změna před poznamenanou položkou se pozná | bez poznamenaného otisku i to, zda není přepsaný celý soupis |
+| Kvalifikované časové razítko na otisku | soubor v tu dobu existoval | zda nevznikl dřív a zda je pravdivý |
+| Zápis českého notáře | stav, o kterém se notář přesvědčil | co tam bylo předtím a potom |
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "Procedure", cs = "Postup" }
+[sections.text]
+en = '''
+The work follows [fig:procedure]. People do it, step by step.
+
+1. **Rule.** Take the rule in its wording and split it into requirements that can be answered with yes or no. Give each its row of [tab:verdicts]. A requirement whose row has no way to "met" is reported to you now, before anybody searches.
+2. **Plan.** Name the places, the readers and the times. Around a deadline, plan the captures by [eq:deadline]. Compare the clock with a reliable source and write the difference down.
+3. **Safeguards.** If the evidence may go to court, agree with your lawyer before collection how to secure it, for example by a qualified time stamp or a notary's record. Afterwards it is too late for the part that has disappeared.
+4. **Capture.** Save the content, the address, the time and the name of the person. Save the empty page and the failed attempt as well, because they decide verdicts too.
+5. **Record.** Enter each capture in the record with its hash. The mandate says who keeps the last hash; it protects the record only where nobody who can write the record can reach it.
+6. **Verdicts.** Fill in the table. For each undecided item ask what would decide it, and go back to step 2 where something still can.
+7. **Handover.** Give you the table, the record and the bounds. The lawyer or officer you named draws the consequences.
+
+**Before a breach and after it.** Before, we compare your public footprint with your own policy and show where it already leaks. After, we secure what is still published, because that is the part that disappears first.
+'''
+cs = '''
+Práce probíhá podle [fig:procedure]. Všechny kroky dělají lidé.
+
+1. **Pravidlo.** Vezmeme pravidlo v přesném znění a rozdělíme ho na požadavky, na které se dá odpovědět ano, nebo ne. Každému přiřadíme řádek z [tab:verdicts]. Požadavek, který podle svého řádku nejde potvrdit, vám ohlásíme hned, dřív než kdokoli začne hledat.
+2. **Plán.** Určíme místa, čtenáře a časy. Kolem konce lhůty plánujeme záznamy podle [eq:deadline]. Hodiny porovnáme se spolehlivým zdrojem a rozdíl zapíšeme.
+3. **Zajištění.** Pokud může důkaz skončit u soudu, domluvte se s právníkem ještě před sběrem, jak ho zajistit, třeba kvalifikovaným časovým razítkem nebo notářským zápisem. Pro to, co mezitím zmizelo, je potom pozdě.
+4. **Pořízení.** Uložíme obsah, adresu, čas a jméno toho, kdo záznam pořídil. Ukládáme i prázdnou stránku a nezdařený pokus, protože i ty rozhodují o výroku.
+5. **Soupis.** Každý záznam zapíšeme do soupisu s jeho otiskem. Kdo uchová poslední otisk, určí mandát; soupis chrání, jen když na něj nedosáhne nikdo, kdo smí do soupisu psát.
+6. **Výroky.** Vyplníme tabulku. U každé nerozhodnuté položky se ptáme, co by ji rozhodlo, a kde to ještě jde, vracíme se ke kroku 2.
+7. **Předání.** Dostanete tabulku, soupis a meze. Důsledky vyvodí právník nebo pracovník, kterého jste určili.
+
+**Před porušením a po něm.** Předem porovnáme vaši veřejnou stopu s vaším vlastním předpisem a ukážeme, kudy už informace unikají. Poté zajistíme to, co je ještě zveřejněné, protože to zmizí jako první.
+'''
+[sections.figure]
+caption = { en = "From the rule to the decision. An undecided requirement returns to the plan while something can still decide it", cs = "Od pravidla k rozhodnutí. Nerozhodnutý požadavek se vrací do plánu, dokud ho ještě může něco rozhodnout" }
+nodes = [
+  { id = "rule", kind = "defense", label = { en = "Rule in its wording", cs = "Pravidlo v přesném znění" } },
+  { id = "requirements", kind = "defense", label = { en = "Requirements by kind", cs = "Požadavky podle druhu" } },
+  { id = "plan", kind = "core", label = { en = "Places, times, clock", cs = "Místa, časy, hodiny" } },
+  { id = "capture", kind = "core", label = { en = "Captures", cs = "Záznamy" } },
+  { id = "record", kind = "core", label = { en = "Chained record", cs = "Zřetězený soupis" } },
+  { id = "elsewhere", kind = "peer", label = { en = "Hash kept elsewhere", cs = "Otisk uložený jinde" } },
+  { id = "verdicts", kind = "core", label = { en = "Verdicts and bounds", cs = "Výroky a meze" } },
+  { id = "decision", kind = "surface", label = { en = "Your lawyer or officer", cs = "Váš právník nebo pracovník" } },
+]
+edges = [
+  ["rule", "requirements", "defense"],
+  ["requirements", "plan", "default"],
+  ["plan", "capture", "default"],
+  ["capture", "record", "default"],
+  ["record", "elsewhere", "peer"],
+  ["elsewhere", "verdicts", "peer"],
+  ["record", "verdicts", "default"],
+  ["verdicts", "plan", "surface"],
+  ["verdicts", "decision", "default"],
+]
+legend.peer = { en = "held outside our reach", cs = "uložené mimo náš dosah" }
+legend.surface = { en = "second pass", cs = "druhý průchod" }
+
+[[sections]]
+id = "weapon-log"
+role = "method"
+title = { en = "What weapon does here, and what it does not", cs = "Co tu dělá weapon a co ne" }
+[sections.text]
+en = '''
+weapon captures no pages, keeps no evidence and gives no verdicts. Where we use it, it does two things.
+
+**It asks about a name.** The operation [`lookup`](op:lookup) runs a [passive program](src:docs/arsenal.md) such as whois or dig, and [returns what the program said](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked). For a site that publishes your document this can show the registrar, and so where a notice may be sent. The registry learns the name and the address we ask from, so we ask only when that does no harm. The answer is text from a stranger, and weapon does not store it: whoever needs it as evidence saves it as a capture.
+
+**It keeps a log of what it ran.** weapon writes [a line before a program starts](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), and [without that line the program does not start](test:weapon/log_first::what_cannot_be_logged_does_not_start). The [audit log](topic:audit-log) shows what weapon started, when and how it ended, not what was found; [another paper](use-case:invocation-timeline) says what may be concluded from such a line. It names the surface a call came through, not the person. Each such start waits for its line, and a slow record is one that people are tempted to go around; a benchmark therefore [times the writing of one line](test:benchmarks/audit_line). A person can also enter the hash of a capture with the function `log` of a script. Such a message is lost without stopping the script if the log cannot take it, so the line has to be read back.
+
+Each line carries the hash of the one before it. The operation [`audit`](op:audit) checks the chain and says [whether the log still holds a line that you noted](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). A log with its end cut off [passes as whole, and only the noted hash shows the loss](test:weapon/log_chain::a_log_that_is_not_whole_ends_with_a_code_of_its_own). [The architecture](src:docs/ARCHITECTURE.md) lists what else stays hidden without such a hash.
+
+What a noted hash is worth is proven for a model of the chain, on the assumption that no two lines have the same hash. Before a noted line, [a changed line](test:proofs/Log.a_changed_line_is_found), [a removed one](test:proofs/Log.a_removed_line_is_found) and [an inserted one](test:proofs/Log.an_inserted_line_is_found) are found. The model also marks the limit: [any texts written in the same way make a whole chain](test:proofs/Log.what_is_written_is_whole), whoever writes them and whether they are true or not.
+'''
+cs = '''
+weapon nezachytává stránky, neuchovává důkazy a nevynáší výroky. Kde ho použijeme, dělá dvě věci.
+
+**Zeptá se na jméno.** Operace [`lookup`](op:lookup) spustí [pasivní program](src:docs/arsenal.md), třeba whois nebo dig, a [vrátí, co program řekl](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked). U webu, který zveřejnil váš dokument, tak lze zjistit registrátora, a tím i kam poslat oznámení. Registr se přitom dozví dotazované jméno i síťovou adresu, ze které se ptáme, takže se ptáme jen tehdy, když to nevadí. Odpověď je text z cizího zdroje a weapon ji neukládá: kdo ji potřebuje jako důkaz, uloží si ji jako záznam.
+
+**Vede log o tom, co spustil.** weapon zapíše [řádek dřív, než program začne](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), a [bez toho řádku program nespustí](test:weapon/log_first::what_cannot_be_logged_does_not_start). [Auditní log](topic:audit-log) ukazuje, co weapon spustil, kdy a jak to skončilo, ne co se našlo. Co se z takového řádku smí vyvodit, říká [jiný text](use-case:invocation-timeline). Řádek uvádí rozhraní, kterým volání přišlo, ne člověka. Každé takové spuštění na svůj řádek čeká a pomalý záznam láká lidi, aby ho obešli. Benchmark proto [měří, jak dlouho trvá zápis jednoho řádku](test:benchmarks/audit_line). Funkcí `log` ve skriptu může člověk zapsat i otisk pořízeného záznamu. Když log takovou zprávu nepřijme, ztratí se a skript běží dál, takže je potřeba řádek zpětně přečíst.
+
+Každý řádek nese otisk předchozího. Operace [`audit`](op:audit) řetěz zkontroluje a řekne, [zda log ještě obsahuje řádek, který jste si poznamenali](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). Log s uříznutým koncem [projde jako celý a ztrátu ukáže jen poznamenaný otisk](test:weapon/log_chain::a_log_that_is_not_whole_ends_with_a_code_of_its_own). Co dalšího se bez takového otisku nepozná, vypisuje [popis architektury](src:docs/ARCHITECTURE.md).
+
+Jakou cenu má poznamenaný otisk, je dokázané pro model řetězu, za předpokladu, že žádné dva řádky nemají stejný otisk. Před poznamenaným řádkem se najde [změněný řádek](test:proofs/Log.a_changed_line_is_found), [odstraněný](test:proofs/Log.a_removed_line_is_found) i [vložený](test:proofs/Log.an_inserted_line_is_found). Model ukazuje i mez: [jakékoli texty zapsané stejným způsobem tvoří neporušený řetěz](test:proofs/Log.what_is_written_is_whole), ať je zapsal kdokoli a ať jsou pravdivé, nebo ne.
+'''
+
+[[sections]]
+id = "file"
+role = "evaluation"
+title = { en = "Constructed example: ten requirements", cs = "Sestavený příklad: deset požadavků" }
+[sections.text]
+en = '''
+A manufacturer ended its agreement with a distributor. The confidential price list then appeared on the distributor's site, on a partner portal and on a service for sharing documents. The manufacturer sent a notice, and the agreement gives the distributor 72 hours from it to remove all three. [tab:file] lists the ten requirements taken from the agreement. Times count from the notice.
+
+The first pass meets ordinary trouble. A catalogue needs a password, a page does not load, and nobody watched the distributor's site between the second and the fourth day. The capture of the empty portal looks like good news for the distributor: 71 h 54 min. The clock may be wrong by 15 minutes, though, so the true time may be as late as 72 h 9 min.
+
+The second pass repairs three rows. The distributor lets us read the catalogue, the page loads, and a comparison of the clock with a reliable source, made on the day of the capture, turns up. With an error of 3 minutes the removal happened by 71 h 57 min, and R9 is met.
+
+R8 is the row in which a time stamp does not help. It rests on a capture made after the deadline, so the capture has to show that it is not older ([tab:safeguards]). Here a second person was present.
+
+Two rows stay open for different reasons. No new capture can fill the gap of R7, because the moment has passed, and no archive held the page from that time. R3 could never be confirmed as it is worded.
+'''
+cs = '''
+Výrobce ukončil dohodu s distributorem. Důvěrný ceník se potom objevil na webu distributora, na partnerském portálu a ve službě na sdílení dokumentů. Výrobce poslal oznámení a dohoda dává distributorovi od té chvíle 72 hodin na to, aby ho odstranil ze všech tří míst. [tab:file] uvádí deset požadavků, které z dohody plynou. Časy se počítají od oznámení.
+
+První průchod narazí na běžné potíže. Jeden katalog chce heslo, jedna stránka se nenačte a web distributora mezi druhým a čtvrtým dnem nikdo nesledoval. Záznam prázdného portálu vypadá pro distributora příznivě: 71 h 54 min. Hodiny se ale mohou mýlit o 15 minut, takže skutečný čas mohl být až 72 h 9 min.
+
+Druhý průchod opraví tři řádky. Distributor nás pustí do katalogu, stránka se načte a najde se porovnání hodin se spolehlivým zdrojem z téhož dne, kdy záznam vznikl. S chybou 3 minuty byl obsah pryč nejpozději v 71 h 57 min a R9 je splněný.
+
+U R8 časové razítko nepomůže. Opírá se o záznam pořízený po konci lhůty, a ten musí ukázat, že není starší ([tab:safeguards]). Tady byl u pořízení druhý člověk.
+
+Dva řádky zůstanou otevřené, každý z jiného důvodu. Mezeru u R7 už žádný nový záznam nezaplní, protože ta chvíle minula, a v archivech stránka z té doby nebyla. R3 by v tomto znění nešlo potvrdit nikdy.
+'''
+[sections.table]
+caption = { en = "The constructed agreement after the first and the second pass", cs = "Sestavená dohoda po prvním a po druhém průchodu" }
+[sections.table.body]
+en = '''
+| No. | Requirement | What was found | First pass | Second pass |
+|---|---|---|---|---|
+| R1 | Price list not on the distributor's site after the agreement ended | 40 listed pages read, found on one | not met | not met |
+| R2 | Drawing not in the distributor's catalogues | first 1 of 2 catalogues read, later both; not there | not established | met |
+| R3 | Drawing published nowhere | nothing found | not established | not established |
+| R4 | Contact for notices on the legal page | the page shows it | met | met |
+| R5 | Notice of the ended partnership on the home page | the page was read and lacks it | not met | not met |
+| R6 | Trade mark notice on the product page | first not loaded, later there | not established | met |
+| R7 | Price list off the distributor's site in time | up at 48 h, gone at 96 h | not established | not established |
+| R8 | Price list off the sharing service in time | up at 80 h, clock error 15 min | not met | not met |
+| R9 | Price list off the partner portal in time | gone at 71 h 54 min, clock error 15 min, later 3 min | not established | met |
+| R10 | No names of the manufacturer's staff in the press section | 6 listed pages read, none there | met | met |
+'''
+cs = '''
+| Č. | Požadavek | Co se zjistilo | První průchod | Druhý průchod |
+|---|---|---|---|---|
+| R1 | Po konci dohody není ceník na webu distributora | přečteno 40 vyjmenovaných stránek, na jedné je | nesplněno | nesplněno |
+| R2 | Výkres není v katalozích distributora | nejdřív přečten 1 ze 2 katalogů, později oba, není tam | neprokázáno | splněno |
+| R3 | Výkres není zveřejněný nikde | nic se nenašlo | neprokázáno | neprokázáno |
+| R4 | Na stránce s právními údaji je kontakt pro oznámení | stránka ho ukazuje | splněno | splněno |
+| R5 | Na úvodní stránce je zpráva o konci partnerství | stránka je přečtená a zpráva na ní není | nesplněno | nesplněno |
+| R6 | Na stránce výrobku je údaj o ochranné známce | nejdřív se nenačetla, později tam byl | neprokázáno | splněno |
+| R7 | Ceník včas zmizel z webu distributora | ve 48 h ještě ano, v 96 h už ne | neprokázáno | neprokázáno |
+| R8 | Ceník včas zmizel ze služby na sdílení | v 80 h ještě ano, chyba hodin 15 min | nesplněno | nesplněno |
+| R9 | Ceník včas zmizel z partnerského portálu | v 71 h 54 min už ne, chyba hodin 15 min, později 3 min | neprokázáno | splněno |
+| R10 | V tiskové sekci nejsou jména zaměstnanců výrobce | přečteno 6 vyjmenovaných stránek, nikde nejsou | splněno | splněno |
+'''
+
+[[sections]]
+id = "readings"
+role = "evaluation"
+title = { en = "One file, several conclusions", cs = "Jeden spis, několik závěrů" }
+[sections.text]
+en = '''
+[tab:readings] sums the same file up in four ways. Leaving undecided items out gives 40 % after the first pass, as if they did not exist. Counting them as failures gives 20 %, counting them as met 70 %. Each of the three hides an assumption about what nobody saw. The bounds of [eq:extent] state it: from 20 to 70 %, and from 50 to 70 % after the second pass.
+
+"The agreement was broken" holds after the first pass and needs no second. "Half of the requirements were met, or more" is open after the first pass and holds after the second. If the agreement sets a penalty for each missed deadline, the claim stands at one to three penalties at first and at one or two in the end. The captures support one, and the lawyer knows that the second hangs on R7.
+
+One change of wording would do more than another search. If R3 named the services on which the drawing must not appear, and all of them had been read without a find, the bounds would close to 60 to 70 %.
+'''
+cs = '''
+[tab:readings] shrnuje tentýž spis čtyřmi způsoby. Kdo nerozhodnuté položky vynechá, dostane po prvním průchodu 40 %, jako by neexistovaly. Kdo je počítá za nesplněné, dostane 20 %, kdo za splněné, 70 %. Každé z těch tří čísel skrývá předpoklad o něčem, co nikdo neviděl. Meze podle [eq:extent] ho přiznávají: 20 až 70 % a po druhém průchodu 50 až 70 %.
+
+Věta „dohoda byla porušena“ platí po prvním průchodu a druhý nepotřebuje. Věta „splněná je aspoň polovina požadavků“ je po prvním průchodu otevřená a po druhém platí. Stanoví-li dohoda pokutu za každou zmeškanou lhůtu, jde nejdřív o jednu až tři pokuty a nakonec o jednu nebo dvě. Záznamy dokládají jednu a právník ví, že druhá stojí a padá s R7.
+
+Jedna změna ve znění by pomohla víc než další hledání. Kdyby R3 vyjmenoval služby, na kterých výkres být nesmí, a všechny by se přečetly bez nálezu, meze by se zúžily na 60 až 70 %.
+'''
+[sections.table]
+caption = { en = "Four readings of the constructed file, and the deadlines", cs = "Čtyři čtení sestaveného spisu a lhůty" }
+[sections.table.body]
+en = '''
+| Reading | First pass | Second pass |
+|---|---:|---:|
+| Met / not met / not established | 2 / 3 / 5 | 5 / 3 / 2 |
+| Share met, undecided ones left out | 40 % | 62.5 % |
+| Share met, undecided ones taken for failures | 20 % | 50 % |
+| Share met, undecided ones taken for met | 70 % | 70 % |
+| Bounds by the equation | 20 % to 70 % | 50 % to 70 % |
+| Missed deadlines, of three | 1 to 3 | 1 to 2 |
+'''
+cs = '''
+| Čtení | První průchod | Druhý průchod |
+|---|---:|---:|
+| Splněno / nesplněno / neprokázáno | 2 / 3 / 5 | 5 / 3 / 2 |
+| Podíl splněných, nerozhodnuté vynechané | 40 % | 62,5 % |
+| Podíl splněných, nerozhodnuté jako nesplněné | 20 % | 50 % |
+| Podíl splněných, nerozhodnuté jako splněné | 70 % | 70 % |
+| Meze podle rovnice | 20 % až 70 % | 50 % až 70 % |
+| Zmeškané lhůty, ze tří | 1 až 3 | 1 až 2 |
+'''
+
+[[sections]]
+id = "schedule"
+role = "evaluation"
+title = { en = "When to capture around a deadline", cs = "Kdy pořizovat záznamy kolem konce lhůty" }
+[sections.text]
+en = '''
+R7 was lost by its schedule. [tab:schedule] takes the same deadline and lets the content disappear at each minute of the first 96 hours in turn. It then counts for how many of those moments [eq:deadline] gives no verdict.
+
+A capture exactly at the deadline seems the obvious choice. With a perfect clock it leaves the following day undecided. With an error of 15 minutes it leaves the day before undecided as well, because a capture at the deadline itself may have been made on either side of it. Shifting the same daily captures by half a day halves the loss. Two more captures, one before the deadline by at least the clock error and one after it by more than that, reduce it to 31 minutes. The comparison of the clock belongs to the same plan: with a smaller error the two captures can move closer to the deadline, and the undecided span shrinks with them.
+'''
+cs = '''
+O R7 rozhodl rozvrh. [tab:schedule] bere stejnou lhůtu a nechá obsah zmizet postupně v každé minutě prvních 96 hodin. Pak počítá, pro kolik z těch okamžiků [eq:deadline] žádný výrok nedá.
+
+Nabízí se pořídit záznam přesně na konci lhůty. S dokonalými hodinami zůstane nerozhodnutý celý následující den. S chybou 15 minut k němu přibude i den předchozí, protože záznam z konce lhůty mohl vzniknout před ním i po něm. Když se tytéž denní záznamy posunou o půl dne, ztráta klesne na polovinu. Dva záznamy navíc, jeden před koncem lhůty aspoň o chybu hodin a jeden po něm o víc než tuto chybu, ji zmenší na 31 minut. K témuž plánu patří porovnání hodin: s menší chybou se oba záznamy mohou ke konci lhůty přiblížit a nerozhodnutý úsek se zkrátí s nimi.
+'''
+[sections.table]
+caption = { en = "Removal times that stay undecided, out of the first 96 hours, for a deadline of 72 hours (constructed)", cs = "Okamžiky smazání, které zůstanou nerozhodnuté, z prvních 96 hodin při lhůtě 72 hodin (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| Captures | Clock error | Undecided |
+|---|---:|---:|
+| Every 24 h | 0 min | 24 h |
+| Every 24 h | 15 min | 48 h |
+| Every 24 h, shifted by 12 h | 15 min | 24 h |
+| Every 24 h, and at 71 h 45 min and 72 h 16 min | 15 min | 31 min |
+'''
+cs = '''
+| Záznamy | Chyba hodin | Nerozhodnuto |
+|---|---:|---:|
+| Každých 24 h | 0 min | 24 h |
+| Každých 24 h | 15 min | 48 h |
+| Každých 24 h, s posunem o 12 h | 15 min | 24 h |
+| Každých 24 h a k tomu v 71 h 45 min a v 72 h 16 min | 15 min | 31 min |
+'''
+
+[[sections]]
+id = "tampering"
+role = "evaluation"
+title = { en = "Which alterations show", cs = "Které úpravy se poznají" }
+[sections.text]
+en = '''
+The constructed record has twelve entries, each with a number and the hash of the one before. [tab:tampering] applies seven alterations and asks three readers: one who has the record alone, one who noted a hash after the ninth entry, and one who noted it after every entry.
+
+The chain alone shows three of the seven, and only because whoever made them did not calculate the chain again. The hash noted after the ninth entry adds a fourth. What came after the ninth entry stays open to change until the next hash leaves the building. The distance between two notes is therefore the part of the record that rests on trust in us.
+
+The last row is the case in which the method gives the wrong answer. An entry that was false when it was written is chained, noted and stamped like any other, and every check passes. Against that only another source helps: a second person who made the same capture, an archive that is independent of us, or a notary.
+'''
+cs = '''
+Sestavený soupis má dvanáct položek, každá nese číslo a otisk předchozí. [tab:tampering] na něm provede sedm úprav a ptá se tří čtenářů: jeden má jen samotný soupis, druhý si poznamenal otisk po deváté položce a třetí po každé.
+
+Samotný řetěz ukáže tři úpravy ze sedmi, a i ty jen proto, že jejich autor řetěz nespočítal znovu. Otisk poznamenaný po deváté položce přidá čtvrtou. Co přišlo po ní, jde měnit, dokud další otisk neopustí naše ruce. Úsek mezi dvěma poznamenanými otisky je tedy ta část soupisu, u které nám musíte věřit.
+
+Poslední řádek je případ, kdy metoda odpoví špatně. Položka, která byla nepravdivá už při zápisu, se zřetězí, poznamená i orazítkuje jako každá jiná a všemi kontrolami projde. Proti tomu pomůže jen další zdroj: druhý člověk, který pořídil tentýž záznam, archiv, který na nás nezávisí, nebo notář.
+'''
+[sections.table]
+caption = { en = "Seven alterations of a constructed record and what shows them", cs = "Sedm úprav sestaveného soupisu a co je odhalí" }
+[sections.table.body]
+en = '''
+| Alteration | Chain alone | Hash noted after the ninth entry | Hash noted after every entry |
+|---|---|---|---|
+| One entry changed | shown | shown | shown |
+| One entry removed | shown | shown | shown |
+| One entry inserted | shown | shown | shown |
+| Fourth entry changed, chain computed again | hidden | shown | shown |
+| Eleventh entry changed, chain computed again | hidden | hidden | shown |
+| Last two entries cut off | hidden | hidden | shown |
+| Entry false when it was written | hidden | hidden | hidden |
+'''
+cs = '''
+| Úprava | Samotný řetěz | Otisk poznamenaný po deváté položce | Otisk poznamenaný po každé položce |
+|---|---|---|---|
+| Změněná položka | pozná se | pozná se | pozná se |
+| Odstraněná položka | pozná se | pozná se | pozná se |
+| Vložená položka | pozná se | pozná se | pozná se |
+| Čtvrtá položka změněná, řetěz spočítaný znovu | nepozná se | pozná se | pozná se |
+| Jedenáctá položka změněná, řetěz spočítaný znovu | nepozná se | nepozná se | pozná se |
+| Uříznuté poslední dvě položky | nepozná se | nepozná se | pozná se |
+| Položka nepravdivá už při zápisu | nepozná se | nepozná se | nepozná se |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**The verdict is only as good as the split.** Whether "the price list" includes last year's edition is a question of interpretation. The table does not answer it; your lawyer does, before the search. Two careful people can split one rule differently and arrive at different shares. The verdicts on single requirements travel better than the share.
+
+**Content that comes back.** Suppose the portal had been empty at the deadline and the price list had returned a week later. R9 would still read "met", since [eq:deadline] assumes that what is gone stays gone. If the rule forbids the return, that is a requirement of its own, with captures of its own.
+
+**A capture is collected data.** Pages hold names of people who have nothing to do with the matter. We save what the requirement needs, and who may read it is settled in the mandate. People whose data were obtained elsewhere must as a rule be informed, with exceptions that the lawyer checks (Article 14 of the GDPR) [@gdpr].
+'''
+cs = '''
+**Výrok je jen tak dobrý jako rozdělení pravidla.** Zda „ceník“ zahrnuje i loňské vydání, je otázka výkladu. Tabulka na ni neodpoví, odpoví váš právník, a to před hledáním. Dva pečliví lidé mohou totéž pravidlo rozdělit různě a dojít k různým podílům. Výroky o jednotlivých požadavcích obstojí lépe než podíl.
+
+**Obsah, který se vrátí.** Dejme tomu, že by portál byl na konci lhůty prázdný a ceník by se tam za týden objevil znovu. U R9 by pořád stálo „splněno“, protože [eq:deadline] předpokládá, že co zmizelo, už se nevrátí. Pokud pravidlo návrat zakazuje, je to samostatný požadavek s vlastními záznamy.
+
+**Záznam je také sběr údajů.** Na stránkách jsou jména lidí, kteří s věcí nemají nic společného. Ukládáme to, co požadavek potřebuje, a kdo je smí číst, určí mandát. Lidé, jejichž údaje pocházejí odjinud než od nich, se to zpravidla musí dozvědět; výjimky ověří právník (článek 14 GDPR) [@gdpr].
 '''
 
 [does_not_fit]
 en = '''
 We do not watch a workforce, open private accounts or enter closed groups under a false name. We do not decide guilt, impose a sanction or certify that you comply. We take no mandate that serves to silence a critic or a whistleblower.
+
+The method covers what can be seen lawfully. A breach inside a closed system leaves nothing to capture, and "not established" is then the honest verdict. It is also of little use where the rule cannot be split into questions with a yes or a no, as with a duty to act "in good faith".
+
+We do not promise that a court will accept a piece of evidence. That depends on the court, the proceedings and the way it was obtained. This text is not legal advice. The provisions named here are those of the European Union and of Czechia; elsewhere other rules apply.
+
+The example proves the arithmetic and nothing about frequency. It does not tell how often pages differ from reader to reader, how often removed content returns, or how often we err. Those questions need measurements that we have not made.
 '''
 cs = '''
 Nesledujeme zaměstnance, neotevíráme soukromé účty a nevstupujeme do uzavřených skupin pod falešným jménem. Nerozhodujeme o vině, neukládáme sankce a neosvědčujeme, že pravidla plníte. Nebereme zakázku, která má umlčet kritika nebo oznamovatele.
+
+Metoda pokrývá jen to, co je zákonně vidět. Po porušení uvnitř uzavřeného systému není co zachytit a poctivým výrokem je pak „neprokázáno“. Málo pomůže i tam, kde se pravidlo nedá rozdělit na otázky s odpovědí ano, nebo ne, třeba u povinnosti jednat „v dobré víře“.
+
+Neslibujeme, že soud důkaz přijme. Záleží na soudu, na řízení a na tom, jak byl důkaz získaný. Tento text není právní rada. Uvedená ustanovení patří k právu Evropské unie a Česka, jinde platí jiná pravidla.
+
+Příklad dokládá správnost výpočtu a o četnosti neříká nic. Nevíme z něj, jak často se stránky liší podle čtenáře, jak často se smazaný obsah vrací ani jak často se mýlíme my. K tomu by bylo potřeba měření, které jsme neudělali.
 '''
 
-[[sections]]
-id = "record"
-title = { en = "How the record is kept", cs = "Jak se vede záznam" }
-[sections.text]
+[outcome]
 en = '''
-We save each capture with its address and its time. weapon captures no pages; where we use it, its [audit log](topic:audit-log) shows what ran and when, not what was found. Neither record is tamper-evident, so if the evidence may go to court, agree with your lawyer before collection how to secure it, for example by a notary's record.
+A requirement can be shown to be met or broken when its wording allows it and when the right capture was made at the right time. Both are decided before the search. In the constructed agreement one requirement that was not met was enough to say that the agreement was broken, while the number of missed deadlines stayed open because nobody had looked in time.
+
+What we hand over is therefore a table with three verdicts, a range in place of a single figure, and a record that somebody who does not trust us can check against a hash, if the mandate had it kept outside our reach. If you have a rule and a suspicion, start with the wording and the clock. The page may be gone tomorrow.
 '''
 cs = '''
-Každý pořízený záznam ukládáme s adresou a časem. weapon stránky nezachytává; kde ho použijeme, ukazuje jeho [auditní log](topic:audit-log), co a kdy běželo, ne co se našlo. Ani jeden z obou záznamů neprokáže, že ho nikdo nezměnil, takže pokud může důkaz skončit u soudu, domluvte se s právníkem ještě před sběrem, jak ho zajistit, třeba notářským zápisem.
-'''
-[[sections]]
-id = "timing"
-title = { en = "Before a breach and after it", cs = "Před porušením a po něm" }
-[sections.text]
-en = '''
-Before, we compare your public footprint with your own policy and show where it already leaks. After, we secure what is still published, because that is the part that disappears first.
-'''
-cs = '''
-Předem porovnáme vaši veřejnou stopu s vaším vlastním předpisem a ukážeme, kudy už informace unikají. Poté zajistíme to, co je ještě zveřejněné, protože to zmizí jako první.
+Že je požadavek splněný nebo porušený, se dá doložit, když to dovolí jeho znění a když správný záznam vznikl ve správnou chvíli. O obojím se rozhoduje před hledáním. V sestavené dohodě stačil k závěru, že byla porušena, jediný nesplněný požadavek. Počet zmeškaných lhůt ale zůstal otevřený, protože se nikdo včas nepodíval.
+
+Předáváme proto tabulku se třemi výroky, rozmezí místo jediného čísla a soupis, který si může ten, kdo nám nevěří, ověřit podle otisku, pokud ho mandát uložil mimo náš dosah. Máte-li pravidlo a podezření, začněte jeho zněním a hodinami. Stránka zítra nemusí existovat.
 '''

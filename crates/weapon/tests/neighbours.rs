@@ -86,10 +86,11 @@ fn every_tool_of_masscan_that_reaches_the_network_is_closed() {
         );
     }
     let log = server.audit();
-    assert!(
-        !log.is_empty() && log.lines().all(|l| l.contains("\"refused\"")),
-        "{log}"
-    );
+    // Beside the refusals stands only that the server was asked for its tools, and that this ended.
+    let asked = |line: &&str| line.contains("\"remote.tools\"") || line.contains("\"end\"");
+    let closed: Vec<_> = log.lines().filter(|line| !asked(line)).collect();
+    let refused = closed.iter().all(|line| line.contains("\"refused\""));
+    assert!(!closed.is_empty() && refused, "{log}");
 }
 
 #[test]
@@ -116,7 +117,8 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
         .unwrap();
     assert_eq!(end["state"], "succeeded", "{end}");
     assert_eq!(end["progress"]["sent"], 36, "12 addresses, 3 ports: {end}");
-    assert_eq!(server.audit().matches("remote.emit").count(), 1);
+    assert_eq!(server.audit().matches("\"remote.emit\"").count(), 1);
+    assert!(server.audit().contains("remote.emit.started"));
 }
 
 #[test]
@@ -571,8 +573,8 @@ impl Weapon {
     }
 
     fn rhai(&self, name: &str, input: &Value) -> Result<Value, String> {
-        let map = input.to_string().replace('{', "#{");
-        let script = format!("#{{ told: operate(\"{name}\", {map}) }}.to_json()");
+        let asked = format!("parse_json(`{input}`)");
+        let script = format!("#{{ told: operate(\"{name}\", {asked}) }}.to_json()");
         let answer = self.http("rhai", &json!({ "script": script }))?;
         let text = answer["result"].as_str().unwrap();
         let mut answer: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
@@ -627,6 +629,26 @@ fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
     let pages: Vec<_> = pages.into_iter().map(Result::unwrap).collect();
     assert!(!pages[0]["events"].as_array().unwrap().is_empty());
     assert!(pages.iter().all(|p| *p == pages[0]), "{pages:?}");
+
+    // Handlers are rehearsed on the real job, alike wherever they are asked for.
+    let script = "on(\"masscan.*\", #{ once: [\"job\"] }, |event| \
+                  tool(\"masscan\", \"masscan_jobs_get\", #{ job: event.data.job }));";
+    let input = json!({ "remote": "masscan", "job": id, "script": script });
+    for told in [
+        weapon.http("react", &input),
+        weapon.mcp("react", &input),
+        weapon.rhai("react", &input),
+    ] {
+        let told = told.unwrap();
+        assert_eq!(
+            (&told["finished"], &told["cut"]),
+            (&json!(true), &json!(false))
+        );
+        let ran = told["firings"].as_array().unwrap().iter();
+        let ran: Vec<_> = ran.filter(|f| f["verdict"] == "run").collect();
+        assert_eq!(ran.len(), 1, "{told}");
+        assert_eq!(ran[0]["calls"][0]["made"], true, "{told}");
+    }
 
     // Both found nothing, and the answer says why. No library is named, so nothing is grouped.
     let later = ids.last().unwrap();
@@ -898,11 +920,10 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     );
     for told in listed {
         let told = told.unwrap();
-        let job = &told["jobs"][0];
-        assert_eq!(
-            (&job["id"], &job["open"], &told["more"]),
-            (&json!(id), &json!(true), &json!(false))
-        );
+        // masscan puts jobs of the same second in any order, so the first one may be another.
+        let mut jobs = told["jobs"].as_array().unwrap().iter();
+        let job = jobs.find(|job| job["id"] == *id).unwrap();
+        assert_eq!((&job["open"], &told["more"]), (&json!(true), &json!(false)));
         assert_eq!(
             (&job["ranges"], &job["transmits"]),
             (&json!(["192.0.2.0/28"]), &json!(true))

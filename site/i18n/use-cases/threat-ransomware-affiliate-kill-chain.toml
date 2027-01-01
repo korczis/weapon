@@ -1,8 +1,7 @@
 category = "dark"
 audience = "research"
-status = "research"
+modelled = true
 capabilities = []
-applications = ["security-research-teaching"]
 
 title = { en = "The ransomware affiliate against the response clock", cs = "Ransomwarový partner v závodě s dobou reakce" }
 about = { en = "A defender's model of a ransomware intrusion as a race between stages and response, showing which detections still leave time to act.", cs = "Obráncův model ransomwarového útoku jako závodu fází s reakcí, který ukazuje, po kterých detekcích ještě zbývá čas jednat." }
@@ -21,7 +20,7 @@ en = '''
 At which stage of a ransomware affiliate's intrusion does an improvement in detection prevent the most harm, given how long the defender takes to respond and how many false alarms the defender can examine?
 '''
 cs = '''
-Ve které fázi útoku ransomwarového partnera zabrání lepší detekce největší škodě, víme-li, jak dlouho obránci trvá reakce a kolik planých poplachů zvládne prověřit?
+Ve které fázi útoku ransomwarového partnera odvrátí lepší detekce nejvíc škody, víme-li, jak dlouho obránci trvá reakce a kolik planých poplachů zvládne prověřit?
 '''
 
 [[contributions]]
@@ -160,14 +159,14 @@ Let *h* be the probability that stage *i* raises an alarm that somebody examines
 
 We assume that an alarm comes at the end of its stage, which is pessimistic, and that stages raise alarms independently, which is optimistic. The first assumption matters most for long stages: an alarm early in the spread stage would leave up to 62 hours instead of 14.
 
-To compare investments we raise one *h* at a time to the same level, 0.8, and read the change in *P*. This answers where an equally good detection would be worth most. It does not say that an equally good detection can be built everywhere, so a second step estimates how many alarms the defender must examine. With *N* events a day, one of them hostile, and a false alarm rate *f*, about `N·f` alarms are false, and the share of real ones follows from the usual [base-rate calculation](topic:purple-team-detection).
+To compare investments we raise one *h* at a time to the same level, 0.8, and read the change in *P*. This answers where an equally good detection would be worth most. It does not say that an equally good detection can be built everywhere, so a second step estimates how many alarms the defender must examine. With *N* events a day, one of them hostile, and a false alarm rate *f*, about `(N−1)·f` alarms are false, and the share of real ones follows from the usual [base-rate calculation](topic:purple-team-detection).
 '''
 cs = '''
 Ať *h* je pravděpodobnost, že fáze *i* vyvolá poplach, který někdo prověří, a *L* čas, který zbývá od konce této fáze do lhůty. Obránce potřebuje k zamezení *ρ* hodin. Fáze je *včasná*, když je *L* kladné a nejméně rovné *ρ*. Pravděpodobnost, že nastane aspoň jeden včasný poplach, udává [eq:method]. Počítá se pro každou lhůtu zvlášť.
 
 Předpokládáme, že poplach přijde na konci své fáze, což je pesimistické, a že fáze vyvolávají poplachy nezávisle, což je optimistické. První předpoklad nejvíc ovlivní dlouhé fáze: poplach na začátku šíření by nechal až 62 hodin místo 14.
 
-Při srovnání investic zvýšíme vždy jedno *h* na stejnou úroveň 0,8 a odečteme změnu *P*. Tím zjistíme, kde by měla stejně dobrá detekce největší cenu. Neříká to, že se stejně dobrá detekce dá postavit všude, proto druhý krok odhaduje, kolik poplachů musí obránce prověřit. Při *N* událostech denně, z nichž je jedna nepřátelská, a při četnosti planých poplachů *f* je planých asi `N·f` a podíl skutečných plyne z obvyklého [výpočtu se základní četností](topic:purple-team-detection).
+Při srovnání investic zvýšíme vždy jedno *h* na stejnou úroveň 0,8 a odečteme změnu *P*. Tím zjistíme, kde by měla stejně dobrá detekce největší cenu. Neříká to, že se stejně dobrá detekce dá postavit všude, proto druhý krok odhaduje, kolik poplachů musí obránce prověřit. Při *N* událostech denně, z nichž je jedna nepřátelská, a při četnosti planých poplachů *f* je planých asi `(N−1)·f` a podíl skutečných plyne z obvyklého [výpočtu se základní četností](topic:purple-team-detection).
 '''
 
 [[sections]]

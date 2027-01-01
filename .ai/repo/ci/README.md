@@ -16,22 +16,27 @@ order: 100
 
 [`gates.yaml`](gates.yaml) names every check, the job or the hook that runs it, and the command. A
 job or a check that is added, renamed or dropped is changed there in the same commit:
-`node scripts/gates/ci-model.mjs` compares the file with `.github/workflows/`, `.githooks/` and
-`.ai/repo/policy.yaml`, and CI refuses a difference in either direction.
+`node scripts/gates/ci-model.mjs` compares the file with `.github/workflows/`, `.githooks/`,
+`enforcement` in `.ai/repo/policy.yaml` and the recipe `verify` of the `justfile`, and CI refuses a difference
+in either direction. A line it does not know is refused, wherever it stands.
 
 ## From a change to the live site
 
-One workflow, `ci`. The jobs `rust`, `neighbours`, `lean` and `experiments` have to pass before `site`
-builds and audits the site; `bench` holds nothing up. On main `deploy` publishes that build and
+One workflow, `ci`. The jobs `rust`, `bench`, `neighbours`, `lean` and `experiments` have to pass before `site`
+builds and audits the site. On main `deploy` publishes that build and
 *Verify production* reads the live site as a reader does. A pull request stops after `site`. A new push
 replaces the older run of a pull request, never a run on main. The rule
 [`only-a-tested-commit-is-published`](../rules/project/only-a-tested-commit-is-published.v1.md) says
 what holds this and what no check sees.
 
-The four jobs before `site` keep what they said as the artifacts `evidence-<job>`, and `site` builds the
+The five jobs before `site` keep what they said as the artifacts `evidence-<job>`, and `site` builds the
 pages of the test results from them ([the rule](../rules/project/a-claim-shows-its-test.v1.md)). A
 missing or incomplete log stops the build. `scripts/evidence.sh` is the shell of those steps, so the
 command itself stays the one `gates.yaml` names.
+
+The tests that judge the built site are shown on it too. Its pages say of them that nothing is published
+unless they pass; after they ran, the gate `site-results` compares their logs with the pages
+([ADR 0008](../../../docs/adr/0008-ci-runs-on-github-machines.md)).
 
 - **`site`** has the whole history, because its baselines are compared with main as it was before the
   change. In a shallow clone they refuse to judge.

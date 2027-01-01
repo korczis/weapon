@@ -1,0 +1,112 @@
+# Constructed. One source does not answer and one name fits two people, so the answer has to stay open.
+end = "cannot_decide"
+title = { en = "A supplier before a framework contract", cs = "Dodavatel před rámcovou smlouvou" }
+question = { en = "Does anything speak against signing with Example Supply Ltd?", cs = "Mluví něco proti podpisu s firmou Example Supply Ltd?" }
+
+[[file]]
+name = "register.txt"
+source = { en = "company register, saved by the client", cs = "obchodní rejstřík, uložil klient" }
+text = { en = """
+Example Supply Ltd, number 00000001, registered 2019-03-04
+Director: Jan Example, since 2024-01-15
+Owner: Example Holding Ltd, number 00000002
+""", cs = """
+Example Supply Ltd, číslo 00000001, zapsána 2019-03-04
+Jednatel: Jan Example, od 2024-01-15
+Vlastník: Example Holding Ltd, číslo 00000002
+""" }
+
+[[file]]
+name = "article.txt"
+source = { en = "local newspaper, saved by the client", cs = "místní noviny, uložil klient" }
+text = { en = """
+A court heard Jan Example in a dispute over unpaid invoices.
+The article gives no date of birth and no company.
+""", cs = """
+Soud vyslechl Jana Examplea ve sporu o nezaplacené faktury.
+Článek neuvádí datum narození ani firmu.
+""" }
+
+[[file]]
+name = "sanctions.txt"
+source = { en = "sanctions list, saved by the client", cs = "sankční seznam, uložil klient" }
+text = { en = """
+Search: number 00000001. Results: 0. List of 2026-05-01.
+""", cs = """
+Hledání: číslo 00000001. Výsledků: 0. Seznam ke dni 2026-05-01.
+""" }
+
+[[source]]
+name = { en = "company register", cs = "obchodní rejstřík" }
+asked = "00000001"
+outcome = "found"
+answers = ["a1"]
+limits = { en = "It shows what was entered, not what is true.", cs = "Ukazuje, co bylo zapsáno, ne co je pravda." }
+
+[[source]]
+name = { en = "sanctions list", cs = "sankční seznam" }
+asked = "00000001"
+outcome = "nothing_found"
+answers = ["a3"]
+limits = { en = "Only this number, on the day of the list.", cs = "Jen toto číslo, ke dni seznamu." }
+
+[[source]]
+name = { en = "insolvency register", cs = "insolvenční rejstřík" }
+asked = "00000001"
+outcome = "unavailable"
+limits = { en = "Asked twice on one day.", cs = "Dotaz dvakrát v jednom dni." }
+
+[[say]]
+kind = "entity"
+text = "Example Supply Ltd"
+facts = { type = "company", identifier = "00000001", scheme = { en = "company register", cs = "obchodní rejstřík" } }
+supports = ["a1#L1"]
+
+[[say]]
+kind = "entity"
+text = "Example Holding Ltd"
+facts = { type = "company", identifier = "00000002", scheme = { en = "company register", cs = "obchodní rejstřík" } }
+supports = ["a1#L3"]
+
+[[say]]
+kind = "entity"
+text = { en = "Jan Example, director", cs = "Jan Example, jednatel" }
+facts = { type = "person" }
+supports = ["a1#L2"]
+
+[[say]]
+kind = "entity"
+text = { en = "Jan Example of the article", cs = "Jan Example z článku" }
+facts = { type = "person" }
+supports = ["a2#L1"]
+
+[[say]]
+kind = "relation"
+text = { en = "Example Holding Ltd owns Example Supply Ltd", cs = "Example Holding Ltd vlastní Example Supply Ltd" }
+facts = { from = "e2", to = "e1", relation = "owns", standing = "asserted", basis = "identifier" }
+supports = ["a1#L3"]
+
+[[say]]
+kind = "relation"
+text = { en = "The director may be the man of the article", cs = "Jednatel může být muž z článku" }
+facts = { from = "e3", to = "e4", relation = "same_as", standing = "candidate", basis = "name" }
+supports = ["a1#L2", "a2#L1"]
+to = ["undecided"]
+why = { en = "Only the name is the same, and the article gives nothing else.", cs = "Shoduje se jen jméno a článek nic dalšího neuvádí." }
+
+[[say]]
+kind = "finding"
+text = { en = "The director changed in January 2024", cs = "V lednu 2024 se změnil jednatel" }
+facts = { about = "e1" }
+supports = ["a1#L2"]
+
+[[say]]
+kind = "question"
+text = { en = "Is there an insolvency proceeding? The register did not answer.", cs = "Běží insolvenční řízení? Rejstřík neodpověděl." }
+facts = { ask = { en = "insolvency register", cs = "insolvenční rejstřík" } }
+
+[[say]]
+kind = "decision"
+text = { en = "The material does not allow a yes: insolvency was not checked and the man of the article is not identified", cs = "Podklady nedovolují říct ano: insolvence není ověřená a muž z článku není ztotožněný" }
+facts = { result = "cannot_decide" }
+supports = ["a1", "a2"]

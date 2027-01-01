@@ -1,5 +1,7 @@
 # Pipeline drift: five changes against four signals
 
+*[Česky](README.cs.md)*
+
 Measures which signals differ when something behind an unchanged
 [pipeline](../../../demo/pipelines/pivot-map.rhai) changes, and whether a [pipeline that reads exit
 codes](strict.rhai) stops. Used by the paper
@@ -17,6 +19,9 @@ node docs/experiments/pipeline-drift/run.mjs target/debug/weapon
 | Script of the same name found first | no | no | yes | yes | completed |
 | Unrelated script added | no | no | yes | yes | completed |
 | Noticed | 1 of 5 | 1 of 5 | 3 of 5 | 5 of 5 | 2 of 5 |
+
+The column of the log compares the lines that say what was asked, as the paper did. Since 30 December 2026 a second line
+says how each call ended. With those the log also notices the recipe that fails, so 2 of 5.
 
 The script takes a debug or release build (`cargo build -p weapon`) and needs Node 22, bash and
 [just](https://just.systems). It works in a temporary directory, deletes it at the end, and exits

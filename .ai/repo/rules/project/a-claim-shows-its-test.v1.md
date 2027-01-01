@@ -21,13 +21,19 @@ was renamed or removed.
 
 - **One source.** `crates/weapon-site/src/suites.rs` reads every test, theorem and experiment from the
   sources: its name, what its comment says it proves, its line. Nobody types a list.
-- **The result comes from the log.** `scripts/evidence.sh` keeps what the jobs `rust`, `neighbours`,
-  `lean` and `experiments` said, and the job `site` of the same run reads it. No result is committed.
+- **The result comes from the log.** `scripts/evidence.sh` keeps what the jobs `rust` (with the demo),
+  `neighbours`, `lean` and `experiments` said, and the job `site` of the same run reads it. No result is
+  committed.
+- **Scripts are tests like the others.** `crates/weapon-site/src/scripts.rs` reads the parts of the browser
+  suite, the tests of `tests/*.test.mjs`, the scripts `scripts/neighbours.sh` asks, and the demo's test. A
+  part of the browser suite needs a comment that says what it shows.
+- **A claim names the test, not its file.** A `src:` link to a file of tests is refused.
 - **A state says how the result was won:** tested on the real code; with the real neighbour, nothing
-  sent; with a stand-in; proven for a model; measured; not run, with its reason. A build on a
+  sent; with a stand-in; proven for a model; measured; passed before publication; not run, with its reason. A build on a
   workstation without logs says that it has no results.
-- **"Passed before publication", never "works in production".** The browser suite judges the built
-  site itself, so its result is not a row: the site is published only after it passed.
+- **"Passed before publication", never "works in production".** The browser suite and the tests of the gates
+  judge the built site itself. Their rows say that the page is published only if they pass. After they ran,
+  `weapon-site passed` compares their logs with the rows (ADR 0008).
 - **The marks are in the sentence.** The list "What this rests on" at the end of a section and the list
   of claims at a test are derived from them.
 - **A test is a row, not a page.** `fleet.every-entity-has-a-page` wants an address, links in both
@@ -38,10 +44,13 @@ was renamed or removed.
 # Failure behaviour
 
 `weapon-site data`, which `scripts/site-build.sh` runs, exits 1 when a text names a test that no suite
-holds, and when the languages name different tests. When logs are there, or in CI, it also exits 1 on
+holds, when the languages name different tests, and when a rule
+names a Rust test that is not there. When logs are there, or in CI, it also exits 1 on
 a log that is missing, cut short or of another commit, on a count that differs from the lines above it,
 on a failed test, on a test that no log mentions and on one that no source holds.
-`crates/weapon/tests/rules.rs` refuses a workflow in which one of the four jobs keeps no log or the
+`weapon-site passed`, the gate `site-results`, exits 1 when a test the built site shows as passed is in no log
+of that build, ran in one language of two, or when a log holds one the site does not show.
+`crates/weapon/tests/rules.rs` refuses a workflow in which one of the five jobs keeps no log or the
 site is built without them. `scripts/verify-production.mjs` refuses a live site without results.
 
 The gate proves that the named test exists and passed. It cannot judge
@@ -64,10 +73,11 @@ just site-e2e
 
 ```json
 {
-  "gates": ["site", "coverage", "production"],
+  "gates": ["site", "site-results", "coverage", "production"],
   "tests": [
     "crates/weapon-site/tests/evidence.rs::a_log_that_does_not_hold_is_refused",
     "crates/weapon-site/tests/evidence.rs::a_text_leads_to_the_tests_it_names",
+    "crates/weapon-site/tests/evidence.rs::what_the_site_says_of_its_own_tests_has_to_come_true",
     "crates/weapon/tests/rules.rs::only_what_passed_the_tests_is_published"
   ]
 }

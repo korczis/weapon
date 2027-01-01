@@ -17,6 +17,7 @@ use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::json;
 use tokio::signal::unix::{signal, SignalKind};
 use weapon_arsenal::{Cleared, Parser, Run};
+use weapon_core::audit::{After, Ending};
 
 use crate::pipe::{line, Pipe};
 use crate::turn::{started, Turn};
@@ -41,6 +42,8 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
     let (wire, home) = prepare(&to).map_err(|e| format!("not started: {e}"))?;
     let run = cleared.begin(Utc::now())?;
+    // Whoever has to write the end in the place of this process names that line.
+    say(&wire, &format!("begun {}", run.begun.line()));
     let (over, short) = (Arc::default(), Arc::default());
     let mut child = None;
     let started = start(
@@ -53,7 +56,7 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     );
     let gate = child.as_mut().and_then(|c| c.stdin.take());
     let early = started.err().as_ref().map(ToString::to_string);
-    let (why, rest) = wait(&run, &inbox, gate, early);
+    let (why, rest) = wait(run.limit, &inbox, gate, early);
     let (code, trouble) = child.map_or((None, None), |child| kill(child, &wire));
     if let (None, Some(turn)) = (&trouble, &turn) {
         // Left there, it names a process that is gone, which holds nobody back.
@@ -70,8 +73,8 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
             BoxEvent::Failed { why }
         }
     };
-    let detail = json!({ "tool": run.plan.tool, "target": run.plan.target, "end": end });
-    run.audit.record("arsenal.end", &run.caller, detail);
+    let line = run.begun.line().clone();
+    run.begun.end(Ending::told(&json!(end)));
     // The first process prints it, after the output. The reader may be slow or gone.
     say(&wire, &format!("end {}", json!(end)));
     // The end is told already, so this is a word of its own. Whoever hears neither, because this
@@ -83,8 +86,8 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let missing = if read { short } else { Some(UNREAD) };
     if let Some(why) = missing {
         // The end in the log says only how the program ended.
-        let detail = json!({ "tool": run.plan.tool, "target": run.plan.target, "why": why });
-        run.audit.record("arsenal.cut", &run.caller, detail);
+        let how = Ending::failed(why).cut(true);
+        run.audit.ended(After::ArsenalCut, &run.caller, &line, how);
     }
     say(
         &wire,
@@ -160,12 +163,12 @@ fn start(
     // With its start: a number can belong to another program by the time somebody reads this.
     let born = started(Pid::from_child(child))?.ok_or(io::ErrorKind::NotFound)?;
     say(wire, &format!("group {} {born}", child.id()));
-    let (plan, pid) = (run.plan.clone(), child.id());
+    let (plan, pid, log) = (run.plan.clone(), child.id(), run.begun.line().clone());
     let (mut parser, short) = (Parser::of(&plan), Arc::clone(short));
     let out = child.stdout.take().map(|out| Pipe::new(out, over));
     let err = child.stderr.take().map(|err| Pipe::new(err, over));
     apart(move || {
-        let told = tell(&BoxEvent::Started { plan, pid }).and_then(|()| {
+        let told = tell(&BoxEvent::Started { plan, pid, log }).and_then(|()| {
             let remarks = std::thread::Builder::new().spawn(|| remarks(err))?;
             results(out, &mut parser)?;
             // Nobody else sets it.
@@ -176,11 +179,16 @@ fn start(
                 ports => tell(&BoxEvent::Unanswered { ports }),
             }
         });
-        let _ = to.send(match told {
-            Ok(()) => Word::Told,
-            Err(e) => Word::Cut(format!("stopped, nobody reads it: {e}")),
-        });
+        let _ = to.send(read(told));
     })
+}
+
+/// What the end of the reading means for the run.
+fn read(told: io::Result<()>) -> Word {
+    match told {
+        Ok(()) => Word::Told,
+        Err(e) => Word::Cut(format!("stopped, nobody reads it: {e}")),
+    }
 }
 
 type From<T> = Option<Pipe<T>>;
@@ -210,7 +218,7 @@ fn remarks(from: From<std::process::ChildStderr>) -> io::Result<()> {
 /// gives back what is to be done about the rest of the output. Nothing is read or written here, except the one
 /// line that opens the gate.
 fn wait(
-    run: &Run,
+    limit: Option<(u64, DateTime<Utc>)>,
     inbox: &Receiver<Word>,
     mut gate: Option<ChildStdin>,
     mut why: Option<String>,
@@ -225,10 +233,11 @@ fn wait(
             Ok(Word::Ended) => break,
             Ok(Word::Told) => rest = Rest::Done,
             Ok(Word::Go) => drop(gate.take().map(|mut gate| gate.write_all(b"\n"))),
-            _ if past(run.limit, started.elapsed(), Utc::now()) => {
-                why = Some("stopped, its time is over".into())
+            // Nothing for this loop was said, so it is a look at the clocks.
+            _ => {
+                let over = past(limit, started.elapsed(), Utc::now());
+                why = over.then(|| "stopped, its time is over".into());
             }
-            _ => {}
         }
     }
     (why, rest)
@@ -271,6 +280,22 @@ mod tests {
         // The clock on the wall was set back.
         assert!(past(limit, Duration::from_secs(60), early));
         assert!(!past(None, Duration::MAX, early));
+    }
+
+    /// Whether the reader is gone before the program or after it is a matter of time in a real run.
+    #[test]
+    fn a_reader_that_is_gone_or_done_leaves_nothing_to_read() {
+        let (to, inbox) = channel();
+        to.send(read(Err(io::ErrorKind::BrokenPipe.into())))
+            .unwrap();
+        let (why, rest) = wait(None, &inbox, None, None);
+        assert!(why.unwrap().starts_with("stopped, nobody reads it: "));
+        assert!(rest == Rest::Done);
+        // It read everything before the program ended.
+        to.send(read(Ok(()))).unwrap();
+        to.send(Word::Ended).unwrap();
+        let (why, rest) = wait(None, &inbox, None, None);
+        assert!(why.is_none() && rest == Rest::Done);
     }
 
     #[test]

@@ -26,7 +26,10 @@
      "type": "object"
     },
     "name": "tools",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused",
@@ -63,7 +66,10 @@
      "type": "object"
     },
     "name": "call",
-    "needs": "orchestrate"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "Run one scan inside the engagement of the configuration, or only plan it",
@@ -146,7 +152,10 @@
      "type": "object"
     },
     "name": "scan",
-    "needs": "orchestrate"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "The jobs a scanner lists, in its order, and which of them are not over",
@@ -170,7 +179,10 @@
      "type": "object"
     },
     "name": "jobs",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted",
@@ -206,7 +218,10 @@
      "type": "object"
     },
     "name": "records",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "The engagement in force: what it grants and until when, or why there is none",
@@ -221,7 +236,10 @@
      "type": "object"
     },
     "name": "engagement",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so",
@@ -251,7 +269,10 @@
      "type": "object"
     },
     "name": "stop",
-    "needs": "orchestrate"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "One page of what a scan found, after a cursor",
@@ -286,7 +307,10 @@
      "type": "object"
     },
     "name": "events",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted)",
@@ -322,7 +346,10 @@
      "type": "object"
     },
     "name": "compare",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "Ask a library that runs inside weapon; the questions share its memory",
@@ -360,7 +387,1306 @@
      "type": "object"
     },
     "name": "library",
-    "needs": "orchestrate"
+    "needs": [
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Ask a passive program on this machine, such as whois or dig, about a name; registries, archives or name servers learn the name, and the answer is untrusted text",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "target": "example.com",
+       "tool": "whois"
+      }
+     ],
+     "properties": {
+      "target": {
+       "description": "A host name, or for whois also an address; no URL",
+       "type": "string"
+      },
+      "tool": {
+       "description": "whois, dig, subfinder, gau or dnstwist; it has to be installed",
+       "type": "string"
+      }
+     },
+     "required": [
+      "tool",
+      "target"
+     ],
+     "type": "object"
+    },
+    "name": "lookup",
+    "needs": [
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "network": {
+        "at": 1006,
+        "clock_error": 1,
+        "model": "gate-9",
+        "simulated": true,
+        "source": "masscan",
+        "vendor": "acme"
+       },
+       "radio": {
+        "at": 1000,
+        "clock_error": 1,
+        "model": "gate-9",
+        "simulated": true,
+        "source": "waveglass",
+        "vendor": "acme"
+       },
+       "window": 30
+      }
+     ],
+     "properties": {
+      "network": {
+       "additionalProperties": false,
+       "description": "What a scan saw",
+       "properties": {
+        "at": {
+         "description": "When it was seen, in seconds; left out when nobody knows, as in a replay",
+         "minimum": 0,
+         "type": "integer"
+        },
+        "clock_error": {
+         "description": "By how many seconds that clock may be wrong",
+         "minimum": 0,
+         "type": "integer"
+        },
+        "model": {
+         "description": "Its model, if known",
+         "type": "string"
+        },
+        "simulated": {
+         "description": "It comes from a simulator",
+         "type": "boolean"
+        },
+        "source": {
+         "description": "Who saw it, such as waveglass",
+         "type": "string"
+        },
+        "vendor": {
+         "description": "The maker of the device, if known",
+         "type": "string"
+        }
+       },
+       "required": [
+        "source",
+        "simulated",
+        "clock_error"
+       ],
+       "type": "object"
+      },
+      "radio": {
+       "additionalProperties": false,
+       "description": "What a radio receiver saw",
+       "properties": {
+        "at": {
+         "description": "When it was seen, in seconds; left out when nobody knows, as in a replay",
+         "minimum": 0,
+         "type": "integer"
+        },
+        "clock_error": {
+         "description": "By how many seconds that clock may be wrong",
+         "minimum": 0,
+         "type": "integer"
+        },
+        "model": {
+         "description": "Its model, if known",
+         "type": "string"
+        },
+        "simulated": {
+         "description": "It comes from a simulator",
+         "type": "boolean"
+        },
+        "source": {
+         "description": "Who saw it, such as waveglass",
+         "type": "string"
+        },
+        "vendor": {
+         "description": "The maker of the device, if known",
+         "type": "string"
+        }
+       },
+       "required": [
+        "source",
+        "simulated",
+        "clock_error"
+       ],
+       "type": "object"
+      },
+      "window": {
+       "description": "The most seconds that may lie between the two",
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "radio",
+      "network",
+      "window"
+     ],
+     "type": "object"
+    },
+    "name": "correlate",
+    "needs": [
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "job": "j-1",
+       "remote": "masscan",
+       "script": "on(\"masscan.record\", |event| log(event.data.ip));"
+      }
+     ],
+     "properties": {
+      "job": {
+       "description": "The job's id, from the answer of scan or jobs",
+       "type": "string"
+      },
+      "remote": {
+       "description": "The scanner's name in the configuration",
+       "type": "string"
+      },
+      "script": {
+       "contentMediaType": "text/x-rhai",
+       "description": "The handlers, a Rhai script of on(name, handler)",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote",
+      "job",
+      "script"
+     ],
+     "type": "object"
+    },
+    "name": "react",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Check the audit log: whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show.",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {}
+     ],
+     "properties": {
+      "hash": {
+       "description": "The hash of a line that you noted, such as `last.hash` of an earlier answer",
+       "pattern": "^[0-9a-fA-F]{64}$",
+       "type": "string"
+      },
+      "line": {
+       "description": "Instead of the hash, the noted line itself, exactly as it stood in the log",
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "audit",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {}
+     ],
+     "properties": {},
+     "required": [],
+     "type": "object"
+    },
+    "name": "manifest",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "What was added, removed, changed or not read whole since a manifest, against the tree as it is now or a second manifest",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "before": {
+        "capabilities": [],
+        "hidden": [],
+        "looked": {
+         "depth": 4,
+         "skipped": [
+          ".git",
+          "target",
+          "_build",
+          "node_modules",
+          ".direnv",
+          ".venv",
+          "dist",
+          ".next",
+          ".cache",
+          "vendor",
+          ".weapon",
+          "deps",
+          "osint-stack"
+         ]
+        },
+        "not_covered": [
+         "the programs that a capability calls: just, bash, node, cargo and every command in its text",
+         "the files that a program reads or runs, except its own source and the files of the workspace that a recipe or a shell script runs by their name",
+         "the environment, the user's own settings of those programs, and what git keeps in .git, its hooks included",
+         "what lies deeper than the depth, in a skipped folder, or in a file of another kind",
+         "what the tools of a joined server do; only its entry in the configuration is here",
+         "what the code in `unread_code` does: whoever can write a program into the workspace is not stopped by a danger of medium",
+         "whether anything is safe: the danger is help for the operator, read from the text, and no boundary; medium says no listed sign in a text that weapon could follow, and that is no proof that it does no harm"
+        ],
+        "sha256": "911c06582c09832aa86ea64849f4397efa33478f33bb654a6c9480cbce52e9a6",
+        "unread_files": [],
+        "weapon": "0.1.0"
+       }
+      }
+     ],
+     "properties": {
+      "after": {
+       "description": "A later answer of manifest. Without it the tree is read now",
+       "type": "object"
+      },
+      "before": {
+       "description": "The answer of manifest, kept from before",
+       "type": "object"
+      }
+     },
+     "required": [
+      "before"
+     ],
+     "type": "object"
+    },
+    "name": "drift",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "The cases on this machine and the services they can follow, each with what the client gets, its steps and its limits",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {}
+     ],
+     "properties": {},
+     "required": [],
+     "type": "object"
+    },
+    "name": "cases",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Open a case for a question of a client. It gets a folder of its own on this machine, and nothing of it is found from another case",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "client": "Example Ltd",
+       "question": "Did data leave?",
+       "service": "suspected-leak",
+       "synthetic": true,
+       "title": "Constructed example"
+      }
+     ],
+     "properties": {
+      "client": {
+       "description": "Whose case it is",
+       "type": "string"
+      },
+      "keep_days": {
+       "description": "After how many days the client wants it deleted. weapon says when it is due and deletes nothing by itself",
+       "minimum": 1,
+       "type": "integer"
+      },
+      "question": {
+       "description": "The question that the client wants answered",
+       "type": "string"
+      },
+      "scope": {
+       "description": "What may be looked at. It is shown in the report and limits nothing by itself",
+       "type": "string"
+      },
+      "service": {
+       "description": "The service whose steps the case follows",
+       "enum": [
+        "company-before-signing",
+        "own-exposure",
+        "compliance-evidence",
+        "reputation",
+        "critical-supplier",
+        "taken-over-account",
+        "suspected-leak",
+        "extortion",
+        "recovery"
+       ],
+       "type": "string"
+      },
+      "synthetic": {
+       "description": "A constructed example; every report says so",
+       "type": "boolean"
+      },
+      "title": {
+       "description": "A short name of the case",
+       "type": "string"
+      }
+     },
+     "required": [
+      "title",
+      "question",
+      "client"
+     ],
+     "type": "object"
+    },
+    "name": "open_case",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "What a case holds and what it still lacks: its artifacts, statements, runs or timeline. Its texts are untrusted",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "offset": {
+       "description": "How many entries to leave out, from `next` of the answer before",
+       "minimum": 0,
+       "type": "integer"
+      },
+      "view": {
+       "description": "What to list; the overview says what the case still lacks",
+       "enum": [
+        "overview",
+        "artifacts",
+        "statements",
+        "runs",
+        "timeline",
+        "custody"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "case"
+     ],
+     "type": "object"
+    },
+    "name": "case",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Hand a document, mail or export over to a case. The exact bytes are kept with their SHA-256; the same ones are taken once",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1",
+       "media": "text/plain",
+       "name": "letter.txt",
+       "source": "the client",
+       "text": "It ends in June."
+      }
+     ],
+     "properties": {
+      "acquired": {
+       "description": "When it was taken there, as a date or a time with its zone",
+       "type": "string"
+      },
+      "base64": {
+       "contentEncoding": "base64",
+       "description": "Instead of the text, the exact bytes in base64",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "media": {
+       "description": "Its media type, such as text/plain or message/rfc822",
+       "type": "string"
+      },
+      "name": {
+       "description": "The name of the file",
+       "type": "string"
+      },
+      "source": {
+       "description": "Who or what it comes from",
+       "type": "string"
+      },
+      "text": {
+       "contentMediaType": "text/plain",
+       "description": "The content, for a text",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "name",
+      "media",
+      "source"
+     ],
+     "type": "object"
+    },
+    "name": "add_evidence",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Read an artifact of a case line by line, each line with the place to cite. The text is untrusted, and known forms of secrets are left out",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "artifact": "a1",
+       "case": "c-1-1"
+      }
+     ],
+     "properties": {
+      "artifact": {
+       "description": "The id of the artifact, such as a1",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "offset": {
+       "description": "How many lines to leave out, from `next` of the answer before",
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "case",
+      "artifact"
+     ],
+     "type": "object"
+    },
+    "name": "evidence",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "artifact": "a1",
+       "case": "c-1-1",
+       "reader": "mail"
+      }
+     ],
+     "properties": {
+      "artifact": {
+       "description": "The id of the artifact, such as a1",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "events": {
+       "description": "How many of the events it finds also become statements for the timeline, the earliest first",
+       "minimum": 0,
+       "type": "integer"
+      },
+      "reader": {
+       "description": "How to read it: a mail, a table with a line of names, or the audit export of a service",
+       "enum": [
+        "mail",
+        "table",
+        "entra",
+        "m365",
+        "google-workspace",
+        "okta",
+        "github",
+        "cloudtrail",
+        "azure-activity",
+        "google-cloud"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "artifact",
+      "reader"
+     ],
+     "type": "object"
+    },
+    "name": "read_evidence",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Keep in a case that a source was asked and how it answered, also when it did not. weapon asks nobody here",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "asked": "company 00000000",
+       "at": "2026-12-31",
+       "by": "an analyst",
+       "case": "c-1-1",
+       "outcome": "unavailable",
+       "source": "a company register"
+      }
+     ],
+     "properties": {
+      "answers": {
+       "description": "The artifacts that hold the answer, such as a2",
+       "items": {
+        "pattern": "^a[0-9]+$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "asked": {
+       "description": "What it was asked for, such as the number of a company",
+       "type": "string"
+      },
+      "at": {
+       "description": "When it was asked, as a date or a time with its zone",
+       "type": "string"
+      },
+      "by": {
+       "description": "Who asked. weapon does not verify the name",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "limits": {
+       "description": "What the answer leaves out",
+       "type": "string"
+      },
+      "outcome": {
+       "description": "How it answered. Only `found` and `nothing_found` say that the answer was whole, and they need `answers`",
+       "enum": [
+        "found",
+        "nothing_found",
+        "partial",
+        "unavailable",
+        "denied",
+        "invalid_input",
+        "limit_exceeded",
+        "cancelled",
+        "contract_failed",
+        "dependency_missing",
+        "not_verified_live"
+       ],
+       "type": "string"
+      },
+      "source": {
+       "description": "Who or what was asked, such as a register",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "source",
+      "asked",
+      "outcome",
+      "at",
+      "by"
+     ],
+     "type": "object"
+    },
+    "name": "source",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Add a statement to a case: a claim, an event, an entity, a relation, a finding, an open question, a decision or an action. A place it cites has to exist",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "by": "an analyst",
+       "case": "c-1-1",
+       "facts": {
+        "standing": "source"
+       },
+       "kind": "claim",
+       "supports": [
+        "a1#L1"
+       ],
+       "text": "The contract ends in June"
+      }
+     ],
+     "properties": {
+      "by": {
+       "description": "Who states it. weapon does not verify the name",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "contradicts": {
+       "description": "Places that speak against it",
+       "items": {
+        "pattern": "^a[0-9]+(#(L[0-9]+(-[0-9]+)?|P[0-9]+))?$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "facts": {
+       "additionalProperties": false,
+       "description": "What this kind of statement has to say; the kinds that have a fact stand behind it",
+       "properties": {
+        "about": {
+         "description": "The entity it concerns (finding)",
+         "type": "string"
+        },
+        "actor": {
+         "description": "The account, device or person the source names (event)",
+         "type": "string"
+        },
+        "ask": {
+         "description": "Who can answer it (question)",
+         "type": "string"
+        },
+        "at": {
+         "description": "When it happened (observation, event, claim)",
+         "type": "string"
+        },
+        "basis": {
+         "description": "What it rests on (relation)",
+         "enum": [
+          "name",
+          "address",
+          "country",
+          "domain",
+          "identifier",
+          "document"
+         ],
+         "type": "string"
+        },
+        "because": {
+         "description": "The finding or recommendation it answers (recommendation, action)",
+         "type": "string"
+        },
+        "catalogue": {
+         "description": "The catalogue and its version (requirement)",
+         "type": "string"
+        },
+        "code": {
+         "description": "Its number in the catalogue (requirement)",
+         "type": "string"
+        },
+        "does": {
+         "description": "What was done, in the words of the source (event)",
+         "type": "string"
+        },
+        "due": {
+         "description": "By when (action)",
+         "type": "string"
+        },
+        "from": {
+         "description": "The entity it starts at (relation)",
+         "type": "string"
+        },
+        "identifier": {
+         "description": "Its identifier, such as a company number (entity)",
+         "type": "string"
+        },
+        "impact": {
+         "description": "What it means for the client (relation, finding)",
+         "type": "string"
+        },
+        "instead_of": {
+         "description": "The explanation it competes with (hypothesis)",
+         "type": "string"
+        },
+        "jurisdiction": {
+         "description": "The country of the identifier (entity)",
+         "type": "string"
+        },
+        "object": {
+         "description": "What it was done to (event)",
+         "type": "string"
+        },
+        "of": {
+         "description": "The requirement (assessment)",
+         "type": "string"
+        },
+        "owner": {
+         "description": "Who answers for it (entity, action)",
+         "type": "string"
+        },
+        "reach": {
+         "description": "Whether data could be reached, were opened, or left (event)",
+         "enum": [
+          "available",
+          "accessed",
+          "transferred"
+         ],
+         "type": "string"
+        },
+        "relation": {
+         "description": "What it says (relation)",
+         "enum": [
+          "same_as",
+          "owns",
+          "controls",
+          "acts_for",
+          "supplies",
+          "depends_on",
+          "replaces",
+          "covers"
+         ],
+         "type": "string"
+        },
+        "result": {
+         "description": "Whether the material allows an answer (assessment, decision)",
+         "enum": [
+          "documented",
+          "contradicted",
+          "undocumented",
+          "not_assessed",
+          "decided",
+          "cannot_decide"
+         ],
+         "type": "string"
+        },
+        "scheme": {
+         "description": "Who gives the identifier, such as a register (entity)",
+         "type": "string"
+        },
+        "source_id": {
+         "description": "The id that the source gives the event (event)",
+         "type": "string"
+        },
+        "standing": {
+         "description": "Whether a source says it, somebody estimates it, or a person decided it (relation, claim)",
+         "enum": [
+          "asserted",
+          "derived",
+          "candidate",
+          "source",
+          "estimate",
+          "human"
+         ],
+         "type": "string"
+        },
+        "to": {
+         "description": "The entity it leads to (relation)",
+         "type": "string"
+        },
+        "type": {
+         "description": "What it is (entity)",
+         "enum": [
+          "company",
+          "person",
+          "account",
+          "device",
+          "domain",
+          "service",
+          "contract",
+          "backup",
+          "other"
+         ],
+         "type": "string"
+        },
+        "valid_from": {
+         "description": "From when it holds (observation, entity, relation, claim)",
+         "type": "string"
+        },
+        "valid_to": {
+         "description": "Until when it holds (observation, entity, relation, claim)",
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "kind": {
+       "description": "What is stated",
+       "enum": [
+        "observation",
+        "event",
+        "entity",
+        "relation",
+        "claim",
+        "hypothesis",
+        "requirement",
+        "assessment",
+        "finding",
+        "question",
+        "recommendation",
+        "decision",
+        "action"
+       ],
+       "type": "string"
+      },
+      "replaces": {
+       "description": "The id of a statement of the same kind that this one corrects",
+       "type": "string"
+      },
+      "supports": {
+       "description": "Places that support it, such as a1, a1#L4-7 or a1#P2; each has to exist",
+       "items": {
+        "pattern": "^a[0-9]+(#(L[0-9]+(-[0-9]+)?|P[0-9]+))?$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "text": {
+       "description": "The statement in one sentence",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "kind",
+      "text",
+      "by"
+     ],
+     "type": "object"
+    },
+    "name": "state",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Judge a statement or move an action on. What was judged stays; carried out and verified need a place that shows it",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "by": "a reviewer",
+       "case": "c-1-1",
+       "item": "c1",
+       "to": "confirmed",
+       "why": "The letter says so"
+      }
+     ],
+     "properties": {
+      "by": {
+       "description": "Who reviews. The name is a claim; whoever shows a token of their own is noted beside it",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "item": {
+       "description": "The id of the statement or action, such as c1 or m1",
+       "type": "string"
+      },
+      "supports": {
+       "description": "Places that show it; `performed` and `verified` need one",
+       "items": {
+        "pattern": "^a[0-9]+(#(L[0-9]+(-[0-9]+)?|P[0-9]+))?$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "to": {
+       "description": "The new state. An action goes from reviewed over authorized and performed to verified",
+       "enum": [
+        "confirmed",
+        "undecided",
+        "rejected",
+        "reviewed",
+        "authorized",
+        "performed",
+        "verified",
+        "unverified",
+        "failed",
+        "cancelled"
+       ],
+       "type": "string"
+      },
+      "why": {
+       "description": "The reason",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "item",
+      "to",
+      "by",
+      "why"
+     ],
+     "type": "object"
+    },
+    "name": "review",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Write the report of a case with the source of every statement, what contradicts it, what nobody reviewed and what is missing",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "keep": {
+       "description": "Keep the report and its manifest in the case, so that it can be found later as it was",
+       "type": "boolean"
+      },
+      "language": {
+       "description": "The language of the text around the statements",
+       "enum": [
+        "en",
+        "cs"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "case"
+     ],
+     "type": "object"
+    },
+    "name": "report",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Run a call or a lookup for a case and keep its whole answer there, with the run, the contract and what is not known of it. The answer is untrusted",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1",
+       "input": {
+        "target": "example.com",
+        "tool": "whois"
+       },
+       "operation": "lookup"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "input": {
+       "description": "The input of that operation. What it refuses is refused here too",
+       "type": "object"
+      },
+      "operation": {
+       "description": "The operation to run",
+       "enum": [
+        "call",
+        "lookup"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "operation",
+      "input"
+     ],
+     "type": "object"
+    },
+    "name": "gather",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Enter what happened to the material of a case: verified again, copied, handed over, received, kept longer, or a copy destroyed",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "act": "handed_over",
+       "artifacts": [
+        "a1"
+       ],
+       "by": "an analyst",
+       "case": "c-1-1",
+       "to": "the client",
+       "why": "The report was asked for"
+      }
+     ],
+     "properties": {
+      "act": {
+       "description": "What happened. For `verified` weapon reads the bytes again and compares their hashes",
+       "enum": [
+        "verified",
+        "copied",
+        "handed_over",
+        "receipt_confirmed",
+        "retention_changed",
+        "copy_disposed"
+       ],
+       "type": "string"
+      },
+      "artifacts": {
+       "description": "The artifacts it was about, such as a1; none means the whole case",
+       "items": {
+        "pattern": "^a[0-9]+$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "at": {
+       "description": "When it was done, as a date or a time with its zone, if that was not now",
+       "type": "string"
+      },
+      "by": {
+       "description": "Who did it. The name is a claim; whoever shows a token of their own is noted beside it",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "keep_days": {
+       "description": "After how many days since its opening the case is to be deleted, for `retention_changed`",
+       "minimum": 1,
+       "type": "integer"
+      },
+      "of": {
+       "description": "The handover that is confirmed, such as k1, for `receipt_confirmed`",
+       "type": "string"
+      },
+      "to": {
+       "description": "Who got it, for `handed_over`",
+       "type": "string"
+      },
+      "why": {
+       "description": "The reason",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "act",
+      "by",
+      "why"
+     ],
+     "type": "object"
+    },
+    "name": "handle",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "signature": {
+       "description": "The signature of that text, as ssh-keygen wrote it",
+       "type": "string"
+      },
+      "statement": {
+       "description": "Instead of asking: the text that a witness or a recipient signed",
+       "type": "string"
+      },
+      "witness": {
+       "description": "The name of a [[witness]] of the configuration with a `command`. Without it each of them is asked",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case"
+     ],
+     "type": "object"
+    },
+    "name": "witness",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Write a case to a folder that a recipient verifies without weapon. It holds the originals as they are, with every name and secret in them; each witness is asked first",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "by": "an analyst",
+       "case": "c-1-1",
+       "why": "The client asked for the evidence"
+      }
+     ],
+     "properties": {
+      "by": {
+       "description": "Who exports. The name is a claim; whoever shows a token of their own is noted beside it",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "leave_out": {
+       "description": "Artifacts that are named and not contained",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "artifact": {
+          "description": "Its id",
+          "pattern": "^a[0-9]+$",
+          "type": "string"
+         },
+         "why": {
+          "description": "The reason, which the recipient reads",
+          "type": "string"
+         }
+        },
+        "required": [
+         "artifact",
+         "why"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "why": {
+       "description": "The reason, such as who asked for it",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "by",
+      "why"
+     ],
+     "type": "object"
+    },
+    "name": "export_case",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Delete a case with all it holds, for good. The title has to be repeated",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1",
+       "title": "Constructed example"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "title": {
+       "description": "The title of the case, so that no wrong one is deleted",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "title"
+     ],
+     "type": "object"
+    },
+    "name": "forget_case",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    }
   ],
   "scanners": [
@@ -503,8 +1829,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798635987573,
-      "id": "20261230130627-83c37a2edc9e",
+      "created": 1798760891034,
+      "id": "20261231234811-a40c957e4cba",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -522,7 +1848,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230130627-83c37a2edc9e",
+    "job": "20261231234811-a40c957e4cba",
     "offset": 0
    },
    "status": 200,
@@ -538,8 +1864,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130627-83c37a2edc9e",
-    "after": "20261230130627-83c37a2edc9e"
+    "before": "20261231234811-a40c957e4cba",
+    "after": "20261231234811-a40c957e4cba"
    },
    "status": 400,
    "told": {
@@ -566,11 +1892,11 @@
    "told": {
     "artifacts": [],
     "caller": "mcp",
-    "created": 1798635999819,
+    "created": 1798760903681,
     "events": 1,
     "finished": null,
-    "id": "20261230130639-a49821e84dff",
-    "label": "weapon-d6821d7561126ae0aaadf9d8284002a4",
+    "id": "20261231234823-f45c29437b0b",
+    "label": "weapon-042c3070ced232c25385da9241e32a7a",
     "operation": "scan.start",
     "partial": false,
     "plan": {
@@ -608,7 +1934,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230130639-a49821e84dff",
+    "job": "20261231234823-f45c29437b0b",
     "offset": 0
    },
    "status": 200,
@@ -625,16 +1951,38 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130627-83c37a2edc9e",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261231234811-a40c957e4cba",
+    "after": "20261231234823-f45c29437b0b"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` sent nothing, so it found nothing",
-     "`after` did not run to its end",
-     "`after` sent nothing, so it found nothing",
-     "the scans asked different addresses or ports"
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "unfinished",
+      "says": "the later job did not run to its end",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -648,17 +1996,43 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130627-83c37a2edc9e"
+    "before": "20261231234823-f45c29437b0b",
+    "after": "20261231234811-a40c957e4cba"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` did not run to its end",
-     "`before` sent nothing, so it found nothing",
-     "`after` sent nothing, so it found nothing",
-     "`before` was made after `after`: opened and closed are swapped",
-     "the scans asked different addresses or ports"
+     {
+      "code": "unfinished",
+      "says": "the earlier job did not run to its end",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "swapped",
+      "says": "the earlier job was made after the later one: opened and closed are swapped",
+      "values": {}
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -672,8 +2046,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261231234823-f45c29437b0b",
+    "after": "20261231234823-f45c29437b0b"
    },
    "status": 400,
    "told": {
@@ -690,8 +2064,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798635999819,
-      "id": "20261230130639-a49821e84dff",
+      "created": 1798760903681,
+      "id": "20261231234823-f45c29437b0b",
       "open": true,
       "ports": "80,443",
       "ranges": [
@@ -702,8 +2076,8 @@
       "transmits": false
      },
      {
-      "created": 1798635987573,
-      "id": "20261230130627-83c37a2edc9e",
+      "created": 1798760891034,
+      "id": "20261231234811-a40c957e4cba",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -722,7 +2096,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230130639-a49821e84dff",
+    "job": "20261231234823-f45c29437b0b",
     "offset": 0
    },
    "status": 200,
@@ -739,15 +2113,31 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130627-83c37a2edc9e",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261231234811-a40c957e4cba",
+    "after": "20261231234823-f45c29437b0b"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` sent nothing, so it found nothing",
-     "`after` sent nothing, so it found nothing",
-     "the scans asked different addresses or ports"
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -761,16 +2151,36 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130627-83c37a2edc9e"
+    "before": "20261231234823-f45c29437b0b",
+    "after": "20261231234811-a40c957e4cba"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` sent nothing, so it found nothing",
-     "`after` sent nothing, so it found nothing",
-     "`before` was made after `after`: opened and closed are swapped",
-     "the scans asked different addresses or ports"
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "swapped",
+      "says": "the earlier job was made after the later one: opened and closed are swapped",
+      "values": {}
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -784,8 +2194,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261231234823-f45c29437b0b",
+    "after": "20261231234823-f45c29437b0b"
    },
    "status": 400,
    "told": {
@@ -802,8 +2212,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798635999819,
-      "id": "20261230130639-a49821e84dff",
+      "created": 1798760903681,
+      "id": "20261231234823-f45c29437b0b",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -814,8 +2224,8 @@
       "transmits": false
      },
      {
-      "created": 1798635987573,
-      "id": "20261230130627-83c37a2edc9e",
+      "created": 1798760891034,
+      "id": "20261231234811-a40c957e4cba",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -834,11 +2244,11 @@
    "name": "stop",
    "input": {
     "remote": "masscan",
-    "job": "20261230130639-a49821e84dff"
+    "job": "20261231234823-f45c29437b0b"
    },
    "status": 200,
    "told": {
-    "job": "20261230130639-a49821e84dff",
+    "job": "20261231234823-f45c29437b0b",
     "state": "cancelled"
    }
   },
@@ -847,7 +2257,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230130639-a49821e84dff",
+    "job": "20261231234823-f45c29437b0b",
     "offset": 0
    },
    "status": 200,
@@ -864,16 +2274,38 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130627-83c37a2edc9e",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261231234811-a40c957e4cba",
+    "after": "20261231234823-f45c29437b0b"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` sent nothing, so it found nothing",
-     "`after` did not run to its end",
-     "`after` sent nothing, so it found nothing",
-     "the scans asked different addresses or ports"
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "unfinished",
+      "says": "the later job did not run to its end",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -887,17 +2319,43 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130627-83c37a2edc9e"
+    "before": "20261231234823-f45c29437b0b",
+    "after": "20261231234811-a40c957e4cba"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` did not run to its end",
-     "`before` sent nothing, so it found nothing",
-     "`after` sent nothing, so it found nothing",
-     "`before` was made after `after`: opened and closed are swapped",
-     "the scans asked different addresses or ports"
+     {
+      "code": "unfinished",
+      "says": "the earlier job did not run to its end",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "swapped",
+      "says": "the earlier job was made after the later one: opened and closed are swapped",
+      "values": {}
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -911,8 +2369,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261231234823-f45c29437b0b",
+    "after": "20261231234823-f45c29437b0b"
    },
    "status": 400,
    "told": {
@@ -929,8 +2387,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798635999819,
-      "id": "20261230130639-a49821e84dff",
+      "created": 1798760903681,
+      "id": "20261231234823-f45c29437b0b",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -941,8 +2399,8 @@
       "transmits": false
      },
      {
-      "created": 1798635987573,
-      "id": "20261230130627-83c37a2edc9e",
+      "created": 1798760891034,
+      "id": "20261231234811-a40c957e4cba",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -959,12 +2417,12 @@
  ],
  "run": [
   {
-   "ms": 42,
+   "ms": 36,
    "cursor": 2,
    "frames": [
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261231234823-f45c29437b0b",
       "partial": false,
       "reason": null,
       "state": "queued"
@@ -974,7 +2432,7 @@
     },
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261231234823-f45c29437b0b",
       "partial": false,
       "reason": null,
       "state": "running"
@@ -989,20 +2447,20 @@
    ]
   },
   {
-   "ms": 302,
+   "ms": 292,
    "cursor": 6,
    "frames": [
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
-      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-30 13:06:39 GMT"
+      "job": "20261231234823-f45c29437b0b",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-31 23:48:23 GMT"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261231234823-f45c29437b0b",
       "line": "Initiating SYN Stealth Scan"
      },
      "name": "masscan.log",
@@ -1010,7 +2468,7 @@
     },
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261231234823-f45c29437b0b",
       "line": "Scanning 16 hosts [2 ports/host]"
      },
      "name": "masscan.log",
@@ -1019,7 +2477,7 @@
     {
      "data": {
       "found": 0,
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261231234823-f45c29437b0b",
       "percent": 0,
       "phase": "running",
       "pps": 0,
@@ -1036,13 +2494,13 @@
    ]
   },
   {
-   "ms": 1823,
+   "ms": 1802,
    "cursor": 7,
    "frames": [
     {
      "data": {
       "found": 0,
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261231234823-f45c29437b0b",
       "percent": 100,
       "phase": "listening",
       "pps": 0,
@@ -1059,12 +2517,12 @@
    ]
   },
   {
-   "ms": 12982,
+   "ms": 13032,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261231234823-f45c29437b0b",
       "partial": false,
       "reason": null,
       "state": "succeeded"
@@ -1079,12 +2537,12 @@
    ]
   },
   {
-   "ms": 12984,
+   "ms": 13033,
    "cursor": 8,
    "frames": [
     {
      "cursor": 8,
-     "job": "20261230130639-a49821e84dff",
+     "job": "20261231234823-f45c29437b0b",
      "lost": false,
      "missed": 0,
      "partial": false,
@@ -1098,7 +2556,7 @@
  ],
  "unfollowed": {
   "cursor": 7,
-  "job": "20261230130639-a49821e84dff",
+  "job": "20261231234823-f45c29437b0b",
   "lost": false,
   "missed": 0,
   "partial": false,
@@ -1109,12 +2567,12 @@
  },
  "stopped": [
   {
-   "ms": 1283,
+   "ms": 1282,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261231234823-f45c29437b0b",
       "line": "waiting several seconds to exit..."
      },
      "name": "masscan.log",
@@ -1127,12 +2585,12 @@
    ]
   },
   {
-   "ms": 1673,
+   "ms": 1646,
    "cursor": 9,
    "frames": [
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261231234823-f45c29437b0b",
       "partial": true,
       "reason": "cancelled",
       "state": "cancelled"
@@ -1147,12 +2605,12 @@
    ]
   },
   {
-   "ms": 1674,
+   "ms": 1647,
    "cursor": 9,
    "frames": [
     {
      "cursor": 9,
-     "job": "20261230130639-a49821e84dff",
+     "job": "20261231234823-f45c29437b0b",
      "lost": false,
      "missed": 0,
      "partial": true,

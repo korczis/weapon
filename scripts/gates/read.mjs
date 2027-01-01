@@ -12,16 +12,16 @@
 //   node scripts/gates/read.mjs [--list]                            judges; names the texts that changed
 //   node scripts/gates/read.mjs --record READER WRONG [OPEN …]      adds the reading of today
 
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileBefore } from './baseline.mjs';
+import { sources } from './sources.mjs';
 
 /** The owner's decision of 2026-12-30 is a reading before each release; the age is a proposal. */
 const DAYS = 30;
 const LIST = 'docs/readings.json';
-const READ = ['README.md', 'PAPER.md', 'TALK.md', 'docs/*.md', 'demo/*.md', '*.example.toml', 'site/i18n/*.toml'];
+const READ = /^(?:README|PAPER|TALK)\.md$|^(?:docs|demo)\/.*\.md$|\.example\.toml$|^site\/i18n\/.*\.toml$/;
 const LEFT = /^docs\/adr\//; // a decision record keeps its history
 const DERIVED = /(<!-- (?:derived:)?(\S+) -->)[\s\S]*?(<!-- \/(?:derived|\2) -->)/g;
 
@@ -30,9 +30,9 @@ const versionOf = (toml) => toml.match(/^version = "(.+)"$/m)?.[1];
 
 /** Every text a reader meets, with the hash of what a person wrote in it. */
 export function texts(root) {
-  const files = execFileSync('git', ['ls-files', '-z', ...READ], { cwd: root, encoding: 'utf8' }).split('\0');
-  const hash = (file) => createHash('sha256').update(readFileSync(join(root, file), 'utf8').replace(DERIVED, '$1$3')).digest('hex').slice(0, 16);
-  return Object.fromEntries(files.filter((f) => f && !LEFT.test(f)).map((f) => [f, hash(f)]));
+  const { files, text } = sources(root);
+  const hash = (file) => createHash('sha256').update(text(file).replace(DERIVED, '$1$3')).digest('hex').slice(0, 16);
+  return Object.fromEntries(files().filter((f) => READ.test(f) && !LEFT.test(f)).sort().map((f) => [f, hash(f)]));
 }
 
 /** What is wrong with one reading by itself. */
@@ -63,9 +63,9 @@ export function refusals({ readings, read, now, version, before, today }) {
 }
 
 export function main(options = [], root = resolve(import.meta.dirname, '../..'), today = day(Date.now())) {
-  const file = join(root, LIST);
-  const list = JSON.parse(readFileSync(file, 'utf8'));
-  const version = versionOf(readFileSync(join(root, 'Cargo.toml'), 'utf8'));
+  const { text } = sources(root);
+  const list = JSON.parse(text(LIST));
+  const version = versionOf(text('Cargo.toml'));
   const now = texts(root);
   if (options[0] === '--record') {
     const [, reader, wrong, ...open] = options;
@@ -73,7 +73,7 @@ export function main(options = [], root = resolve(import.meta.dirname, '../..'),
     const why = faults(reading, today);
     for (const one of why) console.error(`read: refused, ${one}`);
     if (why.length) return 1;
-    writeFileSync(file, `${JSON.stringify({ ...list, readings: [...list.readings, reading], texts: now }, null, 2)}\n`);
+    writeFileSync(join(root, LIST), `${JSON.stringify({ ...list, readings: [...list.readings, reading], texts: now }, null, 2)}\n`);
     console.log(`read: ${Object.keys(now).length} texts of version ${version} are read, as of ${today}`);
     return 0;
   }

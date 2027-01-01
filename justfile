@@ -29,7 +29,7 @@ coverage:
 # Criterion benchmarks for the core.
 bench:
     @bash scripts/need.sh cargo
-    cargo bench -p weapon-core -p weapon-arsenal
+    cargo bench -p weapon-core -p weapon-arsenal -p weapon-cases
 
 # Build the Lean4 proofs and refuse a gap, an axiom of our own or a model that answers otherwise.
 lean:
@@ -80,12 +80,15 @@ site-e2e:
 # Judge the gates themselves, the CI model and the features against every surface, on a built site.
 gates:
     @bash scripts/need.sh node
-    node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
+    node --test --test-reporter=spec --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
     node scripts/gates/ci-model.mjs
     node scripts/gates/proofs.mjs
     node scripts/gates/rules.mjs
     node scripts/gates/generated.mjs
     node scripts/gates/numbers.mjs
+    node scripts/gates/translations.mjs
+    node scripts/gates/papers.mjs
+    node scripts/gates/uses.mjs
     node scripts/gates/read.mjs
     node scripts/gates/existence.mjs
 
@@ -121,7 +124,8 @@ experiments: build
     @bash scripts/need.sh node
     bash scripts/experiments.sh
 
-# Full local verification, mirroring CI.
+# What CI runs, but for the benchmarks, the real neighbours and production: scripts/gates/ci-model.mjs
+# compares it with ci/gates.yaml.
 verify: lint test coverage lean lockfile-public site gates site-e2e site-audit demo-test experiments
     @echo "weapon: all gates green"
 

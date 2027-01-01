@@ -13,7 +13,8 @@
 (function () {
   'use strict';
 
-  const { field, connection, given, load, theme, own } = window.weaponLive;
+  const { field, given, own, pause } = window.weaponLive;
+  const { load, kept: stored, keep: put } = window.weaponParts;
   const { words, lang } = JSON.parse(document.querySelector('[data-page-data]').textContent);
   const root = document.querySelector('[data-console]');
   const ROW = 44; // the height of a line of the table, a finger wide
@@ -25,14 +26,16 @@
    * server says how long its scanner may take for a page.
    */
   const silence = (scanner) => scanner.silence_ms;
+  /** After so long without an answer the page says that there is none; it goes on asking. */
+  const QUIET = 5000;
   const NEWS = 5000; // how often a screen reader hears how many records there are
-  const VIEWS = ['scan', 'compare', 'operations'];
+  // The lab of the public site plays a recorded scan and holds no case.
+  const VIEWS = ['scan', 'compare', ...(window.weaponLive.recorded ? [] : ['cases']), 'operations'];
   const HEAD = 'px-3 py-2 text-left font-semibold text-heading';
   const CELL = 'max-w-64 truncate px-3';
   const PRE = 'well max-h-96 overflow-auto whitespace-pre-wrap p-3 font-mono text-sm leading-6 text-heading [overflow-wrap:anywhere]';
   const say = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
   const number = (n) => n.toLocaleString(lang);
-  const pause = (tries) => Math.min(2 ** (tries - 1), 30);
   let numbered = 0;
   const fresh = () => `f${numbered += 1}`;
 
@@ -45,6 +48,9 @@
   const drawn = (children) => children.map((one) => (typeof one === 'string' ? shown(one) : one));
   const make = (tag, props, ...children) => window.weaponLive.make(tag, props, ...drawn(children));
   const write = (el, ...children) => el.replaceChildren(...drawn(children));
+
+  /** The page's own words, with what stands between backticks as code. */
+  const rich = (text) => text.split('`').map((part, i) => (i % 2 ? make('code', { className: 'font-mono text-heading' }, part) : part));
 
   /** The value at a JSON pointer; a place the configuration does not name has none. */
   const at = (value, pointer) => (pointer ? pointer.split('/').slice(1).reduce((v, key) => v?.[key], value) : undefined);
@@ -68,6 +74,14 @@
     return Number.isNaN(time.getTime()) ? plain(value) : time.toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'long' });
   }
 
+  /** The same where there is little room: another year is said, and the seconds make way for it. */
+  function moment(value) {
+    const time = new Date(value);
+    if (Number.isNaN(time.getTime())) return plain(value);
+    const rest = time.getFullYear() === new Date().getFullYear() ? { second: '2-digit' } : { year: 'numeric' };
+    return time.toLocaleString(lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...rest });
+  }
+
   /* ---- The address holds the settings, so a link leads to the same view. ---- */
 
   const asked = new URLSearchParams(location.search);
@@ -88,7 +102,7 @@
 
   const heading = (text) => make('h2', { className: 'display text-xl' }, text);
   const under = (text) => make('h3', { className: 'font-semibold text-heading' }, text);
-  const note = (text, name) => make('p', { className: 'text-sm [overflow-wrap:anywhere]', data: { [name]: '' } }, text);
+  const note = (text, name) => make('p', { className: 'text-sm [overflow-wrap:anywhere]', data: { [name]: '' } }, ...(typeof text === 'string' ? rich(text) : [text]));
   const button = (label, act, look = 'btn') => make('button', { type: 'button', className: look, data: { act } }, label);
   const row = (...children) => make('div', { className: 'flex flex-wrap items-center gap-3' }, ...children);
   const strangers = () => note(words.untrusted, 'untrusted');
@@ -105,16 +119,16 @@
     el.dataset.kind = kind;
     el.className = `text-sm [overflow-wrap:anywhere] ${bad ? 'font-semibold text-fg-danger-strong' : 'text-body'}`;
     const { message = what, server } = what;
-    if (kind !== 'error') write(el, message);
+    if (kind !== 'error') write(el, ...rich(message));
     else write(el, `${server ? words.refused : words.failed}: `, server ? quoted(message) : message, more);
   }
-  /** No second press while the first is answered. The focus stays where the reader had it. */
+  /** No second press while the first is answered. The focus comes back, unless the reader went on. */
   function hold(el, within = el) {
     const had = within.contains(document.activeElement);
     el.disabled = true;
     return () => {
       el.disabled = false;
-      if (had) el.focus();
+      if (had && [document.body, el].includes(document.activeElement)) el.focus();
     };
   }
   /** Name and value, side by side. What nobody told is left out. */
@@ -132,6 +146,40 @@
 
   /* ---- A form from a JSON Schema ---- */
 
+  /**
+   * What a reader changed in a form stays in this tab until it is changed back: another language,
+   * another scanner and a reload bring it back. Only a plan does not outlive them.
+   */
+  const drafts = {
+    read: (name) => JSON.parse(stored(`weapon-form:${name}`) || '{}'),
+    write: (name, values) => put(`weapon-form:${name}`, JSON.stringify(values)),
+  };
+  /** What stands in a control, before anybody reads a value out of it. */
+  const raw = (el) => (el.type === 'checkbox' ? el.checked : el.value);
+  /**
+   * Fills the controls of a form, by their place in its schema, from its draft and keeps the draft
+   * up to date. Gives what this form does not take: it is told, and stays in the draft for one that does.
+   */
+  function keep(form, draft, controls) {
+    const kept = drafts.read(draft);
+    const first = new Map([...controls].map(([place, el]) => [place, raw(el)]));
+    const left = Object.entries(kept).filter(([place, was]) => {
+      const el = controls.get(place);
+      if (el) el[typeof was === 'boolean' ? 'checked' : 'value'] = was;
+      const taken = el && raw(el) === was;
+      if (el && !taken) el[el.type === 'checkbox' ? 'checked' : 'value'] = first.get(place);
+      return !taken && was;
+    });
+    form.addEventListener('input', () => {
+      for (const [place, el] of controls) {
+        if (raw(el) === first.get(place)) delete kept[place];
+        else kept[place] = raw(el);
+      }
+      drafts.write(draft, kept);
+    });
+    return left.map(([place, was]) => `${place}: ${plain(was)}`);
+  }
+
   /** The control of each kind of value: the element, and how to read it. */
   const CONTROLS = {
     boolean(schema, value) {
@@ -139,7 +187,7 @@
       return [el, () => el.checked || undefined];
     },
     choice(schema, value) {
-      const el = make('select', { className: 'control' }, ...['', ...schema.enum].map((one) => make('option', { value: one }, String(one))));
+      const el = make('select', { className: 'control' }, ...['', ...schema.enum].map((one) => make('option', { value: one }, schema.called?.[one] || String(one))));
       el.value = value ?? '';
       return [el, () => el.value];
     },
@@ -162,6 +210,15 @@
       const el = make('input', { className: 'control', value: value ?? '', autocomplete: 'off', spellcheck: false });
       return [el, () => el.value];
     },
+    script(schema, value) {
+      const el = make('textarea', { className: 'control py-2 font-mono', rows: 8, spellcheck: false, value: value ?? '' });
+      return [el, () => el.value];
+    },
+    /** A file is read when it is sent. Nobody but the reader can choose one, so no draft keeps it. */
+    file() {
+      const el = make('input', { type: 'file', className: 'block w-full cursor-pointer rounded-base border border-default-medium bg-neutral-secondary-medium text-sm text-heading file:me-4 file:min-h-11 file:border-0 file:bg-neutral-tertiary file:px-4 file:font-semibold file:text-heading' });
+      return [el, () => el.files[0]];
+    },
     json(schema, value, name) {
       const el = make('textarea', { className: 'control py-2 font-mono', rows: 3, spellcheck: false, value: value === undefined ? '' : JSON.stringify(value) });
       return [el, () => {
@@ -176,6 +233,8 @@
   function kindOf(schema) {
     const type = [schema.type].flat().find((t) => t !== 'null');
     if (schema.enum) return 'choice';
+    if (schema.contentMediaType) return 'script';
+    if (schema.contentEncoding === 'base64') return 'file';
     if (type === 'array' && schema.items?.type === 'string') return 'lines';
     if (type === 'integer') return 'number';
     return CONTROLS[type] ? type : 'json';
@@ -191,24 +250,26 @@
   };
 
   /** `{ el, read }`: `read` gives the value, undefined when the reader left it out, or throws. */
-  function control(name, schema, value, required, op) {
+  function control(name, schema, value, required, op, controls, place) {
     if (schema.properties) {
-      const inner = fields(schema, value, op);
+      const inner = fields(schema, value, op, [], controls, `${place}.`);
       return { el: make('fieldset', { className: 'well grid min-w-0 gap-4 p-4 sm:col-span-2 sm:grid-cols-2' }, make('legend', { className: 'px-1 text-sm font-medium text-heading' }, ...named(op, name)), ...inner.els), read: inner.read };
     }
     const id = fresh();
     const kind = kindOf(schema);
     const called = word('labels', op, name) || name;
     const [el, read] = CONTROLS[kind](schema, value ?? schema.default, called);
-    const about = word('fields', op, name) || schema.description || '';
+    const told = word('fields', op, name);
+    const about = told || schema.description || '';
     if (op && name === 'remote') el.setAttribute('list', 'scanners');
     Object.assign(el, { id, required });
     el.dataset.field = name;
+    if (kind !== 'file') controls.set(place, el);
     el.setAttribute('aria-describedby', `${id}-about`);
     const label = make('label', { htmlFor: id, className: 'text-sm font-medium text-heading' }, ...named(op, name, required));
     const top = kind === 'boolean' ? make('div', { className: 'flex min-h-11 items-center gap-3' }, el, label) : make('div', { className: 'grid gap-1' }, label, el);
     return {
-      el: make('div', { className: 'min-w-0' }, top, make('p', { id: `${id}-about`, className: 'mt-1 text-sm' }, kind === 'lines' ? `${about.replace(/\.$/, '')}. ${words.lines}.` : about)),
+      el: make('div', { className: 'min-w-0' }, top, make('p', { id: `${id}-about`, className: 'mt-1 text-sm' }, ...(told ? rich(about) : [about]), kind === 'lines' ? `${about.endsWith('.') ? '' : '.'} ${words.lines}.` : '')),
       read: () => {
         const now = read();
         const none = now === undefined || now === '' || (kind === 'lines' && !now.length);
@@ -218,24 +279,37 @@
     };
   }
 
-  function fields(schema, value = {}, op, without = []) {
+  /** Every control is told to `controls` by its place in the schema, such as `action.targets`. */
+  function fields(schema, value, op, without, controls, within = '') {
     // What has to be filled in comes first, in the order the schema asks for it.
     const first = (name) => (schema.required || []).indexOf(name) >>> 0;
     const all = Object.entries(schema.properties || {}).filter(([name]) => !without.includes(name)).sort(([a], [b]) => first(a) - first(b));
-    const parts = all.map(([name, one]) => [name, control(name, one, value[name], !!schema.required?.includes(name), op)]);
+    const parts = all.map(([name, one]) => [name, control(name, one, value?.[name], !!schema.required?.includes(name), op, controls, within + name)]);
     return {
       els: parts.map(([, part]) => part.el),
       read: () => Object.fromEntries(parts.map(([name, part]) => [name, part.read()]).filter(([, now]) => now !== undefined)),
     };
   }
 
+  /** What is sent: a chosen file as its bytes in base64, and the rest as it is. */
+  async function carried(input) {
+    const bytes = (file) => new Promise((done, fail) => {
+      const reader = new FileReader();
+      reader.onload = () => done(reader.result.slice(reader.result.indexOf(',') + 1));
+      reader.onerror = () => fail(reader.error);
+      reader.readAsDataURL(file);
+    });
+    return Object.fromEntries(await Promise.all(Object.entries(input).map(async ([name, value]) => [name, value instanceof File ? await bytes(value) : value])));
+  }
+
   /**
    * A form that sends what it reads and shows the answer. Where `emits` is set the first button
    * only plans: the second exists for a plan of exactly these values, and any edit takes it away.
-   * What does more than read and has no plan is asked for twice.
+   * What does more than read and has no plan is asked for twice. `draft` names it among the drafts.
    */
-  function form({ schema, value, op, name = op, effect, send, show, emits, without = [], closed }) {
-    const part = fields(schema, value, op, emits ? [...without, 'plan'] : without);
+  function form({ schema, value, op, name = op, effect, send, show, emits, without = [], closed, draft }) {
+    const controls = new Map();
+    const part = fields(schema, value, op, emits ? [...without, 'plan'] : without, controls);
     const sure = !emits && effect !== 'read';
     const act = words.acts[name] || say(words.run, { name });
     const go = make('button', { type: 'submit', className: 'btn btn-main', data: { act: emits ? 'plan' : 'send' } }, emits ? words.plan : sure ? act : words.send);
@@ -243,6 +317,8 @@
     const out = make('div', { className: 'grid min-w-0 gap-3', data: { answer: '' } });
     const acts = row(go);
     const el = make('form', { className: 'grid min-w-0 gap-4', noValidate: true }, make('div', { className: 'grid gap-4 sm:grid-cols-2' }, ...part.els), acts, said, out);
+    const left = keep(el, draft, controls);
+    if (left.length) el.prepend(note(say(words.not_taken, { values: left.join('; ') }), 'left'));
     let turn = 0;
     const clear = () => {
       turn += 1;
@@ -255,7 +331,7 @@
       const mine = turn;
       tell(said, 'busy', words.asking);
       try {
-        const answer = await send(input);
+        const answer = await send(await carried(input));
         // The reader went on writing: a plan of what stood there before opens nothing.
         const late = plans && mine !== turn;
         tell(said, late ? 'changed' : 'done', late ? words.changed : words[plans ? 'planned' : 'answered']);
@@ -312,7 +388,9 @@
 
   /* ---- The server ---- */
 
-  const key = make('input', { className: 'control', type: 'password', autocomplete: 'off', value: given(), data: { local: '' } });
+  const pick = make('select', { className: 'control', data: { remote: '' } });
+  const chooser = make('div', { className: 'min-w-48 flex-1', hidden: true }, field(words.scanner, pick));
+  const { el: linked, local: key, dial, live } = window.weaponLive.link({ words: words.connection, own: true, url: own(), key: given(), before: [chooser], hear });
   const token = status('token');
 
   /** One operation over HTTP. A refusal is an error with the server's own words. */
@@ -330,42 +408,28 @@
       throw new Error(words.needs_token);
     }
     tell(token, 'good', '');
-    const told = await answer.json();
-    if (!answer.ok) throw refusal(told.error);
+    if (answer.status === 413) throw new Error(words.too_large);
+    // Something between the page and weapon answers in a form of its own.
+    const told = await answer.json().catch(() => ({ page: true, error: `HTTP ${answer.status}` }));
+    // The lab answers for itself what nobody recorded.
+    if (!answer.ok) throw told.page ? new Error(told.error) : refusal(told.error);
     return told;
   }
 
-  const link = { live: null, tries: 0, timer: 0, hello: null };
-  const state = status('link');
-  const connect = button(words.reconnect, 'connect');
+  const link = { hello: null };
   /**
    * What the server says of a scanner now, and nothing when it has it no more. Everybody else keeps
    * its name: every `hello` brings the scanners anew, and maybe others.
    */
   const scannerOf = (name) => link.hello.scanners.find((one) => one.name === name);
 
-  function dial() {
-    clearTimeout(link.timer);
-    agent.stop();
-    link.live?.close();
-    tell(state, 'busy', words.connecting);
-    const live = connection(own(), (frame) => { if (link.live === live) hear(frame); });
-    link.live = live;
-  }
-
   function hear(frame) {
     if (frame.type === 'closed') {
-      link.live = null;
-      link.tries += 1;
-      tell(state, 'error', say(words.lost, { n: pause(link.tries) }));
-      link.timer = setTimeout(dial, pause(link.tries) * 1000);
       agent.stop();
       watch.lost();
     } else if (frame.type === 'hello') {
       const first = !link.hello;
-      link.tries = 0;
       link.hello = frame;
-      tell(state, 'on', say(words.connected, { version: frame.version }));
       agent.start();
       if (first) begin();
       else {
@@ -381,8 +445,15 @@
   const agent = (() => {
     // The lab of the public site plays a recording: it has no server, so it offers no agent anything.
     const { recorded } = window.weaponLive;
-    const ready = recorded ? Promise.resolve() : load('/editor/webmcp.js');
     const said = status('agent');
+    said.tabIndex = -1; // the keyboard stands here when the button beside it goes
+    const gap = window.weaponParts.gap(words.graph.again, () => {
+      gap.say(words.agent_bringing);
+      start();
+    });
+    // Resolved once webmcp.js is there; the rest of the page never waits for it.
+    let arrived;
+    const here = new Promise((done) => { arrived = done; });
     const calls = make('div', { className: 'grid min-w-0 gap-4', data: { agent: '' } });
     calls.setAttribute('aria-live', 'assertive');
     let mine = new AbortController();
@@ -410,22 +481,35 @@
       if (name === 'scan' && !input.plan) jobs.read();
       return told;
     };
-    const stop = () => mine.abort();
+    function stop() {
+      if (recorded) return;
+      mine.abort();
+      if (gap.leave()) said.focus();
+      if (said.dataset.kind !== 'off') tell(said, 'off', words.agent_off);
+    }
     /** Offered while the page is connected, and to nobody else than this browser. */
     async function start() {
       if (recorded) return;
-      stop();
+      mine.abort();
       mine = new AbortController();
       const { signal } = mine;
       const { page_tools: tools, operations: all } = link.hello;
-      await ready;
-      const told = await window.weaponTools.offer({ tools, operations: all, send, consent, words, signal });
+      try {
+        await load('/editor/webmcp.js');
+      } catch {
+        if (!signal.aborted) gap.say(words.agent_missing);
+        return;
+      }
+      arrived();
+      // The connection may have ended meanwhile, before the script came or before the browser answered.
+      const told = !signal.aborted && await window.weaponTools.offer({ tools, operations: all, send, consent, words, signal });
       if (signal.aborted) return;
+      if (gap.leave()) said.focus();
       if (!told) tell(said, 'none', words.agent_none);
       else if (told.refused.length) tell(said, 'error', told.refused.join('; '));
       else tell(said, 'on', say(words.agent_on, { n: number(tools.length), api: told.api }));
     }
-    return { ready, said, calls, start, stop };
+    return { here, said, gap: gap.el, calls, start, stop };
   })();
 
   /* ---- A table that draws only the lines in view ---- */
@@ -532,7 +616,7 @@
 
   const watch = (() => {
     // A page of events waits in `news` for its cursor: what a dropped socket cut off comes again.
-    const now = { job: '', remote: '', scanner: null, cursor: 0, id: 0, news: [], over: true, tries: 0, timer: 0, silent: 0, missed: 0, lost: false, told: 0, turn: 0, word: '', done: false, transmits: null };
+    const now = { job: '', remote: '', scanner: null, cursor: 0, id: 0, news: [], over: true, tries: 0, timer: 0, silent: 0, quiet: 0, mute: false, missed: 0, lost: false, told: 0, turn: 0, state: '', word: '', done: false, transmits: null };
     const title = Object.assign(under(words.no_job), { tabIndex: -1 });
     const said = status('follow');
     const ended = note('', 'end');
@@ -555,9 +639,28 @@
       if (all.some((one) => one.untrusted_text)) warning.hidden = false;
     }
 
-    function wait() {
+    const patience = { n: QUIET / 1000 };
+    const known = () => (now.word ? say(words.last_known, { state: now.word }) : '');
+    /** Nobody is waited for. */
+    function rest() {
       clearTimeout(now.silent);
+      clearTimeout(now.quiet);
+    }
+    function wait() {
+      rest();
       now.silent = setTimeout(dial, silence(now.scanner));
+      now.quiet = setTimeout(() => {
+        now.mute = true;
+        tell(said, 'mute', say(words.no_word, patience), { bad: true });
+        write(ended, known());
+      }, QUIET);
+    }
+    /** A word after a silence: it is followed again. */
+    function speaks() {
+      if (!now.mute) return;
+      now.mute = false;
+      tell(said, 'following', words.following);
+      write(ended, now.word);
     }
     function ask() {
       if (!now.scanner) {
@@ -565,24 +668,25 @@
         return;
       }
       now.news = [];
-      now.id = link.live.send({ type: 'follow', local: key.value, remote: now.remote, job: now.job, after: now.cursor });
-      tell(said, 'following', words.following);
+      now.id = live().send({ type: 'follow', local: key.value, remote: now.remote, job: now.job, after: now.cursor });
+      if (!now.mute) tell(said, 'following', words.following);
       wait();
     }
     /** The buttons go. A reader who stood on one of them stands on the job. */
     function quiet() {
-      clearTimeout(now.silent);
+      rest();
       clearTimeout(now.timer);
       if (acts.contains(document.activeElement) || stopping.contains(document.activeElement)) title.focus();
       leave.hidden = true;
       stopping.replaceChildren();
       now.over = true;
+      jobs.renew(now.job);
     }
     /** Nobody listens any more: what was heard last is not what is. */
     function deaf() {
       quiet();
       bar.hidden = true;
-      if (now.word) write(ended, say(words.last_known, { state: now.word }));
+      write(ended, known());
     }
 
     /** Stop is asked twice: the job may be another client's. What the operator closed is told. */
@@ -609,6 +713,9 @@
       title.focus();
       stopping.replaceChildren();
       tell(stopped, 'busy', words.asking);
+      const slow = setTimeout(() => {
+        if (mine === now.turn && !now.done) tell(stopped, 'mute', say(words.stop_no_word, patience), { bad: true });
+      }, QUIET);
       try {
         // Accepted is not over: the job stands as running until it says itself that it ended.
         await operate('stop', { remote: now.remote, job: now.job });
@@ -617,14 +724,16 @@
         if (mine !== now.turn || now.done) return;
         tell(stopped, 'error', e);
         if (!now.over) offerStop();
+      } finally {
+        clearTimeout(slow);
       }
     }
 
     /** The scanner comes with the job: the one chosen above may be another by now. */
     function choose(remote, job) {
-      if (!now.over && link.live?.open()) link.live.send({ type: 'unfollow', id: now.id });
+      if (!now.over && live()?.open()) live().send({ type: 'unfollow', id: now.id });
       quiet();
-      Object.assign(now, { remote, scanner: scannerOf(remote), job, cursor: 0, id: 0, tries: 0, missed: 0, lost: false, told: Date.now(), turn: now.turn + 1, word: '', done: false });
+      Object.assign(now, { remote, scanner: scannerOf(remote), job, cursor: 0, id: 0, tries: 0, missed: 0, lost: false, told: Date.now(), turn: now.turn + 1, mute: false, state: '', word: '', done: false });
       write(title, say(words.job, { job, scanner: remote }));
       records.clear();
       warning.hidden = true;
@@ -640,9 +749,10 @@
       choose(remote, job);
       now.transmits = transmits;
       now.over = false;
+      jobs.renew(job);
       leave.hidden = false;
       offerStop();
-      if (link.live?.open()) ask();
+      if (live()?.open()) ask();
     }
 
     /** All records of a job, page by page, as long as the reader stays with it. */
@@ -690,6 +800,7 @@
         const data = all[all.length - 1];
         const word = at(data, now.scanner.places.state);
         const why = at(data, now.scanner.places.reason);
+        now.state = word;
         now.word = (words.states[word] || word) + (why ? `: ${why}` : '');
         write(ended, now.word);
       },
@@ -720,6 +831,7 @@
           others.append(make('div', { data: { kind } }, make('p', { className: 'mark' }, kind), facts(all[all.length - 1])));
         }
       }
+      jobs.renew(now.job);
       if (Date.now() - now.told > NEWS) {
         now.told = Date.now();
         tell(said, 'following', say(words.so_far, { n: number(records.size()) }));
@@ -758,15 +870,15 @@
           fail(refusal(frame.message));
           return;
         }
-        clearTimeout(now.silent);
+        rest();
         tell(said, 'error', refusal(frame.message), { more: `. ${say(words.again, { n: pause(now.tries) })}` });
-        now.timer = setTimeout(() => { if (link.live?.open()) ask(); }, pause(now.tries) * 1000);
+        now.timer = setTimeout(() => { if (live()?.open()) ask(); }, pause(now.tries) * 1000);
       },
       refused: (frame) => fail(refusal(frame.message)),
     };
     /** This holds at once, whether the server hears it or is gone. */
     leave.onclick = () => {
-      if (link.live?.open()) link.live.send({ type: 'unfollow', id: now.id });
+      if (live()?.open()) live().send({ type: 'unfollow', id: now.id });
       deaf();
       tell(said, 'left', words.left);
     };
@@ -774,6 +886,9 @@
       el,
       follow,
       open,
+      has: (job) => job === now.job,
+      /** What the followed job tells of itself, which is newer than any list; nothing of another one. */
+      telling: (of, job) => (now.over || of !== now.remote || job !== now.job ? null : { state: now.state, records: records.size() }),
       again() {
         clearTimeout(now.timer);
         const closed = now.scanner?.stop;
@@ -783,11 +898,12 @@
         ask();
       },
       lost() {
-        clearTimeout(now.silent);
+        rest();
         if (!now.over) tell(said, 'waiting', words.resumes);
       },
       hear(frame) {
         if (frame.id !== now.id || now.over) return;
+        speaks();
         wait();
         HEARD[frame.type]?.(frame);
       },
@@ -797,7 +913,6 @@
   /* ---- The jobs of a scanner ---- */
 
   const jobs = (() => {
-    const pick = make('select', { className: 'control', data: { remote: '' } });
     const said = status('jobs');
     const list = make('ul', { className: 'max-h-[36rem] divide-y divide-default overflow-y-auto', data: { jobs: '' } });
     const again = button(words.refresh, 'refresh');
@@ -807,6 +922,7 @@
     const readers = [];
     let turn = 0;
     let listed = [];
+    let from = '';
     /** The scanners there are; the chosen one stays, also when the server has it no more. */
     function offer(first = pick.value) {
       const names = link.hello.scanners.map(({ name }) => name);
@@ -817,20 +933,32 @@
 
     /** A job stays with the scanner that listed it. */
     function entry(job, of) {
-      const go = button(job.open ? words.follow : words.show, job.open ? 'follow' : 'show');
-      go.setAttribute('aria-label', shown(`${go.textContent} ${job.id}`));
-      go.onclick = () => (job.open ? watch.follow(of, job.id, job.transmits) : watch.open(of, job.id, job));
-      const { id, state: word, open, created, ...rest } = job;
+      const told = watch.telling(of, job.id);
+      const go = told ? make('p', { className: 'flex min-h-11 items-center text-sm font-semibold text-heading', tabIndex: -1, data: { followed: '' } }, words.followed) : button(job.open ? words.follow : words.show, job.open ? 'follow' : 'show');
+      if (!told) go.setAttribute('aria-label', shown(`${go.textContent} ${job.id}`));
+      if (!told) go.onclick = () => (job.open ? watch.follow(of, job.id, job.transmits) : watch.open(of, job.id, job));
+      // The scanner counts in its list with a delay; what the table already has is there.
+      const { id, state: word, open, created, ...rest } = told ? { ...job, state: told.state || job.state, records: Math.max(told.records, job.records || 0) } : job;
       return make('li', { className: 'flex flex-wrap items-start justify-between gap-3 py-3', data: { job: id, live: open } },
         make('div', { className: 'grid min-w-0 flex-1 gap-1' }, make('p', { className: 'font-mono text-sm text-heading [overflow-wrap:anywhere]' }, id),
           make('p', { className: 'text-sm font-semibold text-heading' }, words.states[word] || word), facts({ created, ...rest })), go);
     }
+    /** One job of the list anew, because it is followed, tells news or is no longer followed. */
+    function renew(id) {
+      const i = listed.findIndex((one) => one.id === id);
+      if (i < 0) return;
+      const [old, now] = [list.children[i], entry(listed[i], from)];
+      const had = old.contains(document.activeElement);
+      old.replaceWith(now);
+      // Whoever pressed its button stands on the job still.
+      if (had) now.lastElementChild.focus();
+    }
     function draw(all, of) {
-      listed = all;
+      [listed, from] = [all, of];
       // The list is made anew; the reader's place in it is not lost.
       const here = document.activeElement.closest('[data-jobs] [data-job]')?.dataset.job;
       list.replaceChildren(...all.map((job) => entry(job, of)));
-      if (here) ([...list.children].find((one) => one.dataset.job === here)?.querySelector('button') || again).focus();
+      if (here) ([...list.children].find((one) => one.dataset.job === here)?.lastElementChild || again).focus();
       foreign.hidden = !all.some(({ state: word, ...rest }) => !words.states[word] || written(rest));
       warning.textContent = all.some((job) => job.open) ? words.one_at_a_time : '';
       readers.forEach((one) => one(all));
@@ -870,7 +998,7 @@
     again.onclick = () => read();
     const el = make('section', { className: 'panel grid min-w-0 content-start gap-4 p-4' },
       make('div', { className: 'flex flex-wrap items-center justify-between gap-3' }, under(words.jobs), again), said, foreign, list);
-    return { el, pick, offer, read, clear, readers, warning, listed: () => listed };
+    return { el, pick, offer, read, clear, readers, warning, renew, listed: () => listed };
   })();
 
   /* ---- The views ---- */
@@ -898,7 +1026,10 @@
     return input.plan ? { remote: input.remote, ...answer } : answer;
   }
   /** What the server would refuse whatever is asked, because a mode is off, is told and not offered. */
-  const shut = ({ needs }) => link.hello[needs] === false && note(say(words.mode_off, { mode: needs }), 'shut');
+  const shut = ({ needs }) => {
+    const off = needs.find((mode) => link.hello[mode] === false);
+    return off && note(say(words.mode_off, { mode: off }), 'shut');
+  };
 
   function scan(operation) {
     const place = make('div', { className: 'min-w-0' });
@@ -906,7 +1037,7 @@
     function draw() {
       const remote = jobs.pick.value;
       place.replaceChildren(shut(operation) || form({
-        schema: operation.input, value: operation.input.examples[0], op: operation.name, emits: true, without: ['remote'], closed: () => scannerOf(remote)?.start,
+        schema: operation.input, value: operation.input.examples[0], op: operation.name, draft: operation.name, emits: true, without: ['remote'], closed: () => scannerOf(remote)?.start,
         async send(input) {
           // While a scan starts its form stays, so that the answer is read where it was asked for.
           const free = input.plan ? () => {} : hold(jobs.pick);
@@ -946,23 +1077,21 @@
   }
 
   /** The drawing stands beside the table, never in its place; too many cards say nothing. */
-  async function drawing(groups, out) {
-    const drawn = projection(groups);
+  function drawing(drawn, out, { about, instead }) {
     if (drawn.nodes.length > DRAWN) {
       out.append(note(say(words.too_many, { n: number(drawn.nodes.length) }), 'crowded'));
       return;
     }
-    const box = make('div', { className: 'well min-w-0', tabIndex: 0, data: { graph: '' } });
-    box.setAttribute('role', 'img');
-    box.setAttribute('aria-label', words.graph);
-    const acts = ['in', 'out', 'fit'].map((name) => {
-      const el = button(words[name], name);
-      el.onclick = () => window.weaponGraph.act(box, name);
-      return el;
-    });
-    out.append(make('figure', { className: 'grid min-w-0 content-start gap-3' }, box, row(...acts)));
-    if (!window.weaponGraph) for (const file of ['elk.js', 'cytoscape.js', 'graph.js']) await load(`/editor/${file}`);
-    await window.weaponGraph.render(window.ELK, window.cytoscape, box, drawn, {});
+    const id = fresh();
+    const box = make('div', { className: 'h-96 w-full touch-pan-y overflow-hidden rounded-base bg-neutral-primary', tabIndex: 0, data: { graph: '' } });
+    for (const [name, value] of Object.entries({ role: 'application', 'aria-label': about, 'aria-describedby': id })) box.setAttribute(name, value);
+    const figure = make('figure', { className: 'panel p-4' },
+      make('div', { className: 'flex flex-wrap justify-end gap-2', data: { graphTools: '' } }),
+      make('div', { className: 'relative mt-3', data: { graphFrame: '' } }, box),
+      make('p', { id, className: 'mt-2 text-sm' }, `${words.graph.light} ${words.graph.help}`));
+    // It fills the screen, so the place beside the table is its parent's.
+    out.append(make('div', { className: 'min-w-0 self-start' }, figure));
+    window.weaponParts.graph().mount(figure, { box, data: drawn, words: { ...words.graph, instead }, files: ['elk.js', 'cytoscape.js', 'graph.js'].map((file) => `/editor/${file}`) });
   }
 
   function groups(all) {
@@ -972,6 +1101,14 @@
     const grid = make('table', { className: 'w-full text-sm text-heading', data: { groups: '' } },
       make('thead', {}, make('tr', {}, ...[words.hosts, words.share].map((text) => make('th', { className: HEAD, scope: 'col' }, text)))), make('tbody', {}, ...all.map(line)));
     return make('div', { className: 'well min-w-0 self-start' }, grid);
+  }
+
+  /** A caveat in the page's words, with the names its fields have here; one it has no words for in the server's. */
+  function caveat({ code: name, values, says }) {
+    const sides = { before: words.before, after: words.after, opened: words.opened, closed: words.closed };
+    if (!words.caveat[name]) return quoted(says);
+    const named = Object.entries(values).map(([key, value]) => [key, sides[value] || number(value)]);
+    return say(words.caveat[name], { ...sides, ...Object.fromEntries(named) });
   }
 
   function compare() {
@@ -995,7 +1132,7 @@
       };
       jobs.readers.push((all) => {
         const kept = asked.get(name) || '';
-        const label = (job) => `${job.id} · ${words.states[job.state] || job.state} · ${plain(job.ranges ?? '')}`;
+        const label = (job) => [job.created && moment(job.created), words.states[job.state] || job.state, plain(job.ranges ?? ''), job.id].filter(Boolean).join(' · ');
         const listed = all.map((job) => make('option', { value: job.id }, label(job)));
         // A linked job may be older than the list.
         const old = kept && !all.some((job) => job.id === kept) ? [make('option', { value: kept }, kept)] : [];
@@ -1019,7 +1156,7 @@
         if (mine !== turn) return;
         tell(said, 'done', words.answered);
         const parts = [make('h3', { className: 'font-semibold text-heading [overflow-wrap:anywhere]', data: { pair: '' } }, say(words.compared, input))];
-        if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', { lang: 'en' }, one))));
+        if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', { data: { caveat: one.code } }, caveat(one)))));
         if (answer.not_grouped) parts.push(note(make('span', {}, `${words.not_grouped}: `, quoted(answer.not_grouped)), 'ungrouped'));
         // Only some scanners tell that a port gave no answer.
         for (const name of ['opened', 'closed', ...(answer.unanswered.length ? ['unanswered'] : [])]) {
@@ -1032,7 +1169,7 @@
         if (answer.groups.length) {
           if (answer.groups.some((group) => group.shared.some((one) => one.banner))) both.before(strangers());
           both.append(groups(answer.groups));
-          await drawing(answer.groups, both);
+          drawing(projection(answer.groups), both, { about: words.graph_about, instead: words.graph_instead });
         }
       } catch (e) {
         if (mine === turn) tell(said, 'error', e);
@@ -1050,14 +1187,14 @@
     const el = make('details', { className: 'panel min-w-0', data: { entry: name } },
       make('summary', { className: 'flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 px-4 py-2' },
         make('span', { className: 'font-mono font-semibold text-heading [overflow-wrap:anywhere]' }, name), make('span', { className: 'text-sm' }, words.effects[effect] || effect)), body);
-    el.addEventListener('toggle', () => body.replaceChildren(make('p', { className: 'text-sm' }, about), ...build()), { once: true });
+    el.addEventListener('toggle', () => body.replaceChildren(make('p', { className: 'text-sm' }, ...about), ...build()), { once: true });
     return el;
   }
 
   function operations(all) {
     /** What the answer of `tools` shows: the tools themselves, each with a form of its own. */
-    const tools = (answer) => answer.tools.map((tool) => entry(tool.name, tool.effect, tool.description, () => (tool.permitted
-      ? [form({ schema: tool.inputSchema, name: tool.name, effect: tool.effect, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [strangers(), code(told)] })]
+    const tools = (answer) => answer.tools.map((tool) => entry(tool.name, tool.effect, [tool.description], () => (tool.permitted
+      ? [form({ schema: tool.inputSchema, name: tool.name, draft: `${answer.remote}/${tool.name}`, effect: tool.effect, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [strangers(), code(told)] })]
       : [note(words.not_permitted, 'closed')])));
     /**
      * The example with what this server has: its scanner and its jobs. An example that names
@@ -1070,23 +1207,55 @@
       const found = Object.fromEntries(names.filter((key) => here[key]).map((key) => [key, here[key]]));
       return names.every((key) => key in found) ? { ...example, ...found } : found;
     }
-    /** The same call on every surface. */
+    /** The same call on every surface, as webmcp.js writes it: shown as soon as that is there. */
     function calls(name, value) {
-      const tool = window.weaponTools && link.hello.page_tools.find((one) => one._meta['weapon/operation'] === name);
-      const every = tool ? Object.entries(window.weaponTools.samples(name, tool.name, value)) : [];
-      return make('details', { className: 'well min-w-0', hidden: !tool, data: { calls: '' } }, make('summary', { className: 'flex min-h-11 cursor-pointer items-center px-4' }, words.calls),
-        ...every.map(([surface, text]) => make('div', { className: 'grid min-w-0 gap-1 border-t border-default p-4', data: { call: surface } }, make('p', { className: 'mark' }, surface), code(text, `${surface}: ${name}`))));
+      const el = make('details', { className: 'well min-w-0', hidden: true, data: { calls: '' } }, make('summary', { className: 'flex min-h-11 cursor-pointer items-center px-4' }, words.calls));
+      agent.here.then(() => {
+        const tool = link.hello.page_tools.find((one) => one._meta['weapon/operation'] === name);
+        if (!tool) return; // no agent is offered it, so there are no calls to show
+        el.append(...Object.entries(window.weaponTools.samples(name, tool.name, value)).map(([surface, text]) => make('div', { className: 'grid min-w-0 gap-1 border-t border-default p-4', data: { call: surface } },
+          make('p', { className: 'mark' }, surface), code(text, `${surface}: ${name}`))));
+        el.hidden = false;
+      });
+      return el;
     }
-    return [make('p', { className: 'text-sm' }, words.operations_about), agent.said, ...all.map((one) => entry(one.name, one.effect, words.asks[one.name] || one.about, () => {
+    const every = make('a', { className: 'inline-flex min-h-11 items-center font-medium text-fg-brand underline', href: root.dataset.api, data: { api: '' } }, words.operations_every);
+    return [make('p', { className: 'text-sm' }, say(words.operations_about, { n: number(all.length) })), row(every), agent.said, agent.gap, ...all.map((one) => entry(one.name, one.effect, rich(words.asks[one.name] || one.about), () => {
       const { properties = {}, examples: [example = {}] = [] } = one.input;
       const value = known(example);
       return [shut(one) || form({
-        schema: one.input, value, op: one.name, effect: one.effect, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => ask(one.name, input),
+        schema: one.input, value, op: one.name, draft: `operations/${one.name}`, effect: one.effect, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => ask(one.name, input),
         // What asks for nothing is told by weapon itself; the rest brings answers of other programs.
         show: (told) => [...(Object.keys(properties).length ? [strangers()] : []), ...(Array.isArray(told.tools) ? tools(told) : [code(told)])],
       }), calls(one.name, { ...example, ...value })];
     }))];
   }
+
+  /** The cases have a script of their own (desk.js), brought when somebody opens them. */
+  const cases = (() => {
+    const place = make('div', { className: 'grid min-w-0 gap-4', tabIndex: -1 });
+    const gap = window.weaponParts.gap(words.graph.again, () => open());
+    let desk = null;
+    async function open() {
+      if (!link.hello || bodies.cases.hidden) return;
+      const { introspect, operations: all } = link.hello;
+      if (!introspect) {
+        place.replaceChildren(note(words.no_look, 'none'));
+        return;
+      }
+      try {
+        await load('/editor/desk.js');
+      } catch {
+        gap.say(words.desk.unbrought);
+        return;
+      }
+      if (gap.leave()) place.focus();
+      desk ||= window.weaponDesk({ make, write, say, number, note, under, button, row, status, tell, hold, moment, strangers, field, form, forget: (draft) => drafts.write(draft, {}), operate, code, drawing, remember, asked, words, lang, inputs: Object.fromEntries(all.map((one) => [one.name, one.input])) });
+      place.replaceChildren(desk.el);
+      desk.open();
+    }
+    return { el: make('div', { className: 'grid min-w-0 gap-4' }, gap.el, place), open };
+  })();
 
   /* ---- The page ---- */
 
@@ -1100,6 +1269,7 @@
       bodies[tab.dataset.tab].hidden = !here;
     });
     remember({ view });
+    if (view === 'cases') cases.open();
   }
   tabs.forEach((tab) => { tab.onclick = () => turn(tab.dataset.tab); });
 
@@ -1109,9 +1279,19 @@
     return jobs.read();
   }
 
+  /** The job in the address, opened as soon as the server lets this page read, and once. */
+  async function arrive() {
+    const [remote, wanted] = [jobs.pick.value, asked.get('job')];
+    const listed = await refresh();
+    // Whoever chose something else in the meantime keeps it.
+    if (!remote || !wanted || ['missing', 'stale'].includes(token.dataset.kind) || remote !== jobs.pick.value || wanted !== asked.get('job') || watch.has(wanted)) return;
+    const known = listed.find((one) => one.id === wanted);
+    if (known?.open) watch.follow(remote, wanted, known.transmits);
+    else watch.open(remote, wanted, known || { state: words.unlisted });
+  }
+
   /** The first `hello` says what there is; the page is made from it once. */
   async function begin() {
-    await agent.ready;
     const { operations: all, scanners, introspect } = link.hello;
     const none = () => [note(introspect ? words.no_scanner : words.no_look, 'none')];
     jobs.offer(scannerOf(asked.get('remote'))?.name);
@@ -1119,34 +1299,25 @@
     chooser.hidden = !scanners.length;
     bodies.scan.append(heading(words.scan), ...(scanners.length ? scan(all.find((one) => one.name === 'scan')) : none()));
     bodies.compare.append(heading(words.compare), ...(scanners.length ? compare() : none()));
+    bodies.cases?.append(heading(words.cases), cases.el);
     bodies.operations.append(heading(words.operations_title), ...operations(all));
     if (!key.value) tell(token, 'missing', words.no_token);
-    const linked = asked.get('job');
-    const remote = jobs.pick.value;
-    const listed = await refresh();
-    // Whoever chose something else in the meantime keeps it.
-    if (!remote || !linked || !key.value || remote !== jobs.pick.value || linked !== asked.get('job')) return;
-    const known = listed.find((one) => one.id === linked);
-    if (known?.open) watch.follow(remote, linked, known.transmits);
-    else watch.open(remote, linked, known || { state: words.unlisted });
+    if (bodies.cases) cases.open();
+    await arrive();
   }
 
   const nav = make('nav', { className: 'flex flex-wrap gap-2' }, ...tabs);
   nav.setAttribute('aria-label', words.views);
-  const chooser = make('div', { className: 'min-w-48 flex-1', hidden: true }, field(words.scanner, jobs.pick));
-  root.append(make('section', { className: 'panel grid gap-3 p-4' },
-    make('div', { className: 'flex flex-wrap items-end gap-3' }, chooser, make('div', { className: 'min-w-48 flex-1' }, field(words.local, key)), connect), state, token), agent.calls, nav, ...Object.values(bodies));
-  key.onchange = () => {
-    sessionStorage.setItem('weapon-local', key.value);
-    refresh();
-  };
+  root.append(make('section', { className: 'panel grid gap-3 p-4' }, linked, token), agent.calls, nav, ...Object.values(bodies));
+  key.addEventListener('change', () => {
+    arrive();
+    if (bodies.cases) cases.open();
+  });
   jobs.pick.addEventListener('change', () => {
     remember({ remote: jobs.pick.value, job: '', before: '', after: '' });
     jobs.clear();
     refresh();
   });
-  connect.onclick = dial;
-  theme();
   turn(VIEWS.includes(asked.get('view')) ? asked.get('view') : 'scan');
   dial();
 })();

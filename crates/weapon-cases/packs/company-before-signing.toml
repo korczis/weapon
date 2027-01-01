@@ -1,0 +1,43 @@
+id = "company-before-signing"
+version = 1
+title = { en = "Company before signing", cs = "Firma před podpisem" }
+question = { en = "Who is the other side, who acts for it, and what speaks against signing?", cs = "Kdo je druhá strana, kdo za ni jedná a co mluví proti podpisu?" }
+output = { en = "A dossier with the sources of every statement, contradictions and gaps", cs = "Spis se zdrojem každého tvrzení, s rozpory a mezerami" }
+limits = { en = "A register shows what was entered into it, not what is true. A shared name is no identity.", cs = "Rejstřík ukazuje, co do něj bylo zapsáno, ne co je pravda. Shoda jména není totožnost." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "source", "state", "review", "report"]
+helps = ["call"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The material that was handed over, as it was", cs = "Předané podklady v původní podobě" }
+
+[[step]]
+id = "company"
+holds = "entity"
+where = { type = "company" }
+judged = true
+about = { en = "The company by its identifier", cs = "Firma podle identifikátoru" }
+
+[[step]]
+id = "relation"
+holds = "relation"
+judged = true
+about = { en = "Who owns it and acts for it, candidates apart from what a source states", cs = "Kdo ji vlastní a kdo za ni jedná, kandidáti odděleně od doloženého" }
+
+[[step]]
+id = "sources"
+holds = "source"
+about = { en = "Which sources were asked, and which did not answer", cs = "Které zdroje byly dotázány a které neodpověděly" }
+
+[[step]]
+id = "finding"
+holds = "finding"
+judged = true
+about = { en = "What the client has to know, each with its place in the material", cs = "Co klient potřebuje vědět, vždy s místem v podkladech" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }

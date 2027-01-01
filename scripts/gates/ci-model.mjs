@@ -5,19 +5,25 @@
 // two reviews switched a gate off with a new spelling each time a list said what is forbidden. A new
 // setup line, action, variable or workflow is added to its list here, where a reviewer sees it.
 //
-// Also refused: a gate whose command its job or hook does not run; a gate beside another command; a
-// job that compares with main in a shallow clone; a policy that lets a task finish without the
-// publication gate; a site that is not audited before the deploy or on production after it. The order
-// of the jobs is held by crates/weapon/tests/rules.rs, which also looks at the step that runs this.
+// Every line is read by its place in the file, and one that no reading takes is refused where it stands:
+// a job once passed unseen because its name began with a capital letter.
+//
+// Also refused: a gate whose command its job or hook does not run; a gate beside another command; a job
+// that no gate names; `at-finish`, which takes a gate out of CI, on another gate than `done`; a job that
+// compares with main in a shallow clone; a policy that lets a task finish without the publication gate,
+// or whose `enforcement` is not what the hooks run; a `just verify` that leaves a gate of CI out; a site
+// that is not audited before the deploy or on production after it. The order of the jobs is held by
+// crates/weapon/tests/rules.rs, which also looks at the step that runs this.
 //
 //   node scripts/gates/ci-model.mjs     exit 0 they agree, 1 refused
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { sources } from './sources.mjs';
 
 const ROOT = join(import.meta.dirname, '../..');
 const MODEL = '.ai/repo/ci/gates.yaml';
-const WORKFLOWS = ['ci.yml'];
+const WORKFLOWS = ['ci.yml', 'domain.yml'];
 /** The variables a workflow or a step may set, each with its value. */
 const ENV = [
   'CARGO_TERM_COLOR: always',
@@ -33,7 +39,7 @@ const ENV = [
  * the tests of a job said: scripts/evidence.sh stops at an error by itself.
  */
 const SHELLS = ['shell: bash', 'shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}',
-  ...['rust', 'neighbours', 'lean'].map((job) => `shell: bash scripts/evidence.sh ${job} -eo pipefail {0}`),
+  ...['rust', 'bench', 'neighbours', 'lean', 'demo', 'build', 'gates', 'browser'].map((job) => `shell: bash scripts/evidence.sh ${job} -eo pipefail {0}`),
   'shell: /usr/local/bin/bash scripts/evidence.sh experiments -eo pipefail {0}'];
 const RUNNERS = ['runs-on: ubuntu-latest', 'runs-on: [self-hosted, weapon]'];
 /** The only job that writes, and what. */
@@ -66,17 +72,30 @@ const SETUP = [
   '-o elan-init.sh',
   'sh elan-init.sh -y --default-toolchain none',
   'echo "$HOME/.elan/bin" >> "$GITHUB_PATH"',
-  'TC="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/bin"',
-  'test -x "$TC/cargo" || { echo "toolchain 1.90.0 not installed at $TC"; exit 1; }',
+  String.raw`TC="$HOME/.rustup/toolchains/$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)-x86_64-apple-darwin/bin"`,
+  'test -x "$TC/cargo" || { echo "the toolchain of rust-toolchain.toml is not installed at $TC"; exit 1; }',
   'test -x /usr/local/bin/node || { echo "no Homebrew node"; exit 1; }',
   '{ echo /usr/local/bin; echo "$TC"; } >> "$GITHUB_PATH"',
   'just --version && cargo fetch --locked && cargo build -p weapon',
 ];
 /** May stand beside a gate in its step. */
-const PREPARES = ['bash scripts/site-deps.sh --browser'];
+const PREPARES = ['bash scripts/site-deps.sh --browser', 'bash scripts/site-deps.sh'];
 const AUDITS = { site: ['node scripts/gates/site-audit.mjs', 'the build'], verify: ['node scripts/gates/production.mjs', 'production'] };
 /** These ask git what was before, so their job needs the whole history. */
 const COMPARES = /^node scripts\/gates\/(existence|site-audit|served|production)\.mjs/;
+
+/** What a gate of the model may say of itself, and the only one that waits for `majordomus finish`. */
+const SAYS = /^(?:job|stage|runs|summary|on-demand|network|at-finish): \S/;
+const FINISH = { id: 'done', runs: 'node scripts/gates/done.mjs' };
+/**
+ * What `just verify` leaves out, as README.md says: the benchmarks, the real neighbours, and what asks
+ * production; and the comparison of the site's results, which needs the logs of every job of CI.
+ * Coverage writes its report to a file only for the log of CI.
+ */
+const NOT_LOCAL = { gates: ['bench', 'neighbours', 'site-results'], jobs: ['deploy', 'verify', 'domain'] };
+const REPORT = ' --lcov --output-path lcov.info';
+/** What stands around the steps of an action of this repository. */
+const ACTION = /^(?:(?:name|description): .+|runs:| {2}using: composite)$/;
 
 const indent = (line) => line.search(/\S/);
 const plain = (line) => line.trim() && !line.trim().startsWith('#');
@@ -93,50 +112,83 @@ export function blocks(text, start) {
   return out.filter((b) => b.key);
 }
 
+/** The lines below one key of the first column. */
+function section(text, key) {
+  const lines = text.split('\n').filter(plain);
+  const below = lines.slice(lines.indexOf(`${key}:`) + 1 || lines.length);
+  const end = below.findIndex((l) => indent(l) === 0);
+  return end < 0 ? below : below.slice(0, end);
+}
+
 /** The gates of the model: id, job, stages, whether it is asked at finish, and its commands. */
 export function gates(text) {
-  return blocks(text, /^ {2}- id: (\S+)$/).filter((b) => b.lines.some((l) => /^ {4}runs: /.test(l))).map(({ key, lines }) => {
+  return blocks(section(text, 'gates').join('\n'), /^ {2}- id: (\S+)$/).map(({ key, lines }) => {
     const field = (name) => lines.map((l) => new RegExp(`^ {4}${name}: (.+)$`).exec(l)?.[1]).find(Boolean) ?? '';
-    const runs = field('runs').split(' && ').filter((c) => !c.startsWith('cd '));
+    const runs = field('runs').split(' && ').filter(Boolean);
     return { id: key, summary: field('summary'), job: field('job'), stages: field('stage').match(/[a-z-]+/g) ?? [], finish: field('at-finish') === 'true', runs };
   });
 }
 
-/** The jobs of a workflow. A step that uses an action of this repository brings the action's steps. */
+/** The lines of the model that belong to no gate and to no key of one. */
+function stray(text) {
+  return section(text, 'gates').filter((l) => !/^ {2}- id: [a-z][a-z-]*$/.test(l) && !(indent(l) === 4 && SAYS.test(l.trim())));
+}
+
+/** The steps an action of this repository brings, moved to where the steps of a job stand. */
+function brings(name, lines) {
+  const at = lines.indexOf('  steps:');
+  const odd = lines.filter((l, i) => (i < at ? !ACTION.test(l) : i > at && indent(l) < 4));
+  return { steps: lines.slice(at + 1).map((l) => `  ${l}`), odd: odd.map((l) => `the action ${name} has a line nobody agreed to: \`${l.trim()}\``) };
+}
+
+/**
+ * The jobs of a workflow, and the lines below `jobs:` that no job has. A step that uses an action of
+ * this repository brings the action's steps.
+ */
 export function jobs(text, action) {
-  return blocks(text.split(/^jobs:$/m)[1], /^ {2}([a-z][\w-]*):$/).map(({ key, lines }) => {
-    const out = [];
-    let brought = [];
-    for (const line of [...lines, '      - end:']) {
-      if (/^ {6}- /.test(line)) out.push(...brought.splice(0));
-      out.push(line);
-      const own = /uses: \.\/(\S+)/.exec(line);
-      if (own) brought = action(own[1]).slice(action(own[1]).indexOf('  steps:') + 1);
+  const list = [];
+  const odd = [];
+  const end = [];
+  for (const line of section(text, 'jobs')) {
+    const id = /^ {2}([\w-]+):$/.exec(line)?.[1];
+    if (/^ {6}- /.test(line)) list.at(-1)?.lines.push(...end.splice(0));
+    if (id) {
+      list.at(-1)?.lines.push(...end.splice(0));
+      list.push({ id, lines: [line] });
+    } else if (indent(line) < 4 || !list.length) odd.push(`below jobs: stands a line nobody agreed to: \`${line.trim()}\``);
+    else list.at(-1).lines.push(line);
+    const own = /uses: \.\/(\S+)/.exec(line);
+    if (own) {
+      const brought = brings(own[1], action(own[1]));
+      end.push(...brought.steps);
+      odd.push(...brought.odd);
     }
-    return { id: key, lines: out.slice(0, -1) };
-  });
+  }
+  list.at(-1)?.lines.push(...end);
+  return { list, odd };
 }
 
 /**
  * The steps of a job: their keys, the commands of `run`, one for each line, and the lines that
- * stand below another key. A line that is no plain key where one belongs is `odd`.
+ * stand below another key. A line that is no plain key where one belongs is `odd`, and so is one that
+ * goes on with a command YAML would fold into one line.
  */
 export function steps(lines) {
   const out = [];
   for (const line of lines.slice(lines.findIndex((l) => /^ {4}steps:$/.test(l)) + 1)) {
-    const dash = /^ {4}(?: {2})?- /.test(line);
-    if (dash) out.push({ keys: {}, run: [], below: [], odd: [], depth: indent(line) + 2 });
+    const dash = /^ {6}- /.test(line);
+    if (dash || !out.length) out.push({ keys: {}, run: [], below: [], odd: [] });
     const step = out.at(-1);
     const text = line.trim().replace(/^- /, '');
-    if (dash || indent(line) <= step.depth) {
-      const [, key, value] = /^([a-z-]+):(?: (.*))?$/.exec(text) ?? [];
+    if (dash || indent(line) <= 8) {
+      const [, key, value] = (dash || indent(line) === 8) ? /^([a-z-]+):(?: (.*))?$/.exec(text) ?? [] : [];
       // Of two values for one key, the first is named: this reading would only see the second.
       if (key && key in step.keys) step.odd.push(`${key}: ${step.keys[key]}`);
       if (key) Object.assign(step.keys, { [key]: value ?? '' });
       else step.odd.push(text);
       step.last = key;
       if (key === 'run' && value !== '|') step.run.push(value ?? '');
-    } else if (step.last === 'run') step.run.push(text);
+    } else if (step.last === 'run') (step.keys.run === '|' ? step.run : step.odd).push(text);
     else step.below.push([step.last, text]);
   }
   return out;
@@ -158,7 +210,9 @@ function strange({ keys, below, odd }) {
 /** What stands around the gates of one job and does not belong there. */
 function ways(job, gate) {
   const refused = [];
-  const head = job.lines.slice(1, job.lines.findIndex((l) => /^ {4}steps:$/.test(l))).map((l) => l.trim());
+  const at = job.lines.indexOf('    steps:');
+  if (at < 0) return [`the job ${job.id} has no steps of its own`];
+  const head = job.lines.slice(1, at).map((l) => l.trim());
   // The deploy runs on main only; crates/weapon/tests/rules.rs holds its condition.
   if (job.id !== 'deploy' && head.some((l) => /^(if|continue-on-error):/.test(l))) refused.push(`the job ${job.id} may be skipped or ignored`);
   const fits = (l) => /^(name|needs|timeout-minutes): [^|>]/.test(l) || [...RUNNERS, ...SHELLS, 'defaults:', 'run:'].includes(l)
@@ -184,9 +238,10 @@ function ways(job, gate) {
 function outside(name, text) {
   const lines = text.split('\n').filter(plain);
   const top = blocks(text, /^([a-z]+):/);
+  const twice = top.filter((b, i) => top.findIndex((o) => o.key === b.key) !== i).map((b) => `${b.key}:`);
   const body = (key) => top.filter((b) => b.key === key).flatMap((b) => b.lines.slice(1)).map((l) => l.trim());
   const own = /^(name: .+|(on|permissions|concurrency|env|defaults|jobs):)$/;
-  const odd = [...lines.filter((l) => indent(l) === 0 && !own.test(l)), ...body('env').filter((l) => !ENV.includes(l)),
+  const odd = [...twice, ...lines.filter((l) => indent(l) === 0 && !own.test(l)), ...body('env').filter((l) => !ENV.includes(l)),
     ...body('permissions').filter((l) => l !== 'contents: read'), ...body('defaults').filter((l) => !['run:', ...SHELLS].includes(l))];
   return [...odd.map((l) => `the workflow ${name} has a line nobody agreed to: \`${l}\``),
     ...(body('permissions').length ? [] : [`the workflow ${name} does not say that it only reads`])];
@@ -200,14 +255,54 @@ const hookOf = (stage, all) => [
   ...all.filter((g) => g.stages.includes(stage)).flatMap((g) => g.runs).map((command) => `${command} || exit $?`),
 ];
 
-export function judge({ model, workflows, texts, hooks, policy }) {
-  const refused = [];
+/** The recipes of a justfile, each with the recipes it needs and its lines. */
+function recipes(text) {
+  const all = new Map();
+  let own;
+  for (const line of text.split('\n').filter(plain)) {
+    const [, name, needs] = /^([a-z][\w-]*)(?: [^:]*)?:(?!=)(.*)$/.exec(line) ?? [];
+    if (name) all.set(name, own = { needs: needs.split(/\s+/).filter(Boolean), lines: [] });
+    else if (indent(line) > 0) own?.lines.push(line.trim());
+    else own = undefined;
+  }
+  return all;
+}
+
+/** The gates of CI that `just verify` does not run. */
+function unverified(all, justfile) {
+  const known = recipes(justfile);
+  const reached = new Set(['verify']);
+  for (const name of reached) for (const need of known.get(name)?.needs ?? []) reached.add(need);
+  const lines = [...reached].flatMap((name) => known.get(name)?.lines ?? []);
+  const local = all.filter((g) => g.job && !NOT_LOCAL.jobs.includes(g.job) && !NOT_LOCAL.gates.includes(g.id));
+  return local.flatMap((g) => g.runs.filter((c) => !lines.includes(c) && !lines.includes(c.replace(REPORT, '')))
+    .map((c) => `just verify does not run \`${c}\` of the gate ${g.id}`));
+}
+
+/** What `enforcement` in the policy has to say: each command of a hook, as Majordomus looks for it. */
+function enforced(all, policy) {
+  const field = (lines, name) => lines.map((l) => new RegExp(`^ {4}${name}: (.+)$`).exec(l)?.[1]).find(Boolean) ?? '';
+  const has = blocks(section(policy, 'enforcement').join('\n'), /^ {2}- name: (\S+)$/)
+    .map(({ lines }) => `${field(lines, 'wired_by').replace('git-hook:', '')}: ${field(lines, 'path')} ${field(lines, 'args').replace(/[[\]]/g, '').replaceAll(', ', ' ')}`);
+  const wants = all.flatMap((g) => g.stages.flatMap((stage) => g.runs.map((c) => `${stage}: ${c.replace(/^(?:\w+=\S* )+/, '').replace(/^bash /, '')}`)));
+  return [...wants.filter((w) => !has.includes(w)).map((w) => `enforcement in the policy lacks a command of the hook ${w}`),
+    ...has.filter((h) => !wants.includes(h)).map((h) => `enforcement in the policy names what no gate gives the hook ${h}`)];
+}
+
+export function judge({ model, workflows, texts, hooks, policy, justfile }) {
   const all = gates(model);
-  const every = Object.values(workflows).flat().map((job) => {
+  const refused = [...stray(model).map((l) => `the model has a line nobody agreed to: \`${l.trim()}\``),
+    ...all.filter((g, i) => all.findIndex((o) => o.id === g.id) !== i).map((g) => `the gate ${g.id} is there twice`),
+    ...all.filter((g) => !g.runs.length).map((g) => `the gate ${g.id} runs nothing`),
+    ...all.filter((g) => g.finish && g.id !== FINISH.id).map((g) => `the gate ${g.id} is asked at finish alone, and only ${FINISH.id} may be`),
+    ...unverified(all, justfile), ...enforced(all, policy)];
+  refused.push(...Object.values(workflows).flatMap((w) => w.odd));
+  const every = Object.values(workflows).flatMap((w) => w.list).map((job) => {
     const own = steps(job.lines);
     return { ...job, steps: own, runs: own.flatMap((s) => s.run) };
   });
-  for (const gate of all.filter((g) => !g.finish)) {
+  for (const job of every.filter((j) => !all.some((g) => g.job === j.id))) refused.push(`no gate names the job ${job.id}`);
+  for (const gate of all.filter((g) => g.id !== FINISH.id)) {
     const job = every.find((j) => j.id === gate.job);
     if (gate.job && !job) refused.push(`the gate ${gate.id} names the job ${gate.job}, which no workflow has`);
     if (!job && !gate.stages.length) refused.push(`the gate ${gate.id} runs nowhere: no job and no stage`);
@@ -229,7 +324,7 @@ export function judge({ model, workflows, texts, hooks, policy }) {
   for (const stage of Object.keys(hooks).filter((h) => !stages.has(h))) refused.push(`no gate names the hook ${stage}`);
   const required = blocks(policy, /^ {2}(finish_requires):$/)[0]?.lines ?? [];
   if (!required.some((l) => l.trim() === '- publication_current')) refused.push('the policy lets a task finish without publication_current');
-  if (!all.some((g) => g.finish && g.runs.includes('node scripts/gates/done.mjs'))) refused.push('no gate asks scripts/gates/done.mjs at finish');
+  if (!all.some((g) => g.id === FINISH.id && g.finish && g.runs.join() === FINISH.runs)) refused.push('no gate asks scripts/gates/done.mjs at finish');
 
   for (const [id, [audit, what]] of Object.entries(AUDITS)) {
     if (!every.some((j) => j.id === id && j.runs.includes(audit))) refused.push(`the job ${id} does not audit ${what}`);
@@ -244,11 +339,11 @@ export function judge({ model, workflows, texts, hooks, policy }) {
 }
 
 export function main(root = ROOT) {
-  if (!existsSync(join(root, MODEL))) {
+  const { has, text } = sources(root);
+  if (!has(MODEL)) {
     console.error(`ci-model: refused, ${MODEL} is missing`);
     return 1;
   }
-  const text = (file) => readFileSync(join(root, file), 'utf8');
   const action = (folder) => text(join(folder, 'action.yml')).split('\n').filter(plain);
   const texts = Object.fromEntries(readdirSync(join(root, '.github/workflows')).map((name) => [name, text(`.github/workflows/${name}`)]));
   const hook = (name) => [name, { lines: text(`.githooks/${name}`).split('\n'), runs: (statSync(join(root, '.githooks', name)).mode & 0o111) !== 0 }];
@@ -258,6 +353,7 @@ export function main(root = ROOT) {
     workflows: Object.fromEntries(Object.entries(texts).map(([name, whole]) => [name, jobs(whole, action)])),
     hooks: Object.fromEntries(readdirSync(join(root, '.githooks')).map(hook)),
     policy: text('.ai/repo/policy.yaml'),
+    justfile: text('justfile'),
   });
   for (const why of refused) console.error(`ci-model: refused, ${why}`);
   console.log(refused.length ? `ci-model: FAIL, ${refused.length} refused` : 'ci-model: OK, the model names what CI and the hooks run');
