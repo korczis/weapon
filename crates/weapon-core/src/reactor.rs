@@ -16,7 +16,7 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use rhai::{Array, Dynamic, Engine, EvalAltResult, FnPtr, Map, AST};
@@ -41,6 +41,13 @@ pub struct Limits {
     pub per_minute: usize,
     /// Tool calls and emitted events, each, per firing.
     pub calls: usize,
+    /// Firings that one event of the scanner leads to altogether, those that are refused included. The
+    /// depth bounds a chain and not a tree, and the rate refuses nothing when each firing is slow: by
+    /// those two alone a handler that feeds itself ran 168,421 times for one event. So everything that
+    /// one event causes is counted together, whichever handler it is and however long it takes. 500 is
+    /// more than two rounds of the most events a firing may emit (1 + 20 + 400), and as much as one
+    /// rehearsal tells.
+    pub cascade: usize,
     /// Time, steps and sizes per firing. A remote call that is under way ends by its own timeout.
     pub script: Bounds,
 }
@@ -51,6 +58,7 @@ impl Limits {
             depth: 4,
             per_minute: 60,
             calls: 20,
+            cascade: script.reaction_firings.get(),
             script: script.of_a_reaction(),
         }
     }
@@ -106,6 +114,13 @@ pub struct Firing {
     pub calls: Vec<Call>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The fields of `once` that the event does not have. It has no key then, so it is no duplicate of
+    /// another event that lacks them too, and it runs.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub without: Vec<String>,
+    /// With `too_many`: the firings that were due and were not made, this one included.
+    #[serde(skip_serializing_if = "none")]
+    pub dropped: usize,
     /// What the handler printed. It is a part of this line and never one of its own, because it may
     /// hold a banner, and a scanned host may put a line break into that and a firing behind it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -113,6 +128,68 @@ pub struct Firing {
     /// Lines printed after `printed` was full, which it leaves out.
     #[serde(skip_serializing_if = "none")]
     pub left_out: usize,
+}
+
+impl Firing {
+    fn new(event: &Event, handler: String, verdict: Verdict) -> Self {
+        Self {
+            event: event.clone(),
+            handler,
+            verdict,
+            calls: Vec::new(),
+            error: None,
+            without: Vec::new(),
+            dropped: 0,
+            printed: Vec::new(),
+            left_out: 0,
+        }
+    }
+}
+
+/// What became of all events so far: how often handlers ran, and how often each rule refused. An event
+/// that is refused does not come again by itself, so this says whether the firings are all there are.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Sum {
+    pub run: usize,
+    /// Of those that ran, the ones that ended with an error.
+    pub failed: usize,
+    pub too_deep: usize,
+    pub duplicate: usize,
+    pub rate_limited: usize,
+    /// Every firing that was due when its event had led to the most it may.
+    pub too_many: usize,
+    /// Events that lack a field of `once`.
+    pub without_a_field: usize,
+    /// Keys of `once` that were forgotten because others came. One that comes again runs again.
+    pub forgotten_keys: usize,
+}
+
+impl Sum {
+    fn add(&mut self, firing: &Firing) {
+        let (rule, by) = match firing.verdict {
+            Verdict::Run => (&mut self.run, 1),
+            Verdict::TooDeep => (&mut self.too_deep, 1),
+            Verdict::Duplicate => (&mut self.duplicate, 1),
+            Verdict::RateLimited => (&mut self.rate_limited, 1),
+            Verdict::TooMany => (&mut self.too_many, firing.dropped),
+        };
+        *rule += by;
+        self.failed += usize::from(firing.error.is_some());
+        self.without_a_field += usize::from(!firing.without.is_empty());
+    }
+}
+
+/// A sum that somebody else may read, such as the one who hears that the program has to end.
+#[derive(Debug, Clone, Default)]
+pub struct Told(Arc<Mutex<Sum>>);
+
+impl Told {
+    pub fn sum(&self) -> Sum {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
 }
 
 struct Handler {
@@ -134,6 +211,9 @@ struct Shared {
 /// Milliseconds that only go forward.
 type Clock = Box<dyn Fn() -> u64>;
 
+/// Firings that are still to be made: a handler, and the event it wants.
+type Due = VecDeque<(usize, Rc<Event>)>;
+
 /// Loaded handlers, ready for events.
 pub struct Reactor {
     engine: Engine,
@@ -142,6 +222,8 @@ pub struct Reactor {
     end: End,
     audit: Audit,
     clock: Clock,
+    most: usize,
+    pub told: Told,
     /// What the script printed while it was loaded, before any event.
     pub loaded: Vec<String>,
 }
@@ -153,10 +235,17 @@ fn matches(pattern: &str, name: &str) -> bool {
     }
 }
 
-/// The values of the `once` fields, as one key.
-fn key(once: &[String], data: &Value) -> Option<String> {
+/// The values of the `once` fields as one key, or else the fields that the event does not have. A key
+/// with a hole would be the same for every event with that hole, and a misspelt field would hide all of
+/// them behind the first.
+fn key(once: &[String], data: &Value) -> Result<Option<String>, Vec<String>> {
+    let lacks = |field: &&String| data.get(field.as_str()).is_none();
+    let without: Vec<String> = once.iter().filter(lacks).cloned().collect();
+    if !without.is_empty() {
+        return Err(without);
+    }
     let fields: Vec<&Value> = once.iter().map(|field| &data[field.as_str()]).collect();
-    (!fields.is_empty()).then(|| json!(fields).to_string())
+    Ok((!fields.is_empty()).then(|| json!(fields).to_string()))
 }
 
 fn options(options: &Map, limits: &Limits) -> Fallible<(Vec<String>, usize)> {
@@ -228,57 +317,95 @@ impl Reactor {
             end,
             audit,
             clock: Box::new(move || started.elapsed().as_millis() as u64),
+            most: limits.cascade,
+            told: Told::default(),
             loaded,
         })
     }
 
-    /// Give an event to every handler that wants it, then the events they emit. A handler may run
-    /// long, so each firing has a time of its own: `now_ms`, and what has passed since then.
+    /// Give an event to every handler that wants it, then the events they emit.
     pub fn dispatch(&mut self, event: Event, now_ms: u64) -> Vec<Firing> {
-        let mut queue = VecDeque::from([event]);
-        let mut firings = Vec::new();
-        let began = (self.clock)();
-        while let Some(event) = queue.pop_front() {
-            let handlers = self.shared.borrow().handlers.len();
-            for index in 0..handlers {
-                let now_ms = now_ms.saturating_add((self.clock)().saturating_sub(began));
-                if let Some(firing) = self.fire(index, &event, now_ms, &mut queue) {
-                    let what = crate::audit::After::Reaction;
-                    self.audit.after(what, "reactor", json!(firing));
-                    firings.push(firing);
-                }
-            }
-        }
-        firings
+        self.cascade(event, now_ms, &mut |_| true).0
     }
 
-    fn fire(
-        &self,
-        index: usize,
-        event: &Event,
+    /// The same for as long as `more` says, which is asked before every firing with the number of those
+    /// that were made. The second answer is whether it ended the cascade. A handler may run long, so each
+    /// firing has a time of its own: `now_ms`, and what has passed since then.
+    ///
+    /// `cascade_bounded` in `lean/Weapon/Guard.lean`: no event leads to more firings than the bound,
+    /// and `cascade_counted`: the ones that were due and not made are told, in one last line.
+    pub fn cascade(
+        &mut self,
+        event: Event,
         now_ms: u64,
-        queue: &mut VecDeque<Event>,
-    ) -> Option<Firing> {
+        more: &mut dyn FnMut(usize) -> bool,
+    ) -> (Vec<Firing>, bool) {
+        let (mut due, mut firings) = (Due::new(), Vec::new());
+        self.wanted(event, &mut due);
+        let began = (self.clock)();
+        while let Some((index, event)) = due.pop_front() {
+            if !more(firings.len()) {
+                return (firings, true);
+            }
+            let full = firings.len() == self.most;
+            let firing = if full {
+                let dropped = 1 + std::mem::take(&mut due).len();
+                self.full(index, &event, dropped)
+            } else {
+                let now_ms = now_ms.saturating_add((self.clock)().saturating_sub(began));
+                self.fire(index, &event, now_ms, &mut due)
+            };
+            self.note(&firing);
+            firings.push(firing);
+        }
+        (firings, false)
+    }
+
+    /// The handlers that want an event, in their order.
+    fn wanted(&self, event: Event, due: &mut Due) {
+        let event = Rc::new(event);
+        let shared = self.shared.borrow();
+        let all = shared.handlers.iter().enumerate();
+        let want = all.filter(|(_, handler)| matches(&handler.on, &event.name));
+        due.extend(want.map(|(index, _)| (index, event.clone())));
+    }
+
+    fn note(&self, firing: &Firing) {
+        let what = crate::audit::After::Reaction;
+        self.audit.after(what, "reactor", json!(firing));
+        let handlers = &self.shared.borrow().handlers;
+        let mut sum = self.told.0.lock().unwrap_or_else(PoisonError::into_inner);
+        sum.add(firing);
+        sum.forgotten_keys = handlers.iter().map(|h| h.guard.forgotten).sum();
+    }
+
+    /// The line in place of all that is still due. No guard is asked, so a key that is among them may
+    /// run for a later event.
+    fn full(&self, index: usize, event: &Event, dropped: usize) -> Firing {
+        let on = self.shared.borrow().handlers[index].on.clone();
+        Firing {
+            dropped,
+            ..Firing::new(event, on, Verdict::TooMany)
+        }
+    }
+
+    fn fire(&self, index: usize, event: &Event, now_ms: u64, due: &mut Due) -> Firing {
         let (run, mut firing) = {
             let mut shared = self.shared.borrow_mut();
             let handler = &mut shared.handlers[index];
-            if !matches(&handler.on, &event.name) {
-                return None;
-            }
-            let key = key(&handler.once, &event.data);
+            let (key, without) = match key(&handler.once, &event.data) {
+                Ok(key) => (key, Vec::new()),
+                Err(without) => (None, without),
+            };
+            let verdict = handler.guard.admit(event.depth, key, now_ms);
             let firing = Firing {
-                event: event.clone(),
-                handler: handler.on.clone(),
-                verdict: handler.guard.admit(event.depth, key, now_ms),
-                calls: Vec::new(),
-                error: None,
-                printed: Vec::new(),
-                left_out: 0,
+                without,
+                ..Firing::new(event, handler.on.clone(), verdict)
             };
             (handler.run.clone(), firing)
         };
         if firing.verdict != Verdict::Run {
-            return Some(firing);
+            return firing;
         }
         let argument = rhai::serde::to_dynamic(event).unwrap_or_default();
         self.end.begin();
@@ -288,13 +415,14 @@ impl Reactor {
         firing.calls = std::mem::take(&mut shared.calls);
         let said = std::mem::take(&mut shared.said);
         (firing.printed, firing.left_out) = (said.printed, said.left_out);
-        for (kind, data) in std::mem::take(&mut shared.emitted) {
-            queue.push_back(Event {
-                depth: event.depth + 1,
-                ..Event::new("local", &kind, data)
-            });
+        let emitted = std::mem::take(&mut shared.emitted);
+        drop(shared);
+        for (kind, data) in emitted {
+            let depth = event.depth + 1;
+            let caused = Event::new("local", &kind, data);
+            self.wanted(Event { depth, ..caused }, due);
         }
-        Some(firing)
+        firing
     }
 }
 
@@ -570,10 +698,8 @@ mod tests {
         "#;
         let (reactor, _) = load(script, false, Limits::default());
         let mut reactor = reactor.unwrap();
-        // What the clock says: when the event arrives, then before each of the handlers.
-        let told = RefCell::new(VecDeque::from([
-            0, 0, 61_000, 61_000, 61_000, 61_000, 61_000,
-        ]));
+        // What the clock says: when the event arrives, then before each firing.
+        let told = RefCell::new(VecDeque::from([0, 0, 61_000, 61_000]));
         reactor.clock = Box::new(move || told.borrow_mut().pop_front().unwrap_or(61_000));
         let late = |firings: Vec<Firing>| -> Vec<Verdict> {
             let late = firings.iter().filter(|f| f.handler == "local.late");
@@ -601,6 +727,134 @@ mod tests {
         let firings = reactor.unwrap().dispatch(open(1), 0);
         assert_eq!(firings.len(), 5);
         assert_eq!(firings[4].verdict, Verdict::TooDeep);
+    }
+
+    /// A reactor in whose clock every firing takes a second, so the rate refuses nothing.
+    fn slow(script: &str, limits: Limits) -> Reactor {
+        let mut reactor = load(script, false, limits).0.unwrap();
+        let now = std::cell::Cell::new(0);
+        reactor.clock = Box::new(move || {
+            now.set(now.get() + 1000);
+            now.get()
+        });
+        reactor
+    }
+
+    /// Two handlers, and the work of both has one bound. Without it, one event left 3907 firings.
+    #[test]
+    fn one_event_causes_a_bounded_number_of_firings() {
+        let script = r#"
+            on("*", |event| { for i in 0..5 { emit("again", i); } });
+            on("masscan.*", |event| {});
+        "#;
+        let mut reactor = slow(script, Limits::default());
+        let firings = reactor.dispatch(open(80), 0);
+        assert_eq!(firings.len(), 501);
+        let (last, made) = firings.split_last().unwrap();
+        assert!(made.iter().all(|f| f.verdict != Verdict::TooMany));
+        // Each firing of the first handler made five more due, but for those that were too deep.
+        let ran = made
+            .iter()
+            .filter(|f| f.handler == "*" && f.verdict == Verdict::Run);
+        let due = 2 + 5 * ran.count();
+        assert_eq!((last.verdict, last.dropped), (Verdict::TooMany, due - 500));
+        let sum = reactor.told.sum();
+        assert_eq!((sum.run + sum.too_deep, sum.too_many), (500, due - 500));
+        // The next event of the scanner has a bound of its own.
+        assert_eq!(reactor.dispatch(open(81), 9_000_000).len(), 501);
+    }
+
+    /// At the bound exactly nothing is left, so nothing is said of it.
+    #[test]
+    fn a_cascade_that_fits_is_told_whole() {
+        let script = r#"on("*", |event| { emit("again", ()); });"#;
+        for (most, left) in [(6, None), (5, Some(Verdict::TooMany))] {
+            let limits = Limits {
+                cascade: most,
+                ..Limits::default()
+            };
+            let firings = load(script, false, limits).0.unwrap().dispatch(open(1), 0);
+            assert_eq!(firings.len(), 6);
+            let last = firings.last().filter(|f| f.dropped > 0).map(|f| f.verdict);
+            assert_eq!(last, left);
+            assert_eq!(json!(firings[0]).get("dropped"), None);
+        }
+    }
+
+    /// Whoever asked may have enough in the middle of a cascade.
+    #[test]
+    fn a_cascade_ends_when_nobody_wants_more() {
+        let script = r#"on("*", |event| { emit("again", ()); });"#;
+        let mut reactor = load(script, false, Limits::default()).0.unwrap();
+        let (firings, ended) = reactor.cascade(open(1), 0, &mut |made| made < 2);
+        assert_eq!((firings.len(), ended), (2, true));
+        assert_eq!(reactor.told.sum().run, 2);
+        let (firings, ended) = reactor.cascade(open(1), 0, &mut |_| true);
+        assert_eq!((firings.len(), ended), (6, false));
+    }
+
+    #[test]
+    fn an_event_without_a_field_is_told_and_no_duplicate() {
+        let script = r#"on("masscan.record", #{ once: ["ip", "prot"], limit: 3 }, |event| {});"#;
+        let mut reactor = load(script, false, Limits::default()).0.unwrap();
+        for port in 1..4 {
+            let told = json!(reactor.dispatch(open(port), 0)[0]);
+            assert_eq!(
+                (&told["verdict"], &told["without"]),
+                (&json!("run"), &json!(["prot"]))
+            );
+        }
+        // The rate holds for it all the same.
+        let told = json!(reactor.dispatch(open(4), 0)[0]);
+        assert_eq!(told["verdict"], "rate_limited");
+        assert_eq!(told["without"], json!(["prot"]));
+        // A field that is there and empty is a value like another.
+        let mut whole = open(5);
+        whole.data["prot"] = Value::Null;
+        let verdicts = [0, 0].map(|_| json!(reactor.dispatch(whole.clone(), 600_000)[0]));
+        assert_eq!(verdicts[0]["verdict"], "run");
+        assert_eq!(verdicts[1]["verdict"], "duplicate");
+        assert!(verdicts[0].get("without").is_none());
+        assert_eq!(reactor.told.sum().without_a_field, 4);
+    }
+
+    /// The firings alone do not show how many are missing.
+    #[test]
+    fn the_sum_has_a_number_for_every_rule() {
+        let script = r#"
+            on("masscan.record", #{ once: ["ip", "port"], limit: 3 }, |event| {
+                if event.data.port == 1 { throw "no"; }
+                emit("deep", 1);
+            });
+            on("local.deep", |event| { emit("deep", 1); });
+        "#;
+        let limits = Limits {
+            depth: 1,
+            ..Limits::default()
+        };
+        let mut reactor = load(script, false, limits).0.unwrap();
+        assert_eq!(reactor.told.sum(), Sum::default());
+        for port in [1, 1, 2, 3, 4, 5] {
+            reactor.dispatch(open(port), 0);
+        }
+        let wanted = json!({ "run": 5, "failed": 1, "too_deep": 2, "duplicate": 1, "rate_limited": 2,
+            "too_many": 0, "without_a_field": 0, "forgotten_keys": 0 });
+        assert_eq!(json!(reactor.told.sum()), wanted);
+    }
+
+    /// Two handlers forget for themselves, and one key too many is one that is told.
+    #[test]
+    fn a_forgotten_key_is_told() {
+        let script = r#"
+            on("a.x", #{ once: ["n"] }, |event| {});
+            on("a.*", #{ once: ["n"] }, |event| {});
+        "#;
+        let mut reactor = load(script, false, Limits::default()).0.unwrap();
+        for n in 0..10_001_u64 {
+            assert_eq!(reactor.told.sum().forgotten_keys, 0);
+            reactor.dispatch(Event::new("a", "x", json!({ "n": n })), n * 2000);
+        }
+        assert_eq!(reactor.told.sum().forgotten_keys, 2);
     }
 
     #[test]

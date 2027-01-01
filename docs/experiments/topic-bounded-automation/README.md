@@ -5,7 +5,8 @@
 Calculates the example of the topic [bounded-automation](../../../site/i18n/topics/bounded-automation.toml):
 
 - how many firings the bound on the depth alone allows from one event;
-- how many run and how many are refused when the rate holds as well, by how long a firing takes;
+- how many run, how many are refused and how many are left out when the rate and the count of the event hold as
+  well, by how long a firing takes, and how long it would last without the count;
 - the time of a firing from which the rate refuses nothing.
 
 ```sh

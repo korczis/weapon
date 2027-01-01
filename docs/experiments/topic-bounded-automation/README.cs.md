@@ -1,4 +1,4 @@
-<!-- of: ae23714c -->
+<!-- of: ac68f96f -->
 # Jedna událost proti všem mezím: sestavený příklad, spočítaný znovu
 
 *[English](README.md)*
@@ -6,7 +6,8 @@
 Počítá příklad tématu [bounded-automation](../../../site/i18n/topics/bounded-automation.toml):
 
 - kolik spuštění dovolí z jediné události samotná mez hloubky;
-- kolik jich proběhne a kolik se odmítne, když platí i četnost, podle délky jednoho spuštění;
+- kolik jich proběhne, kolik se odmítne a kolik se vynechá, když platí i četnost a počet té události, podle
+  délky jednoho spuštění, a jak dlouho by to trvalo bez toho počtu;
 - od jaké délky spuštění četnost neodmítá nic.
 
 ```sh

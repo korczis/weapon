@@ -32,7 +32,7 @@
     "correlate": { "theorems": ["Weapon.Correlation.score_le_cap", "Weapon.Correlation.score_antitone_in_gap"], "reasons": { "benchmark": {
       "en": "It compares two sightings of a fixed size and adds up a few numbers. Nothing in it grows.",
       "cs": "Porovná dvě pozorování pevné velikosti a sečte několik čísel. Nic v ní neroste." } } },
-    "react": { "theorems": ["Weapon.firings_bounded", "Weapon.chain_bounded"] },
+    "react": { "theorems": ["Weapon.cascade_bounded", "Weapon.cascade_counted", "Weapon.firings_bounded", "Weapon.chain_bounded"] },
     "audit": { "theorems": ["Weapon.Log.no_break_is_whole", "Weapon.Log.a_held_hash_fixes_what_it_covers", "Weapon.Log.a_changed_line_is_found"] },
     "manifest": { "theorems": ["Weapon.Danger.nothing_is_low_by_itself", "Weapon.Danger.raised_goes_on", "Weapon.Danger.what_is_not_read_is_not_lowered"] },
     "drift": { "theorems": ["Weapon.Danger.nothing_is_left_out", "Weapon.Danger.same_is_equal"] },

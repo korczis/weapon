@@ -190,6 +190,10 @@ Weapon.blocks_aligned: Quot.sound, propext
     Weapon.blocks_aligned (n e : Nat) (b : Nat × Nat) : b ∈ blocks n e → 2 ^ b.snd ∣ b.fst
 Weapon.blocks_exact: Classical.choice, Quot.sound, propext
     Weapon.blocks_exact (n e x : Nat) : among (List.map network (blocks n e)) x ↔ holds (n, e) x
+Weapon.cascade_bounded: Quot.sound, propext
+    Weapon.cascade_bounded {Due : Type} (causes : Nat → Due → List Due) (most : Nat) (queue : List Due) : (cascade causes most queue).fst.length ≤ most
+Weapon.cascade_counted: Quot.sound, propext
+    Weapon.cascade_counted {Due : Type} (causes : Nat → Due → List Due) (most : Nat) (queue : List Due) : queue.length + (List.map (fun x => x.snd.length) (cascade causes most queue).fst).sum = (cascade causes most queue).fst.length + (cascade causes most queue).snd
 Weapon.chain_bounded: Quot.sound, propext
     Weapon.chain_bounded (g : Guard) {depth length : Nat} (h : Chain g depth length) : length ≤ g.maxDepth + 1
 Weapon.contained_in_budget_permits: none

@@ -14,7 +14,8 @@ const handler = ({ once = [], limit = 60 }) => {
   let recent = [];
   const seen = new Set();
   return (data, now) => {
-    const key = once.length ? JSON.stringify(once.map((f) => data?.[f] ?? null)) : null;
+    const has = (f) => data !== null && typeof data === 'object' && !Array.isArray(data) && Object.hasOwn(data, f);
+    const key = once.length && once.every(has) ? JSON.stringify(once.map((f) => data[f])) : null;
     if (key && seen.has(key)) return 'duplicate';
     recent = recent.filter((t) => now < t + WINDOW);
     if (recent.length >= limit) return 'rate_limited';
@@ -60,9 +61,10 @@ for (const [minutes, limit] of [[1, 5], [1, 60], [10, 5], [10, 60], [60, 5]]) {
   both(`300 ports in ${minutes} min at ${limit}`, row, row);
 }
 
-// 3. A field that no event has: every event is then the same one.
-const wrong = count(handler({ once: ['ip', 'prot'] }), Array.from({ length: 4 }, (_, n) => [{ ip: 'one host', port: n }, 0]));
-same('a misspelt field hides the other ports', wrong.run === 1 && wrong.duplicate === 3, '1 of 4');
+// 3. A field that no event has: no event is then the duplicate of another, and the rate still holds.
+const misspelt = (limit) => count(handler({ once: ['ip', 'prot'], limit }), Array.from({ length: 4 }, (_, n) => [{ ip: 'one host', port: n }, 0]));
+same('a misspelt field hides no port', misspelt(60).run === 4, '4 of 4');
+same('the rate holds for them', misspelt(3).run === 3 && misspelt(3).rate_limited === 1, '3 of 4');
 both('the same port as a number and as a text', 'the number `443` and the text `"443"` are two keys', 'číslo `443` a text `"443"` jsou dva klíče');
 same('two keys', count(handler({ once: ['port'] }), [[{ port: 443 }, 0], [{ port: '443' }, 0]]).run === 2, '2 firings');
 

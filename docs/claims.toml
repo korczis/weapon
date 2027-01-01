@@ -21,6 +21,8 @@ file = "docs/reactions.md"
 says = [
   "Events cause events at most {limits/depth} deep, and a handler fires at most {limits/per_minute} times a minute",
   "makes at most {limits/calls} calls and emits at most {limits/calls} events, within {limits/seconds} seconds of script time and {limits/steps} script steps",
+  "One event leads to at most {limits/cascade} firings",
+  "may lead to {limits/cascade} firings of its own",
   "{rehearsal/seconds} seconds, tells at most {rehearsal/firings} firings and gives each {rehearsal/each} seconds",
 ]
 
@@ -30,12 +32,14 @@ en = [
   "deeper than the bound, {limits/depth} by default, are refused",
   "at the permitted {limits/calls} events per firing and one handler for each event, depth {limits/depth} alone would allow {limits/burst} firings",
   "once the count reaches its limit, {limits/per_minute} by default",
+  "and after {limits/cascade} firings",
   "It may make {limits/calls} tool calls, emit {limits/calls} events, take a million script steps and run for {limits/seconds} seconds",
 ]
 cs = [
   "hlubší než mez, ve výchozím stavu {limits/depth}, se odmítnou",
   "při povolených {limits/calls} událostech na spuštění a jediné obsluze pro každou událost by samotná hloubka {limits/depth} dovolila {limits/burst} spuštění",
   "dosáhne jejího limitu, ve výchozím stavu {limits/per_minute}, odmítá",
+  "a po {limits/cascade} spuštěních",
   "Smí provést {limits/calls} volání nástrojů, vyvolat {limits/calls} událostí, udělat milion kroků skriptu a běžet {limits/seconds} sekund",
 ]
 

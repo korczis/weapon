@@ -2,8 +2,10 @@
 //! a scan, the scanner's plan, the difference of two scans and what it does not know, the reading of their records and the
 //! follow of a job. The unit tests of correlation.rs, guard.rs and door.rs hold the others.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
+use std::rc::Rc;
 use std::time::Instant;
 
 use chrono::DateTime;
@@ -16,9 +18,10 @@ use weapon_core::definition::{hash, Definition};
 use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
 use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, read, unanswered, Port, Seen, MOST_TIME};
+use weapon_core::guard::Verdict;
 use weapon_core::jobs::{follow_from, Heard, Page};
 use weapon_core::operations::{Desk, Needs};
-use weapon_core::reactor::Event;
+use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::registry::Registry;
 use weapon_core::remote::{asks, effect_of, runs, Caller, Effect};
 use weapon_core::request::Invoke;
@@ -440,6 +443,36 @@ fn records_are_read_as_in_the_model() {
         let seen = read(&mut Scanner(case), "masscan", &scan, &at, "j", until);
         seen.ok().map(|seen| seen.open.len()).into()
     });
+}
+
+/// A handler that causes `each` more for every event that is not too deep, with no other bound in reach.
+#[test]
+fn one_event_leads_to_as_many_firings_as_in_the_model() {
+    let dir = std::env::temp_dir().join(format!("weapon-cascade-{}", std::process::id()));
+    asked("cascade", |case| {
+        let (deep, each) = (number(case, "deep"), number(case, "each"));
+        let script = format!(
+            r#"on("*", |event| {{
+                if event.depth < {deep} {{ for i in 0..{each} {{ emit("again", i); }} }}
+            }});"#
+        );
+        let limits = Limits {
+            depth: u32::MAX,
+            per_minute: usize::MAX,
+            cascade: number(case, "most") as usize,
+            ..Limits::default()
+        };
+        let caller = Rc::new(RefCell::new(Scanner(&Value::Null)));
+        let caller: Rc<RefCell<dyn Caller>> = caller;
+        let audit = Audit::new(dir.join("audit.jsonl"));
+        let mut reactor = Reactor::load(&script, caller, limits, false, audit).unwrap();
+        let firings = reactor.dispatch(Event::new("scan", "record", Value::Null), 0);
+        let (refused, made): (Vec<_>, Vec<_>) =
+            firings.iter().partition(|f| f.verdict == Verdict::TooMany);
+        let left: usize = refused.iter().map(|f| f.dropped).sum();
+        json!({ "firings": made.len(), "left": left })
+    });
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

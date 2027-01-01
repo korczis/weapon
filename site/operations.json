@@ -976,10 +976,16 @@
    "benchmark": [
     {
      "file": "crates/weapon-core/benches/operations/mod.rs",
+     "name": "operation_react_cascade_of_500"
+    },
+    {
+     "file": "crates/weapon-core/benches/operations/mod.rs",
      "name": "operation_react_500_events"
     }
    ],
    "theorems": [
+    "Weapon.cascade_bounded",
+    "Weapon.cascade_counted",
     "Weapon.firings_bounded",
     "Weapon.chain_bounded"
    ]

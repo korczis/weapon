@@ -166,6 +166,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `root` | `"~/dev"` |
 | `script.items` | `100000` |
 | `script.operations` | `100000000` |
+| `script.reaction_firings` | `500` |
 | `script.reaction_operations` | `1000000` |
 | `script.reaction_seconds` | `120` |
 | `script.seconds` | `3600` |
