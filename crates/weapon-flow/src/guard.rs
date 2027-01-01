@@ -179,11 +179,16 @@ fn start(
                 ports => tell(&BoxEvent::Unanswered { ports }),
             }
         });
-        let _ = to.send(match told {
-            Ok(()) => Word::Told,
-            Err(e) => Word::Cut(format!("stopped, nobody reads it: {e}")),
-        });
+        let _ = to.send(read(told));
     })
+}
+
+/// What the end of the reading means for the run.
+fn read(told: io::Result<()>) -> Word {
+    match told {
+        Ok(()) => Word::Told,
+        Err(e) => Word::Cut(format!("stopped, nobody reads it: {e}")),
+    }
 }
 
 type From<T> = Option<Pipe<T>>;
@@ -281,12 +286,13 @@ mod tests {
     #[test]
     fn a_reader_that_is_gone_or_done_leaves_nothing_to_read() {
         let (to, inbox) = channel();
-        to.send(Word::Cut("nobody reads it".into())).unwrap();
+        to.send(read(Err(io::ErrorKind::BrokenPipe.into())))
+            .unwrap();
         let (why, rest) = wait(None, &inbox, None, None);
-        assert_eq!(why.as_deref(), Some("nobody reads it"));
+        assert!(why.unwrap().starts_with("stopped, nobody reads it: "));
         assert!(rest == Rest::Done);
         // It read everything before the program ended.
-        to.send(Word::Told).unwrap();
+        to.send(read(Ok(()))).unwrap();
         to.send(Word::Ended).unwrap();
         let (why, rest) = wait(None, &inbox, None, None);
         assert!(why.is_none() && rest == Rest::Done);
