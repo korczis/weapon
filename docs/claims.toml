@@ -388,9 +388,9 @@ findings_changes_10000 = { en = "comparing scans", cs = "porovnání skenů" }
 findings_read_10000 = { en = "comparing scans", cs = "porovnání skenů" }
 findings_groups_300 = { en = "comparing scans", cs = "porovnání skenů" }
 library_survey_frame_1024 = { en = "a library", cs = "knihovnu" }
-operation_find_tools_500 = { en = "the search in the tools of joined servers", cs = "hledání v nástrojích připojených serverů" }
-operation_read_tools_500 = { en = "the search in the tools of joined servers", cs = "hledání v nástrojích připojených serverů" }
-cut_100_addresses_out_of_a_slash_15 = { en = "cutting out addresses", cs = "vyjmutí adres" }
+operation_find_tools_500 = { en = "cases, tools", cs = "případy, nástroje" }
+operation_read_tools_500 = { en = "cases, tools", cs = "případy, nástroje" }
+cut_100_addresses_out_of_a_slash_15 = { en = "cutting out addresses", cs = "výřez adres" }
 read_1000_open_ports = { en = "open ports", cs = "otevřené porty" }
 case_read_200 = { en = "cases", cs = "případy" }
 case_report_200 = { en = "cases", cs = "případy" }

@@ -346,7 +346,14 @@ and weapon has the engagement. A scan runs only where both agree.
    `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Without `allow` weapon only plans;
    without an engagement it refuses the plan too.
 
-3. Ask first, then scan. The answer of the third command holds the job's `id`:
+3. Every tool of masscan waits until you approve it. Print the lines, read them, and paste those you agree with
+   into `weapon.toml`, with their heading, above `[federation.scan]` of masscan:
+
+   ```bash
+   weapon tools masscan --approve
+   ```
+
+4. Ask first, then scan. The answer of the third command holds the job's `id`:
 
    ```bash
    weapon engagement
@@ -354,14 +361,14 @@ and weapon has the engagement. A scan runs only where both agree.
    weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'
    ```
 
-4. Follow the job to its end, and read what it found:
+5. Follow the job to its end, and read what it found:
 
    ```bash
    weapon events masscan <job> --follow
    weapon records masscan <job>
    ```
 
-5. Later, when the first job is over, scan again and compare the two:
+6. Later, when the first job is over, scan again and compare the two:
 
    ```bash
    weapon compare masscan <earlier job> <later job>

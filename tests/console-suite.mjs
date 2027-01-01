@@ -1424,7 +1424,12 @@ async function operations(r, l, { scan, server }) {
   scan.end(scan.jobs[0]);
   // The tools of the joined server: one that reads runs, one that sends packets does not.
   await send('tools');
-  await entry('masscan_scan_run').waitFor();
+  // The list comes in pages. Each press of the button brings the next one.
+  await until(async () => {
+    const more = entry('tools').locator('[data-act=more]:enabled');
+    if (await more.count()) await more.click();
+    return await entry('masscan_scan_run').count() === 1;
+  }, 'the tool on a later page');
   await entry('masscan_jobs_list').locator('summary').click();
   await entry('masscan_jobs_list').locator('[data-field=limit]').fill('1');
   await send('masscan_jobs_list');
@@ -1432,7 +1437,6 @@ async function operations(r, l, { scan, server }) {
   await entry('masscan_scan_run').locator('summary').click();
   await entry('masscan_scan_run').locator('[data-closed]').waitFor();
   // A search names what may be called, and its contract is read before there is a form.
-  await entry('find_tools').locator('summary').first().click();
   await entry('find_tools').locator('[data-field=words]').fill('jobs list');
   await send('find_tools');
   const found = entry('masscan/masscan_jobs_list');
@@ -1451,7 +1455,6 @@ async function operations(r, l, { scan, server }) {
 /** The tools of joined servers: what waits says so, a contract is read on demand, and a list goes on. */
 async function decided(r, l, { server }) {
   const { page, it } = r;
-  const w = l.site.labs.console;
   const entry = (name) => it('entry', name);
   const tool = (remote, name, more) => ({ id: `${remote}/${name}`, remote, name, about: `About ${name}`, effect: 'read', decision: 'approved', permitted: true, ...more });
   const closed = { permitted: false };
@@ -1472,7 +1475,7 @@ async function decided(r, l, { server }) {
     ? { remote: 'b', name: 'long', effect: 'read', decision: 'approved', permitted: true, too_long: 50000 }
     : { ...tool('b', 'look'), description: 'Looks around', inputSchema: { type: 'object', properties: { far: { type: 'integer' } } } }] }));
   await answers('call', (input) => ({ told: input.tool }));
-  await r.go(server);
+  const w = await r.go(server);
   await it('tab', 'operations').click();
   await entry('find_tools').locator('summary').first().click();
   const send = () => entry('find_tools').locator('form [type=submit]').first().click();

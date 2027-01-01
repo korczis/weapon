@@ -1776,10 +1776,8 @@ pub(crate) mod tests {
             assert!(why.contains("was not approved yet"), "{why}");
             assert!(seen.len() <= 4, "nothing was started: {seen:?}");
             assert!(!audit.contains("remote.emit"), "{audit}");
-            assert!(
-                audit.lines().last().unwrap().contains("\"refused\""),
-                "{audit}"
-            );
+            let last = audit.lines().last().unwrap();
+            assert!(last.contains("\"refused\""), "{last}");
         }
     }
 

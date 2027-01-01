@@ -123,7 +123,8 @@ allow = []
 # Its own programs are listed and not run, so that none of them goes round the engagement. A recipe
 # elsewhere that starts a scanner is not covered.
 sources = ["external/masscan"]
-# Every tool waits until you approve it as it is. `weapon tools masscan --approve` prints the lines; read each.
+# Every tool waits until you approve it as it is. `weapon tools masscan --approve` prints the lines of a table
+# [federation.approved]; read them and paste them above [federation.scan].
 # approved = { masscan_scan_plan = "…" }
 # contract = "..."             # approves all its tools as they are; `weapon tools masscan` tells it
 # new_tools = "run"            # nobody has to look at a new tool; only for a server you trust that far

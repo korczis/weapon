@@ -371,6 +371,7 @@ mod tests {
             "federation": [{ "name": "far", "url": "http://127.0.0.1:9/mcp" },
                 { "name": "fixed", "url": "http://127.0.0.1:9/mcp", "contract": "ab", "new_tools": "run" },
                 { "name": "open", "url": "http://127.0.0.1:9/mcp", "new_tools": "run" },
+                { "name": "a/b", "url": "http://127.0.0.1:9/mcp" },
                 { "name": "inside", "url": "local:nobody" },
                 { "name": "here", "url": "local:here" },
                 { "name": "program", "command": ["/bin/sh"], "folder": "/" },
@@ -379,7 +380,7 @@ mod tests {
         }))
         .unwrap();
         let here = |_: &RemoteMcp, _: &str, _: &Audit| Err("not opened here".into());
-        assert!(here(&cfg.federation[4], "test", &Audit::new(&cfg.audit_log)).is_err());
+        assert!(here(&cfg.federation[5], "test", &Audit::new(&cfg.audit_log)).is_err());
         cfg.locals.add("here", Arc::new(here));
         cfg.modes.orchestrate = false;
         arsenal(&mut cfg);
@@ -401,6 +402,7 @@ mod tests {
         assert!(no(&all["none"].installed, "missing"));
         assert!(!format!("{:?}", all["none"]).contains("/no/such"));
         assert!(no(&all["both"].configured, "both"));
+        assert!(no(&all["a/b"].configured, "slash"));
         for provider in all.values() {
             assert!(no(&provider.allowed, "orchestrate"), "{}", provider.name);
             assert_eq!((&provider.answered, &provider.failed), (&None, &None));

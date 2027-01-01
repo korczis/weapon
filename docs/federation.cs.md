@@ -1,4 +1,4 @@
-<!-- of: 4d27d3c6 -->
+<!-- of: a693bcc5 -->
 # Jak k weaponu připojit další nástroj
 
 *[English](federation.md)*
@@ -348,7 +348,14 @@ a weapon má zakázku. Sken běží jen tam, kde souhlasí oba.
    `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Bez `allow` weapon jen plánuje;
    bez zakázky odmítne i plán.
 
-3. Nejdřív se zeptejte, potom skenujte. Odpověď třetího příkazu obsahuje `id` úlohy:
+3. Každý nástroj masscanu čeká, dokud ho neschválíte. Vypište si řádky, přečtěte je a ty, se kterými souhlasíte, vložte
+   i s nadpisem do `weapon.toml`, u masscanu nad `[federation.scan]`:
+
+   ```bash
+   weapon tools masscan --approve
+   ```
+
+4. Nejdřív se zeptejte, potom skenujte. Odpověď třetího příkazu obsahuje `id` úlohy:
 
    ```bash
    weapon engagement
@@ -356,14 +363,14 @@ a weapon má zakázku. Sken běží jen tam, kde souhlasí oba.
    weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'
    ```
 
-4. Sledujte úlohu do konce a přečtěte si, co našla:
+5. Sledujte úlohu do konce a přečtěte si, co našla:
 
    ```bash
    weapon events masscan <job> --follow
    weapon records masscan <job>
    ```
 
-5. Později, až první úloha skončí, skenujte znovu a obě porovnejte:
+6. Později, až první úloha skončí, skenujte znovu a obě porovnejte:
 
    ```bash
    weapon compare masscan <earlier job> <later job>

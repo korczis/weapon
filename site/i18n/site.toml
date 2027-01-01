@@ -305,14 +305,14 @@ topic = "command-line"
 label = { en = "Command line", cs = "Příkazová řádka" }
 text = { en = "List your tools, run one, ask a server, plan a scan.", cs = "Vypište nástroje, spusťte některý, zeptejte se serveru, naplánujte sken." }
 lang = "sh"
-code = "weapon --root . list\nweapon --root . invoke local-root-just-test\n\n# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon call waveglass emissions '{\"seconds\":5}'\nweapon scan masscan '{\"targets\":[\"192.0.2.0/28\"],\"ports\":\"80,443\",\"rate\":100,\"seconds\":60}' --plan"
+code = "weapon --root . list\nweapon --root . invoke local-root-just-test\n\n# with your weapon.toml, in which you approved these tools\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon call waveglass emissions '{\"seconds\":5}'\nweapon scan masscan '{\"targets\":[\"192.0.2.0/28\"],\"ports\":\"80,443\",\"rate\":100,\"seconds\":60}' --plan"
 [[surfaces.tabs]]
 id = "mcp"
 topic = "mcp-server"
 label = { en = "AI agent, over MCP", cs = "AI agent přes MCP" }
 text = { en = "JSON-RPC 2.0 over standard input and output. The agent lists the tools and calls them. A scan it asks for starts only inside the scope you wrote down.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup. Agent nástroje vypíše a volá. Sken, o který požádá, se spustí jen v rozsahu, který jste zapsali." }
 lang = "sh"
-code = "# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon --root . mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
+code = "# with your weapon.toml, in which you approved these tools\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon --root . mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
 [[surfaces.tabs]]
 id = "http"
 topic = "http-openapi"
