@@ -1,4 +1,4 @@
-<!-- of: 2afcc0f7 -->
+<!-- of: 80677a88 -->
 # weapon
 
 *[English](README.md)*
@@ -105,7 +105,7 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   a klíčů k API. Pasivní programy, jako whois a dig, zakázku nepotřebují a s `weapon lookup` se na ně
   dá ptát i přes HTTP, MCP a Rhai. Vše i s mezemi:
   [`docs/arsenal.md`](docs/arsenal.cs.md).
-- **Skenery za sebou.** Flow předává hostitele, které najde masscan, nmapu, zatímco masscan ještě běží. Nález nic
+- **Skenery za sebou.** Flow předává hostitele, které najde masscan, nmapu, u velkého rozsahu už zatímco masscan ještě běží. Nález nic
   neotevírá: jen vybírá hostitele z těch, o které jste požádali (`lean/Weapon/Flow.lean`), a každá úloha spotřebuje
   vlastní povolení: [`docs/flows.md`](docs/flows.cs.md).
 - **Případ od podkladů ke zprávě.** `weapon case` ukládá, co klient předal, pod SHA-256 a každý výrok o tom cituje

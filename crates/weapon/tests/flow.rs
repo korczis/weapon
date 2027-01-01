@@ -57,6 +57,9 @@ struct Play {
     plans: Option<usize>,
     /// How many plans wait.
     hung: usize,
+    /// At each start, its scanner and the rates of all jobs that run then, taken together. Between two
+    /// starts that sum can only fall.
+    rates: Vec<(String, u64)>,
 }
 
 fn record(ip: &str, port: u16) -> Value {
@@ -116,6 +119,15 @@ impl Play {
                         state: "running",
                     },
                 });
+                let running = self
+                    .jobs
+                    .values()
+                    .flatten()
+                    .filter(|j| j.state == "running");
+                // A job of somebody else has no rate here.
+                let sum = running.filter_map(|j| j.asked["rate"].as_u64()).sum();
+                self.rates.push((scanner.into(), sum));
+                let jobs = &self.jobs[scanner];
                 if self.mute {
                     return Err("the answer was lost".into());
                 }
@@ -409,6 +421,22 @@ impl Desk {
         Ok(told["id"].as_str().unwrap().into())
     }
 
+    /// A flow whose first slice found these hosts, so that both steps run.
+    fn both(&self, found: &[u8]) -> String {
+        let before = ["wide", "deep"].map(|scanner| self.jobs(scanner, 0).len());
+        let id = self.scan(long()).unwrap();
+        self.jobs("wide", before[0] + 1);
+        let found = found.iter().map(|n| record(&ip(*n), 22)).collect();
+        self.set("wide", before[0], found, "succeeded");
+        self.jobs("deep", before[1] + 1);
+        self.jobs("wide", before[0] + 2);
+        until("all three jobs to be written down", || {
+            let events = std::fs::read_to_string(self.events(&id)).unwrap();
+            events.matches("\"began\"").count() == 3
+        });
+        id
+    }
+
     fn events(&self, id: &str) -> PathBuf {
         let jobs = self.dir.join("audit.jsonl.jobs");
         jobs.join(id).join("events.jsonl")
@@ -502,18 +530,34 @@ fn pkill() -> Command {
 }
 
 fn until(what: &str, done: impl Fn() -> bool) {
+    within(40, what, done);
+}
+
+fn within(seconds: u64, what: &str, done: impl Fn() -> bool) {
     let started = Instant::now();
     while !done() {
         assert!(
-            started.elapsed() < Duration::from_secs(40),
+            started.elapsed() < Duration::from_secs(seconds),
             "waited for {what}"
         );
         std::thread::sleep(Duration::from_millis(50));
     }
 }
 
+/// So little for the first step that it is one job. Nothing else runs meanwhile.
 fn action() -> Value {
     json!({ "targets": ["192.0.2.0/28"], "ports": "1-1000", "rate": 100, "seconds": 300 })
+}
+
+/// So much for the first step that it is three jobs: 120 addresses at the whole rate, then 60 and 75 at
+/// half of it while the second step looks at a host.
+fn long() -> Value {
+    json!({ "targets": ["192.0.2.0/24"], "ports": "1-100", "rate": 4, "seconds": 600 })
+}
+
+/// The addresses that the jobs of a scanner were given, in order.
+fn given(jobs: &[Job]) -> Vec<String> {
+    jobs.iter().flat_map(|job| cut(&job.asked)).collect()
 }
 
 fn ip(last: u8) -> String {
@@ -523,30 +567,33 @@ fn ip(last: u8) -> String {
 #[test]
 fn a_host_is_looked_at_while_the_first_scanner_still_runs() {
     let desk = Desk::new("stream");
-    let id = desk.scan(action()).unwrap();
+    let id = desk.scan(long()).unwrap();
     let wide = &desk.jobs("wide", 1)[0].asked;
     assert_eq!(
         (&wide["ports"], &wide["rate"]),
-        (&json!("22,80"), &json!(50))
+        (&json!("22,80"), &json!(4))
     );
+    let first = json!(["192.0.2.0-192.0.2.8", "192.0.2.10-192.0.2.120"]);
+    assert_eq!(wide["range"], first);
     // Two neighbours, one of them twice.
     let found = [2, 1, 2].map(|n| record(&ip(n), 22)).to_vec();
-    desk.set("wide", 0, found, "running");
+    desk.set("wide", 0, found, "succeeded");
     let deep = &desk.jobs("deep", 1)[0].asked;
     assert_eq!(deep["range"], json!(["192.0.2.1-192.0.2.2"]));
     assert_eq!(
         (&deep["ports"], &deep["rate"]),
-        (&json!("1-1000"), &json!(50))
+        (&json!("1-100"), &json!(2))
     );
     assert_eq!(deep["exclude"], json!(["192.0.2.9"]));
-    assert!(deep["deadline-seconds"].as_u64().unwrap() <= 300);
-    assert_eq!(desk.jobs("wide", 1)[0].state, "running");
+    assert!(deep["deadline-seconds"].as_u64().unwrap() <= 600);
+    let wide = &desk.jobs("wide", 2)[1];
+    assert_eq!((wide.state, &wide.asked["rate"]), ("running", &json!(2)));
     // What is found meanwhile waits for the step to be idle, and then goes in one job.
     desk.set(
         "wide",
-        0,
-        vec![record(&ip(4), 80), record(&ip(6), 80)],
-        "succeeded",
+        1,
+        vec![record(&ip(130), 80), record(&ip(140), 80)],
+        "running",
     );
     std::thread::sleep(Duration::from_millis(600));
     assert_eq!(desk.jobs("deep", 1).len(), 1);
@@ -554,8 +601,11 @@ fn a_host_is_looked_at_while_the_first_scanner_still_runs() {
     odd["status"] = "closed".into();
     desk.set("deep", 0, vec![record(&ip(1), 22), odd], "succeeded");
     let deep = &desk.jobs("deep", 2)[1].asked;
-    assert_eq!(deep["range"], json!(["192.0.2.4", "192.0.2.6"]));
-    desk.set("deep", 1, vec![record(&ip(4), 80)], "succeeded");
+    assert_eq!(deep["range"], json!(["192.0.2.130", "192.0.2.140"]));
+    desk.set("wide", 1, vec![], "succeeded");
+    desk.jobs("wide", 3);
+    desk.set("wide", 2, vec![], "succeeded");
+    desk.set("deep", 1, vec![record(&ip(130), 80)], "succeeded");
     let end = desk.end(&id);
     assert_eq!(end["state"], "succeeded", "{end}");
     let steps = &end["end"]["steps"];
@@ -589,8 +639,8 @@ fn a_host_is_looked_at_while_the_first_scanner_still_runs() {
     }
     assert!(text.contains(r#""scan":"deep-1""#), "{text}");
     let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
-    // The flow, one job of the first scanner and two of the second.
-    assert_eq!(log.matches("\"remote.emit\"").count(), 4);
+    // The flow, three jobs of the first scanner and two of the second.
+    assert_eq!(log.matches("\"remote.emit\"").count(), 6);
     // The flow is the last to end, and its end names its beginning. So does that of each request.
     let all: Vec<Value> = log.lines().map(|l| l.parse().unwrap()).collect();
     let end = all.iter().find(|l| l["action"] == "flow.end").unwrap();
@@ -604,6 +654,108 @@ fn a_host_is_looked_at_while_the_first_scanner_still_runs() {
         "{told}"
     );
 }
+
+#[test]
+fn a_step_without_work_lends_its_share() {
+    let desk = Desk::new("lends");
+    let id = desk.scan(action()).unwrap();
+    assert_eq!(desk.jobs("wide", 1)[0].asked["rate"], 100);
+    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
+    // The whole rate is in use, so the host waits.
+    desk.wrote(&id, r#""unanswered":0,"waiting":1"#);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(desk.jobs("deep", 0).is_empty());
+    desk.set("wide", 0, vec![], "succeeded");
+    assert_eq!(desk.jobs("deep", 1)[0].asked["rate"], 100);
+    desk.set("deep", 0, vec![], "succeeded");
+    assert_eq!(desk.end(&id)["state"], "succeeded");
+}
+
+/// A whole flow as its scanners see it, with jobs that end in an order that nobody planned.
+#[test]
+fn the_jobs_of_a_flow_never_have_more_than_its_rate_and_hold_every_address_once() {
+    let desk = Desk::new("sum");
+    let id = desk.scan(long()).unwrap();
+    let over = desk.events(&id).with_file_name("end");
+    let began = Instant::now();
+    let mut seed = 7u64;
+    while !over.exists() {
+        assert!(
+            began.elapsed() < Duration::from_secs(90),
+            "{:?}",
+            desk.play().rates
+        );
+        std::thread::sleep(Duration::from_millis(300));
+        let mut play = desk.play();
+        let all = play.jobs.iter_mut();
+        let all = all.flat_map(|(scanner, jobs)| jobs.iter_mut().map(move |job| (scanner, job)));
+        let mut running: Vec<_> = all.filter(|(_, job)| job.state == "running").collect();
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        // One of them ends, or none for now.
+        let Some((scanner, job)) = running.get_mut((seed >> 33) as usize % 3) else {
+            continue;
+        };
+        if *scanner == "wide" {
+            let hosts = cut(&job.asked)
+                .into_iter()
+                .filter(|host| host.ends_with('5'));
+            job.records = hosts.map(|host| record(&host, 22)).collect();
+        }
+        job.state = "succeeded";
+    }
+    assert_eq!(desk.end(&id)["state"], "succeeded");
+    let (wide, deep) = (desk.jobs("wide", 3), desk.jobs("deep", 1));
+    let whole = json!({ "range": ["192.0.2.0/24"], "exclude": [ip(9)] });
+    assert_eq!(given(&wide), cut(&whole));
+    let found = cut(&whole).into_iter().filter(|host| host.ends_with('5'));
+    assert_eq!(given(&deep), found.collect::<Vec<_>>());
+    let rates = desk.play().rates.clone();
+    // A job that runs alone has all of it, two together have no more, and nobody has nothing.
+    assert!(
+        rates.iter().all(|(_, sum)| (2..=4).contains(sum)),
+        "{rates:?}"
+    );
+    assert_eq!(rates[0], ("wide".into(), 4));
+    let alone = |jobs: &[Job]| jobs.iter().any(|job| job.asked["rate"] == 4);
+    assert!(alone(&wide) && alone(&deep), "{rates:?}");
+    // The first host is looked at before the first step is done.
+    let first = rates
+        .iter()
+        .position(|(scanner, _)| scanner == "deep")
+        .unwrap();
+    let last = rates
+        .iter()
+        .rposition(|(scanner, _)| scanner == "wide")
+        .unwrap();
+    assert!(first < last, "{rates:?}");
+}
+
+#[test]
+fn a_host_that_had_no_time_gets_the_rate_that_is_lent_later() {
+    let desk = Desk::new("later");
+    let mut asked = long();
+    // A host takes 50 seconds at the share of its step and 25 at the whole rate.
+    asked["seconds"] = 52.into();
+    let id = desk.scan(asked).unwrap();
+    desk.jobs("wide", 1);
+    std::thread::sleep(Duration::from_secs(4));
+    desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
+    desk.wrote(&id, TOO_SHORT);
+    // What runs is not stopped for it.
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(desk.jobs("wide", 2)[1].state, "running");
+    desk.set("wide", 1, vec![], "succeeded");
+    desk.jobs("wide", 3);
+    assert!(desk.jobs("deep", 0).is_empty());
+    desk.set("wide", 2, vec![], "succeeded");
+    assert_eq!(desk.jobs("deep", 1)[0].asked["rate"], 4);
+    desk.set("deep", 0, vec![], "succeeded");
+    let end = desk.end(&id);
+    assert_eq!(end["state"], "succeeded", "{end}");
+    assert_eq!(end["end"]["steps"][1]["why"], Value::Null, "{end}");
+}
+
+const TOO_SHORT: &str = "too short for one more host";
 
 #[test]
 fn a_plan_tells_the_steps_and_starts_nothing() {
@@ -640,11 +792,9 @@ fn a_plan_tells_the_steps_and_starts_nothing() {
 #[test]
 fn a_stop_ends_every_scanner_and_starts_no_other() {
     let desk = Desk::new("stop");
-    let id = desk.scan(action()).unwrap();
-    desk.jobs("wide", 1);
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
-    desk.jobs("deep", 1);
-    desk.set("wide", 0, vec![record(&ip(2), 22)], "running");
+    let id = desk.both(&[1]);
+    desk.set("wide", 1, vec![record(&ip(130), 22)], "running");
+    desk.wrote(&id, r#""unanswered":0,"waiting":1"#);
     // One flow runs at a time.
     let why = desk.scan(action()).unwrap_err();
     assert!(why.contains("one runs at a time"), "{why}");
@@ -653,13 +803,18 @@ fn a_stop_ends_every_scanner_and_starts_no_other() {
     assert_eq!(end["state"], "cancelled", "{end}");
     let why = end["end"]["why"].as_str().unwrap();
     assert!(
-        why.contains("asked to") && why.contains("well: 1, given to no job: 1"),
+        why.contains("asked to")
+            && why.contains("well: 1, given to no job: 1;")
+            && why.contains("addresses of the range given to no job: 75"),
         "{why}"
     );
-    for scanner in ["wide", "deep"] {
+    assert_eq!(end["end"]["steps"][0]["not_scanned"], 75, "{end}");
+    let states = |scanner: &str| -> Vec<_> {
         let jobs = desk.jobs(scanner, 1);
-        assert_eq!((jobs.len(), jobs[0].state), (1, "cancelled"));
-    }
+        jobs.iter().map(|job| job.state).collect()
+    };
+    assert_eq!(states("wide"), ["succeeded", "cancelled"]);
+    assert_eq!(states("deep"), ["cancelled"]);
 }
 
 #[test]
@@ -720,8 +875,6 @@ fn a_scanner_that_is_gone_or_leaves_records_out_is_a_failure() {
             _ => {
                 desk.play().lost = lost;
                 desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
-                desk.jobs("deep", 1);
-                desk.set("deep", 0, vec![], "succeeded");
             }
         }
         let end = desk.end(&id);
@@ -742,22 +895,12 @@ fn a_scanner_that_is_gone_or_leaves_records_out_is_a_failure() {
 #[test]
 fn a_flow_that_was_killed_holds_the_next_one_back_until_its_scans_are_ended() {
     let desk = Desk::new("killed");
-    let id = desk.scan(action()).unwrap();
-    desk.jobs("wide", 1);
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
-    desk.jobs("deep", 1);
+    let id = desk.both(&[1]);
     let events = desk
         .dir
         .join("audit.jsonl.jobs")
         .join(&id)
         .join("events.jsonl");
-    until("the job to be written down", || {
-        std::fs::read_to_string(&events)
-            .unwrap()
-            .matches("\"began\"")
-            .count()
-            == 2
-    });
     desk.kill(&id, true);
     assert_eq!(desk.over(&id)["state"], "lost");
     let why = desk.scan(action()).unwrap_err();
@@ -783,15 +926,15 @@ fn a_flow_that_was_killed_holds_the_next_one_back_until_its_scans_are_ended() {
         "cancelled"
     );
     for scanner in ["wide", "deep"] {
-        assert_eq!(desk.jobs(scanner, 1)[0].state, "cancelled");
+        assert_eq!(desk.jobs(scanner, 1).last().unwrap().state, "cancelled");
     }
     // One whose scan came to its end by itself holds nobody back either, and is not asked for again.
     let id = desk.scan(action()).unwrap();
-    desk.jobs("wide", 2);
+    desk.jobs("wide", 3);
     desk.wrote(&id, "\"began\"");
     desk.kill(&id, true);
     assert_eq!(desk.over(&id)["state"], "lost");
-    desk.set("wide", 1, vec![], "succeeded");
+    desk.set("wide", 2, vec![], "succeeded");
     let next = desk.scan(action()).unwrap();
     assert!(desk.events(&id).with_file_name("settled").exists());
     // Its scans are known to be over, so a stop asks nobody.
@@ -809,20 +952,16 @@ fn a_flow_that_was_killed_holds_the_next_one_back_until_its_scans_are_ended() {
 fn the_time_of_a_flow_is_that_of_all_its_steps() {
     let desk = Desk::new("time");
     let mut asked = action();
-    // A host takes 1000 ports at a rate of 50, so 20 seconds.
+    // A host takes 1000 ports, and the step has a rate of 50 for sure, so 20 seconds.
     asked["seconds"] = 19.into();
     let why = desk.scan(asked.clone()).unwrap_err();
     assert!(why.contains("deep could not look at one host"), "{why}");
     asked["seconds"] = 22.into();
     let id = desk.scan(asked).unwrap();
     desk.jobs("wide", 1);
-    std::thread::sleep(Duration::from_secs(4));
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
-    desk.wrote(&id, "too short for one more host");
-    // What runs is not stopped for the host that comes too late.
-    std::thread::sleep(Duration::from_millis(500));
-    assert_eq!(desk.jobs("wide", 1)[0].state, "running");
-    desk.set("wide", 0, vec![], "succeeded");
+    // With the whole rate it takes 10 seconds, and fewer are left.
+    std::thread::sleep(Duration::from_secs(13));
+    desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
     let end = desk.end(&id);
     assert_eq!(end["end"]["steps"][1]["not_scanned"], 1, "{end}");
     let why = end["end"]["why"].as_str().unwrap();
@@ -896,10 +1035,7 @@ fn stopped(desk: &Desk, id: &str) {
 #[test]
 fn a_scanner_that_does_not_answer_holds_up_neither_the_stop_nor_the_others() {
     let desk = Desk::new("silent");
-    let id = desk.scan(action()).unwrap();
-    desk.jobs("wide", 1);
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
-    desk.jobs("deep", 1);
+    let id = desk.both(&[1]);
     desk.play().silent = vec!["wide"];
     // By now it waits for an answer.
     std::thread::sleep(Duration::from_millis(1500));
@@ -915,7 +1051,7 @@ fn a_scanner_that_does_not_answer_holds_up_neither_the_stop_nor_the_others() {
     );
     desk.play().silent.clear();
     assert_eq!(desk.end(&id)["state"], "cancelled");
-    assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
+    assert_eq!(desk.jobs("wide", 2)[1].state, "cancelled");
 }
 
 #[test]
@@ -988,10 +1124,7 @@ fn a_job_that_a_flow_lost_sight_of_holds_the_next_one_back() {
 #[test]
 fn a_stop_after_a_kill_reaches_every_scanner_that_can_be_asked() {
     let desk = Desk::new("reach");
-    let id = desk.scan(action()).unwrap();
-    desk.jobs("wide", 1);
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
-    desk.jobs("deep", 1);
+    let id = desk.both(&[1]);
     desk.kill(&id, true);
     desk.over(&id);
     desk.play().dead = vec!["wide"];
@@ -1000,7 +1133,7 @@ fn a_stop_after_a_kill_reaches_every_scanner_that_can_be_asked() {
     assert_eq!(desk.jobs("deep", 1)[0].state, "cancelled");
     desk.play().dead.clear();
     stopped(&desk, &id);
-    assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
+    assert_eq!(desk.jobs("wide", 2)[1].state, "cancelled");
 }
 
 #[test]
@@ -1067,23 +1200,24 @@ fn a_job_that_never_stops_is_told_of_and_holds_the_next_flow_back() {
 #[test]
 fn a_stop_counts_until_right_before_the_start() {
     let desk = Desk::new("before");
-    let id = desk.scan(action()).unwrap();
+    let id = desk.scan(long()).unwrap();
     desk.jobs("wide", 1);
     desk.play().silent = vec!["deep"];
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
+    desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
     // By now the flow waits for the plan of the second scanner.
     std::thread::sleep(Duration::from_millis(1500));
     stopped(&desk, &id);
-    until("the first scanner to be told", || {
-        desk.jobs("wide", 1)[0].state == "cancelled"
-    });
+    // By now the flow has heard of it.
+    std::thread::sleep(Duration::from_secs(1));
     desk.play().silent.clear();
     let end = desk.end(&id);
     assert_eq!(
         (&end["state"], &end["end"]["left"]),
         (&json!("cancelled"), &json!(0))
     );
+    // Neither the host nor the next slice was given to a job.
     assert!(desk.play().jobs["deep"].is_empty());
+    assert_eq!(desk.jobs("wide", 1).len(), 1);
 }
 
 #[test]
@@ -1260,40 +1394,49 @@ fn the_recording_for_the_page_is_what_a_flow_tells() {
     let desk = Desk::new("recording");
     // Each step waits until the one before is written down, so the order is always the same.
     let wrote = |id: &str, text: &str| desk.wrote(id, text);
-    let runs = |id: &str, scan: &str, scanner: &str| {
+    let runs = |id: &str, scan: &str, waiting: usize| {
+        let scanner = scan.split('-').next().unwrap();
         // Only the second scanner tells of ports without an answer.
         let silent = if scanner == "deep" { "0" } else { "null" };
         let text = format!(
-            r#""scan":"{scan}","scanner":"{scanner}","state":"running","unanswered":{silent},"waiting":0"#
+            r#""scan":"{scan}","scanner":"{scanner}","state":"running","unanswered":{silent},"waiting":{waiting}"#
         );
         wrote(id, &text);
     };
+    let ended = |id: &str, scan: &str| {
+        let scanner = scan.split('-').next().unwrap();
+        let text = format!(r#""scan":"{scan}","scanner":"{scanner}","state":"succeeded""#);
+        wrote(id, &text);
+    };
+    let two = || vec![record(&ip(130), 80), record(&ip(140), 80)];
     let idle = r#""scan":null,"scanner":"deep","state":"waiting","unanswered":0,"waiting":0"#;
-    let failed = desk.scan(action()).unwrap();
-    runs(&failed, "wide-0", "wide");
+    let failed = desk.scan(long()).unwrap();
+    runs(&failed, "wide-0", 135);
     wrote(&failed, idle);
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
-    runs(&failed, "deep-0", "deep");
-    let two = vec![record(&ip(1), 22), record(&ip(1), 80)];
-    desk.set("deep", 0, two, "succeeded");
+    desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
+    runs(&failed, "deep-0", 0);
+    runs(&failed, "wide-1", 75);
+    let ports = vec![record(&ip(1), 22), record(&ip(1), 80)];
+    desk.set("deep", 0, ports, "succeeded");
     wrote(&failed, "\"done\":1");
-    let two = vec![record(&ip(4), 80), record(&ip(6), 80)];
-    desk.set("wide", 0, two, "succeeded");
-    runs(&failed, "deep-1", "deep");
+    desk.set("wide", 1, two(), "succeeded");
+    runs(&failed, "deep-1", 0);
+    runs(&failed, "wide-2", 0);
+    desk.set("wide", 2, vec![], "succeeded");
+    ended(&failed, "wide-2");
     desk.set("deep", 1, vec![], "failed");
     desk.over(&failed);
-    let stopped = desk.scan(action()).unwrap();
-    runs(&stopped, "wide-1", "wide");
+    let stopped = desk.scan(long()).unwrap();
+    runs(&stopped, "wide-3", 135);
     wrote(&stopped, idle);
-    desk.set("wide", 1, vec![record(&ip(1), 22)], "running");
-    runs(&stopped, "deep-2", "deep");
+    desk.set("wide", 3, vec![record(&ip(1), 22)], "succeeded");
+    runs(&stopped, "deep-2", 0);
+    runs(&stopped, "wide-4", 75);
     // The first scanner ends before the stop, so that only one job is told. Two hosts wait.
-    let two = vec![record(&ip(4), 80), record(&ip(6), 80)];
-    desk.set("wide", 1, two, "succeeded");
-    wrote(
-        &stopped,
-        r#""scan":"wide-1","scanner":"wide","state":"succeeded""#,
-    );
+    desk.set("wide", 4, two(), "succeeded");
+    runs(&stopped, "wide-5", 0);
+    desk.set("wide", 5, vec![], "succeeded");
+    ended(&stopped, "wide-5");
     wrote(&stopped, r#""state":"running","unanswered":0,"waiting":2"#);
     // The job ends only after the flow told what stays without a look.
     desk.play().deaf = true;
@@ -1302,18 +1445,21 @@ fn the_recording_for_the_page_is_what_a_flow_tells() {
     desk.play().deaf = false;
     desk.set("deep", 2, vec![], "cancelled");
     desk.over(&stopped);
-    let succeeded = desk.scan(action()).unwrap();
-    runs(&succeeded, "wide-2", "wide");
+    let succeeded = desk.scan(long()).unwrap();
+    runs(&succeeded, "wide-6", 135);
     wrote(&succeeded, idle);
-    desk.set("wide", 2, vec![record(&ip(1), 22)], "running");
-    runs(&succeeded, "deep-3", "deep");
+    desk.set("wide", 6, vec![record(&ip(1), 22)], "succeeded");
+    runs(&succeeded, "deep-3", 0);
+    runs(&succeeded, "wide-7", 75);
     // One port is open, and some gave no answer.
     let mut silent = record(&ip(1), 0);
     (silent["port"], silent["ports"], silent["status"]) =
-        (Value::Null, "80,443".into(), "filtered".into());
+        (Value::Null, "80,99".into(), "filtered".into());
     desk.set("deep", 3, vec![record(&ip(1), 22), silent], "succeeded");
     wrote(&succeeded, "\"done\":1");
-    desk.set("wide", 2, vec![], "succeeded");
+    desk.set("wide", 7, vec![], "succeeded");
+    runs(&succeeded, "wide-8", 0);
+    desk.set("wide", 8, vec![], "succeeded");
     assert_eq!(desk.end(&succeeded)["state"], "succeeded");
     let now = json!({ "failed": events(&desk, &failed), "stopped": events(&desk, &stopped),
         "succeeded": events(&desk, &succeeded) });
@@ -1359,7 +1505,7 @@ impl Desk {
         format!("{}/bin:/usr/bin:/bin", self.dir.display())
     }
 
-    /// The first scanner finds hosts one after another, and the flow goes on to its end.
+    /// Each slice of the first scanner finds one host, and the flow goes on to its end.
     fn found_one_by_one(&self, path: &str, hosts: &[(String, u16)], action: &Value) -> Vec<Value> {
         let mut command = self.command(&["scan", "look", &action.to_string()]);
         let out = command.env("PATH", path).output().unwrap();
@@ -1370,14 +1516,16 @@ impl Desk {
         );
         let id = serde_json::from_slice::<Value>(&out.stdout).unwrap()["id"].clone();
         let id = id.as_str().unwrap();
-        self.jobs("wide", 1);
         for (n, (host, port)) in hosts.iter().enumerate() {
-            self.set("wide", 0, vec![record(host, *port)], "running");
-            // nmap looks at this host while the first scan still runs.
+            self.jobs("wide", n + 1);
+            self.set("wide", n, vec![record(host, *port)], "succeeded");
+            // nmap looks at this host while the next slice runs, if there is one.
             let done = format!("\"done\":{}", n + 1);
             self.wrote(id, &done);
         }
-        self.set("wide", 0, vec![], "succeeded");
+        if self.jobs("wide", hosts.len()).len() > hosts.len() {
+            self.set("wide", hosts.len(), vec![], "succeeded");
+        }
         let end = self.end(id);
         assert_eq!(end["state"], "succeeded", "{end}");
         self.records(id)
@@ -1401,11 +1549,12 @@ echo '<port protocol="tcp" portid="80"><state state="open"/><service name="http"
 echo '<runstats><finished exit="success"/></runstats>'
 "#;
     let path = desk.program(nmap);
-    let hosts = [(ip(1), 80), (ip(3), 80)];
-    let records = desk.found_one_by_one(&path, &hosts, &action());
+    let hosts = [(ip(1), 80), (ip(130), 80)];
+    let records = desk.found_one_by_one(&path, &hosts, &long());
+    assert_eq!(desk.jobs("wide", 3).len(), 3);
     let found: Vec<_> = records.iter().map(|r| (&r["ip"], &r["service"])).collect();
     let http = json!("http");
-    assert_eq!(found, [(&json!(ip(1)), &http), (&json!(ip(3)), &http)]);
+    assert_eq!(found, [(&json!(ip(1)), &http), (&json!(ip(130)), &http)]);
 }
 
 const ALL: &str = "reference = 'letter'\ntargets = ['192.0.2.0/24']\nports = '1-1000'\n\
@@ -1462,14 +1611,15 @@ fn nmap_does_not_outlive_the_flow_that_started_it() {
         let path = desk.program(&nmap);
         // Not every machine has an nmap of its own.
         let start = || {
-            let mut command = desk.command(&["scan", "look", &action().to_string()]);
+            let mut command = desk.command(&["scan", "look", &long().to_string()]);
             command.env("PATH", &path).output().unwrap()
         };
         let out = start();
         let id = serde_json::from_slice::<Value>(&out.stdout).unwrap()["id"].clone();
         let id = id.as_str().unwrap();
         desk.jobs("wide", 1);
-        desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
+        desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
+        desk.jobs("wide", 2);
         let pid = || std::fs::read_to_string(&told).unwrap_or_default();
         until("nmap", || pid().ends_with('\n'));
         let lives = || {
@@ -1493,7 +1643,7 @@ fn nmap_does_not_outlive_the_flow_that_started_it() {
         }
         until("the end of nmap", || !lives());
         until("the end of the first scan", || {
-            desk.jobs("wide", 1)[0].state == "cancelled"
+            desk.jobs("wide", 2)[1].state == "cancelled"
         });
     }
 }
@@ -1762,14 +1912,7 @@ fn the_guard_reaches_every_scanner_at_once_and_needs_no_folder() {
         "weapon.toml",
         &format!("{}{twin}{}", &text[..at], &text[at..]),
     );
-    let id = desk.scan(action()).unwrap();
-    desk.jobs("wide", 1);
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
-    desk.jobs("deep", 1);
-    until("both to be written down", || {
-        let events = std::fs::read_to_string(desk.events(&id)).unwrap();
-        events.matches("\"began\"").count() == 2
-    });
+    let id = desk.both(&[1]);
     desk.play().silent = vec!["wide"];
     desk.kill(&id, false);
     let killed = Instant::now();
@@ -1784,7 +1927,7 @@ fn the_guard_reaches_every_scanner_at_once_and_needs_no_folder() {
     );
     desk.play().silent.clear();
     until("the first one", || {
-        desk.jobs("wide", 1)[0].state == "cancelled"
+        desk.jobs("wide", 2)[1].state == "cancelled"
     });
 }
 
@@ -1915,7 +2058,7 @@ fn the_real_masscan_and_the_real_nmap_are_one_flow() {
     });
     let engagement = format!(
         "reference = 'a network without a way out'\ntargets = ['192.0.2.0/24']\n\
-        exclude = ['{}']\nports = '{OPEN}-{}'\nrate = 200\nseconds = 120\n\
+        exclude = ['{}']\nports = '{OPEN}-{}'\nrate = 2\nseconds = 400\n\
         expires = '2999-01-01T00:00:00Z'",
         ip(9),
         OPEN + 1
@@ -1928,10 +2071,10 @@ fn the_real_masscan_and_the_real_nmap_are_one_flow() {
     desk.change("weapon.toml", old, &format!("url = \"{}\"", masscan.url));
 
     let ports = format!("{OPEN}-{}", OPEN + 1);
-    let action =
-        json!({ "targets": ["192.0.2.0/24"], "ports": ports, "rate": 200, "seconds": 120 });
+    // So slow that masscan needs more than two minutes, and nmap looks at a host between its slices.
+    let action = json!({ "targets": ["192.0.2.0/24"], "ports": ports, "rate": 2, "seconds": 400 });
     let id = desk.scan(action).unwrap();
-    until("the end of the flow", || {
+    within(450, "the end of the flow", || {
         desk.ask(&["jobs", "look"]).unwrap()["jobs"][0]["state"] != "running"
     });
     let end = desk.end(&id);
@@ -1946,14 +2089,21 @@ fn the_real_masscan_and_the_real_nmap_are_one_flow() {
     ];
     assert_eq!(counts, [2, 2, 0, 0], "{steps}");
     // nmap began while masscan still ran.
-    let place = |name: &str, place: u64| {
+    let places = |name: &str, place: u64| -> Vec<usize> {
         let of_this = |line: &str| {
             let event: Value = serde_json::from_str(line).unwrap();
             event["event"] == name && event["place"] == place
         };
-        events.lines().position(of_this).unwrap()
+        let all = events.lines().enumerate();
+        all.filter(|(_, line)| of_this(line))
+            .map(|(n, _)| n)
+            .collect()
     };
-    assert!(place("began", 2) < place("ended", 1), "{events}");
+    let (looks, slices) = (places("began", 2), places("ended", 1));
+    assert!(
+        slices.len() > 1 && looks[0] < slices[slices.len() - 1],
+        "{events}"
+    );
     let told = desk.ask(&["records", "look", &id]).unwrap();
     let records = told["records"].as_array().unwrap().iter();
     let open = records.filter(|record| record["status"] == "open");
@@ -2004,9 +2154,14 @@ fn a_plan_over_http_names_the_steps() {
             .unwrap()
     };
     let plan = scan(true);
-    let steps = json!([{ "scanner": "wide", "ports": "22,80", "rate": 50.0 },
-        { "scanner": "deep", "ports": "1-1000", "rate": 50.0 }]);
-    assert_eq!(plan["steps"], steps, "{plan}");
+    // The most and the least that a job of it gets. The flow is judged with its rate and no sum above.
+    let steps = json!([{ "scanner": "wide", "ports": "22,80", "rate": 100.0, "share": 50.0 },
+        { "scanner": "deep", "ports": "1-1000", "rate": 100.0, "share": 50.0 }]);
+    assert_eq!(
+        (&plan["steps"], &plan["rate"]),
+        (&steps, &json!(100.0)),
+        "{plan}"
+    );
     assert!(desk.play().jobs.get("wide").is_none_or(Vec::is_empty));
     // The job is held to the same plan.
     let job = scan(false);

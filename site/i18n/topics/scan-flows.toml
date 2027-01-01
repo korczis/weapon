@@ -23,18 +23,18 @@ keywords = { en = "two-phase scanning, pipeline, rate limit, scope containment, 
 
 [abstract]
 en = '''
-masscan is fast and learns little: which ports answer. nmap learns more and is slow. A flow joins the two. masscan searches a wide range, and nmap looks at the machines found so far whenever it is free, not when the whole range is done. What the first scanner says is untrusted, so it can only pick a machine from the range that was asked for, inside what a person wrote into the engagement; Lean proves this for every history of findings. This paper shows how a machine passes from one step to the next and what stops it, and then asks what the overlap is worth. The steps share one rate, so a flow is never done sooner than the same scans one after the other. What it gives is an early first look, in one constructed range after two minutes and not after half an hour.
+masscan is fast and learns little: which ports answer. nmap learns more and is slow. A flow joins the two. masscan searches a wide range, and nmap looks at the machines found so far whenever it is free, not when the whole range is done. What the first scanner says is untrusted, so it can only pick a machine from the range that was asked for, inside what a person wrote into the engagement; Lean proves this for every history of findings. This paper shows how a machine passes from one step to the next and what stops it, and then asks what the overlap is worth. The steps share one rate, and a step without work lends its part to the other, so while nothing but the rate holds the scans back, a flow is never done sooner than the same scans one after the other, and in the constructed ranges not much later. What it gives is an early first look, in one of them after two minutes and not after half an hour. The price is paid at the end of each slice of the range, where the first scanner waits for late answers.
 '''
 cs = '''
-masscan je rychlý a dozví se málo: které porty odpovídají. nmap se dozví víc a je pomalý. Flow je spojuje. masscan prohledává široký rozsah a nmap se dívá na dosud nalezené stroje, kdykoli má volno, ne až po celém rozsahu. Tomu, co říká první skener, se nevěří, takže může jen vybrat stroj z rozsahu, o který někdo požádal, uvnitř toho, co člověk zapsal do zakázky. Lean to dokazuje pro každou historii nálezů. Článek ukazuje, jak stroj projde z jednoho kroku do dalšího a co ho zastaví, a pak se ptá, k čemu je souběh dobrý. Kroky se dělí o jednu rychlost, takže flow nikdy neskončí dřív než tytéž skeny jeden po druhém. Přináší ale brzký první pohled, v jednom sestaveném rozsahu po dvou minutách místo po půl hodině.
+masscan je rychlý a dozví se málo: které porty odpovídají. nmap se dozví víc a je pomalý. Flow je spojuje. masscan prohledává široký rozsah a nmap se dívá na dosud nalezené stroje, kdykoli má volno, ne až po celém rozsahu. Tomu, co říká první skener, se nevěří, takže může jen vybrat stroj z rozsahu, o který někdo požádal, uvnitř toho, co člověk zapsal do zakázky. Lean to dokazuje pro každou historii nálezů. Článek ukazuje, jak stroj projde z jednoho kroku do dalšího a co ho zastaví, a pak se ptá, k čemu je souběh dobrý. Kroky se dělí o jednu rychlost a krok bez práce půjčí svou část druhému. Dokud skeny nebrzdí nic než rychlost, flow tedy neskončí dřív než tytéž skeny jeden po druhém a v sestavených rozsazích ani o moc později. Přináší ale brzký první pohled, v jednom z nich po dvou minutách místo po půl hodině. Platí se za to na konci každého dílu rozsahu, kde první skener čeká na opožděné odpovědi.
 '''
 
 [question]
 en = '''
-Is a flow done sooner than the same two scans one after the other, at the same rate?
+Is a flow done sooner than the same two scans one after the other, at the same rate, and if not, what does the early first look cost?
 '''
 cs = '''
-Skončí flow dřív než tytéž dva skeny jeden po druhém při stejné rychlosti?
+Skončí flow dřív než tytéž dva skeny jeden po druhém při stejné rychlosti, a pokud ne, co stojí brzký první pohled?
 '''
 
 [[contributions]]
@@ -42,19 +42,19 @@ en = "A rule by which a finding can narrow a scan and never widen it, with a pro
 cs = "Pravidlo, podle kterého nález může sken zúžit, ale nikdy rozšířit, s důkazem pro každou historii ([fig:narrow], [tab:narrow])."
 
 [[contributions]]
-en = "A bound that shows when overlapping two scans cannot save time ([eq:time])."
-cs = "Mez, která ukazuje, kdy souběh dvou skenů nemůže ušetřit čas ([eq:time])."
+en = "A rule by which a step without work lends its part of the rate, with a proof that the jobs together never have more than was agreed, and the bound on time that follows ([eq:time])."
+cs = "Pravidlo, podle kterého krok bez práce půjčí svou část rychlosti, s důkazem, že úlohy dohromady nikdy nemají víc, než se dohodlo, a mez na čas, která z toho plyne ([eq:time])."
 
 [[contributions]]
-en = "A comparison of a flow with two scans in succession in three constructed ranges, for the first host and for the last ([tab:worth])."
-cs = "Srovnání flow se dvěma skeny po sobě ve třech sestavených rozsazích, pro první i poslední stroj ([tab:worth])."
+en = "A comparison of a flow with two scans in succession in three constructed ranges, for the first host and for the last, without and with the wait at the end of a job ([tab:worth])."
+cs = "Srovnání flow se dvěma skeny po sobě ve třech sestavených rozsazích, pro první i poslední stroj, bez čekání na konci úlohy i s ním ([tab:worth])."
 
 [evidence]
 en = '''
-What is said about weapon rests on its source code, tests and proofs at the revision that this page names. The tests run a flow against stand-ins of the scanners that can lie and hang, and one of them [joins the real masscan and the real nmap](test:neighbours/flow::the_real_masscan_and_the_real_nmap_are_one_flow). The three ranges are constructed. [A script calculates their times and compares each with this text](test:experiments/topic-scan-flows). It counts probes at the permitted rate and nothing else, and does not run weapon. No scan was timed for this paper.
+What is said about weapon rests on its source code, tests and proofs at the revision that this page names. The tests run a flow against stand-ins of the scanners that can lie and hang, and one of them [joins the real masscan and the real nmap](test:neighbours/flow::the_real_masscan_and_the_real_nmap_are_one_flow). The three ranges are constructed. [A script calculates their times and compares each with this text](test:experiments/topic-scan-flows). It counts probes at the permitted rate and, in every second row, a wait of ten seconds at the end of each masscan job. It counts nothing else and does not run weapon. No scan was timed for this paper.
 '''
 cs = '''
-Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a důkazech v revizi, kterou uvádí tato stránka. Testy pouštějí flow proti náhradám skenerů, které umějí lhát i zamrznout, a jeden z nich [spojuje skutečný masscan a skutečný nmap](test:neighbours/flow::the_real_masscan_and_the_real_nmap_are_one_flow). Tři rozsahy jsou sestavené. [Jejich časy počítá skript, který každý porovná s tímto textem](test:experiments/topic-scan-flows). Počítá jen dotazy při povolené rychlosti a weapon nespouští. Kvůli článku se žádný sken neměřil.
+Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a důkazech v revizi, kterou uvádí tato stránka. Testy pouštějí flow proti náhradám skenerů, které umějí lhát i zamrznout, a jeden z nich [spojuje skutečný masscan a skutečný nmap](test:neighbours/flow::the_real_masscan_and_the_real_nmap_are_one_flow). Tři rozsahy jsou sestavené. [Jejich časy počítá skript, který každý porovná s tímto textem](test:experiments/topic-scan-flows). Počítá dotazy při povolené rychlosti a v každém druhém řádku i deset sekund čekání na konci každé úlohy masscanu. Nic jiného nepočítá a weapon nespouští. Kvůli článku se žádný sken neměřil.
 '''
 
 [situation]
@@ -111,7 +111,7 @@ A scanner can be wrong, and a scanned machine can lie to it. Only an address cro
 
 Before each job the [engagement](topic:scoped-recon) is read again. [When its file has changed, the flow ends](test:weapon/flow::an_engagement_that_was_changed_ends_the_flow). A scanner that reports what it was not asked for may have sent packets there, so [the flow then counts as failed](test:weapon/flow::a_flow_whose_scanner_goes_beyond_what_it_was_asked_for_has_failed), and an address that nobody permitted [stops it at once](test:weapon/flow::a_flow_whose_scanner_leaves_the_permitted_addresses_is_stopped), as in the lab.
 
-The rate is divided evenly, and [the shares together never exceed it](test:proofs/shares_fit). This is about the numbers handed over: weapon does not count packets, and nmap can send more than its number says.
+The steps share one rate, and [the jobs that run at the same time never have more than it together](test:proofs/rate_is_kept). This is about the numbers handed over: weapon does not count packets, and nmap can send more than its number says.
 
 [fig:narrow] shows the way of an address, and [tab:narrow] what becomes of a word that the first scanner should not have said.
 '''
@@ -120,7 +120,7 @@ Skener se může mýlit a skenovaný stroj mu může lhát. Mezi kroky přejde j
 
 Před každou úlohou se znovu přečte [zakázka](topic:scoped-recon). [Když se její soubor změnil, flow skončí](test:weapon/flow::an_engagement_that_was_changed_ends_the_flow). Skener, který hlásí něco, o co nebyl požádán, tam mohl poslat pakety, takže [se flow počítá za neúspěšný](test:weapon/flow::a_flow_whose_scanner_goes_beyond_what_it_was_asked_for_has_failed), a adresa, kterou nikdo nepovolil, [ho hned zastaví](test:weapon/flow::a_flow_whose_scanner_leaves_the_permitted_addresses_is_stopped), jako v laboratoři.
 
-Rychlost se dělí rovným dílem a [podíly ji dohromady nikdy nepřekročí](test:proofs/shares_fit). Platí to pro předaná čísla: weapon pakety nepočítá a nmap jich může odeslat víc, než jeho číslo říká.
+Kroky se dělí o jednu rychlost a [úlohy, které běží zároveň, jí dohromady nikdy nemají víc](test:proofs/rate_is_kept). Platí to pro předaná čísla: weapon pakety nepočítá a nmap jich může odeslat víc, než jeho číslo říká.
 
 Cestu adresy ukazuje [fig:narrow] a co se stane se slovem, které první skener neměl říct, uvádí [tab:narrow].
 '''
@@ -175,18 +175,26 @@ legend.offense = { en = "does not cross", cs = "nepřejde" }
 [[sections]]
 id = "time"
 role = "model"
-title = { en = "When an overlap saves nothing", cs = "Kdy souběh nic neušetří" }
-formula = "T(flow) ≥ 2 · max(A, B) ≥ A + B"
+title = { en = "One rate for both steps", cs = "Jedna rychlost pro oba kroky" }
+formula = "( ∀ t : r₁(t) + r₂(t) ≤ R ) ⇒ T(flow) ≥ A + B"
 [sections.text]
 en = '''
-Let *A* be the time the first step needs for all its probes at the whole rate, and *B* the time the second needs for its own. One after the other they take *A* + *B*. In a flow of two steps each has half the rate from beginning to end, so the first alone takes twice *A* and the second at least twice *B*. Both have to be done, and [eq:time] follows: twice the longer part is never less than the two together.
+Let *A* be the time the first step needs for all its probes at the whole rate, and *B* the time the second needs for its own. One after the other they take *A* + *B*. In a flow both may run at a time *t*, with the rates *r₁* and *r₂*, which together are never more than the agreed rate *R*. So the flow cannot send the probes of both steps in less time than that, and [eq:time] follows.
 
-The reason is that a share is fixed. While nmap has nothing to do, its half of the rate lies idle, and so does masscan's once the range is done. weapon does not lend it to the other step. That keeps the rule simple enough for a proof, and [the sum inside what was agreed](test:proofs/shares_fit) even if one scanner is slow to stop.
+**Who gets how much.** The rate of a running scan cannot be changed, so weapon decides at each start. A job gets what the running jobs leave free, without one even share for each other step that has work and could start as well, and never less than a share. If not even a share is free, it waits. So [a step gets the whole rate while the other has nothing to do](test:weapon/flow::a_step_without_work_lends_its_share). A job counts until weapon has read its end, also one that is slow to stop or cannot be asked any more.
+
+Lean proves on a model that [the sum stays within the rate](test:proofs/rate_is_kept) after every history of starts and ends, and that [no job starts with a rate of nought](test:proofs/start_has_a_share), which a scanner could read as no limit. The Rust code [answers the same cases](test:weapon-flow/steps::tests::rates_and_slices_are_those_of_the_model), and in [a whole flow with played scanners](test:weapon/flow::the_jobs_of_a_flow_never_have_more_than_its_rate_and_hold_every_address_once) each start is added up.
+
+**Why the range is cut into slices.** If masscan took the whole rate for the whole range, nmap would get nothing until it is done, and the early look would be gone. So each job of the first step takes at least a minute of work and less than two, and between two of them a host that waits gets its turn. [No address is in two slices](test:proofs/no_address_twice), and [together they hold all that was asked for and nothing excluded](test:proofs/slices_hold_all). The later step works in such portions too, so that no scan keeps half of the rate for hours while the other half lies idle.
 '''
 cs = '''
-Ať *A* je čas, který první krok potřebuje na všechny své dotazy při plné rychlosti, a *B* čas druhého. Jeden po druhém trvají *A* + *B*. Ve flow o dvou krocích má každý od začátku do konce polovinu rychlosti, takže první sám potřebuje dvakrát *A* a druhý nejméně dvakrát *B*. Hotové musí být oba a z toho plyne [eq:time]: dvojnásobek delší části není nikdy menší než obě dohromady.
+Ať *A* je čas, který první krok potřebuje na všechny své dotazy při plné rychlosti, a *B* čas druhého. Jeden po druhém trvají *A* + *B*. Ve flow mohou v čase *t* běžet oba, s rychlostmi *r₁* a *r₂*, které dohromady nikdy nepřesáhnou dohodnutou rychlost *R*. Dotazy obou kroků tedy flow nemůže odeslat za kratší dobu a z toho plyne [eq:time].
 
-Důvodem je pevný podíl. Když nmap nemá co dělat, jeho polovina rychlosti leží ladem, a stejně tak polovina masscanu, jakmile je rozsah hotový. weapon ji druhému kroku nepůjčí. Pravidlo tak zůstává dost jednoduché na důkaz a [součet uvnitř toho, na čem jsme se dohodli](test:proofs/shares_fit), i když některý skener zastavuje pomalu.
+**Kdo dostane kolik.** Běžícímu skenu se rychlost změnit nedá, proto o ní weapon rozhoduje při každém spuštění. Úloha dostane to, co běžící úlohy nechávají volné, bez jednoho rovného podílu pro každý další krok, který má práci a mohl by také začít, a nikdy méně než podíl. Když není volný ani ten, počká. [Dokud druhý krok nemá co dělat, dostane tedy první celou rychlost](test:weapon/flow::a_step_without_work_lends_its_share), a naopak. Úloha se počítá, dokud weapon nepřečte její konec, i když zastavuje pomalu nebo se jí už nejde zeptat.
+
+Lean na modelu dokazuje, že [součet nepřekročí rychlost](test:proofs/rate_is_kept) po žádném sledu začátků a konců a že [žádná úloha nezačne s nulovou rychlostí](test:proofs/start_has_a_share), kterou by si skener mohl vyložit jako žádné omezení. Kód v Rustu [odpovídá na tytéž případy](test:weapon-flow/steps::tests::rates_and_slices_are_those_of_the_model) a v [celém flow s náhradami skenerů](test:weapon/flow::the_jobs_of_a_flow_never_have_more_than_its_rate_and_hold_every_address_once) se sčítá každé spuštění.
+
+**Proč se rozsah dělí na díly.** Kdyby masscan dostal celou rychlost na celý rozsah, nmap by až do konce neměl nic a brzký pohled by byl pryč. Každá úloha prvního kroku proto zabere aspoň minutu práce a méně než dvě a mezi dvěma z nich přijde na řadu stroj, který čeká. [Žádná adresa není ve dvou dílech](test:proofs/no_address_twice) a [dohromady obsahují vše, o co se žádalo, a nic vyloučeného](test:proofs/slices_hold_all). I pozdější krok pracuje po takových dávkách, aby žádný sken nedržel hodiny polovinu rychlosti, zatímco druhá leží ladem.
 '''
 
 [[sections]]
@@ -244,15 +252,15 @@ Operace je [`scan`](op:scan), stejná jako pro jediný skener. Bez `--plan` se s
 [[sections]]
 id = "stream"
 role = "method"
-title = { en = "The second step does not wait for the first", cs = "Druhý krok nečeká na první" }
+title = { en = "The second step does not wait for the whole range", cs = "Druhý krok nečeká na celý rozsah" }
 [sections.text]
 en = '''
-There is no timer. Whenever nmap is idle, it gets machines that wait, at most 256 at once and no more than the rate allows in the time that is left, and [a machine is looked at while the first scan still runs](test:weapon/flow::a_host_is_looked_at_while_the_first_scanner_still_runs). In the lab above, a line `idle` is such a moment. While nmap works, the next machines collect, so that they go out as one job.
+There is no timer. Whenever nmap is idle and a share of the rate is free, it gets machines that wait, at most 256 at once and no more than the rate allows in the time that is left, and [a machine is looked at while the first step still has addresses ahead](test:weapon/flow::a_host_is_looked_at_while_the_first_scanner_still_runs). A range that takes less than two minutes is one job, and nmap begins after it. In the lab above, a line `idle` is such a moment. While nmap works, the next machines collect, so that they go out as one job.
 
 Finding services by scanning is a technique that attackers use as well [@t1046]. The order of the two tools is an old one: a fast scan for the wide range [@masscan] and a thorough one for what it found.
 '''
 cs = '''
-Žádný časovač tu není. Kdykoli nmap nic nedělá, dostane čekající stroje, najednou nejvýš 256 a ne víc, než kolik jich při dané rychlosti stihne ve zbývajícím čase, a [na stroj se podívá ještě za běhu prvního skenu](test:weapon/flow::a_host_is_looked_at_while_the_first_scanner_still_runs). V laboratoři nahoře je takovou chvílí řádek `idle`. Dokud nmap pracuje, další stroje se hromadí a odejdou jako jedna úloha.
+Žádný časovač tu není. Kdykoli nmap nic nedělá a je volný aspoň podíl rychlosti, dostane čekající stroje, najednou nejvýš 256 a ne víc, než kolik jich při dané rychlosti stihne ve zbývajícím čase, a [na stroj se podívá, dokud má první krok ještě adresy před sebou](test:weapon/flow::a_host_is_looked_at_while_the_first_scanner_still_runs). Rozsah, který zabere méně než dvě minuty, je jediná úloha a nmap začne až po ní. V laboratoři nahoře je takovou chvílí řádek `idle`. Dokud nmap pracuje, další stroje se hromadí a odejdou jako jedna úloha.
 
 Hledání služeb skenováním používají i útočníci [@t1046]. Pořadí obou nástrojů je staré: rychlý sken na široký rozsah [@masscan] a důkladný na to, co našel.
 '''
@@ -263,43 +271,53 @@ role = "evaluation"
 title = { en = "Constructed example: what the overlap is worth", cs = "Sestavený příklad: k čemu je souběh" }
 [sections.text]
 en = '''
-Take three ranges, a rate of a hundred probes a second, a first step that asks for three ports and a second one that asks each host found for a thousand. Found hosts come evenly. [tab:worth] compares a person who runs the two scans in succession, each at the whole rate, with a flow.
+Take three ranges, a rate of a hundred probes a second, a first step that asks for three ports and a second one that asks each host found for a thousand. Found hosts come evenly. [tab:worth] compares a person who runs the two scans in succession, each at the whole rate, with a flow. Every range stands there twice, since a scanner such as masscan does not stop with its last probe: it waits some ten seconds for late answers. Done by hand that happens once, and in a flow at the end of each slice.
 
-**The last host.** In no row is the flow done sooner. Where the work of both steps is about the same it loses almost nothing. Where one step does nearly all of it, the flow takes nearly twice as long, because half of the rate waits for a step that has nothing to do.
+**The last host.** In no row is the flow done sooner. By probes alone it loses nothing in the small range, almost nothing where the work of both steps is about the same, and about a seventh in the wide range with few hosts. There nmap is soon done with its one host, and masscan's slice goes on at half the rate until it ends. Before steps lent their share, this row took 3,932 seconds, nearly twice as long as the two scans.
 
-**The first host.** Here the flow is far ahead. In the wide range with few hosts the first close look is over after 143 seconds and not after 1,976. For somebody who sits beside the scan and wants to know what kind of network this is, that is the difference between two minutes and half an hour. It is also the time in which one notices a wrong target and stops.
+**The wait** costs more than the lending leaves over. With it the flow is done about a third later in the wide range with few hosts and about a seventh later where both steps have as much to do. Longer slices would waste less of it and bring the first look later.
 
-**With a limit of time** the balance tips further. Ten minutes for the small range are enough to look at 56 of the 64 hosts one after the other and 29 in a flow. The flow says that the rest was left over, and [counts as failed](test:weapon/flow::the_time_of_a_flow_is_that_of_all_its_steps).
+**The first host.** Here the flow is far ahead. In the wide range with few hosts the first close look is over after 140 seconds and not after 1,976, and with the wait after 160. In the small range there is nothing to gain: it is one slice, and nmap begins when it is over, as by hand. For somebody who sits beside the scan and wants to know what kind of network this is, that is the difference between two minutes and half an hour. It is also the time in which one notices a wrong target and stops.
 
-So choose a flow for a wide range with few hosts, for a long run, and when somebody reads along. Choose two scans when the range is small and full or the time is short. Each of them [passes the same gate](topic:scoped-recon), and what is lost is the protection while copying: write the second target by hand with care.
+**With a limit of time** nothing is lost in the small range. Ten minutes are enough to look at 56 of the 64 hosts either way. The flow says that the rest was left over, and [counts as failed](test:weapon/flow::the_time_of_a_flow_is_that_of_all_its_steps).
+
+So choose a flow for a wide range, for a long run, and when somebody reads along. In a small one it costs nothing and spares the copying. Choose two scans when the range is wide, the time is short and nobody reads before the end. Each of them [passes the same gate](topic:scoped-recon), and what is lost is the protection while copying: write the second target by hand with care.
 '''
 cs = '''
-Vezměme tři rozsahy, rychlost sto dotazů za sekundu, první krok, který se ptá na tři porty, a druhý, který se každého nalezeného stroje ptá na tisíc. Nalezené stroje přicházejí rovnoměrně. [tab:worth] srovnává člověka, který oba skeny pustí po sobě, každý plnou rychlostí, a flow.
+Vezměme tři rozsahy, rychlost sto dotazů za sekundu, první krok, který se ptá na tři porty, a druhý, který se každého nalezeného stroje ptá na tisíc. Nalezené stroje přicházejí rovnoměrně. [tab:worth] srovnává člověka, který oba skeny pustí po sobě, každý plnou rychlostí, a flow. Každý rozsah v ní je dvakrát, protože skener jako masscan nekončí posledním dotazem: asi deset sekund ještě čeká na opožděné odpovědi. Ručně se to stane jednou, ve flow na konci každého dílu.
 
-**Poslední stroj.** V žádném řádku není flow hotové dřív. Kde mají oba kroky práce zhruba stejně, neztratí skoro nic. Kde ji skoro všechnu dělá jeden, trvá flow téměř dvakrát tak dlouho, protože polovina rychlosti čeká na krok, který nemá co dělat.
+**Poslední stroj.** V žádném řádku není flow hotové dřív. Podle samotných dotazů neztratí v malém rozsahu nic, tam, kde mají oba kroky práce zhruba stejně, skoro nic a v širokém rozsahu s málo stroji asi sedminu. nmap je tam se svým jediným strojem brzy hotový a díl masscanu dobíhá poloviční rychlostí. Než si kroky začaly podíl půjčovat, trval tenhle řádek 3 932 sekund, skoro dvakrát tolik co oba skeny.
 
-**První stroj.** Tady je flow daleko napřed. V širokém rozsahu s málo stroji je první pohled zblízka hotový po 143 sekundách, a ne po 1 976. Pro toho, kdo u skenu sedí a chce vědět, co je to za síť, je to rozdíl mezi dvěma minutami a půlhodinou. Je to i čas, ve kterém si člověk všimne špatného cíle a sken zastaví.
+**Čekání** stojí víc než to, co po půjčování zbylo. S ním je flow v širokém rozsahu s málo stroji hotové asi o třetinu později a tam, kde mají oba kroky práce stejně, asi o sedminu. Delší díly by ho promarnily méně, ale první pohled by přišel později.
 
-**S omezeným časem** se váhy nakloní ještě víc. Deset minut na malý rozsah stačí na 56 ze 64 strojů postupně a 29 ve flow. Flow řekne, že zbytek zůstal, a [platí za neúspěšné](test:weapon/flow::the_time_of_a_flow_is_that_of_all_its_steps).
+**První stroj.** Tady je flow daleko napřed. V širokém rozsahu s málo stroji je první pohled zblízka hotový po 140 sekundách, a ne po 1 976, a s čekáním po 160. V malém rozsahu není co získat: je to jediný díl a nmap začne po něm, stejně jako ručně. Pro toho, kdo u skenu sedí a chce vědět, co je to za síť, je to rozdíl mezi dvěma minutami a půlhodinou. Je to i čas, ve kterém si člověk všimne špatného cíle a sken zastaví.
 
-Flow proto volte pro široký rozsah s málo stroji, pro dlouhý běh a tehdy, když někdo průběžně čte. Dva skeny volte, když je rozsah malý a plný nebo když je málo času. Každý z nich [projde stejnou branou](topic:scoped-recon) a přijdete jen o ochranu při opisování: druhý cíl zapisujte ručně pečlivě.
+**S omezeným časem** se v malém rozsahu nic neztratí. Deset minut stačí na 56 ze 64 strojů v obou případech. Flow řekne, že zbytek zůstal, a [platí za neúspěšné](test:weapon/flow::the_time_of_a_flow_is_that_of_all_its_steps).
+
+Flow proto volte pro široký rozsah, pro dlouhý běh a tehdy, když někdo průběžně čte. V malém nic nestojí a ušetří opisování. Dva skeny volte, když je rozsah široký, času málo a před koncem nikdo nečte. Každý z nich [projde stejnou branou](topic:scoped-recon) a přijdete jen o ochranu při opisování: druhý cíl zapisujte ručně pečlivě.
 '''
 [sections.table]
-caption = { en = "Two scans in succession and a flow, by probes alone at 100 a second", cs = "Dva skeny po sobě a flow, jen podle dotazů při 100 za sekundu" }
+caption = { en = "Two scans in succession and a flow at 100 a second, without and with a wait at the end of each job of the first scanner", cs = "Dva skeny po sobě a flow při 100 za sekundu, bez čekání na konci každé úlohy prvního skeneru a s ním" }
 [sections.table.body]
 en = '''
-| Range | Addresses | Hosts | First host: succession | First host: flow | All: succession | All: flow |
-|---|---:|---:|---:|---:|---:|---:|
-| few hosts in a wide range | 65,536 | 16 | 1,976 s | 143 s | 2,126 s | 3,932 s |
-| as much to find as to look at | 65,536 | 196 | 1,976 s | 30 s | 3,926 s | 3,942 s |
-| many hosts in a small range | 1,024 | 64 | 41 s | 20 s | 671 s | 1,280 s |
+| Range | Addresses | Hosts | Wait | First host: succession | First host: flow | All: succession | All: flow |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| few hosts in a wide range | 65,536 | 16 | 0 s | 1,976 s | 140 s | 2,126 s | 2,426 s |
+| few hosts in a wide range | 65,536 | 16 | 10 s | 1,986 s | 160 s | 2,136 s | 2,826 s |
+| as much to find as to look at | 65,536 | 196 | 0 s | 1,976 s | 80 s | 3,926 s | 3,930 s |
+| as much to find as to look at | 65,536 | 196 | 10 s | 1,986 s | 90 s | 3,936 s | 4,470 s |
+| many hosts in a small range | 1,024 | 64 | 0 s | 41 s | 41 s | 671 s | 671 s |
+| many hosts in a small range | 1,024 | 64 | 10 s | 51 s | 51 s | 681 s | 681 s |
 '''
 cs = '''
-| Rozsah | Adres | Strojů | První stroj: po sobě | První stroj: flow | Vše: po sobě | Vše: flow |
-|---|---:|---:|---:|---:|---:|---:|
-| málo strojů v širokém rozsahu | 65 536 | 16 | 1 976 s | 143 s | 2 126 s | 3 932 s |
-| stejně práce s hledáním i s pohledem | 65 536 | 196 | 1 976 s | 30 s | 3 926 s | 3 942 s |
-| hodně strojů v malém rozsahu | 1 024 | 64 | 41 s | 20 s | 671 s | 1 280 s |
+| Rozsah | Adres | Strojů | Čekání | První stroj: po sobě | První stroj: flow | Vše: po sobě | Vše: flow |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| málo strojů v širokém rozsahu | 65 536 | 16 | 0 s | 1 976 s | 140 s | 2 126 s | 2 426 s |
+| málo strojů v širokém rozsahu | 65 536 | 16 | 10 s | 1 986 s | 160 s | 2 136 s | 2 826 s |
+| stejně práce s hledáním i s pohledem | 65 536 | 196 | 0 s | 1 976 s | 80 s | 3 926 s | 3 930 s |
+| stejně práce s hledáním i s pohledem | 65 536 | 196 | 10 s | 1 986 s | 90 s | 3 936 s | 4 470 s |
+| hodně strojů v malém rozsahu | 1 024 | 64 | 0 s | 41 s | 41 s | 671 s | 671 s |
+| hodně strojů v malém rozsahu | 1 024 | 64 | 10 s | 51 s | 51 s | 681 s | 681 s |
 '''
 
 [[sections]]
@@ -326,26 +344,26 @@ role = "discussion"
 title = { en = "Is a flow worth having?", cs = "Stojí flow za to?" }
 [sections.text]
 en = '''
-**The answer.** No, it is not done sooner, as long as the rate is what holds the scans back. It tells its first result sooner, and it copies addresses without a hand.
+**The answer.** No, it is not done sooner, as long as the rate is what holds the scans back. In a wide range it tells its first result much sooner, and it copies addresses without a hand. By the rate alone that costs little, and with the wait after each slice up to a third more time in our ranges.
 
-**The best objection.** Real scanners do not live by the rate alone. nmap waits for answers and repeats questions, and while it waits, masscan could work. Then the steps are held back by different things, the bound does not apply, and a flow may well win. That is right. Our sum is the case in which the agreed rate is low, and in a client's network it usually is. At a high rate one should measure and not believe us.
+**The best objection.** Real scanners do not live by the rate alone. nmap waits for answers and repeats questions, and while it waits, masscan could work. Then the steps are held back by different things, and a flow may well win, since one scanner can work while the other waits. That is right. Our sum is the case in which the agreed rate is low, and in a client's network it usually is. At a high rate one should measure and not believe us.
 
-**Why not lend the idle half?** It would bring a flow close to the succession in every row. The price is a moment in which both scanners believe that they have the rate, and a proof that has to speak about time. We have not built it.
+**Why not lend all of it at once?** A scanner that runs keeps the rate it was started with. weapon could stop it and start it anew, which would lose the answers that are still on their way. So a lent part comes back only when a job ends, and that is why the jobs are short. In the first row of the table this is what the flow loses.
 
-**What a proof is good for here.** It is not about speed at all. It says that whatever the first scanner tells, in whatever order, no address outside the targets is handed on. A person who copies a list cannot promise that.
+**What a proof is good for here.** It is not about how fast a flow is. It says that whatever the first scanner tells, in whatever order, no address outside the targets is handed on, and that whenever jobs start and end, their rates add up to no more than was agreed. A person who copies a list and minds two scanners cannot promise that.
 
-**What would refute this paper.** A batch with an address outside the targets or inside an exclusion, or a flow of two steps that is done sooner than both scans at the whole rate while nothing but the rate holds them back.
+**What would refute this paper.** A batch with an address outside the targets or inside an exclusion, two jobs of a flow that together were given more than its rate, or a flow of two steps that is done sooner than both scans at the whole rate while nothing but the rate holds them back.
 '''
 cs = '''
-**Odpověď.** Ne, dřív hotové není, dokud skeny brzdí rychlost. Dřív ale oznámí první výsledek a adresy opisuje bez lidské ruky.
+**Odpověď.** Ne, dřív hotové není, dokud skeny brzdí rychlost. V širokém rozsahu ale oznámí první výsledek mnohem dřív a adresy opisuje bez lidské ruky. Podle samotné rychlosti to stojí málo, s čekáním po každém dílu v našich rozsazích až o třetinu víc času.
 
-**Nejlepší námitka.** Skutečné skenery nežijí jen z rychlosti. nmap čeká na odpovědi a otázky opakuje, a než se dočká, mohl by pracovat masscan. Kroky pak brzdí každý něco jiného, mez neplatí a flow může klidně vyhrát. To je pravda. Náš výpočet platí pro případ, kdy je dohodnutá rychlost nízká, a v klientově síti obvykle je. Při vysoké je lepší měřit než nám věřit.
+**Nejlepší námitka.** Skutečné skenery nežijí jen z rychlosti. nmap čeká na odpovědi a otázky opakuje, a než se dočká, mohl by pracovat masscan. Kroky pak brzdí každý něco jiného a flow může klidně vyhrát, protože jeden skener pracuje, zatímco druhý čeká. To je pravda. Náš výpočet platí pro případ, kdy je dohodnutá rychlost nízká, a v klientově síti obvykle je. Při vysoké je lepší měřit než nám věřit.
 
-**Proč volnou polovinu nepůjčit?** Flow by se tím v každém řádku přiblížilo skenům po sobě. Cenou je chvíle, kdy si oba skenery myslí, že rychlost patří jim, a důkaz, který by musel mluvit o čase. Nepostavili jsme to.
+**Proč nepůjčit vždy všechno hned?** Běžící skener má pořád rychlost, se kterou začal. weapon by ho mohl zastavit a spustit znovu, ale přišel by o odpovědi, které jsou ještě na cestě. Půjčená část se proto vrátí, až když úloha skončí, a proto jsou úlohy krátké. V prvním řádku tabulky je to právě to, co flow ztrácí.
 
-**K čemu je tady důkaz.** O rychlosti není vůbec. Říká, že ať první skener oznámí cokoli a v jakémkoli pořadí, žádná adresa mimo cíle se nepředá dál. Člověk, který opisuje seznam, to slíbit nemůže.
+**K čemu je tady důkaz.** O tom, jak je flow rychlé, neříká nic. Říká, že ať první skener oznámí cokoli a v jakémkoli pořadí, žádná adresa mimo cíle se nepředá dál, a že ať úlohy začínají a končí kdykoli, jejich rychlosti dají dohromady nejvýš tolik, na kolik se dohodlo. Člověk, který opisuje seznam a hlídá dva skenery, to slíbit nemůže.
 
-**Co by tento článek vyvrátilo.** Dávka s adresou mimo cíle nebo uvnitř výjimky, nebo flow o dvou krocích, které skončí dřív než oba skeny plnou rychlostí, ačkoli je nebrzdí nic než rychlost.
+**Co by tento článek vyvrátilo.** Dávka s adresou mimo cíle nebo uvnitř výjimky, dvě úlohy flow, které dohromady dostaly víc než jeho rychlost, nebo flow o dvou krocích, které skončí dřív než oba skeny plnou rychlostí, ačkoli je nebrzdí nic než rychlost.
 '''
 
 [boundary]
@@ -357,8 +375,9 @@ en = '''
 - A flow is a line: no conditions, no branches, and no flow inside a flow.
 - It has no rehearsal. nmap cannot scan without sending, so `offline` is refused and `--plan` is what starts nothing.
 - One flow runs at a time in an engagement. A scan that somebody starts beside it is not counted in its rate.
-- The times in the example count probes only. Starting a program, waiting for answers and repeated questions are left out, and so is the last job of a step that ends a little late.
-- The proof is about which addresses are handed on. What a scanner then sends, weapon learns only from the scanner.
+- The times in the example count probes and, where the table says so, ten seconds after each masscan job. That wait is an assumption, and we did not time it. Starting a program, the waiting of nmap, repeated questions and the moment weapon needs to notice an end are left out.
+- A scanner that runs keeps its rate. When the other step runs out of work, the lent part comes only with the next job, so for up to two minutes a part of the rate can lie idle, and longer when one host alone takes longer.
+- The proofs are about which addresses and which rates are handed on. What a scanner then sends, weapon learns only from the scanner.
 '''
 cs = '''
 - masscan hledá otevřené porty, ne stroje. Stroj, který nemá otevřený žádný z požadovaných portů, se nenajde a nmap ho neuvidí.
@@ -368,18 +387,19 @@ cs = '''
 - Flow je řada: bez podmínek, bez větví a bez dalšího flow uvnitř.
 - Nejde zkusit nanečisto. nmap neumí skenovat bez odesílání, takže se `offline` odmítne a bez spuštění skenu funguje jen `--plan`.
 - V jedné zakázce běží jeden flow najednou. Sken, který někdo spustí vedle něj, se do jeho rychlosti nepočítá.
-- Časy v příkladu počítají jen dotazy. Chybí v nich start programu, čekání na odpovědi a opakované otázky i poslední úloha kroku, která skončí o něco později.
-- Důkaz mluví o tom, které adresy se předají. Co pak skener opravdu posílá, ví weapon jen od skeneru.
+- Časy v příkladu počítají dotazy a tam, kde to tabulka uvádí, deset sekund po každé úloze masscanu. To čekání je předpoklad, neměřili jsme ho. Chybí v nich start programu, čekání nmapu, opakované otázky a chvíle, než si weapon konce všimne.
+- Běžící skener si svou rychlost drží. Když druhému kroku dojde práce, dostane se půjčená část až na další úlohu, takže část rychlosti může až dvě minuty ležet ladem, a déle, když déle trvá jediný stroj.
+- Důkazy mluví o tom, které adresy a jaké rychlosti se předají. Co pak skener opravdu posílá, ví weapon jen od skeneru.
 '''
 
 [outcome]
 en = '''
-A flow lets a finding choose and never permit. That part is proven, and it holds when the first scanner errs or lies. The overlap of the two scans is a convenience: the first close look comes early, and the last one not earlier than by hand.
+A flow lets a finding choose and never permit. That part is proven, and it holds when the first scanner errs or lies. The same holds for the rate: a step without work lends its part, and together the steps never have more than was agreed. In a wide range the first close look comes early, and the last one later than by hand, by probes alone a little and with the wait after each slice up to a third.
 
 Use a flow to see soon what kind of network lies in front of you, and give it enough time for both steps. And read at its end how many hosts were left over before you write how many there are.
 '''
 cs = '''
-Ve flow nález vybírá, ale nikdy nepovoluje. Tahle část je dokázaná a platí i tehdy, když se první skener mýlí nebo lže. Souběh obou skenů je pohodlí: první pohled zblízka přijde brzy a poslední ne dřív než ručně.
+Ve flow nález vybírá, ale nikdy nepovoluje. Tahle část je dokázaná a platí i tehdy, když se první skener mýlí nebo lže. Totéž platí o rychlosti: krok bez práce svou část půjčí a dohromady kroky nikdy nemají víc, než se dohodlo. V širokém rozsahu přijde první pohled zblízka brzy a poslední později než ručně, podle samotných dotazů o málo a s čekáním po každém dílu až o třetinu.
 
 Použijte flow, abyste brzy viděli, jaká síť před vámi leží, a dejte mu dost času na oba kroky. A než napíšete, kolik strojů v síti je, přečtěte si na jeho konci, kolik jich zůstalo stranou.
 '''

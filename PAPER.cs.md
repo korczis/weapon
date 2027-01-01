@@ -1,4 +1,4 @@
-<!-- of: cf332612 -->
+<!-- of: 92c91e96 -->
 # Vývojářské prostředí jako zbraň: fáze po průniku řízená agentem jako vzor living off the land
 
 *[English](PAPER.md)*
@@ -606,7 +606,7 @@ a kdo má token, přečte každý případ. To všechno je dostupné i přes HTT
 ohlásila. `weapon arsenal` spustí nainstalovaný program: nmap uvnitř zakázky a pasivní programy, jako jsou
 `whois` a `dig`. nmap je zároveň skener, `local:nmap`, takže ho spouští `weapon scan` a příkazy pro úlohy na
 něj dosáhnou na každém rozhraní. Flow, `local:flow`, řadí skenery za sebe a stroje, které jeden najde, předává
-dalšímu, zatímco první ještě běží. Co v0.1 neumí: vypsat nástroje souseda jako vlastní schopnosti, takže na ně
+dalšímu, u velkého rozsahu už zatímco první ještě běží. Co v0.1 neumí: vypsat nástroje souseda jako vlastní schopnosti, takže na ně
 `invoke` nedosáhne. Načítání pluginů je jediná nevyhnutelná cesta k nativnímu kódu; knihovnu otevře volání v režimu elevated,
 a to jen ze složky, kterou provozovatel určí mimo procházený strom (F3). Další práce: vrstva, která by připojené servery zastupovala,
 čtení dalších jazyků, které skript spouští, a formální zpracování, které by vázalo *dosažitelnost

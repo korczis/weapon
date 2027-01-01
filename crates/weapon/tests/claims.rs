@@ -159,7 +159,9 @@ fn facts() -> Value {
     let reader = read("crates/weapon-flow/src/document.rs");
     all["reader"] = json!({ "seconds": constant(&reader, "LONGEST"),
         "mib": constant(&reader, "LARGEST") });
-    all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"),
+    let steps = read("crates/weapon-flow/src/steps.rs");
+    all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"), "slice": constant(&steps, "SLICE"),
+        "ranges": constant(&read("crates/weapon-arsenal/src/target.rs"), "MOST"),
         "patience": constant(&flow, "PATIENCE") });
     let config = read("crates/weapon-core/src/config.rs");
     all["token"] = json!({ "shortest": constant(&config, "SHORTEST") });

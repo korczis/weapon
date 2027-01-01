@@ -104,7 +104,7 @@ For your **own** systems, or ones you are contracted to test.
   start without your environment, configuration and API keys. Passive ones, such as whois and dig, need no
   engagement and are asked over HTTP, MCP and Rhai too, with `weapon lookup`.
   Limits included: [`docs/arsenal.md`](docs/arsenal.md).
-- **Scanners in a line.** A flow hands the hosts masscan finds to nmap while masscan still runs. A finding
+- **Scanners in a line.** A flow hands the hosts masscan finds to nmap, in a wide range while masscan still runs. A finding
   opens nothing: it picks a host among those that were asked for (`lean/Weapon/Flow.lean`), and every job
   spends a permit of its own: [`docs/flows.md`](docs/flows.md).
 - **A case from the material to the report.** `weapon case` keeps what a client handed over under its SHA-256, and

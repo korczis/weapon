@@ -666,7 +666,7 @@ their own is noted beside the typed name; a name alone is what the caller wrote,
 there `react` only rehearses the handlers on what a job has told so far. `weapon arsenal` runs an installed program: nmap inside the engagement, and passive ones such as
 `whois` and `dig`. nmap is a scanner as well, `local:nmap`, so `weapon scan` starts it and the commands for
 jobs reach it on every surface. A flow, `local:flow`, joins scanners in a line and hands the hosts one
-finds to the next while the first still runs. What v0.1
+finds to the next, in a wide range while the first still runs. What v0.1
 does not do is list a neighbour's tools as capabilities of its own, so `invoke` does not reach them. The plugin
 loader is the one unavoidable native-code path; a call in elevated mode opens a library, and only from a
 folder the operator names outside the scanned tree (F3). Future work: a proxying federation
