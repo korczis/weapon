@@ -631,6 +631,9 @@ pub struct Config {
     /// JSONL audit log path. A relative one starts at the folder of the configuration file, and
     /// without a file at the current folder.
     pub audit_log: PathBuf,
+    /// The folder whose files `take_over` may copy into a case, such as images of disks. Empty: none. It may not
+    /// lie in a tree that weapon examines.
+    pub intake: PathBuf,
     /// After how many days a job of nmap or of a flow is deleted once nothing of it runs. Without it
     /// every job is kept.
     pub keep_jobs_days: Option<NonZeroU16>,
@@ -685,6 +688,7 @@ impl Default for Config {
             danger: Dangers::default(),
             script: ScriptLimits::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
+            intake: PathBuf::new(),
             keep_jobs_days: None,
             rhai_dir: PathBuf::from(".weapon/scripts"),
             plugins_dir: PathBuf::new(),
@@ -773,7 +777,12 @@ impl Config {
         }
         let sources = self.federation.iter_mut().flat_map(|f| &mut f.sources);
         let libraries = self.libraries.iter_mut().map(|l| &mut l.path);
-        let own = [&mut self.root, &mut self.audit_log, &mut self.engagement];
+        let own = [
+            &mut self.root,
+            &mut self.audit_log,
+            &mut self.engagement,
+            &mut self.intake,
+        ];
         for path in sources.chain(libraries).chain(own) {
             if !path.as_os_str().is_empty() {
                 *path = base.join(expand_tilde(path));
@@ -854,6 +863,21 @@ impl Config {
         let each = std::fs::read_dir(modules).into_iter().flatten().flatten();
         trees.extend(each.map(|m| m.path()).filter(|m| m.is_dir()));
         trees.iter().filter_map(|t| t.canonicalize().ok()).collect()
+    }
+
+    /// The folder whose files may be taken over. A file of an examined tree may be anybody's.
+    pub(crate) fn taken_from(&self) -> Result<PathBuf, String> {
+        if self.intake.as_os_str().is_empty() {
+            return Err(
+                "`intake` of the configuration names no folder, so no file is taken over".into(),
+            );
+        }
+        let folder = self.intake.canonicalize();
+        let folder = folder.map_err(|e| format!("the folder that `intake` names: {e}"))?;
+        match self.examined().iter().any(|tree| folder.starts_with(tree)) {
+            true => Err("the folder that `intake` names lies in a tree that weapon examines; name one outside".into()),
+            false => Ok(folder),
+        }
     }
 
     /// Whether there is a folder to look in. Without it every list would be empty.
@@ -1163,6 +1187,36 @@ mod tests {
         assert!(!cfg.exec_allowed(), "exec without a token is not allowed");
         let loopback = cfg.bind.starts_with("127.0.0.1");
         assert!(loopback, "default bind must be loopback");
+    }
+
+    #[test]
+    fn a_file_is_taken_over_only_from_a_folder_that_was_named_for_it() {
+        let dir = std::env::temp_dir().join(format!("weapon-intake-{}", std::process::id()));
+        for folder in ["tree/inside", "intake"] {
+            std::fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        let mut cfg = Config {
+            root: dir.join("tree"),
+            ..Config::default()
+        };
+        assert!(cfg.taken_from().unwrap_err().contains("names no folder"));
+        cfg.intake = dir.join("intake");
+        assert!(cfg.taken_from().unwrap().ends_with("intake"));
+        // A link into the tree is the tree.
+        std::os::unix::fs::symlink(dir.join("tree/inside"), dir.join("link")).unwrap();
+        for inside in ["tree", "tree/inside", "link"] {
+            cfg.intake = dir.join(inside);
+            assert!(
+                cfg.taken_from().unwrap_err().contains("examines"),
+                "{inside}"
+            );
+        }
+        cfg.intake = dir.join("none");
+        assert!(cfg
+            .taken_from()
+            .unwrap_err()
+            .contains("that `intake` names"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

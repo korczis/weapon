@@ -588,7 +588,7 @@ line-coverage gate (target 100%, two documented exemptions: the I/O bootstrap in
 (`just gates`), the demo test and the experiments. It needs
 macOS, because one experiment does. Criterion benchmarks
 (`just bench`) cover discovery, slugs, filtering, the script engine, the audit log, the engagement check, the
-library, the comparison of scans, a case with its report, the verification of its export and the arsenal. The demo adds
+library, the comparison of scans, a case with its report, the verification of its export, a large file of a case and the arsenal. The demo adds
 `just demo` (end to end) and `just demo-test` (assertions on the demo's
 behavior). The published engine embeds no workspace data.
 
@@ -656,7 +656,7 @@ every capability with its danger and the hash of what defines it, `weapon drift`
 `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
 bounds are proven in `lean/Weapon/Guard.lean`). `weapon case` keeps the case of a client: `open_case`, `cases` and `case` open, list and show it, `add_evidence`,
-`evidence` and `read_evidence` take, show and read a document, `source` keeps how a source that somebody asked answered, `state` and `review` add a statement and judge it,
+`evidence` and `read_evidence` take, show and read a document, `take_over` and `working_copy` take an image or a recording over from one folder and copy what was found whole, `source` keeps how a source that somebody asked answered, `state` and `review` add a statement and judge it,
 `report` writes the report, `gather` keeps the whole answer of a call or a lookup, `handle` enters a handover, `witness` has somebody elsewhere sign
 how far the case stands, `export_case` writes a folder that its recipient verifies without weapon, and `forget_case` deletes the case. Whoever shows a token of
 their own is noted beside the typed name; a name alone is what the caller wrote, and whoever has a token reads every case. All of these are served over HTTP and MCP too;
@@ -705,7 +705,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Evidence.lean` (export, witness, whose eyes a review had), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Cases.lean` (review of a case, outcome of several runs), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Danger.lean` (how danger is settled), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Evidence.lean` (export, witness, whose eyes a review had), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Cases.lean` (review of a case, outcome of several runs), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Danger.lean` (how danger is settled), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Images.lean` (when a disk image is whole and may be copied), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
 | Installed programs: their catalogue and gate, the process that runs and stops them, their jobs, and flows | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Cases of clients: documents, statements, reviews, services as data, reports | `crates/weapon-cases/` |
 | Verification of an exported case, and a witness | `crates/weapon-verify/` |

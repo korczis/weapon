@@ -526,7 +526,7 @@ mod tests {
         let closed = json!({ "error": "orchestrate mode is disabled" });
         assert_eq!((status, told), (StatusCode::BAD_REQUEST, closed));
         let (_, root) = get(test_state(), "/").await;
-        for o in &OPERATIONS {
+        for o in OPERATIONS {
             let path = format!("/{}", o.name);
             assert!(root["operations"]
                 .as_array()

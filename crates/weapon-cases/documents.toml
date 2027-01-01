@@ -1,6 +1,9 @@
 # The programs that read a document, and how each is called. The bytes go in on stdin and the text comes out on
 # stdout. No path is ever given, and the arguments are these and no others.
 #
+# An image and a recording are too large for that. With `file` the program runs in a folder of its own that
+# holds a copy under this name, and the next segments beside it. Only `seconds` of it are longer than a minute.
+#
 # `starts` are the first bytes, in hexadecimal, of what a program may get. Without them any bytes will do.
 # Tesseract needs them: what it does not know as a picture it takes for a list of files, and opens those.
 
@@ -27,6 +30,24 @@ name = "pandoc"
 version = ["--version"]
 about = "Takes the text out of a Word document, an OpenDocument text or a saved web page"
 source = "https://pandoc.org/MANUAL.html"
+
+[[program]]
+name = "ewfverify"
+version = ["-V"]
+about = "Reads an image in the format of EnCase to its end and compares the hash that is stored in it"
+source = "https://github.com/libyal/libewf"
+
+[[program]]
+name = "ewfexport"
+version = ["-V"]
+about = "Writes the content of an image in the format of EnCase, for a working copy"
+source = "https://github.com/libyal/libewf"
+
+[[program]]
+name = "capinfos"
+version = ["--version"]
+about = "Counts the packets of a stored recording and tells its first and last time"
+source = "https://www.wireshark.org/docs/man-pages/capinfos.html"
 
 [[document]]
 id = "metadata"
@@ -98,3 +119,40 @@ gives = "text"
 name = "document.txt"
 media = "text/plain"
 limits = "The text of the page as it was saved. Nothing it links to was opened, and its scripts did not run."
+
+[[document]]
+id = "image"
+program = "ewfverify"
+args = ["-q", "-d", "sha256", "image.E01"]
+file = "image.E01"
+seconds = 43200
+starts = ["455646090d0aff00"]
+gives = "image"
+name = "verification.json"
+media = "application/vnd.weapon.verification+json"
+limits = "It tells whether the image is whole, and not who made it, when, or of what."
+
+[[document]]
+id = "recording"
+program = "capinfos"
+args = ["-M", "-A", "recording"]
+file = "recording"
+seconds = 3600
+starts = ["0a0d0d0a", "d4c3b2a1", "a1b2c3d4", "4d3cb2a1", "a1b23c4d"]
+gives = "recording"
+name = "recording.json"
+media = "application/json"
+limits = "It tells what the recording covers. What its packets hold is not read."
+
+# No reader: `working_copy` starts it, for an image that was found whole.
+[[document]]
+id = "copy"
+program = "ewfexport"
+args = ["-q", "-u", "-f", "raw", "-t", "-", "image.E01"]
+file = "image.E01"
+seconds = 43200
+starts = ["455646090d0aff00"]
+gives = "copy"
+name = "image.raw"
+media = "application/octet-stream"
+limits = "The content of the image, with the hash that its verification found."

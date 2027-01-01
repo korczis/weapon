@@ -130,6 +130,7 @@ change, so to fill a very long list entry by entry takes long.
 | `groups.library` | has to be there |
 | `groups.most_edges` | has to be there |
 | `groups.most_vertices` | has to be there |
+| `intake` | none |
 | `keep_jobs_days` | none |
 | `library` | none |
 | `library.alloc` | none |

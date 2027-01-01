@@ -1,0 +1,14 @@
+ewfverify 20140817
+
+
+Sector validation errors:
+	total number: 1
+	at sector(s): 3840 - 3903 (number: 64) in segment file(s): image.E01
+
+MD5 hash stored in file:		5d2f5d5e32582cc578f2390d83d9f4e0
+MD5 hash calculated over data:		a6bacdf8e8c662e8ebea21b207f1aff9
+SHA256 hash stored in file:		N/A
+SHA256 hash calculated over data:	b5adff15f3bd94611dd8accbe57cadde8658e6386ccde39901e8bbbb4c86bfb1
+
+ewfverify: FAILURE
+Unable to verify input.

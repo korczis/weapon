@@ -10,12 +10,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use chrono::{DateTime, SecondsFormat, Utc};
 
 use crate::case::{Artifact, Case, Entry, Item, Opened, Review, Run};
-use crate::cite::Cite;
+use crate::cite::{Cite, Place};
 use crate::custody::{Act, Handling};
 use crate::journal::{hash, Journal};
 use crate::who::By;
 
-/// The most bytes of one artifact.
+/// The most bytes of one artifact that is handed over as a whole. A larger one is taken over from a file
+/// ([`Cases::take`]).
 pub const MOST_BYTES: u64 = 64 << 20;
 
 /// What was added, and whether it was there before.
@@ -167,6 +168,12 @@ impl Cases {
     /// The bytes of an artifact, if they are still those that were put in.
     pub fn bytes(&self, case: &Case, artifact: &str) -> Result<Vec<u8>, String> {
         let known = case.artifact(artifact)?;
+        if known.bytes > MOST_BYTES {
+            return Err(format!(
+                "the artifact `{artifact}` has {} bytes, and weapon holds {MOST_BYTES} at once; make a working copy of it",
+                known.bytes
+            ));
+        }
         let path = self.folder(&case.id)?.join("objects").join(&known.sha256);
         let mut bytes = Vec::new();
         let read = || -> io::Result<()> {
@@ -190,6 +197,9 @@ impl Cases {
 
     /// What stands at a place of a case.
     pub fn excerpt(&self, case: &Case, cite: &Cite) -> Result<Option<String>, String> {
+        if cite.place == Place::Whole {
+            return self.intact(case, &cite.artifact).map(|()| None);
+        }
         cite.excerpt(&self.bytes(case, &cite.artifact)?)
     }
 
@@ -250,7 +260,7 @@ impl Cases {
             let all = case.artifacts.iter();
             let named = all.filter(|a| new.artifacts.is_empty() || new.artifacts.contains(&a.id));
             for artifact in named {
-                self.bytes(&case, &artifact.id)?;
+                self.intact(&case, &artifact.id)?;
             }
         }
         let id = new.id.clone();

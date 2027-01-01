@@ -209,6 +209,8 @@ en = '''
 | `react` | the reading tools of the configured servers, called by handlers the caller writes | introspect and orchestrate mode, configured scanner; nothing that changes is called |
 | `cases`, `case`, `evidence` | every case that the operator keeps on this machine | introspect and orchestrate mode; known forms of secrets are taken out of the answer |
 | `read_evidence` | new artifacts and a line in the journal of a case; for a document or a picture a program on the machine is started | introspect and orchestrate mode, the fixed list of readers and their arguments, the setting `lookups` for those that are programs, a log that can be written |
+| `take_over` | a file of the intake folder, copied into a case, and lines in its journal | introspect and orchestrate mode, the setting `intake`, a plain name without a link, 1 TiB at most and the free space, a log that can be written |
+| `working_copy` | a folder outside the case with a copy, and a line in the journal; for an image a program on the machine is started | introspect and orchestrate mode, a verification that found the image whole, the hash of what was written, the setting `lookups` for the program, a log that can be written |
 | `open_case`, `add_evidence`, `source`, `state`, `review` | a new line in the journal of a case, whose earlier lines stay | introspect and orchestrate mode, a place that exists for each citation, the permitted next state, a log that can be written |
 | `report` | the text of a case, and a copy kept in it on request | introspect and orchestrate mode; known forms of secrets are taken out |
 | `gather` | one `call` or `lookup` whose answer a case keeps | everything that operation asks for, the case, a log that can be written |
@@ -243,6 +245,8 @@ cs = '''
 | `react` | čtoucí nástroje nastavených serverů, které volají obsluhy od volajícího | režimy introspect a orchestrate, nastavený skener; nic, co mění, se nezavolá |
 | `cases`, `case`, `evidence` | každý případ, který provozovatel na tomto stroji vede | režimy introspect a orchestrate; známé podoby tajných údajů se z odpovědi vynechají |
 | `read_evidence` | nové podklady a řádek v journalu případu; u dokumentu nebo obrázku se spustí program na stroji | režimy introspect a orchestrate, pevný seznam čteček a jejich argumentů, u čteček, které jsou programy, nastavení `lookups`, log, do kterého lze zapsat |
+| `take_over` | soubor z příjmové složky zkopírovaný do případu a řádky v jeho journalu | režimy introspect a orchestrate, nastavení `intake`, pouhý název bez odkazu, nejvýš 1 TiB a volné místo, log, do kterého lze zapsat |
+| `working_copy` | složka mimo případ s kopií a řádek v journalu; u obrazu se spustí program na stroji | režimy introspect a orchestrate, ověření, podle kterého je obraz celý, hash zapsaného obsahu, u programu nastavení `lookups`, log, do kterého lze zapsat |
 | `open_case`, `add_evidence`, `source`, `state`, `review` | nový řádek v journalu případu, jehož dřívější řádky zůstanou | režimy introspect a orchestrate, existující místo u každé citace, povolený další stav, log, do kterého lze zapsat |
 | `report` | text případu a na požádání jeho kopie uložená v něm | režimy introspect a orchestrate; známé podoby tajných údajů se vynechají |
 | `gather` | jedno `call` nebo `lookup`, jehož odpověď si případ uloží | vše, co žádá ta operace, existující případ, log, do kterého lze zapsat |

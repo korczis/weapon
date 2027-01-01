@@ -1,11 +1,13 @@
 //! How a program such as Tesseract reads an artifact of a case. This crate starts no program: `weapon` puts
 //! in who does, as for the passive programs ([`crate::lookup`]), and the same number bounds both.
 
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde_json::json;
-use weapon_cases::document::{Document, Said, Went};
+use weapon_cases::document::{Beside, Document, Said, Went};
+use weapon_cases::intake::Raw;
 use weapon_cases::read::Read;
 
 use crate::audit::{Audit, Ending, Start};
@@ -15,12 +17,24 @@ use crate::operations::Desk;
 pub struct Reading<'a> {
     pub document: &'static Document,
     pub bytes: &'a [u8],
+    /// Where it runs, when it gets a copy of a file and no bytes.
+    pub folder: Option<&'a Path>,
+    /// What gets its output, when that is the content of an image and not an answer.
+    pub into: Option<&'a Mutex<Raw>>,
     pub audit: &'a Audit,
     /// Set when nobody waits for the answer any more.
     pub gone: &'a AtomicBool,
 }
 
 pub type ReadWith = Arc<dyn Fn(&Reading) -> Said + Send + Sync>;
+
+/// What is read, and how. The last two are those of [`Reading`].
+pub(crate) struct Place<'a> {
+    pub case: &'a str,
+    pub artifact: &'a str,
+    pub folder: Option<&'a Path>,
+    pub into: Option<&'a Mutex<Raw>>,
+}
 
 /// What a program made of an artifact, with what the run has to say of it.
 pub(crate) struct Answered {
@@ -34,10 +48,13 @@ impl Desk<'_> {
     pub(crate) fn read_with(
         &self,
         document: &'static Document,
-        place: [&str; 2],
+        place: Place,
         bytes: &[u8],
+        beside: &Beside,
     ) -> Result<Answered, String> {
-        if let Some(read) = document.refuses(bytes) {
+        // Of a file the first bytes were looked at before it was copied.
+        let refused = document.refuses(bytes).filter(|_| place.folder.is_none());
+        if let Some(read) = refused {
             let version = "not started".into();
             return Ok(Answered {
                 read,
@@ -47,18 +64,32 @@ impl Desk<'_> {
         }
         let asks = &self.cfg.asks;
         let (with, _room) = asks.reader(self.cfg.lookups)?;
-        let [case, artifact] = place;
+        let Place {
+            case,
+            artifact,
+            folder,
+            into,
+        } = place;
         let detail = json!({ "plan": { "tool": document.program }, "reader": document.id, "case": case, "artifact": artifact });
         let begun = self.audit.begin(Start::Arsenal, self.caller, detail);
         let begun = begun.map_err(|e| {
             format!("nothing was read, because the audit log cannot be written: {e}")
         })?;
-        let said = with(&Reading {
+        let mut said = with(&Reading {
             document,
             bytes,
+            folder,
+            into,
             audit: &self.audit,
             gone: &self.gone,
         });
+        // Where the copy lay is nobody's business, and it is gone when this is read.
+        if let Some(folder) = folder {
+            let own = format!("{}/", folder.display());
+            let without = |text: &str| text.replace(&own, "");
+            said.out = without(&String::from_utf8_lossy(&said.out)).into();
+            said.err = without(&said.err);
+        }
         let (how, code) = match said.went {
             Went::Ended(code) => (
                 Ending::told(&json!({ "event": "exited", "code": code })),
@@ -68,11 +99,12 @@ impl Desk<'_> {
             Went::NotStarted(_) => (Ending::failed("it did not start"), None),
             Went::TooLong => (Ending::failed("stopped, its time is over"), None),
             Went::TooMuch => (Ending::failed("stopped, it said too much"), None),
+            Went::NotKept(_) => (Ending::failed("stopped, its output was not kept"), None),
             Went::Left => (Ending::failed("stopped, nobody waited"), None),
         };
         begun.end(how);
         Ok(Answered {
-            read: document.read(&said),
+            read: document.read(&said, beside),
             version: said.version,
             code,
         })
@@ -185,7 +217,16 @@ mod tests {
         std::fs::create_dir(&cfg.audit_log).unwrap();
         let desk = desk(&cfg);
         let html = weapon_cases::document::get("html").unwrap();
-        let why = desk.read_with(html, ["c", "a1"], b"<p>").err().unwrap();
+        let place = Place {
+            case: "c",
+            artifact: "a1",
+            folder: None,
+            into: None,
+        };
+        let why = desk
+            .read_with(html, place, b"<p>", &Beside::default())
+            .err()
+            .unwrap();
         assert!(why.contains("nothing was read"), "{why}");
         std::fs::remove_dir_all(dir).unwrap();
     }

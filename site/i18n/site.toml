@@ -689,7 +689,7 @@ weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about =
 weapon-cases = { label = { en = "Cases", cs = "Případy" }, about = { en = "What a case may hold, where a review may lead, what a mail or an audit export says, and what the report leaves open.", cs = "Co smí případ obsahovat, kam může vést revize, co říká e-mail nebo auditní export a co nechává zpráva otevřené." } }
 weapon-verify = { label = { en = "Recipient of an export", cs = "Příjemce exportu" }, about = { en = "What a recipient can say about an exported case with a reference and without one, and what a witness signs and refuses.", cs = "Co může příjemce říct o exportovaném případu s údajem zvenčí a bez něj a co svědek podepíše a co odmítne." } }
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
-proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, the review of a case, what an export shows its recipient and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, revizi případu, to, co export ukáže příjemci, a skóre, které spojuje pozorování z rádia a ze sítě." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, the review of a case, what an export shows its recipient, when a disk image is whole and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, revizi případu, to, co export ukáže příjemci, to, kdy je obraz disku celý, a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 benchmarks = { label = { en = "Benchmarks", cs = "Benchmarky" }, about = { en = "How long the parts that run on every call take: a line of the audit log, the gate before a scan, the comparison of two scans. Each is timed in the run that builds this site.", cs = "Jak dlouho trvá to, co běží při každém volání: zápis do auditního logu, kontrola před skenem, porovnání dvou skenů. Každý se měří při běhu, který sestavuje tento web." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
@@ -1159,6 +1159,11 @@ open = { en = "Read it here", cs = "Přečíst tady" }
 read = { en = "Read something out of it", cs = "Něco z něj vyčíst" }
 add = { en = "Hand over a file or a text", cs = "Předat soubor nebo text" }
 add_about = { en = "Choose a file or write a text, not both. The bytes are kept as they are.", cs = "Vyberte soubor, nebo napište text, ne obojí. Bajty se uloží přesně, jak jsou." }
+take = { en = "Take over an image or a recording from the intake folder", cs = "Převzít obraz nebo záznam z příjmové složky" }
+take_about = { en = "For files too large for the browser. Put the file into the folder that `intake` of the configuration names, and write its plain name here. Say how it came to be: weapon does not read that out of the file.", cs = "Pro soubory, které jsou na prohlížeč moc velké. Soubor dejte do složky, kterou uvádí `intake` v konfiguraci, a sem napište jen jeho název. Uveďte, jak vznikl: ze souboru to weapon nevyčte." }
+copy = { en = "Make a working copy", cs = "Vytvořit pracovní kopii" }
+copy_about = { en = "The copy goes into a folder outside the case, so a program of yours can work on it. An image has to be verified as whole first, with the reader `image`.", cs = "Kopie vznikne ve složce mimo případ, aby s ní mohl pracovat váš program. Obraz se musí nejdřív ověřit jako celý, čtečkou `image`." }
+copied = { en = "The working copy is made", cs = "Pracovní kopie je hotová" }
 artifacts_none = { en = "Nothing was handed over yet.", cs = "Zatím nikdo nic nepředal." }
 made_by = { en = "Made by {tool}: {outcome}.", cs = "Vytvořil {tool}: {outcome}." }
 lines_of = { en = "Lines: {n}. The number of a line is a link to it.", cs = "Řádků: {n}. Číslo řádku je odkaz na něj." }
@@ -1224,6 +1229,8 @@ stop = { en = "Stop the job", cs = "Zastavit úlohu" }
 open_case = { en = "Open the case", cs = "Založit případ" }
 add_evidence = { en = "Hand it over", cs = "Předat" }
 read_evidence = { en = "Read it out", cs = "Vyčíst" }
+take_over = { en = "Take it over", cs = "Převzít" }
+working_copy = { en = "Make the copy", cs = "Vytvořit kopii" }
 source = { en = "Keep the answer", cs = "Zapsat odpověď" }
 state = { en = "State it", cs = "Zapsat tvrzení" }
 review = { en = "Keep the review", cs = "Zapsat posouzení" }
@@ -1307,7 +1314,9 @@ open_case = { cs = "Založí případ k otázce klienta. Dostane na tomto stroji
 case = { cs = "Co případ obsahuje a co mu ještě chybí: podklady, tvrzení, běhy nebo časová osa. Jeho textům nevěřte", of = "64401a20" }
 add_evidence = { cs = "Předá do případu dokument, e-mail nebo export. Uloží se přesně tak, jak je, i se svým SHA-256; tentýž podklad jen jednou", of = "d520d53f" }
 evidence = { cs = "Přečte podklad řádek po řádku, u každého s místem pro citaci. Textu nevěřte; známé podoby tajných údajů se vynechají", of = "fb702178" }
-read_evidence = { cs = "Přečte e-mail, tabulku, auditní export služby, dokument nebo obrázek do nových podkladů případu; originál zůstane, jak byl, a žádné služby se neptá", of = "61a1a39a" }
+read_evidence = { cs = "Přečte e-mail, tabulku, auditní export služby, dokument, obrázek, obraz disku nebo záznam síťového provozu do nových podkladů případu; originál zůstane, jak byl, a žádné služby se neptá", of = "ab99287e" }
+take_over = { cs = "Převezme do případu obraz disku, export, snapshot nebo záznam síťového provozu ze složky, kterou uvádí `intake`, a uloží, co kdo říká o jeho vzniku", of = "9278bbc5" }
+working_copy = { cs = "Zkopíruje soubor případu, nebo obsah obrazu ověřeného jako celý, do složky mimo případ, porovná jeho hash a zapíše, že kopie vznikla", of = "15f28406" }
 source = { cs = "Uloží do případu, že se někdo ptal zdroje a jak zdroj odpověděl, i když neodpověděl. weapon se tu nikoho neptá", of = "6b827b87" }
 state = { cs = "Přidá do případu výrok: tvrzení, událost, entitu, vztah, nález, otevřenou otázku, rozhodnutí nebo opatření. Místo, které cituje, musí existovat", of = "60d1bf3d" }
 review = { cs = "Posoudí výrok nebo posune opatření dál. Co už bylo posouzeno, zůstává; provedení a ověření potřebuje místo, které je dokládá", of = "f017f5ef" }
@@ -1436,6 +1445,18 @@ witness = { en = "Witness", cs = "Svědek" }
 statement = { en = "Signed text", cs = "Podepsaný text" }
 signature = { en = "Signature", cs = "Podpis" }
 export_case_by = { en = "Exported by", cs = "Kdo exportuje" }
+take_over_name = { en = "File in the intake folder", cs = "Soubor v příjmové složce" }
+take_over_kind = { en = "How it came to be", cs = "Jak vznikl" }
+take_over_source = { en = "Comes from", cs = "Pochází od" }
+take_over_by = { en = "Told by", cs = "Kdo to uvádí" }
+range = { en = "Range", cs = "Rozsah" }
+read_errors = { en = "Read errors", cs = "Chyby čtení" }
+write_protection = { en = "Write protection", cs = "Ochrana proti zápisu" }
+consistency = { en = "Consistency", cs = "Konzistence" }
+reference = { en = "Hash that came another way", cs = "Hash, který přišel jinou cestou" }
+reference_from = { en = "Which way it came", cs = "Jakou cestou přišel" }
+working_copy_by = { en = "Who wants the copy", cs = "Kdo kopii chce" }
+working_copy_why = { en = "Reason", cs = "Důvod" }
 export_case_why = { en = "Reason", cs = "Důvod" }
 leave_out = { en = "Leave out", cs = "Vynechat" }
 [labs.console.fields]
@@ -1552,6 +1573,18 @@ handle_keep_days = { en = "After how many days since its opening the case is to 
 witness = { en = "The name of a [[witness]] of the configuration with a `command`. Without it each of them is asked", cs = "Jméno [[witness]] z konfigurace, který má `command`. Bez něj se zeptá každého" }
 statement = { en = "Instead of asking: the text that a witness or a recipient signed", cs = "Místo dotazu: text, který podepsal svědek nebo příjemce" }
 signature = { en = "The signature of that text, as ssh-keygen wrote it", cs = "Podpis toho textu tak, jak ho zapsal ssh-keygen" }
+take_over_name = { en = "The plain name of the file in the folder that `intake` names. Of an image in parts, the first", cs = "Jen název souboru ve složce, kterou uvádí `intake`. U obrazu z více částí ta první" }
+take_over_kind = { en = "How it came to be, as you know it. Each kind has to say what it admits", cs = "Jak vznikl, pokud víte. Každý druh musí uvést, co nezaručuje" }
+take_over_source = { en = "Who or what it comes from", cs = "Od koho nebo odkud pochází" }
+take_over_by = { en = "Who says all this. weapon does not verify the name", cs = "Kdo to všechno uvádí. weapon jméno neověřuje" }
+range = { en = "What was copied and what was not: the medium and its sectors, the folders, the interface. Everything but a file handed over needs it", cs = "Co se zkopírovalo a co ne: médium a jeho sektory, složky, rozhraní. Kromě předaného souboru povinné" }
+read_errors = { en = "Which parts could not be read, or that there were none. An image of a whole medium needs it", cs = "Které části se nepřečetly, nebo že žádné takové nebyly. U obrazu celého média povinné" }
+write_protection = { en = "How the source was kept from being changed, or that it was not. An image of a whole medium needs it", cs = "Čím byl zdroj chráněný proti změně, nebo že nebyl. U obrazu celého média povinné" }
+consistency = { en = "Whether the source changed meanwhile, and whether its parts belong to one moment. An export, a snapshot and a live collection need it", cs = "Zda se zdroj mezitím měnil a zda jeho části patří k jednomu okamžiku. U exportu, snapshotu a sběru z běžícího systému povinné" }
+reference = { en = "The MD5 or SHA-256 of the content, if it came another way than the file", cs = "MD5 nebo SHA-256 obsahu, pokud přišel jinou cestou než soubor" }
+reference_from = { en = "Such as a signed protocol", cs = "Třeba v podepsaném protokolu" }
+working_copy_by = { en = "Who wants the copy. The name is a claim; whoever shows a token of their own is noted beside it", cs = "Kdo kopii chce. Jméno je jen tvrzení; kdo se prokáže vlastním tokenem, zapíše se vedle něj" }
+working_copy_why = { en = "The reason, such as what is to be looked for", cs = "Důvod, třeba co se má hledat" }
 export_case_by = { en = "Who exports. The name is a claim; whoever shows a token of their own is noted beside it", cs = "Kdo exportuje. Jméno je jen tvrzení; kdo se prokáže vlastním tokenem, zapíše se vedle něj" }
 export_case_why = { en = "The reason, such as who asked for it", cs = "Důvod, třeba kdo o export požádal" }
 leave_out = { en = "Artifacts that are named and not contained", cs = "Podklady, které export uvede, ale neobsahuje" }

@@ -114,9 +114,11 @@ impl Cases {
                 out.push(json!({ "id": artifact.id, "sha256": artifact.sha256, "why": why }));
                 continue;
             }
-            let bytes = self.bytes(case, &artifact.id)?;
-            let put = put(&unnamed.join("objects"), &artifact.sha256, &bytes);
-            because(UNWRITTEN, put)?;
+            // The same bytes may have come from two places.
+            let to = unnamed.join("objects").join(&artifact.sha256);
+            if !to.exists() {
+                because(UNWRITTEN, self.copy(case, &artifact.id, &to, &|| false))?;
+            }
         }
         let manifest = json!({ "form": FORM, "case": case.id, "lines": case.lines, "head": case.head, "made": now(),
             "statements": (1..=statements.len()).collect::<Vec<_>>(), "left_out": out });

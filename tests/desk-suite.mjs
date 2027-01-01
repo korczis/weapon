@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { accessible, overflow, WAIT } from './site-suite.mjs';
@@ -251,7 +251,10 @@ ssh-keygen -q -Y sign -n weapon-checkpoint -f key asked 2>/dev/null
 cat asked asked.sig
 `);
     chmodSync(join(far, 'witness'), 0o755);
-    return `[[principal]]
+    mkdirSync(join(far, 'intake'));
+    writeFileSync(join(far, 'intake/disk.raw'), 'a constructed disk');
+    return `intake = '${join(far, 'intake')}'
+[[principal]]
 id = 'ann'
 kind = 'person'
 token_env = 'WEAPON_E2E_ANN'
@@ -350,6 +353,25 @@ key = '${client}'
     assert.ok(await overflow(page) <= 0, 'custody is wider than a phone');
     await accessible(page, `${l.lang} /console, the custody of a case`);
     await r.shot('case-custody');
+
+    // A file of the intake folder, with what somebody says of it, and a working copy of that.
+    await hands(r, server).part('artifacts');
+    form = await fold('take');
+    assert.equal(await form.locator('[data-field=kind] option[value=snapshot]').textContent(), all.case.acquisitions.snapshot.word);
+    const taken = { name: 'disk.raw', kind: 'snapshot', source: 'the client', by: 'an analyst', range: 'one folder' };
+    await send(form, taken);
+    await form.locator('[data-said=answer][data-kind=error]').waitFor({ timeout: WAIT });
+    await send(form, { ...taken, consistency: 'not known' });
+    await page.locator('[data-viewer]').getByText('"kind": "snapshot"').waitFor({ timeout: WAIT });
+    await idle();
+    const { shown } = await op('case', { case: id, view: 'artifacts' });
+    const { id: record } = shown.at(-1);
+    await send(await fold('copy', it('artifact', record)), { by: 'an analyst', why: 'to look into it' });
+    await it('copied').waitFor({ timeout: WAIT });
+    await idle();
+    assert.equal(readFileSync(join(await it('copied').locator('code').first().textContent(), 'disk.raw'), 'utf8'), 'a constructed disk');
+    assert.ok(await overflow(page) <= 0, 'a working copy is wider than a phone');
+    await accessible(page, `${l.lang} /console, a working copy`);
   } finally {
     server.end();
     rmSync(far, { recursive: true });

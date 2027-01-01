@@ -29,6 +29,9 @@ nobody knows. ADR 0018 says how a case is kept.
   `crates/weapon-cases/tests/form-1` stays readable.
 - A typed name is a claim. Who showed a token of their own stands beside it, and an agent is no second person beside the one it acts for.
 - That something ran, that it was kept and that it was confirmed are told as three results. A lost answer is never told as an empty one.
+- How an image or a recording came to be is the word of a person, with what its kind cannot show. It is never read out of the file.
+- A file is taken over by its plain name from the folder `intake`, and no program gets the file that the case keeps.
+- A working copy has a name only when its hash is the one that was verified. A part that a program left behind is removed, and no handling stands for it.
 - An export is called whole only when a reference from outside confirms its last line and nothing was left out. `weapon-verify` takes no code from the crates that write exports.
 - An action is performed or verified only with a place that shows it.
 - A service is a file in `crates/weapon-cases/packs` with its limits, in both languages, and every operation it needs exists.
@@ -48,7 +51,7 @@ whether a statement is true or a review was careful.
 
 ```sh
 cargo test -p weapon-cases -p weapon-verify -p weapon-core
-cargo test -p weapon --test cases --test who --test evidence
+cargo test -p weapon --test cases --test who --test evidence --test images
 bash scripts/lean.sh
 ```
 
@@ -74,6 +77,14 @@ bash scripts/lean.sh
     "crates/weapon/tests/evidence.rs::a_failure_of_one_part_is_told_and_is_no_failure_of_another",
     "crates/weapon-verify/tests/verify.rs::an_export_that_agrees_with_itself_proves_nothing_without_a_reference",
     "crates/weapon-verify/tests/verify.rs::whatever_was_changed_is_found",
+    "crates/weapon/tests/images.rs::an_image_is_taken_over_verified_and_copied_through_every_door",
+    "crates/weapon/tests/images.rs::what_is_wrong_with_an_image_is_told_apart_and_no_copy_is_made_of_it",
+    "crates/weapon/tests/images.rs::a_segment_that_is_not_there_is_named",
+    "crates/weapon/tests/images.rs::no_part_of_a_copy_is_ever_told_as_the_whole",
+    "crates/weapon/tests/images.rs::a_recording_is_read_on_a_copy_and_says_what_it_lost",
+    "crates/weapon/tests/images.rs::nothing_is_taken_that_was_not_put_there_for_it",
+    "crates/weapon-cases/src/acquisition.rs::each_kind_has_to_say_what_it_cannot_show",
+    "crates/weapon-cases/tests/proof_cases.rs::an_image_is_judged_as_its_model_says",
     "crates/weapon/tests/cases.rs::one_case_goes_through_every_surface",
     "crates/weapon-core/src/cases.rs::a_service_needs_only_operations_that_exist"
   ]

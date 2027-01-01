@@ -25,6 +25,7 @@ pub mod federation;
 pub mod findings;
 pub mod grammar;
 pub mod guard;
+mod images;
 pub mod jobs;
 pub mod just_words;
 pub mod justfile;

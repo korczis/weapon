@@ -21,6 +21,7 @@ use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
 use crate::evidence;
 use crate::findings;
+use crate::images;
 use crate::jobs;
 use crate::library::{hash, Library};
 use crate::lookup::{Lookup, Question};
@@ -84,7 +85,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 32] = [
+pub const OPERATIONS: &[Operation] = &[
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -451,11 +452,27 @@ pub const OPERATIONS: [Operation; 32] = [
     },
     Operation {
         name: "read_evidence",
-        about: "Read a mail, a table, the audit export of a service, a document or a picture into new artifacts of the case; the original stays as it was, and no service is asked",
+        about: "Read a mail, a table, the audit export of a service, a document, a picture, an image of a disk or a packet recording into new artifacts of the case; the original stays as it was, and no service is asked",
         effect: Effect::Change,
         needs: Needs::Introspect,
         input: form::read_out,
         run: |desk, own, input| desk.open(own, input, Desk::read_evidence),
+    },
+    Operation {
+        name: "take_over",
+        about: "Take an image of a disk, an export, a snapshot or a packet recording over into a case from the folder that `intake` names, and keep what somebody says of how it came to be",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: images::form::take_over,
+        run: |desk, own, input| desk.open(own, input, Desk::take_over),
+    },
+    Operation {
+        name: "working_copy",
+        about: "Copy a file of a case, or the content of an image that was verified as whole, into a folder outside the case, compare its hash and enter that it was made",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: images::form::work_on,
+        run: |desk, own, input| desk.open(own, input, Desk::working_copy),
     },
     Operation {
         name: "source",
@@ -759,7 +776,7 @@ impl Desk<'_> {
     }
 
     /// Whether somebody still waits for the answer.
-    fn waited(&self) -> bool {
+    pub(crate) fn waited(&self) -> bool {
         let late = self.until.is_some_and(|until| Instant::now() >= until);
         !late && !self.gone.load(Ordering::Relaxed)
     }
@@ -1287,7 +1304,7 @@ mod tests {
         cfg.modes.introspect = true;
         assert!(run(&cfg, "tools", whole).is_ok());
         // The table itself says what each one needs, and no caller comes past it.
-        for o in &OPERATIONS {
+        for o in OPERATIONS {
             let (name, example) = (o.name, (o.input)()["examples"][0].clone());
             assert!(o.needs.modes().contains(&"orchestrate"), "{name}");
             assert_eq!(json!(o)["needs"], json!(o.needs.modes()), "{name}");
@@ -1311,7 +1328,7 @@ mod tests {
             let mut cfg = scanner(&dir, vec![]);
             cfg.modes.introspect = introspect;
             cfg.modes.orchestrate = !introspect;
-            for o in &OPERATIONS {
+            for o in OPERATIONS {
                 let mut input = (o.input)()["examples"][0].clone();
                 input["token"] = "s3cret".into();
                 assert!(run(&cfg, o.name, input).is_err(), "{}", o.name);
@@ -1806,7 +1823,7 @@ mod tests {
             audit_log: dir.join("audit.jsonl"),
             ..Config::default()
         };
-        for operation in &OPERATIONS {
+        for operation in OPERATIONS {
             let told = json!(operation);
             assert_eq!(told["name"], operation.name);
             let input = &told["input"];

@@ -131,6 +131,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `groups.library` | musí být uvedené |
 | `groups.most_edges` | musí být uvedené |
 | `groups.most_vertices` | musí být uvedené |
+| `intake` | nic |
 | `keep_jobs_days` | nic |
 | `library` | nic |
 | `library.alloc` | nic |

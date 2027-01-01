@@ -525,6 +525,8 @@ fn typed(operation: &str) -> &str {
         "add_evidence" => "case add",
         "evidence" => "case text",
         "read_evidence" => "case read",
+        "take_over" => "case take",
+        "working_copy" => "case copy",
         "source" => "case source",
         "state" => "case state",
         "review" => "case review",
@@ -586,6 +588,26 @@ fn outcomes(czech: bool) -> String {
     };
     let rows: Vec<String> = weapon_cases::Outcome::ALL.iter().map(row).collect();
     format!("{head}\n| --- | --- | --- |\n{}", rows.join("\n"))
+}
+
+/// How material can have come to be, with what somebody has to say of each.
+fn acquisitions(czech: bool) -> String {
+    use weapon_cases::acquisition::Kind;
+    let head = [
+        "| Kind | What it is | Has to say | What it cannot show |",
+        "| Druh | Co to je | Musí uvést | Co neukáže |",
+    ][czech as usize];
+    let row = |k: &Kind| {
+        let needs: Vec<_> = k.needs().iter().map(|n| format!("`{n}`")).collect();
+        let (told, admits) = (k.told()[czech as usize], k.admits()[czech as usize]);
+        format!(
+            "| `{}` | {told} | {} | {admits} |",
+            k.word(),
+            needs.join(", ")
+        )
+    };
+    let rows: Vec<String> = Kind::ALL.iter().map(row).collect();
+    format!("{head}\n| --- | --- | --- | --- |\n{}", rows.join("\n"))
 }
 
 fn programs_that_read(czech: bool) -> String {
@@ -787,6 +809,7 @@ fn derived(name: &str) -> String {
         "arsenal-cs" => arsenal_in_czech(),
         "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
         "kinds" | "kinds-cs" => kinds(name == "kinds-cs"),
+        "acquisitions" | "acquisitions-cs" => acquisitions(name == "acquisitions-cs"),
         "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),
         "services" | "services-cs" => services(name == "services-cs"),
         "documents" | "documents-cs" => programs_that_read(name == "documents-cs"),
@@ -837,11 +860,17 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
         ("docs/arsenal.cs.md", marks(&["arsenal-cs"])),
         (
             "docs/cases.md",
-            marks(&["kinds", "outcomes", "services", "documents"]),
+            marks(&["kinds", "outcomes", "services", "documents", "acquisitions"]),
         ),
         (
             "docs/cases.cs.md",
-            marks(&["kinds-cs", "outcomes-cs", "services-cs", "documents-cs"]),
+            marks(&[
+                "kinds-cs",
+                "outcomes-cs",
+                "services-cs",
+                "documents-cs",
+                "acquisitions-cs",
+            ]),
         ),
     ];
     let mut faults = Vec::new();
