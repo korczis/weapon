@@ -1572,3 +1572,18 @@ by = "L. Izhikevich, R. Teixeira, Z. Durumeric, 2021"
 work = "LZR: Identifying Unexpected Internet Services"
 venue = "USENIX Security Symposium"
 href = "https://www.usenix.org/conference/usenixsecurity21/presentation/izhikevich"
+[csp]
+by = "M. West, A. Sartori, 2026"
+work = "Content Security Policy Level 3, working draft of 8 December 2026"
+venue = "W3C"
+href = "https://www.w3.org/TR/CSP3/"
+[csp-dead]
+by = "L. Weichselbaum, M. Spagnuolo, S. Lekies, A. Janc, 2016"
+work = "CSP Is Dead, Long Live CSP! On the Insecurity of Whitelists and the Future of Content Security Policy"
+venue = "ACM Conference on Computer and Communications Security"
+href = "https://doi.org/10.1145/2976749.2978363"
+[trojan-source]
+by = "N. Boucher, R. Anderson, 2023"
+work = "Trojan Source: Invisible Vulnerabilities"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity23/presentation/boucher"
