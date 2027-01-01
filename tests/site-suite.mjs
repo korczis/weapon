@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { patient } from './ask.mjs';
 import { consoles } from './console-suite.mjs';
 import { readers } from './reader-suite.mjs';
@@ -1049,20 +1050,31 @@ async function registers(browser, l, env) {
   await view.visit(path);
   const entries = page.locator('#registers [data-register]');
   const visible = () => entries.evaluateAll((all) => all.filter((el) => el.offsetParent).map((el) => el.dataset.access));
+  // The address changes before the entries are drawn, so each is awaited before it is judged.
+  const showing = async (wanted) => {
+    await settled(page, async () => isDeepStrictEqual([...new Set(await visible())], wanted));
+    assert.deepEqual([...new Set(await visible())], wanted);
+  };
+  const whole = async () => {
+    await settled(page, async () => (await visible()).length === all);
+    assert.equal((await visible()).length, all);
+  };
   const all = await entries.count();
   assert.ok(all >= 20 && (await visible()).length === all, `${path}: ${all} registers`);
   const lacking = await entries.evaluateAll((every) => every.filter((el) => el.querySelectorAll('dd').length < 3).map((el) => el.id));
   assert.deepEqual(lacking, [], 'a register does not say what it shows and what it leaves out');
-  const state = () => page.locator('[data-silence]');
-  assert.match(await state().getAttribute('class'), /success/);
+  const quiet = () => page.waitForFunction(() => document.querySelector('[data-silence]').className.includes('success'));
+  await quiet();
   await page.locator('#register-access').selectOption('shown');
   await page.waitForFunction(() => new URLSearchParams(location.search).get('access') === 'shown');
-  assert.deepEqual(await visible(), ['shown']);
+  await showing(['shown']);
+  assert.equal((await visible()).length, 1);
   // Without an identity nothing that is asked by a name can be asked.
   const lost = async () => (await page.locator('[data-lost]').textContent()).split(', ');
   await page.locator('#register-silent').selectOption('population');
   await page.waitForFunction(() => document.querySelector('[data-silence]').className.includes('danger'));
   const named = (id) => page.locator(`#register-${id}`).getAttribute('data-name');
+  await settled(page, async () => (await lost()).includes(await named('insolvency')));
   const many = await lost();
   for (const id of ['insolvency', 'companies', 'vat', 'courts']) assert.ok(many.includes(await named(id)), `${id}: ${many}`);
   assert.ok(!many.includes(await named('vehicles')) && !many.includes(await named('population')), String(many));
@@ -1070,17 +1082,18 @@ async function registers(browser, l, env) {
   await page.waitForFunction(() => { const el = document.querySelector('[data-lost]'); return el.textContent === el.dataset.none; });
   // The address holds both choices, and one that does not exist is none.
   await view.visit(`${path}?access=person&silent=companies`);
-  assert.deepEqual([...new Set(await visible())], ['person']);
+  await showing(['person']);
+  await settled(page, async () => (await lost()).includes(await named('owners')));
   assert.ok((await lost()).includes(await named('owners')));
   // A link to a hidden entry shows it again.
   await page.locator('#register-owners a[href="#register-companies"]').click();
   await page.waitForFunction(() => !new URLSearchParams(location.search).has('access'));
-  assert.equal((await visible()).length, all);
+  await whole();
   await page.locator('#register-silent').selectOption('');
   await page.waitForFunction(() => !new URLSearchParams(location.search).has('silent'));
   await view.visit(`${path}?access=nobody&silent=nothing`);
-  assert.equal((await visible()).length, all);
-  assert.match(await state().getAttribute('class'), /success/);
+  await whole();
+  await quiet();
   // The drawing holds every register.
   await page.locator('#registers .figure [x-ref="box"]').scrollIntoViewIfNeeded();
   await page.waitForFunction((n) => document.querySelector('#registers .figure [x-ref="box"]')._cy?.nodes().length === n, all);
