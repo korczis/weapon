@@ -1515,3 +1515,8 @@ by = "K. Mazurak, S. Zdancewic, 2007"
 work = "ABASH: Finding Bugs in Bash Scripts"
 venue = "ACM PLAS"
 href = "https://doi.org/10.1145/1255329.1255347"
+[ousterhout]
+by = "J. K. Ousterhout, 1998"
+work = "Scripting: Higher-Level Programming for the 21st Century"
+venue = "IEEE Computer"
+href = "https://doi.org/10.1109/2.660187"
