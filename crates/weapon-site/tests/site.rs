@@ -1100,6 +1100,7 @@ fn built() -> BTreeMap<String, String> {
         "assets/og-cs.png",
         "data/build.json",
         "data/capabilities.json",
+        "data/services.json",
         "data/tests.json",
     ] {
         out.insert(file.into(), String::new());

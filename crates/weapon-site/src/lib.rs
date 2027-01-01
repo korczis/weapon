@@ -95,7 +95,9 @@ fn data(
     let uses = serde_json::json!(uses::found(&root, &every, &held, &evidence)?);
     let held = serde_json::Value::from(held);
     for (i, lang) in words.by_lang.iter_mut().enumerate() {
-        lang["tests"]["operations"] = held::operations(site, &evidence, i)?;
+        let table = held::operations(site, &evidence, i)?;
+        lang["tests"]["services"] = held::services(&root, &evidence, &table, i)?;
+        lang["tests"]["operations"] = table;
         lang["rules"]["all"] = held.clone();
         lang["uses"]["all"] = uses.clone();
     }

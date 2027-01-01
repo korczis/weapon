@@ -321,7 +321,8 @@ fn a_log_that_nobody_reads_is_given_up_on_every_surface() {
     );
     let server = serving(weapon(&dir, &["serve"]));
     let ask = |path: &str, token: &str, body: Value| {
-        let asked = ureq::post(&format!("{}{path}", server.url));
+        // Kept for another question, a connection that the server closed first is an error on macOS.
+        let asked = ureq::post(&format!("{}{path}", server.url)).set("connection", "close");
         let answer = match asked.set("authorization", token).send_json(body) {
             Err(ureq::Error::Status(_, answer)) => answer,
             answer => answer.unwrap(),

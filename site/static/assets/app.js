@@ -232,7 +232,7 @@
       if (this.sort) state.set('sort', this.sort);
       if (this.down) state.set('down', '');
       if (this.page > 1) state.set('page', this.page);
-      history.replaceState(null, '', location.pathname + (state.size ? '?' + state : ''));
+      history.replaceState(null, '', location.pathname + (state.size ? '?' + state : '') + location.hash);
     },
   });
 

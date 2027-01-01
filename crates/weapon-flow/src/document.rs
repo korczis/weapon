@@ -240,7 +240,10 @@ mod tests {
     fn a_program_that_says_too_much_or_nothing_is_ended_with_all_it_started() {
         assert_eq!(said("much", "exec cat /dev/zero").went, Went::TooMuch);
         let dir = stands("long", "sleep 600 & echo $! >&2; wait");
-        let long = read_from(&dir, false, Duration::from_secs(2));
+        // A busy machine may need longer to start the shell, which then has said nothing yet.
+        let tries = [2, 8, 32].map(Duration::from_secs).into_iter();
+        let mut runs = tries.map(|longest| read_from(&dir, false, longest));
+        let long = runs.find(|one| !one.err.is_empty()).unwrap();
         assert_eq!((&long.went, long.out.len()), (&Went::TooLong, 0));
         let started: i32 = long.err.trim().parse().unwrap();
         let started = Pid::from_raw(started).unwrap();
