@@ -1576,3 +1576,8 @@ by = "C. Jackson, A. Barth, A. Bortz, W. Shao, D. Boneh, 2007"
 work = "Protecting Browsers from DNS Rebinding Attacks"
 venue = "ACM CCS"
 href = "https://doi.org/10.1145/1315245.1315298"
+[checkers]
+by = "M. Blum, S. Kannan, 1995"
+work = "Designing Programs That Check Their Work"
+venue = "Journal of the ACM"
+href = "https://doi.org/10.1145/200836.200880"
