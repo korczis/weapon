@@ -113,6 +113,19 @@ pub struct Stood {
     pub least: usize,
 }
 
+/// What a case can lack beside a step, as the program says it and in Czech.
+pub const LACKS: [[&str; 2]; 3] = [
+    [
+        "two confirmed decisions contradict each other",
+        "dvě potvrzená rozhodnutí si odporují",
+    ],
+    [
+        "a question that says what is not known",
+        "otázka, která říká, co se neví",
+    ],
+    ["a confirmed decision", "potvrzené rozhodnutí"],
+];
+
 #[derive(Debug, Serialize)]
 pub struct Progress {
     pub pack: Option<Method>,
@@ -175,18 +188,18 @@ pub fn progress(case: &Case) -> Progress {
     let mut lacks: Vec<_> = open.map(|s| format!("step `{}`", s.id)).collect();
     let end = match (answer("cannot_decide"), answer("decided")) {
         (true, true) => {
-            lacks.push("two confirmed decisions contradict each other".into());
+            lacks.push(LACKS[0][0].into());
             End::Open
         }
         (true, false) if case.of_kind("question").next().is_some() => End::CannotDecide,
         (true, false) => {
-            lacks.push("a question that says what is not known".into());
+            lacks.push(LACKS[1][0].into());
             End::Open
         }
         (false, true) if lacks.is_empty() => End::Answered,
         (false, true) => End::Open,
         (false, false) => {
-            lacks.push("a confirmed decision".into());
+            lacks.push(LACKS[2][0].into());
             End::Open
         }
     };

@@ -264,6 +264,8 @@ weapon records the runs of its own readers and of its reports by itself. It does
 The condition of [eq:whole] is then applied to all sources that were asked, and the report writes the result under them. A source that was asked the same thing again counts with its last answer, and the earlier one stays in the journal. What nobody entered, weapon cannot know. The step of a service that asks for the sources counts how many were entered and not whether they were the right ones.
 
 weapon also cannot stop anybody from writing "the register has no record" as a statement that cites an error page. The place exists, so the citation is accepted. The reader of the report sees the excerpt beside the statement, and that is the safeguard. It is missing where somebody cites a whole artifact and no line of it.
+
+The console of `weapon serve` shows the same case in a browser. A citation there is a link: it opens the artifact at the cited line, and beside each line stand the statements that cite it. [A browser test](test:browser/console-desk) takes a constructed case from the first document to the report by the forms and links of that page alone.
 '''
 cs = '''
 Běhy svých čteček a zpráv zapisuje weapon sám. Rejstříků se pro případ neptá. Kdo se některého ptal, zadá to operací [`source`](op:source): koho se ptal, na co, kdy, kdo to byl a který z výsledků to byl. [Úplná odpověď potřebuje podklad, který ji obsahuje](test:weapon-cases/cases::a_source_that_did_not_answer_is_told_from_one_without_a_record). Mlčení nemá co ukázat a uloží se jako mlčení.
@@ -271,6 +273,8 @@ Běhy svých čteček a zpráv zapisuje weapon sám. Rejstříků se pro přípa
 Podmínka z [eq:whole] se pak použije na všechny dotázané zdroje a zpráva pod ně napíše výsledek. U zdroje, kterého se někdo ptal na totéž znovu, platí poslední odpověď a ta dřívější zůstává v journalu. Co nikdo nezadal, weapon neví. Krok služby, který se ptá na zdroje, počítá, kolik jich je zadaných, a ne zda to byly ty správné.
 
 weapon také nikomu nezabrání napsat „rejstřík záznam nemá“ a citovat přitom chybovou stránku. Místo existuje, takže citace projde. Čtenář zprávy má ale vedle výroku i úryvek a to je ta pojistka. Chybí tam, kde někdo cituje celý podklad, a ne jeho řádek.
+
+Tentýž případ ukáže v prohlížeči konzole `weapon serve`. Citace je v ní odkaz: otevře podklad na citovaném řádku a u každého řádku stojí tvrzení, která ho citují. [Test v prohlížeči](test:browser/console-desk) provede sestavený případ od prvního dokumentu ke zprávě jen přes formuláře a odkazy této stránky.
 '''
 
 [[sections]]
