@@ -1,7 +1,7 @@
 //! From an authorised operation to an export that somebody else can verify: an answer that a case keeps whole,
 //! what happened to the material, how far a witness elsewhere confirms the journal, and the export.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::PathBuf;
@@ -12,12 +12,15 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use weapon_cases::case::{Artifact, Made, Run};
+use weapon_cases::export::{keep_in, statements_in};
 use weapon_cases::{store, Act, Case, Cases, Handling, Outcome, Signed};
 use weapon_verify::statement::Statement;
 use weapon_verify::witness::parts;
 use weapon_verify::{checked, signer, verify, Reference};
 
+use crate::audit::{Ending, Start};
 use crate::cases::{counted, hashed_too};
+use crate::chain::{State, Told};
 use crate::config::Witness;
 use crate::operations::{hashed, object, text, Desk};
 
@@ -73,7 +76,8 @@ pub(crate) struct Handle {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Attest {
-    case: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    case: Option<String>,
     #[serde(default)]
     witness: Option<String>,
     #[serde(default, serialize_with = "hashed_too")]
@@ -146,9 +150,9 @@ pub(crate) mod form {
 
     pub fn attest() -> Value {
         object(
-            &["case"],
+            &[],
             json!({
-                "case": case(),
+                "case": text("The id of the case. Without it the audit log of weapon is meant"),
                 "witness": text("The name of a [[witness]] of the configuration with a `command`. Without it each of them is asked"),
                 "statement": text("Instead of asking: the text that a witness or a recipient signed"),
                 "signature": text("The signature of that text, as ssh-keygen wrote it"),
@@ -184,6 +188,28 @@ pub(crate) fn confirmed(shelf: &Cases, case: &Case) -> Result<Value, String> {
         Value::Null,
         |s| json!({ "lines": s.lines, "by": s.by, "at": s.at }),
     ))
+}
+
+/// What a witness is asked about: a case or the audit log, as far as it stands now.
+struct Standing<'a> {
+    what: &'a str,
+    id: &'a str,
+    lines: usize,
+    head: &'a str,
+    hash: &'a dyn Fn(usize) -> Option<&'a String>,
+    keep: &'a dyn Fn(&Signed) -> Result<usize, String>,
+}
+
+/// Runs `work` on a case as it stands.
+fn standing<T>(shelf: &Cases, case: &Case, work: impl FnOnce(&Standing) -> T) -> T {
+    work(&Standing {
+        what: "case",
+        id: &case.id,
+        lines: case.lines,
+        head: &case.head,
+        hash: &|line| case.hashes.get(line.checked_sub(1)?),
+        keep: &|signed| shelf.keep(&case.id, signed),
+    })
 }
 
 /// What went wrong, with what it means here.
@@ -394,12 +420,13 @@ impl Desk<'_> {
             (None, None) => None,
             _ => return Err("`statement` and `signature` belong together".into()),
         };
+        let Some(id) = &asked.case else {
+            return self.witness_log(&asked, given.as_ref());
+        };
         self.change("witness", &asked, |shelf| {
-            let case = shelf.read(&asked.case)?;
-            let told = match given {
-                Some(signed) => vec![self.accept(shelf, &case, &signed)?],
-                None => self.ask_all(shelf, &case, asked.witness.as_deref())?,
-            };
+            let case = shelf.read(id)?;
+            let only = asked.witness.as_deref();
+            let told = standing(shelf, &case, |now| self.testify(now, given.as_ref(), only))?;
             Ok(
                 json!({ "case": case.id, "lines": case.lines, "head": case.head, "witnesses": told,
                 "confirmed": confirmed(shelf, &case)? }),
@@ -407,13 +434,139 @@ impl Desk<'_> {
         })
     }
 
-    /// Ask one witness or each that has a command. One that does not answer is told and hides no other.
-    fn ask_all(
+    /// The statements about the audit log that are kept beside it.
+    fn log_statements(&self) -> PathBuf {
+        let mut name = self.audit.path().as_os_str().to_os_string();
+        name.push(".statements");
+        name.into()
+    }
+
+    /// Read the log to its end, with the hashes of the lines that the kept statements and `more` are about.
+    pub(crate) fn read_log(
         &self,
-        shelf: &Cases,
-        case: &Case,
+        noted: Option<&str>,
+        more: Option<usize>,
+    ) -> Result<(Told, Vec<Signed>), String> {
+        let kept = statements_in(&self.log_statements())?;
+        let lines = kept.iter().filter_map(|s| Statement::read(&s.words));
+        let lines: BTreeSet<_> = lines
+            .map(|s| s.lines)
+            .chain(more)
+            .map(|n| n as u64)
+            .collect();
+        let told = self.audit.check_at(noted, &lines, &|| self.waited());
+        Ok((because("the audit log cannot be checked", told)?, kept))
+    }
+
+    /// What the kept statements say of the log as it was read: the last line that one confirms, and the first
+    /// one that contradicts it. Each counts only with its signature.
+    pub(crate) fn vouched(&self, told: &Told, kept: &[Signed]) -> Result<Value, String> {
+        let all = kept
+            .iter()
+            .filter_map(|s| Some((Statement::read(&s.words)?, s)));
+        let (mut own, others): (Vec<_>, Vec<_>) =
+            all.partition(|(s, _)| Some(&s.case) == told.name.as_ref());
+        own.sort_by_key(|(s, _)| s.lines);
+        let (stand, fall): (Vec<_>, Vec<_>) = own
+            .iter()
+            .partition(|(s, _)| told.hashes.get(&(s.lines as u64)) == Some(&s.head));
+        let mut answer = json!({ "confirmed": null });
+        for (s, signed) in stand.iter().rev() {
+            if self.signed(s, signed)? {
+                let after = told.lines - s.lines as u64;
+                answer["confirmed"] =
+                    json!({ "lines": s.lines, "by": s.by, "at": s.at, "after": after });
+                break;
+            }
+        }
+        for (s, signed) in &fall {
+            if self.signed(s, signed)? {
+                let why = match s.lines as u64 > told.lines {
+                    true => format!("the log had {} lines and now has {}", s.lines, told.lines),
+                    false => format!("line {} of the log was another one", s.lines),
+                };
+                answer["denied"] = json!({ "lines": s.lines, "by": s.by, "at": s.at, "why": why });
+                // The chain can be whole and still not be the one that was signed.
+                answer["state"] = json!("broken");
+                break;
+            }
+        }
+        let others: BTreeSet<_> = others.iter().map(|(s, _)| &s.case).collect();
+        if !others.is_empty() {
+            answer["other_logs"] = json!(others.len());
+        }
+        Ok(answer)
+    }
+
+    /// Ask witnesses to sign how far the audit log stands, or take a statement about it.
+    fn witness_log(&self, asked: &Attest, given: Option<&Signed>) -> Result<Value, String> {
+        let begun = self.audit.begin(Start::Witness, self.caller, json!(asked));
+        let begun = because(
+            "nobody was asked, because the audit log cannot be written",
+            begun,
+        )?;
+        let done = self.log_testimony(asked.witness.as_deref(), given);
+        begun.end(match &done {
+            Ok(_) => Ending::done(),
+            Err(_) => Ending::failed("no statement was taken"),
+        });
+        done
+    }
+
+    fn log_testimony(&self, only: Option<&str>, given: Option<&Signed>) -> Result<Value, String> {
+        let about = given
+            .and_then(|s| Statement::read(&s.words))
+            .map(|s| s.lines);
+        let (told, kept) = self.read_log(None, about)?;
+        let denied = self.vouched(&told, &kept)?["denied"].take();
+        if let Some(why) = denied["why"].as_str() {
+            return Err(format!(
+                "`{}` signed otherwise: {why}",
+                denied["by"].as_str().unwrap_or("?")
+            ));
+        }
+        let last = told.last.as_ref().and_then(|last| last.hash.as_ref());
+        let (Some(name), Some(head), State::Whole) = (&told.name, last, told.state) else {
+            return Err("the chain of the log is not whole, and a signature would cover that up; `weapon audit` names the line. Move the log away, and weapon begins a new one".into());
+        };
+        let folder = self.log_statements();
+        let witnesses = self.testify(
+            &Standing {
+                what: "log",
+                id: name,
+                lines: told.lines as usize,
+                head,
+                hash: &|line| told.hashes.get(&(line as u64)),
+                keep: &|signed| keep_in(&folder, signed),
+            },
+            given,
+            only,
+        )?;
+        let vouched = self.vouched(&told, &statements_in(&folder)?)?;
+        let mut answer =
+            json!({ "log": name, "lines": told.lines, "head": head, "witnesses": witnesses });
+        answer
+            .as_object_mut()
+            .into_iter()
+            .for_each(|all| all.extend(vouched.as_object().cloned().unwrap_or_default()));
+        Ok(answer)
+    }
+
+    /// Take the statement that was given, or ask for new ones.
+    fn testify(
+        &self,
+        now: &Standing,
+        given: Option<&Signed>,
         only: Option<&str>,
     ) -> Result<Vec<Value>, String> {
+        match given {
+            Some(signed) => Ok(vec![self.accept(now, signed)?]),
+            None => self.ask_all(now, only),
+        }
+    }
+
+    /// Ask one witness or each that has a command. One that does not answer is told and hides no other.
+    fn ask_all(&self, now: &Standing, only: Option<&str>) -> Result<Vec<Value>, String> {
         let all = self.cfg.witnesses.iter().filter(|w| !w.command.is_empty());
         let all: Vec<_> = all
             .filter(|w| only.is_none_or(|name| w.name == name))
@@ -424,22 +577,22 @@ impl Desk<'_> {
         let ask = |w: &Witness| {
             let statement = Statement {
                 by: w.name.clone(),
-                case: case.id.clone(),
-                lines: case.lines,
-                head: case.head.clone(),
+                case: now.id.into(),
+                lines: now.lines,
+                head: now.head.into(),
                 at: store::now(),
             };
             let answer = self.ask_witness(w, &statement.text())?;
             let (words, signature) = parts(&answer).ok_or("its answer holds no signature")?;
             let told = Statement::read(words).ok_or("its answer is not a statement")?;
-            if (told.lines, &told.head, &told.by) != (case.lines, &case.head, &w.name) {
+            if (told.lines, &told.head[..], &told.by) != (now.lines, now.head, &w.name) {
                 return Err("it signed something else than it was asked".to_string());
             }
             let signed = Signed {
                 words: words.into(),
                 signature: signature.into(),
             };
-            self.accept(shelf, case, &signed)
+            self.accept(now, &signed)
         };
         let told = all
             .into_iter()
@@ -447,26 +600,39 @@ impl Desk<'_> {
         Ok(told.collect())
     }
 
-    /// Keep a statement if it is about this case, says what the journal says, and carries the right signature.
-    fn accept(&self, shelf: &Cases, case: &Case, signed: &Signed) -> Result<Value, String> {
-        let told = Statement::read(&signed.words).ok_or("this is not a statement")?;
-        let known = self.cfg.witnesses.iter().find(|w| w.name == told.by);
-        let known =
-            known.ok_or_else(|| format!("the configuration has no [[witness]] `{}`", told.by))?;
-        if told.case != case.id {
-            return Err("the statement is about another case".into());
-        }
-        let line = told.lines.checked_sub(1).and_then(|at| case.hashes.get(at));
-        if line != Some(&told.head) {
-            return Err(format!("line {} of the case has another hash", told.lines));
-        }
+    /// Whether the witness that a statement names signed it. One that the configuration does not know did not.
+    fn signed(&self, told: &Statement, signed: &Signed) -> Result<bool, String> {
+        let Some(known) = self.cfg.witnesses.iter().find(|w| w.name == told.by) else {
+            return Ok(false);
+        };
         let aside = because("a folder for the check", Aside::new())?;
         let signature = aside.put("signature", &signed.signature)?;
         let signers = aside.put("signers", &signer(&known.name, &known.key))?;
-        match checked(&signature, &signed.words, &told.by, &signers)? {
+        checked(&signature, &signed.words, &told.by, &signers)
+    }
+
+    /// Keep a statement if it is about this case or log, says what that says, and carries the right signature.
+    fn accept(&self, now: &Standing, signed: &Signed) -> Result<Value, String> {
+        let told = Statement::read(&signed.words).ok_or("this is not a statement")?;
+        if !self.cfg.witnesses.iter().any(|w| w.name == told.by) {
+            return Err(format!(
+                "the configuration has no [[witness]] `{}`",
+                told.by
+            ));
+        }
+        if told.case != now.id {
+            return Err(format!("the statement is about another {}", now.what));
+        }
+        if (now.hash)(told.lines) != Some(&told.head) {
+            return Err(format!(
+                "line {} of the {} has another hash",
+                told.lines, now.what
+            ));
+        }
+        match self.signed(&told, signed)? {
             false => Err(format!("the signature is not that of `{}`", told.by)),
             true => {
-                let n = shelf.keep(&case.id, signed)?;
+                let n = (now.keep)(signed)?;
                 Ok(
                     json!({ "witness": told.by, "statement": n, "lines": told.lines, "at": told.at }),
                 )
@@ -528,7 +694,7 @@ impl Desk<'_> {
             let id = shelf.handle(&asked.case, new, self.by())?;
             let case = shelf.read(&asked.case)?;
             let witnesses = match self.cfg.witnesses.iter().any(|w| !w.command.is_empty()) {
-                true => self.ask_all(shelf, &case, None)?,
+                true => standing(shelf, &case, |now| self.ask_all(now, None))?,
                 false => Vec::new(),
             };
             let folder = shelf.export(&case, &out)?;

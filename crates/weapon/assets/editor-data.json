@@ -215,7 +215,7 @@
     "state": "Add a statement to a case: a claim, an event, an entity, a relation, a finding, an open question, a decision or an action. A place it cites has to exist",
     "stop": "Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so",
     "tools": "The tools a joined server publishes, what each does, and the hash of that contract",
-    "witness": "Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds"
+    "witness": "Have a witness elsewhere sign how many lines a case or the audit log has and the hash of the last, or take what somebody signed. A witness learns nothing of what stands in them"
    },
    "before": "Earlier job",
    "beside": "Further to the right: {names}. Choose a line and all of it stands below the table.",
@@ -864,7 +864,7 @@
     "state": "Přidá do případu výrok: tvrzení, událost, entitu, vztah, nález, otevřenou otázku, rozhodnutí nebo opatření. Místo, které cituje, musí existovat",
     "stop": "Požádá skener o zrušení úlohy a řekne stav, který skener pak uvede; úloha skončí, až to skener sám ohlásí",
     "tools": "Nástroje, které připojený server zveřejňuje, co který dělá, a hash této smlouvy",
-    "witness": "Nechá svědka jinde podepsat, kolik má případ řádků a jaký hash má poslední, nebo přijme, co podepsal příjemce. O obsahu se svědek nedozví nic"
+    "witness": "Nechá svědka jinde podepsat, kolik má případ nebo auditní log řádků a jaký hash má poslední, nebo přijme, co někdo podepsal. O obsahu se svědek nedozví nic"
    },
    "before": "Dřívější úloha",
    "beside": "Dál vpravo: {names}. Vyberte řádek a celý bude pod tabulkou.",

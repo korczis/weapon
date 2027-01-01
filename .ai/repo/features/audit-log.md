@@ -23,6 +23,7 @@ planted on its way is not followed.
 What was started gets a second line with its exit code or error and its duration, after a panic too. Each line holds a
 number, a random salt and the hash of the line before it. `weapon audit` says whether that chain is whole, each place where
 it breaks, what has no end, which end has no beginning, and whether the log still holds a line that was noted elsewhere.
+With `--witness`, a witness outside signs how far the log stands. Every surface then tells the last confirmed line, and a log that contradicts a signature is refused by name.
 
 ## What it does not do
 

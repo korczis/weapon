@@ -1314,7 +1314,7 @@ review = { cs = "Posoudí výrok nebo posune opatření dál. Co už bylo posouz
 report = { cs = "Napíše zprávu o případu: u každého výroku zdroj, co je s ním v rozporu, co nikdo neposoudil a co chybí", of = "7c316279" }
 gather = { cs = "Spustí pro případ call nebo lookup a celou odpověď v něm uloží i s během, kontraktem a tím, co se o ní neví. Odpovědi nevěřte", of = "f2594d29" }
 handle = { cs = "Zapíše, co se s podklady případu stalo: znovu ověřeny, zkopírovány, předány, převzaty, drženy déle, nebo zničena kopie", of = "b9addc99" }
-witness = { cs = "Nechá svědka jinde podepsat, kolik má případ řádků a jaký hash má poslední, nebo přijme, co podepsal příjemce. O obsahu se svědek nedozví nic", of = "1193f4fb" }
+witness = { cs = "Nechá svědka jinde podepsat, kolik má případ nebo auditní log řádků a jaký hash má poslední, nebo přijme, co někdo podepsal. O obsahu se svědek nedozví nic", of = "378cd332" }
 export_case = { cs = "Zapíše případ do složky, kterou příjemce ověří bez weaponu. Originály v ní jsou beze změny, se všemi jmény a tajnými údaji; nejdřív se zeptá každého svědka", of = "72536919" }
 forget_case = { cs = "Nadobro smaže případ se vším, co obsahuje. Musíte zopakovat jeho název", of = "dcb58c3d" }
 [labs.console.labels]

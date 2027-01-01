@@ -192,6 +192,13 @@ enum Command {
         /// Instead of the hash, the noted line itself, exactly as it stood in the log.
         #[arg(long, conflicts_with = "hash")]
         line: Option<String>,
+        /// Have each `[[witness]]` with a `command` sign how far the log stands. Exit 1 when one of them
+        /// did not.
+        #[arg(long, conflicts_with_all = ["hash", "line"])]
+        witness: bool,
+        /// Take a text that somebody signed about the log, with its signature beside it in FILE.sig.
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["hash", "line", "witness"])]
+        signed: Option<PathBuf>,
     },
     /// Ask a scanner to cancel a job, and tell the state it then says; the job is over only when
     /// it says so.
@@ -834,7 +841,18 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             operate(&cfg, "records", input)?;
         }
         Command::Engagement => drop(operate(&cfg, "engagement", json!({}))?),
-        Command::Audit { hash, line } => {
+        Command::Audit {
+            witness, signed, ..
+        } if witness || signed.is_some() => {
+            let (statement, signature) = case::signed(signed).map_err(anyhow::Error::msg)?;
+            let input = json!({ "statement": statement, "signature": signature });
+            let told = operate(&cfg, "witness", input)?;
+            let all = told["witnesses"].as_array().into_iter().flatten();
+            if all.into_iter().any(|one| one["error"].is_string()) {
+                std::process::exit(1);
+            }
+        }
+        Command::Audit { hash, line, .. } => {
             let told = operate(&cfg, "audit", json!({ "hash": hash, "line": line }))?;
             if told["state"] == "broken" || told["noted"]["held"] == false {
                 std::process::exit(1);

@@ -1485,9 +1485,12 @@ async function silence(r, l, { scan, server }) {
   await page.waitForTimeout(300);
   assert.equal(follows, asked);
   await page.clock.fastForward(limit + 1000);
-  // A slow machine may lose the first new question to that leap: the page then waits and asks again.
+  // A slow machine may lose the first new question or its answer to that leap. The page then asks again: after
+  // the pause of an error, or when nothing was said for the whole limit. Neither is waited for in real time.
   const pause = async () => {
-    if (await page.locator('[data-said=follow][data-kind=error]').count()) await page.clock.fastForward(29_000);
+    const kind = await it('said', 'follow').getAttribute('data-kind');
+    if (kind === 'error') await page.clock.fastForward(29_000);
+    if (kind === 'mute') await page.clock.fastForward(limit + 1000);
   };
   await until(async () => { await pause(); return await rows(r) === 2; }, '2 records');
   assert.ok(follows > asked);
