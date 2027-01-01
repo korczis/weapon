@@ -1,10 +1,6 @@
 {
   "description": "What scripts/gates/papers.mjs tolerates: the articles below the bar of a paper on 2026-12-31, and the kinds of connection each lacks. It only shrinks.",
   "entries": [
-    {"check":"paper","finding":"topics/audit-log","reason":"written before the bar held for its family","issue":"https://github.com/korczis/weaponized/issues/83"},
-    {"check":"connections","finding":"topics/audit-log: theorems","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
-    {"check":"connections","finding":"topics/audit-log: benchmarks","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
-    {"check":"connections","finding":"topics/audit-log: operations","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
     {"check":"paper","finding":"topics/capability-contract","reason":"written before the bar held for its family","issue":"https://github.com/korczis/weaponized/issues/83"},
     {"check":"connections","finding":"topics/capability-contract: documents","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
     {"check":"connections","finding":"topics/capability-contract: theorems","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
