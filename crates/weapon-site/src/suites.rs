@@ -835,3 +835,15 @@ impl Evidence {
         out
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::code_only;
+
+    /// The text of a raw string can begin one itself; that is text, and it opens nothing.
+    #[test]
+    fn what_stands_in_a_raw_string_is_left_out_line_by_line() {
+        let text = "let a = r#\"\nlet b = r#\"\nfn gone() {}\n\"#;\nfn kept() {}\n";
+        assert_eq!(code_only(text), "let a = r#\"\n\n\n\"#;\nfn kept() {}\n");
+    }
+}

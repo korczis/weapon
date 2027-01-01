@@ -775,9 +775,9 @@ fn discover_script(
                 code.extend(place.iter().map(|p| p.display().to_string()));
             }
             let found = match std::str::from_utf8(bytes) {
-                Err(_) if program == "node" => vec![],
+                // Node runs such a text too, with a sign in the place of what it cannot read.
+                _ if program == "node" => of_other(&String::from_utf8_lossy(bytes), 1),
                 Err(_) => vec![Found::unread(1, "a text that is not UTF-8")],
-                Ok(text) if program == "node" => of_other(text, 1),
                 Ok(text) => {
                     let traced = follow(text, 1, &ground);
                     let reached = Chase::new(Some(&tree)).reach(&traced.runs);
@@ -976,6 +976,14 @@ mod tests {
             .find(|c| c.name == "odd.sh")
             .unwrap();
         assert_eq!(odd.why, ["line 1: a text that is not UTF-8 is not read"]);
+        // Node runs a text with a byte that is no letter, so such a byte hides no sign.
+        fs::write(dir.join("scripts/odd.mjs"), b"// \xff\nexec('git push')\n").unwrap();
+        let odd = discover(&cfg)
+            .into_iter()
+            .find(|c| c.name == "odd.mjs")
+            .unwrap();
+        assert_eq!(odd.danger, Danger::High);
+        assert!(odd.why[0].starts_with("line 2: `git push`"), "{odd:?}");
         let (danger, why) = told("many.sh");
         assert_eq!(
             (danger, why.len(), why[8].as_str()),
@@ -1152,6 +1160,33 @@ mod tests {
         fs::remove_dir_all(&base).unwrap();
     }
 
+    /// A crate that is taken from a folder outside the tree is not read, and its program says so.
+    #[test]
+    fn a_crate_that_needs_one_outside_the_tree_is_high() {
+        let base = scratch().with_extension("needs");
+        let _ = fs::remove_dir_all(&base);
+        let root = base.join("tree");
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::create_dir_all(base.join("far")).unwrap();
+        fs::write(root.join("src/main.rs"), "fn main() {}").unwrap();
+        fs::write(base.join("far/Cargo.toml"), "[package]\nname = \"far\"\n").unwrap();
+        let cfg = Config {
+            root: root.clone(),
+            ..Config::default()
+        };
+        let why = |needs: &str| {
+            let text = format!("[package]\nname = \"near\"\n[dependencies]\n{needs}");
+            fs::write(root.join("Cargo.toml"), text).unwrap();
+            let caps = discover(&cfg);
+            assert_eq!(caps.len(), 1);
+            (caps[0].danger, caps[0].why.iter().any(|w| w == AWAY))
+        };
+        assert_eq!(why("far = { path = \"../far\" }\n"), (Danger::High, true));
+        // One that is not there cannot be built, so nothing of it is called unread from outside.
+        assert!(!why("far = { path = \"../gone\" }\n").1);
+        fs::remove_dir_all(&base).unwrap();
+    }
+
     #[test]
     fn finds_cargo_bin_from_main() {
         let dir = scratch();
@@ -1306,6 +1341,30 @@ mod tests {
         assert!(caps
             .iter()
             .any(|c| c.kind == CapabilityKind::RhaiPipeline && c.name == "hello"));
+    }
+
+    /// A folder of scripts that a link leads out of the tree belongs to somebody else.
+    #[cfg(unix)]
+    #[test]
+    fn scripts_behind_a_link_out_of_the_tree_are_not_found() {
+        let both = scratch();
+        let (dir, far) = (both.join("root"), both.join("far"));
+        fs::create_dir(&dir).unwrap();
+        fs::create_dir(&far).unwrap();
+        fs::write(far.join("hello.rhai"), "count()\n").unwrap();
+        std::os::unix::fs::symlink(&far, dir.join("pipelines")).unwrap();
+        let of = |rhai_dir: PathBuf| {
+            let root = dir.clone();
+            let caps = discover(&Config {
+                root,
+                rhai_dir,
+                ..Config::default()
+            });
+            caps.iter().any(|c| c.name == "hello")
+        };
+        assert!(!of("pipelines".into()));
+        // The operator named this place itself.
+        assert!(of(dir.join("pipelines")));
     }
 
     #[test]

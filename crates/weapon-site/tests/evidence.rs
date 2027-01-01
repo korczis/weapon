@@ -213,6 +213,7 @@ line                    time:   [21.673 µs 21.695 µs 21.726 µs]
 a_line_with_a_long_name_1024
                         time:   [1.0 ms 1.5 ms 2.0 ms]
 survey: SKIPPED, no survey
+half                    time:   [1.0 ms
 ";
 const NEIGHBOURS: &str = "     Running tests/scope.rs (target/debug/deps/scope-0b)
 

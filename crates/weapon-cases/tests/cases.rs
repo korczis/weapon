@@ -378,6 +378,32 @@ fn a_shared_name_stays_a_candidate() {
         .unwrap();
 }
 
+/// Only what is named is read again, and everything when nothing is named.
+#[test]
+fn a_verification_reads_what_it_names() {
+    let shelf = shelf("verified");
+    let id = shelf.open("recovery");
+    let (good, bad) = (
+        shelf.put(&id, "good.txt", "good\n"),
+        shelf.put(&id, "bad.txt", "bad\n"),
+    );
+    let objects = std::fs::read_dir(shelf.root.join(&id).join("objects")).unwrap();
+    for object in objects.map(|one| one.unwrap().path()) {
+        if std::fs::read(&object).unwrap() == b"bad\n" {
+            std::fs::write(object, "worse\n").unwrap();
+        }
+    }
+    let verify = |named: &[&String]| {
+        let told = json!({ "act": "verified", "artifacts": named, "by": "Ann", "why": "Before the handover" });
+        let entry = serde_json::from_value(told).unwrap();
+        shelf.cases.handle(&id, entry, "cli")
+    };
+    assert!(verify(&[&good]).is_ok());
+    for named in [&[&bad][..], &[&good, &bad], &[]] {
+        assert!(verify(named).unwrap_err().contains("its hash differs"));
+    }
+}
+
 #[test]
 fn an_action_is_verified_by_evidence_only() {
     let shelf = shelf("actions");

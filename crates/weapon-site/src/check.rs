@@ -442,6 +442,15 @@ mod tests {
         assert_eq!(page.parts, ["one", "two"]);
     }
 
+    /// A picture gives its link a name, and a link without any is not one that can be looked for.
+    #[test]
+    fn a_link_is_named_by_its_words_and_its_pictures() {
+        let page = super::page(
+            "<img alt=\"alone\"><a href=\"#a\"><img alt=\"The  Map\"> of it</a><a href=\"#b\"></a>",
+        );
+        assert_eq!(page.named, [("the map of it".into(), "#a".into())]);
+    }
+
     #[test]
     fn a_mailbox_is_one_whole_address() {
         for good in ["mailto:a@b.org", "mailto:a@b.org?subject=Due%20diligence"] {

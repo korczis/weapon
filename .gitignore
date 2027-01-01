@@ -40,3 +40,6 @@ capabilities.local.json
 node_modules/
 .ai/local/
 .ai/repo/**/.tmp.*
+
+# A program that was measured and had no place to write to
+*.profraw
