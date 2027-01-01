@@ -1,0 +1,408 @@
+# A service is a paper too (rule project.every-article-is-a-paper). Its registers stand in the pack of its cases,
+# crates/weapon-cases/packs/before-marriage.toml, and the page takes them from there.
+
+applications = ["osint-due-diligence"]
+pack = "before-marriage"
+
+title = { en = "Review before marriage", cs = "Předmanželský průzkum" }
+about = { en = "What debts, obligations and property each of you brings into the marriage. Both of you know about it, both of you sign, and both of you read the same report.", cs = "Jaké dluhy, závazky a majetek si každý z vás přináší do manželství. Oba o tom víte, oba podepíšete a oba si přečtete stejnou zprávu." }
+keywords = { en = "premarital review, debts before marriage, joint property, prenuptial contract, register extract, consent", cs = "předmanželský průzkum, dluhy před svatbou, společné jmění manželů, předmanželská smlouva, výpis z registru, souhlas" }
+
+[abstract]
+en = '''
+Two people want to marry and to be sure what they enter into. This paper describes a review that both of them order: each asks the registers about themselves, and both read the same report. It rests on two calculations. The first says how far a creditor of one of them can reach into what they will earn together. The second says how much an empty answer is worth, given what each source can see at all. On a constructed couple, public registers alone lower the chance of an unknown debt only from 10 % to 7.7 %; with the extracts that only the person can get, and with their account statements, it is 1.0 %. That is why the review is done with the partner and not behind their back. weapon keeps the case open until every required source was asked about both. People ask the registers and judge the answers.
+'''
+cs = '''
+Dva lidé se chtějí vzít a chtějí mít jistotu, do čeho jdou. Text popisuje průzkum, který si objednají oba: každý se registrů ptá na sebe a oba čtou stejnou zprávu. Stojí na dvou výpočtech. První říká, kam až dosáhne věřitel jednoho z nich na to, co spolu vydělají. Druhý říká, jakou cenu má prázdná odpověď, když víme, co každý zdroj vůbec vidí. U sestaveného páru sníží samotné veřejné rejstříky pravděpodobnost neznámého dluhu jen z 10 % na 7,7 %. S výpisy, které dostane jen dotyčný, a s výpisy z jeho účtů je to 1,0 %. Proto se průzkum dělá s partnerem, a ne za jeho zády. weapon nechá případ otevřený, dokud se na oba nezeptáme každého povinného zdroje. Registrů se ptají a odpovědi posuzují lidé.
+'''
+
+[question]
+en = '''
+What does each of the two bring into the marriage, how sure can both be that nothing is missing, and what should they settle before the wedding?
+'''
+cs = '''
+Co si každý z dvojice přináší do manželství, jak jistí si oba mohou být, že nic nechybí, a co mají vyřešit před svatbou?
+'''
+
+[[contributions]]
+en = "An inventory of the Czech registers for this question, with who gets an answer, what each leaves out and which answer leads to the next one."
+cs = "Soupis českých registrů pro tuto otázku: kdo dostane odpověď, co který vynechává a která odpověď vede k další."
+[[contributions]]
+en = "A measure of what a debt from before the wedding means for the joint property ([eq:reach], [tab:years])."
+cs = "Míra toho, co dluh z doby před svatbou znamená pro společné jmění ([eq:reach], [tab:years])."
+[[contributions]]
+en = "A measure of what an empty answer is worth, which shows that consent is also the better method ([eq:silence], [tab:empty])."
+cs = "Míra toho, jakou cenu má prázdná odpověď. Ukazuje, že souhlas je i lepší metoda ([eq:silence], [tab:empty])."
+[[contributions]]
+en = "A mandate for two clients with equal rights, in which either can stop the work ([fig:procedure], [tab:refusals])."
+cs = "Mandát pro dva rovnocenné klienty, ve kterém může práci zastavit kterýkoli z nich ([fig:procedure], [tab:refusals])."
+
+[evidence]
+en = '''
+The Czech Civil Code in the wording in force on 1 January 2027, the pages of the registers read on the same day, published research on money in couples, the source code, tests and proofs of weapon at the revision named on this page, and two constructed numerical examples. The shares in the examples are invented. No client, couple or engagement is described. The paper is not legal advice.
+'''
+cs = '''
+Text stojí na občanském zákoníku ve znění účinném k 1. lednu 2027, na stránkách registrů čtených téhož dne, na publikovaném výzkumu peněz v páru, na zdrojovém kódu, testech a důkazech weaponu v revizi uvedené na této stránce a na dvou sestavených číselných příkladech. Podíly v příkladech jsou vymyšlené. Text nepopisuje žádného klienta, pár ani zakázku. Není právní radou.
+'''
+
+[context]
+en = '''
+Before a flat is bought, somebody reads the land register. Before a marriage, which joins two people's property for decades, most couples ask nothing. The reasons are known. People who applied for a marriage licence judged the divorce rate of others about right and their own risk at a median of zero [@above-average]. And whoever proposes a contract fears to be read as somebody who doubts the marriage [@few-prenups].
+
+What stays unsaid is often not malice. A guarantee signed for a friend, a tax return never filed, a loan from a brother: the person is ashamed, or has forgotten. Hiding money matters from a partner is common enough to have a name and a scale in research, financial infidelity [@money-lies].
+
+A review that both want takes the accusation out of the question. Nobody is a suspect. Two people lay the same papers on the same table, and somebody who knows the registers says what is missing.
+'''
+cs = '''
+Než se koupí byt, někdo si přečte katastr. Před svatbou, která na desítky let spojí majetek dvou lidí, se většina párů neptá na nic. Důvody jsou známé. Lidé, kteří žádali o povolení k sňatku, odhadli rozvodovost ostatních zhruba správně a u sebe uváděli riziko s mediánem nula [@above-average]. A kdo navrhne smlouvu, bojí se, že to bude znít, jako by o manželství pochyboval [@few-prenups].
+
+Za tím, co zůstane nevyslovené, často není zlý úmysl. Ručení podepsané kamarádovi, nikdy nepodané přiznání, půjčka od bratra: člověk se stydí, nebo zapomněl. Tajit před partnerem peníze je tak běžné, že to má ve výzkumu vlastní název i měřítko, finanční nevěra [@money-lies].
+
+Průzkum, který chtějí oba, zbavuje tu otázku obvinění. Nikdo není podezřelý. Dva lidé položí na jeden stůl stejné papíry a někdo, kdo registry zná, řekne, co chybí.
+'''
+
+[supplies]
+en = '''
+- both of you, each with an identity document, and the mandate signed by both
+- your own extracts from the registers that answer only you; we show you where to ask
+- statements of your accounts for the last year, with the names of other people covered
+- your answers on loans between people, guarantees, maintenance and disputes
+'''
+cs = '''
+- vás oba, každého s dokladem totožnosti, a mandát podepsaný oběma
+- vlastní výpisy z registrů, které odpoví jen vám; ukážeme vám, kde o ně požádat
+- výpisy z účtů za poslední rok se zakrytými jmény cizích lidí
+- odpovědi na půjčky mezi lidmi, ručení, výživné a spory
+'''
+
+[deliverable]
+en = '''
+One report, the same for both. For each of you it lists the debts, obligations and property with their source and day, what the sources say against each other, and every register that stayed silent. It ends with the questions for a notary or a lawyer before the wedding. It gives no mark to either of you and does not say whether to marry.
+'''
+cs = '''
+Jedna zpráva, pro oba stejná. U každého z vás uvádí dluhy, závazky a majetek se zdrojem a dnem, místa, kde si zdroje odporují, a každý registr, který neodpověděl. Končí otázkami pro notáře nebo advokáta před svatbou. Nikoho z vás neznámkuje a neříká, zda se máte vzít.
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Silence has a reason.** Mahar asked why couples so seldom agree on a contract before the wedding. She found no obstacle in the law, but too much optimism and the fear of the signal that the proposal sends [@few-prenups]. A review ordered by both sends no such signal about either.
+
+**One side knows more.** Akerlof showed what happens where the seller knows the quality and the buyer does not: good offers leave the market [@akerlof]. A couple is no market, but the remedy is the same. The one who knows shows a document that the other can check.
+
+**People hide money.** Garbinsky et al. call it financial infidelity when somebody does with money what the partner would mind and hides it on purpose. Their scale predicted such behaviour also in data of real bank accounts [@money-lies]. For us it follows that a declaration alone is not enough, and that accounts say more than questions.
+
+**Nothing found is a result with bounds.** Hanley and Lippman-Hand warned doctors that no case among a few patients does not mean no risk [@zero-numerator]. An empty register is the same kind of zero.
+'''
+cs = '''
+**Mlčení má důvod.** Maharová se ptala, proč páry tak zřídka uzavírají smlouvu před svatbou. V právu překážku nenašla. Našla přílišný optimismus a strach z toho, co návrh smlouvy naznačí [@few-prenups]. Průzkum, který si objednají oba, nenaznačuje nic ani o jednom.
+
+**Jedna strana ví víc.** Akerlof ukázal, co se stane, když prodávající zná kvalitu a kupující ne: dobré nabídky z trhu zmizí [@akerlof]. Pár není trh, ale náprava je stejná. Kdo ví, ukáže doklad, který si druhý může ověřit.
+
+**Lidé peníze tají.** Garbinsky a kol. mluví o finanční nevěře, když někdo udělá s penězi něco, co by partnerovi vadilo, a úmyslně to skryje. Jejich škála takové chování předpověděla i v datech ze skutečných bankovních účtů [@money-lies]. Plyne z toho, že samotné prohlášení nestačí a že účty řeknou víc než otázky.
+
+**Nic nenalezeno je výsledek s mezemi.** Hanley a Lippmanová-Handová varovali lékaře, že žádný případ u několika pacientů neznamená nulové riziko [@zero-numerator]. Prázdný rejstřík je stejný druh nuly.
+'''
+
+[[sections]]
+id = "reach"
+role = "model"
+title = { en = "How far an old debt reaches", cs = "Kam dosáhne starý dluh" }
+formula = "R = min( D , ½ · J )"
+[sections.text]
+en = '''
+A debt from before the wedding stays the debt of the one who made it. It can still cost both. Under § 732 of the Civil Code a creditor can be paid from the joint property up to what would be the debtor's share if it were settled, and by § 742(1)(a) the shares are equal unless something else is agreed or applies [@civil-code]. Let *D* be the debt and *J* the joint property. [eq:reach] gives the most that such a creditor can take from it.
+
+Two things follow. At the wedding *J* is zero, so the old debt seems to concern nobody else. It grows into the marriage with every year of saving. And the reach depends on the property regime, which the couple can choose. In a regime of separate property there is no joint property to reach.
+
+Such a contract needs the form of a public deed (§ 716), and one made by an engaged couple takes effect with the marriage (§ 720). Against a third party it does not work in every case (§ 719, § 733 and § 734), so the contract itself is a matter for a notary or a lawyer, and our report ends before it.
+'''
+cs = '''
+Dluh z doby před svatbou zůstává dluhem toho, kdo ho udělal. Přesto může stát něco oba. Podle § 732 občanského zákoníku se věřitel může uspokojit ze společného jmění až do výše, která by byla podílem dlužníka při jeho vypořádání, a podle § 742 odst. 1 písm. a) jsou podíly stejné, pokud se nedohodne nebo neplatí něco jiného [@civil-code]. *D* je dluh a *J* společné jmění. [eq:reach] udává, kolik si z něj takový věřitel může vzít nejvýš.
+
+Plynou z toho dvě věci. V den svatby je *J* nula, a tak se zdá, že se starý dluh druhého netýká. Do manželství prorůstá s každým rokem spoření. A dosah závisí na majetkovém režimu, který si pár může zvolit. V režimu oddělených jmění žádné společné jmění, na které by věřitel dosáhl, není.
+
+Taková smlouva vyžaduje formu veřejné listiny (§ 716) a smlouva snoubenců nabývá účinnosti uzavřením manželství (§ 720). Vůči třetí osobě neúčinkuje vždy (§ 719, § 733 a § 734), takže smlouva sama je věcí notáře nebo advokáta a naše zpráva končí před ní.
+'''
+
+[[sections]]
+id = "silence"
+role = "model"
+title = { en = "What an empty answer is worth", cs = "Jakou cenu má prázdná odpověď" }
+formula = "P = q · ∏ (1 − cᵢ) / ( 1 − q + q · ∏ (1 − cᵢ) )"
+[sections.text]
+en = '''
+Let *q* be the chance, before anybody asks, that a person has a debt the other does not know of. Let *c* be the chance that a source would show such a debt if it existed. When all sources answer and none shows anything, [eq:silence] gives the chance that the debt is there all the same.
+
+The formula punishes two habits. The first is to count registers instead of weighing them. The register of enforcement holds only final proceedings of private bailiffs; it does not hold those of courts and tax offices, and it deletes one 15 days after it ends [@enforcement-register]. The insolvency register no longer shows debtors struck off under § 425 of the Insolvency Act [@insolvency-register]. An unpaid loan that nobody enforces yet is in neither. The second habit is to read silence as a clean answer. A source that did not answer has *c* = 0 and changes nothing.
+
+weapon holds to the same rule. [In the model of a case "nothing found" is said only when every run was whole and empty](test:proofs/Cases.nothing_needs_all). [A register asked about one of the two is not done](test:weapon-cases/cases::a_register_is_asked_about_each_of_the_two), and one that stayed silent is named in the report.
+'''
+cs = '''
+*q* je pravděpodobnost, než se kdokoli zeptá, že člověk má dluh, o kterém druhý neví. *c* je pravděpodobnost, že by zdroj takový dluh ukázal, kdyby existoval. Když všechny zdroje odpoví a žádný nic neukáže, udává [eq:silence] pravděpodobnost, že dluh přesto existuje.
+
+Vzorec trestá dva zvyky. Prvním je registry počítat, místo aby se vážily. Centrální evidence exekucí obsahuje jen pravomocná řízení soudních exekutorů; řízení soudů a finančních úřadů v ní nejsou a záznam maže 15 dní po skončení [@enforcement-register]. Insolvenční rejstřík už neukazuje dlužníky vyškrtnuté podle § 425 insolvenčního zákona [@insolvency-register]. Nesplácená půjčka, kterou zatím nikdo nevymáhá, není ani v jednom. Druhým zvykem je číst mlčení jako čistou odpověď. Zdroj, který neodpověděl, má *c* = 0 a nic nemění.
+
+weapon se drží stejného pravidla. [V modelu případu se „nic nenalezeno“ řekne, jen když byl každý běh úplný a prázdný](test:proofs/Cases.nothing_needs_all). [Registr dotázaný jen na jednoho z dvojice není hotový](test:weapon-cases/cases::a_register_is_asked_about_each_of_the_two) a ten, který neodpověděl, zpráva jmenuje.
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "Procedure", cs = "Postup" }
+[sections.text]
+en = '''
+The review follows [fig:procedure].
+
+1. **Two talks.** We speak with each of you alone first. Each says without the other in the room whether they want this. If one does not, or if we have reason to think that one is under pressure, the work does not begin, and we give the other no reason.
+2. **Mandate.** Both sign one mandate: the purpose, the sources, who reads the report and when the material is deleted.
+3. **Identity.** An extract from the population register gives the name, the date of birth and the marital status. The name alone would also find namesakes.
+4. **Registers.** We ask those that answer anyone, about both of you. You ask those that answer only you. Every answer is kept with its day, silence too.
+5. **Comparison.** The accounts are read against the credit registers, and both against what each of you declared. A regular payment that no register explains becomes a question, never an accusation.
+6. **A question back.** Whoever a contradiction concerns hears of it first and alone, and can explain it or stop the review.
+7. **Report.** Both of you get it at the same time, and we go through it together.
+
+**The record.** The operation [`open_case`](op:open_case) opens a case with this service, [`source`](op:source) keeps how a register answered, and [`report`](op:report) writes the result. [The document on cases](src:docs/cases.md) lists the registers and what each leaves out, and [the topic on cases](topic:cases) shows how a statement leads to its source. The report is made anew whenever a source is added, so its speed matters: [a benchmark times the report of a large case](test:benchmarks/case_report_200).
+'''
+cs = '''
+Průzkum probíhá podle [fig:procedure].
+
+1. **Dva rozhovory.** Nejdřív mluvíme s každým z vás zvlášť. Každý řekne, aniž by u toho druhý byl, zda to chce. Když jeden nechce nebo když máme důvod myslet si, že je pod tlakem, práce nezačne a druhému důvod nesdělíme.
+2. **Mandát.** Oba podepíšete jeden mandát: účel, zdroje, kdo zprávu čte a kdy se podklady smažou.
+3. **Totožnost.** Výpis z registru obyvatel dá jméno, datum narození a rodinný stav. Podle samotného jména by se našli i jmenovci.
+4. **Registry.** Těch, které odpoví komukoli, se na vás oba zeptáme my. Těch, které odpoví jen vám, se zeptáte vy. Každá odpověď se uloží se dnem, mlčení také.
+5. **Porovnání.** Účty čteme proti úvěrovým registrům a obojí proti tomu, co každý z vás prohlásil. Z pravidelné platby, kterou žádný registr nevysvětluje, je otázka, nikdy obvinění.
+6. **Zpětný dotaz.** Koho se rozpor týká, dozví se o něm první a sám. Může ho vysvětlit, nebo průzkum zastavit.
+7. **Zpráva.** Dostanete ji oba ve stejnou chvíli a projdeme ji spolu.
+
+**Záznam.** Operace [`open_case`](op:open_case) založí případ s touto službou, [`source`](op:source) uloží, jak registr odpověděl, a [`report`](op:report) napíše výsledek. [Dokument o případech](src:docs/cases.md) vypisuje registry a to, co který vynechává, a [téma o případech](topic:cases) ukazuje, jak výrok vede ke svému zdroji. Zpráva se skládá znovu s každým přidaným zdrojem, takže záleží na rychlosti: [benchmark měří zprávu velkého případu](test:benchmarks/case_report_200).
+'''
+[sections.figure]
+caption = { en = "The review, from two separate talks to one report", cs = "Průzkum od dvou oddělených rozhovorů k jedné zprávě" }
+nodes = [
+  { id = "one", kind = "surface", label = { en = "Talk with one", cs = "Rozhovor s jedním" } },
+  { id = "other", kind = "surface", label = { en = "Talk with the other", cs = "Rozhovor s druhým" } },
+  { id = "mandate", kind = "defense", label = { en = "Mandate of both", cs = "Mandát obou" } },
+  { id = "identity", kind = "core", label = { en = "Identity", cs = "Totožnost" } },
+  { id = "registers", kind = "core", label = { en = "Registers", cs = "Registry" } },
+  { id = "compare", kind = "core", label = { en = "Comparison", cs = "Porovnání" } },
+  { id = "back", kind = "surface", label = { en = "Question back", cs = "Zpětný dotaz" } },
+  { id = "report", kind = "core", label = { en = "One report for both", cs = "Jedna zpráva pro oba" } },
+  { id = "stop", kind = "defense", label = { en = "Stop, without a reason given", cs = "Konec bez udání důvodu" } },
+]
+edges = [
+  ["one", "mandate", "default"],
+  ["other", "mandate", "default"],
+  ["mandate", "identity", "default"],
+  ["identity", "registers", "default"],
+  ["registers", "compare", "default"],
+  ["compare", "back", "surface"],
+  ["back", "compare", "surface"],
+  ["compare", "report", "default"],
+  ["one", "stop", "defense"],
+  ["other", "stop", "defense"],
+  ["back", "stop", "defense"],
+]
+legend.default = { en = "order of work", cs = "pořadí práce" }
+legend.surface = { en = "a contradiction is explained", cs = "rozpor se vysvětluje" }
+legend.defense = { en = "either of the two can end it", cs = "ukončit to může kterýkoli z dvojice" }
+
+[[sections]]
+id = "refusals"
+role = "method"
+title = { en = "What the two can refuse", cs = "Co mohou ti dva odmítnout" }
+[sections.text]
+en = '''
+Consent that cannot be refused is none. Either of you can leave out a source or stop the whole review. [tab:refusals] says what then stands in the report. It never says that somebody has something to hide.
+
+**Registers close.** The Ministry of Justice closed the register of beneficial owners to the public on 17 December 2025 [@owners-register]. A company's own extract is still to be had, through its data box. Others stay open: anyone can check for a fee whether two spouses have a contract on their property in the public list [@regime-list]. So the list of sources carries the day on which each was read.
+'''
+cs = '''
+Souhlas, který nejde odmítnout, souhlasem není. Kterýkoli z vás může vynechat zdroj nebo celý průzkum zastavit. [tab:refusals] uvádí, co potom stojí ve zprávě. Nikdy v ní nestojí, že někdo něco skrývá.
+
+**Registry se zavírají.** Ministerstvo spravedlnosti 17. prosince 2025 znepřístupnilo veřejnosti evidenci skutečných majitelů [@owners-register]. Vlastní výpis firma dál dostane, přes svou datovou schránku. Jiné zůstávají otevřené: kdokoli si za poplatek ověří ve veřejném seznamu, zda mají dva manželé smlouvu o majetku [@regime-list]. U seznamu zdrojů proto stojí den, kdy jsme je četli.
+'''
+[sections.table]
+caption = { en = "A refusal and what the report says", cs = "Odmítnutí a co o něm říká zpráva" }
+[sections.table.body]
+en = '''
+| What happens | What we do | What stands in the report |
+|---|---|---|
+| one of the two does not want the review | we do not begin | there is no report |
+| one source is left out | we go on without it | "not handed over", and what it would have shown |
+| a register does not answer | we ask again, then write it down | the silence and the day |
+| a contradiction stays unexplained | we tell the one it concerns first | both statements side by side |
+| one of the two stops the review | we delete the material of both | there is no report |
+'''
+cs = '''
+| Co se stane | Co uděláme | Co stojí ve zprávě |
+|---|---|---|
+| jeden z dvojice průzkum nechce | nezačneme | žádná zpráva není |
+| někdo vynechá jeden zdroj | pokračujeme bez něj | „nepředáno“ a co by ukázal |
+| registr neodpoví | zeptáme se znovu a pak to zapíšeme | mlčení a den |
+| rozpor zůstane nevysvětlený | řekneme to nejdřív tomu, koho se týká | obě tvrzení vedle sebe |
+| jeden z dvojice průzkum zastaví | smažeme podklady obou | žádná zpráva není |
+'''
+
+[[sections]]
+id = "years"
+role = "evaluation"
+title = { en = "Constructed example: a debt from before the wedding", cs = "Sestavený příklad: dluh z doby před svatbou" }
+[sections.text]
+en = '''
+One of the two owes CZK 900,000 from a business that failed, and nobody mentions it. After the wedding they put aside CZK 240,000 a year in the statutory regime. [A script calculates the example](test:experiments/service-premarital-review), and [tab:years] shows the most that the creditor can reach.
+
+In the first year it is CZK 120,000, which looks bearable. After 7.5 years the whole debt can be paid out of what the two saved together. Had they known, they could have chosen another regime, repaid the debt first, or married with open eyes. All three are good answers. The bad one is to learn of it from a bailiff.
+
+**Another assumption.** If nobody repays and the debt grows by 10 % of the original sum a year, the creditor reaches CZK 1,200,000 after 10 years, half of all they have.
+
+**Where the method fails.** [eq:reach] covers a debt of one of them from before the marriage. A loan that both sign after the wedding binds both, whatever the regime, and no review made before the wedding can see it.
+'''
+cs = '''
+Jeden z dvojice dluží 900 000 Kč z podnikání, které se nepovedlo, a nikdo o tom nemluví. Po svatbě v zákonném režimu odkládají 240 000 Kč ročně. [Příklad počítá skript](test:experiments/service-premarital-review) a [tab:years] ukazuje, na kolik věřitel nejvýš dosáhne.
+
+V prvním roce je to 120 000 Kč, což vypadá snesitelně. Po 7,5 roku lze celý dluh zaplatit z toho, co ti dva naspořili spolu. Kdyby o něm věděli, mohli si zvolit jiný režim, napřed dluh splatit, nebo se vzít s otevřenýma očima. Všechny tři odpovědi jsou dobré. Špatná je dozvědět se to od exekutora.
+
+**Jiný předpoklad.** Když nikdo nesplácí a dluh roste o 10 % původní částky ročně, dosáhne věřitel po 10 letech na 1 200 000 Kč, na polovinu všeho, co mají.
+
+**Kde metoda selže.** [eq:reach] popisuje dluh jednoho z nich z doby před manželstvím. Půjčka, kterou po svatbě podepíšou oba, zavazuje oba v každém režimu a žádný průzkum před svatbou ji vidět nemůže.
+'''
+[sections.table]
+caption = { en = "The most a creditor can reach in the joint property, in CZK (constructed)", cs = "Na kolik ze společného jmění věřitel nejvýš dosáhne, v Kč (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| Years | Joint property | Debt stays the same | Debt grows | Separate property |
+|---:|---:|---:|---:|---:|
+| 1 | 240,000 | 120,000 | 120,000 | 0 |
+| 3 | 720,000 | 360,000 | 360,000 | 0 |
+| 5 | 1,200,000 | 600,000 | 600,000 | 0 |
+| 10 | 2,400,000 | 900,000 | 1,200,000 | 0 |
+'''
+cs = '''
+| Roky | Společné jmění | Dluh se nemění | Dluh roste | Oddělená jmění |
+|---:|---:|---:|---:|---:|
+| 1 | 240 000 | 120 000 | 120 000 | 0 |
+| 3 | 720 000 | 360 000 | 360 000 | 0 |
+| 5 | 1 200 000 | 600 000 | 600 000 | 0 |
+| 10 | 2 400 000 | 900 000 | 1 200 000 | 0 |
+'''
+
+[[sections]]
+id = "empty"
+role = "evaluation"
+title = { en = "Constructed example: nothing was found", cs = "Sestavený příklad: nic se nenašlo" }
+[sections.text]
+en = '''
+Suppose that one person in 10 has a debt the partner does not know of. Suppose that the public registers of insolvency and enforcement together would show 25 % of such debts, the credit registers that answer only the person 70 %, and the statements of accounts 60 %. None of them shows anything. [tab:empty] puts [eq:silence] to it.
+
+Whoever searches the public registers in secret gets from 10 % to 7.7 %. They have hardly learned anything and believe that they know. With the extracts and the accounts, which only the person can hand over, the chance falls to 1.0 %. Trust is the better method here, also by numbers.
+
+**Another assumption.** If three people in 10 have such a debt, the public registers leave 24.3 % and all sources 3.7 %. The order of the rows stays the same.
+
+**Where the method fails.** A loan in cash from a friend, repaid in cash, is in no source of the table, so the chance of that debt stays where it was, at 10 %. Only the person can tell it. The sources are not independent either: if the accounts show only what the credit registers hold, the last row does not count and 2.4 % is the honest number.
+'''
+cs = '''
+Dejme tomu, že dluh, o kterém partner neví, má jeden člověk z 10. Veřejné rejstříky insolvencí a exekucí by dohromady ukázaly 25 % takových dluhů, úvěrové registry, které odpoví jen dotyčnému, 70 % a výpisy z účtů 60 %. Žádný zdroj nic neukázal. [tab:empty] to dosazuje do [eq:silence].
+
+Kdo tajně prohledá veřejné rejstříky, dostane se z 10 % na 7,7 %. Nedozvěděl se skoro nic a myslí si, že ví. S výpisy a s účty, které může předat jen dotyčný, klesne pravděpodobnost na 1,0 %. Důvěra je tu lepší metoda i podle čísel.
+
+**Jiný předpoklad.** Když má takový dluh tři lidé z 10, nechají veřejné rejstříky 24,3 % a všechny zdroje 3,7 %. Pořadí řádků se nezmění.
+
+**Kde metoda selže.** Půjčka v hotovosti od kamaráda, splácená v hotovosti, není v žádném zdroji z tabulky, takže pravděpodobnost tohoto dluhu zůstane tam, kde byla, na 10 %. Říct ho může jen dotyčný. Zdroje navíc nejsou nezávislé: pokud účty ukazují jen to, co už je v úvěrových registrech, poslední řádek neplatí a poctivé číslo je 2,4 %.
+'''
+[sections.table]
+caption = { en = "Chance of an unknown debt when nothing was found (constructed)", cs = "Pravděpodobnost neznámého dluhu, když se nic nenašlo (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| What was asked and was empty | One in 10 has such a debt | Three in 10 |
+|---|---:|---:|
+| nothing | 10.0 % | 30.0 % |
+| public registers | 7.7 % | 24.3 % |
+| and accounts, credit registers silent | 3.2 % | 11.4 % |
+| public and credit registers | 2.4 % | 8.8 % |
+| all three | 1.0 % | 3.7 % |
+'''
+cs = '''
+| Čeho jsme se ptali a co bylo prázdné | Takový dluh má jeden z 10 | Tři z 10 |
+|---|---:|---:|
+| ničeho | 10,0 % | 30,0 % |
+| veřejných rejstříků | 7,7 % | 24,3 % |
+| a účtů, úvěrové registry mlčí | 3,2 % | 11,4 % |
+| veřejných i úvěrových registrů | 2,4 % | 8,8 % |
+| všech tří | 1,0 % | 3,7 % |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**What certainty means here.** The review can show what exists. It can never show that nothing else does. The report therefore says in its first part what was found and in its second what nobody could see, and the two belong together.
+
+**A debt is no verdict.** Somebody who repays a loan on time, or who went through debt relief and finished it, may be a better partner in money than somebody who never borrowed and never counted. The report states sums and dates and leaves the judgement to the two.
+
+**When to do it.** A property regime can be arranged before the wedding with effect from its first day. Extracts age, so we ask the registers again shortly before the signature if weeks have passed. After the wedding a contract is still possible, but the time between has its own rules.
+
+**The report is dangerous paper.** It holds the property and the debts of two people. If the wedding does not take place, one of them still has the numbers of the other. The mandate settles the day on which our copy is deleted. What the two do with theirs, we cannot govern, and we say so before they sign.
+'''
+cs = '''
+**Co tu znamená jistota.** Průzkum umí ukázat, co existuje. Nikdy neukáže, že nic dalšího není. Zpráva proto v první části říká, co se našlo, a v druhé, co nikdo vidět nemohl, a obě patří k sobě.
+
+**Dluh není rozsudek.** Kdo úvěr splácí včas nebo prošel oddlužením a dokončil ho, může být v penězích lepší partner než ten, kdo si nikdy nepůjčil a nikdy nepočítal. Zpráva uvádí částky a data a úsudek nechává na těch dvou.
+
+**Kdy ho udělat.** Majetkový režim lze sjednat před svatbou s účinkem od prvního dne. Výpisy stárnou, takže když uplynou týdny, ptáme se registrů krátce před podpisem znovu. Po svatbě je smlouva stále možná, ale doba mezitím má vlastní pravidla.
+
+**Zpráva je nebezpečný papír.** Obsahuje majetek a dluhy dvou lidí. Když ze svatby sejde, zůstanou jednomu čísla druhého. Mandát určuje den, kdy naši kopii smažeme. Co ti dva udělají se svou, ovlivnit neumíme a řekneme to dřív, než podepíší.
+'''
+
+[basis]
+en = '''
+Each of you gives consent for your own data (Article 6(1)(a) of the General Data Protection Regulation) and can withdraw it at any time [@gdpr]. Neither can consent for the other. Where a register answers anyone, we still ask about one of you only with that person's signature.
+
+**Convictions stay with you.** Article 10 of the Regulation allows data on criminal convictions to be processed only under the control of an official authority or where the law permits it [@gdpr]. So we do not take an extract from the criminal records. If you want to show it to each other, you do so directly. [weapon refuses to keep the answer of that register in a case](test:weapon-cases/cases::a_register_is_asked_about_each_of_the_two).
+
+**Health stays out.** At the wedding the couple declares that they know each other's state of health (§ 665 of the Civil Code) [@civil-code]. That is for the two of you and a doctor. We neither ask about it nor keep it.
+
+Other people appear in the accounts: a former spouse, a child, a landlord. They did not consent, so their names are covered before the statements reach us, unless a finding cannot be understood without them.
+'''
+cs = '''
+Každý z vás dává souhlas pro vlastní údaje (čl. 6 odst. 1 písm. a) obecného nařízení o ochraně osobních údajů) a může ho kdykoli odvolat [@gdpr]. Za druhého souhlasit nemůže nikdo. I tam, kde registr odpoví komukoli, se na vás ptáme jen s podpisem toho, koho se dotaz týká.
+
+**Odsouzení zůstávají u vás.** Článek 10 nařízení dovoluje zpracovávat údaje o rozsudcích v trestních věcech jen pod dozorem orgánu veřejné moci nebo tam, kde to dovoluje zákon [@gdpr]. Výpis z rejstříku trestů proto nepřebíráme. Když si ho chcete ukázat, ukážete si ho přímo. [weapon odmítne odpověď tohoto rejstříku do případu uložit](test:weapon-cases/cases::a_register_is_asked_about_each_of_the_two).
+
+**Zdraví zůstává stranou.** Při svatbě snoubenci prohlašují, že navzájem znají svůj zdravotní stav (§ 665 občanského zákoníku) [@civil-code]. To je věc vás dvou a lékaře. Neptáme se na něj a nic o něm neukládáme.
+
+Na účtech se objeví i jiní lidé: bývalý manžel, dítě, pronajímatel. Ti souhlas nedali, takže jejich jména zakryjete dřív, než výpisy dostaneme, ledaže by se nález bez nich nedal pochopit.
+'''
+
+[does_not_fit]
+en = '''
+We do not review a partner who does not know about it. We do not follow anyone, read messages, open phones or accounts, locate anyone, test anyone's fidelity, or ask former partners, family or employers. Somebody who wants that is not looking for certainty before a marriage, and we decline. The same holds if we learn of violence or of pressure on one of the two.
+
+We do not judge character, predict a divorce or say whether to marry. We do not write the contract on the property regime; a notary does.
+
+weapon asks none of these registers by itself and reads no account over the network. It holds the list, keeps what people bring, and says what is still missing. Registers abroad are not in the list. For somebody who lived elsewhere, the sources of that country are agreed in the mandate one by one.
+'''
+cs = '''
+Neprověřujeme partnera, který o tom neví. Nikoho nesledujeme, nečteme zprávy, nelezeme do telefonů ani do účtů, nezjišťujeme polohu, nezkoušíme věrnost a neptáme se bývalých partnerů, rodiny ani zaměstnavatelů. Kdo chce tohle, nehledá jistotu před svatbou, a odmítneme ho. Totéž platí, když se dozvíme o násilí nebo o nátlaku na jednoho z dvojice.
+
+Neposuzujeme povahu, nepředpovídáme rozvod a neříkáme, zda se vzít. Smlouvu o majetkovém režimu nepíšeme, to dělá notář.
+
+weapon se sám žádného z těchto registrů neptá a žádný účet po síti nečte. Drží seznam, ukládá, co lidé přinesou, a říká, co ještě chybí. Zahraniční registry v seznamu nejsou. U člověka, který žil jinde, se zdroje té země dohodnou v mandátu jeden po druhém.
+'''
+
+[outcome]
+en = '''
+Being sure before a wedding does not mean having searched the other. It means that both laid out what they have and that somebody checked it against the sources that can see it. In the constructed example the public registers moved the chance of an unknown debt from 10 % to 7.7 %, and the papers that only the person can hand over moved it to 1.0 %.
+
+An old debt costs nothing on the wedding day and grows into the marriage with the savings. That makes the weeks before the wedding the cheapest time to talk about it. What the method lacks are measured shares: how much each register really shows is not published. A useful next step would be to collect, with consent and without names, what the sources show for couples who already know all their debts.
+'''
+cs = '''
+Mít před svatbou jistotu neznamená druhého prohledat. Znamená to, že oba vyložili, co mají, a někdo to porovnal se zdroji, které to vidět mohou. V sestaveném příkladu posunuly veřejné rejstříky pravděpodobnost neznámého dluhu z 10 % na 7,7 % a papíry, které může předat jen dotyčný, na 1,0 %.
+
+Starý dluh v den svatby nic nestojí a do manželství prorůstá s úsporami. Týdny před svatbou jsou proto nejlevnější doba, kdy o něm mluvit. Metodě chybějí naměřené podíly: kolik který registr opravdu ukáže, nikdo nezveřejňuje. Užitečným dalším krokem by bylo sebrat se souhlasem a beze jmen, co zdroje ukážou u párů, které všechny své dluhy už znají.
+'''

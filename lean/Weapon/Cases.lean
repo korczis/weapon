@@ -98,7 +98,7 @@ deriving Repr, DecidableEq
 
 /-- What the end of a case depends on. -/
 structure Stands where
-  /-- Steps of the service that are not done and not optional. -/
+  /-- Steps and registers of the service that are not done and not optional. -/
   left : Nat
   decided : Bool
   cannotDecide : Bool

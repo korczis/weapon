@@ -1015,6 +1015,63 @@ async function recovers(page) {
   assert.deepEqual(drawn, { failed: true, next: true }, 'one failed drawing stops all later ones');
 }
 
+/** The registers of the review before marriage: all there without a script, filtered by who answers, drawn in
+    their order, and what a silent one takes with it. */
+async function registers(browser, l, env) {
+  const path = `${l.prefix}services/premarital-review/`;
+  const size = { viewport: { width: 390, height: 844 }, locale: l.lang, reducedMotion: 'reduce' };
+  const view = await open(browser, size, env);
+  const { page } = view;
+  await view.visit(path);
+  const entries = page.locator('#registers [data-register]');
+  const visible = () => entries.evaluateAll((all) => all.filter((el) => el.offsetParent).map((el) => el.dataset.access));
+  const all = await entries.count();
+  assert.ok(all >= 20 && (await visible()).length === all, `${path}: ${all} registers`);
+  const lacking = await entries.evaluateAll((every) => every.filter((el) => el.querySelectorAll('dd').length < 3).map((el) => el.id));
+  assert.deepEqual(lacking, [], 'a register does not say what it shows and what it leaves out');
+  const state = () => page.locator('[data-silence]');
+  assert.match(await state().getAttribute('class'), /success/);
+  await page.locator('#register-access').selectOption('shown');
+  await page.waitForFunction(() => new URLSearchParams(location.search).get('access') === 'shown');
+  assert.deepEqual(await visible(), ['shown']);
+  // Without an identity nothing that is asked by a name can be asked.
+  const lost = async () => (await page.locator('[data-lost]').textContent()).split(', ');
+  await page.locator('#register-silent').selectOption('population');
+  await page.waitForFunction(() => document.querySelector('[data-silence]').className.includes('danger'));
+  const named = (id) => page.locator(`#register-${id}`).getAttribute('data-name');
+  const many = await lost();
+  for (const id of ['insolvency', 'companies', 'vat', 'courts']) assert.ok(many.includes(await named(id)), `${id}: ${many}`);
+  assert.ok(!many.includes(await named('vehicles')) && !many.includes(await named('population')), String(many));
+  await page.locator('#register-silent').selectOption('vehicles');
+  await page.waitForFunction(() => { const el = document.querySelector('[data-lost]'); return el.textContent === el.dataset.none; });
+  // The address holds both choices, and one that does not exist is none.
+  await view.visit(`${path}?access=person&silent=companies`);
+  assert.deepEqual([...new Set(await visible())], ['person']);
+  assert.ok((await lost()).includes(await named('owners')));
+  // A link to a hidden entry shows it again.
+  await page.locator('#register-owners a[href="#register-companies"]').click();
+  await page.waitForFunction(() => !new URLSearchParams(location.search).has('access'));
+  assert.equal((await visible()).length, all);
+  await page.locator('#register-silent').selectOption('');
+  await page.waitForFunction(() => !new URLSearchParams(location.search).has('silent'));
+  await view.visit(`${path}?access=nobody&silent=nothing`);
+  assert.equal((await visible()).length, all);
+  assert.match(await state().getAttribute('class'), /success/);
+  // The drawing holds every register.
+  await page.locator('#registers .figure [x-ref="box"]').scrollIntoViewIfNeeded();
+  await page.waitForFunction((n) => document.querySelector('#registers .figure [x-ref="box"]')._cy?.nodes().length === n, all);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the registers are wider than a phone');
+  await accessible(page, `${path}, its registers`);
+  await view.close(`${l.lang} registers`);
+  const plain = await browser.newContext({ ...size, javaScriptEnabled: false });
+  await env.prepare?.(plain, []);
+  const still = await plain.newPage();
+  await still.goto(env.base + path);
+  assert.equal(await still.locator('#registers [data-register]:visible').count(), all);
+  assert.ok(await still.locator('#register-silent').isHidden());
+  await plain.close();
+}
+
 /** Every use case and every service is a whole paper: numbered parts, floats and references that lead somewhere, its
     figures drawn; and one click prints it, in the light theme, with every figure as a picture. */
 async function papers(browser, l, env) {
@@ -2408,7 +2465,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, articles, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, registers, articles, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 

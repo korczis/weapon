@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use toml::Value as Toml;
 
 /// Keys whose plain string is no text a reader reads.
-const RAW: [&str; 31] = [
+const RAW: [&str; 34] = [
     "example",
     "lang",
     "role",
@@ -40,6 +40,9 @@ const RAW: [&str; 31] = [
     "use_cases",
     "services",
     "requires",
+    "pack",
+    "access",
+    "after",
 ];
 /// A term that is the same in both languages is a name, not a sentence.
 const SAME_MAX_WORDS: usize = 4;

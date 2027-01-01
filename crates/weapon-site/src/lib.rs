@@ -149,8 +149,39 @@ fn articles(
     let papers = filled("use-cases", maybe_texts)?;
     let applications = filled("applications", maybe_texts)?;
     let services = filled("services", maybe_texts)?;
+    let services: Vec<_> = services
+        .into_iter()
+        .map(|(id, text)| Ok((id, with_registers(&text, root)?)))
+        .collect::<Result<_, String>>()?;
     let cases = cases::load(&references, &papers, &applications, &services)?;
     Ok((topics, cases))
+}
+
+/// A service that names the `pack` of its cases shows the registers that weapon asks for there. They
+/// stand in that one file, so the page and the program cannot tell two different lists.
+fn with_registers(text: &str, root: &Path) -> Result<String, String> {
+    let mut service: toml::Table = match text.parse() {
+        Ok(service) => service,
+        // What is wrong with it is told with all the other articles.
+        Err(_) => return Ok(text.into()),
+    };
+    let Some(pack) = service.get("pack").and_then(toml::Value::as_str) else {
+        return Ok(text.into());
+    };
+    let path = root.join(format!("crates/weapon-cases/packs/{pack}.toml"));
+    let pack: toml::Table = read(&path)?
+        .parse()
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let Some(registers) = pack.get("register").and_then(toml::Value::as_array) else {
+        return Err(format!("{}: it names no register", path.display()));
+    };
+    let mut registers = registers.clone();
+    // How many people it is asked about is for the case, not for the page.
+    for register in registers.iter_mut().filter_map(toml::Value::as_table_mut) {
+        register.remove("least");
+    }
+    service.insert("registers".into(), registers.into());
+    toml::to_string(&service).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// What every article still lacks to be a paper, as JSON. scripts/gates/papers.mjs compares it with
