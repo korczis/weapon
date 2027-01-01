@@ -246,15 +246,10 @@ const FILTER: Param = Param {
 };
 
 /// An option of jq that is on or off.
-const fn switch(name: &'static str, word: &'static str, help: Words) -> Arg {
-    Takes(Param {
-        name,
-        kind: Kind::Flag,
-        spelling: Spelling::Switch(word),
-        help,
-        ..INPUT
-    })
-}
+const SWITCH: Param = Param {
+    kind: Kind::Flag,
+    ..INPUT
+};
 
 /// The options left out were compared with the help of whois of macOS 26, dig 9.10.6, subfinder
 /// 2.17.0, dnstwist 20250130, nmap 7.993 and jq 1.8.2 and 1.7.1. Exit codes above 0 were seen on them. A dig
@@ -690,54 +685,60 @@ pub const TOOLS: [Tool; 7] = [
             Fixed("--unbuffered"),
             Fixed("-L"),
             Fixed("."),
-            switch(
-                "raw-output",
-                "-r",
-                Words {
+            Takes(Param {
+                name: "raw-output",
+                spelling: Spelling::Switch("-r"),
+                help: Words {
                     en: "Write a text without its quotes and escapes",
                     cs: "Text vypsat bez uvozovek a zpětných lomítek",
                 },
-            ),
-            switch(
-                "raw-input",
-                "-R",
-                Words {
+                ..SWITCH
+            }),
+            Takes(Param {
+                name: "raw-input",
+                spelling: Spelling::Switch("-R"),
+                help: Words {
                     en: "Take each line of the input as a text, not as JSON",
                     cs: "Brát každý řádek vstupu jako text, ne jako JSON",
                 },
-            ),
-            switch(
-                "slurp",
-                "-s",
-                Words {
+                ..SWITCH
+            }),
+            Takes(Param {
+                name: "slurp",
+                spelling: Spelling::Switch("-s"),
+                help: Words {
                     en: "Take all of the input as one list",
                     cs: "Brát celý vstup jako jeden seznam",
                 },
-            ),
-            switch(
-                "null-input",
-                "-n",
-                Words {
+                ..SWITCH
+            }),
+            Takes(Param {
+                name: "null-input",
+                spelling: Spelling::Switch("-n"),
+                help: Words {
                     en: "Run the filter once, on `null`; `inputs` in it reads the input",
                     cs: "Spustit filtr jednou, nad `null`; vstup v něm čte `inputs`",
                 },
-            ),
-            switch(
-                "sort-keys",
-                "-S",
-                Words {
+                ..SWITCH
+            }),
+            Takes(Param {
+                name: "sort-keys",
+                spelling: Spelling::Switch("-S"),
+                help: Words {
                     en: "Sort the keys of each object",
                     cs: "Seřadit klíče každého objektu",
                 },
-            ),
-            switch(
-                "exit-status",
-                "-e",
-                Words {
+                ..SWITCH
+            }),
+            Takes(Param {
+                name: "exit-status",
+                spelling: Spelling::Switch("-e"),
+                help: Words {
                     en: "Say by the exit code whether the last value is false, null or missing",
                     cs: "Říct návratovým kódem, zda je poslední hodnota false, null nebo chybí",
                 },
-            ),
+                ..SWITCH
+            }),
             Fixed("--"),
             Takes(FILTER),
             Takes(INPUT),

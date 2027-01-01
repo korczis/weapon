@@ -62,6 +62,57 @@ pub enum Case {
         #[arg(long)]
         acquired: Option<String>,
     },
+    /// Take an image, an export or a recording over from the intake folder, with what is known of how it came to be.
+    Take {
+        /// The id of the case, from `weapon case list`.
+        case: String,
+        /// The plain name of the file in the folder that `intake` of the configuration names; of an image in
+        /// parts, the first.
+        name: String,
+        /// How it came to be: physical_image, logical_export, snapshot, live_collection or handed_over.
+        #[arg(long)]
+        kind: String,
+        /// Who or what it comes from.
+        #[arg(long)]
+        source: String,
+        /// Who says all this. weapon does not verify the name.
+        #[arg(long)]
+        by: String,
+        /// When it was made there, as a date or a time with its zone.
+        #[arg(long)]
+        acquired: Option<String>,
+        /// What was copied and what was not.
+        #[arg(long)]
+        range: Option<String>,
+        /// Which parts could not be read, or that there were none.
+        #[arg(long)]
+        read_errors: Option<String>,
+        /// How the source was kept from being changed, or that it was not.
+        #[arg(long)]
+        write_protection: Option<String>,
+        /// Whether the source changed meanwhile.
+        #[arg(long)]
+        consistency: Option<String>,
+        /// The MD5 or SHA-256 of the content, if it came another way than the file.
+        #[arg(long, requires = "reference_from")]
+        reference: Option<String>,
+        /// Which way it came, such as a signed protocol.
+        #[arg(long, requires = "reference")]
+        reference_from: Option<String>,
+    },
+    /// Make a working copy outside the case: of a file as it is, or of the content of an image that was verified.
+    Copy {
+        /// The id of the case, from `weapon case list`.
+        case: String,
+        /// The id of the artifact, such as a1; of an image, that of its acquisition.
+        artifact: String,
+        /// Who wants the copy. The name is a claim; whoever shows a token of their own is noted beside it.
+        #[arg(long)]
+        by: String,
+        /// The reason.
+        #[arg(long)]
+        why: String,
+    },
     /// Print an artifact line by line, each with the place to cite.
     Text {
         /// The id of the case, from `weapon case list`.
@@ -72,14 +123,14 @@ pub enum Case {
         #[arg(long, default_value_t = 0)]
         offset: usize,
     },
-    /// Read a mail, a table, an audit export, a document or a picture into new artifacts.
+    /// Read a mail, a table, an audit export, a document, a picture, an image or a recording into new artifacts.
     Read {
         /// The id of the case, from `weapon case list`.
         case: String,
         /// The id of the artifact, such as a1.
         artifact: String,
         /// mail, table, entra, m365, google-workspace, okta, github, cloudtrail, azure-activity or
-        /// google-cloud.
+        /// google-cloud, or the name of one of the programs that read, such as pdf, image or recording.
         reader: String,
         /// How many events also become statements for the timeline.
         #[arg(long, default_value_t = 0)]
@@ -280,6 +331,34 @@ impl Case {
                     "acquired": acquired, "base64": coded });
                 ("add_evidence", input)
             }
+            Self::Take {
+                case,
+                name,
+                kind,
+                source,
+                by,
+                acquired,
+                range,
+                read_errors,
+                write_protection,
+                consistency,
+                reference,
+                reference_from,
+            } => (
+                "take_over",
+                json!({ "case": case, "name": name, "kind": kind, "source": source, "by": by, "acquired": acquired,
+                    "range": range, "read_errors": read_errors, "write_protection": write_protection,
+                    "consistency": consistency, "reference": reference, "reference_from": reference_from }),
+            ),
+            Self::Copy {
+                case,
+                artifact,
+                by,
+                why,
+            } => (
+                "working_copy",
+                json!({ "case": case, "artifact": artifact, "by": by, "why": why }),
+            ),
             Self::Text {
                 case,
                 artifact,

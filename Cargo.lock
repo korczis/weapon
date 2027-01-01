@@ -1961,6 +1961,7 @@ dependencies = [
  "csv",
  "mail-parser",
  "regex",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",

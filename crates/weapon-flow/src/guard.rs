@@ -378,16 +378,14 @@ mod tests {
     #[test]
     fn a_word_opens_the_gate_and_a_word_or_the_time_ends_the_run() {
         let (to, inbox) = channel();
-        let mut shell = Command::new("/bin/sh");
-        shell.args(["-c", "read -r go"]).stdin(Stdio::piped());
-        let mut child = shell.spawn().unwrap();
+        let (open, opened) = channel();
         to.send(Word::Go).unwrap();
         to.send(Word::Stop("stopped, asked".into())).unwrap();
-        let (why, rest) = wait(None, &inbox, child.stdin.take(), None);
+        let (why, rest) = wait(None, &inbox, Some(open), None);
         assert_eq!(why.unwrap(), "stopped, asked");
         assert!(rest == Rest::Hurry);
-        // Without the line, the shell would read the end and fail.
-        assert!(child.wait().unwrap().success());
+        // Without the word it would hear only that nobody is left to say it.
+        assert!(opened.recv().is_ok());
         // Nobody says anything.
         let (why, rest) = wait(Some((0, Utc::now())), &inbox, None, None);
         assert_eq!(why.unwrap(), "stopped, its time is over");

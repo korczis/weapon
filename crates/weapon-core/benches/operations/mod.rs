@@ -296,6 +296,7 @@ impl Grown {
         let cfg = Config {
             root: dir.join("root"),
             audit_log: dir.join("first/audit.jsonl"),
+            intake: dir.join("intake"),
             asks: Lookups::new(Arc::new(move |_| Ok(found.clone()))),
             ..Config::default()
         };
@@ -431,6 +432,19 @@ fn cases(c: &mut Criterion) {
             "read_evidence",
             json!({ "artifact": mail, "reader": "mail" }),
         )
+    });
+    fs::create_dir_all(&cfg.intake).unwrap();
+    fs::write(cfg.intake.join("disk.raw"), vec![7; 8 << 20]).unwrap();
+    let disk = json!({ "name": "disk.raw", "kind": "handed_over", "source": "s", "by": "b" });
+    c.bench_function("operation_take_over_8_mebibytes", |b| {
+        grown.change(b, "take_over", disk.clone())
+    });
+    let mut first = disk.clone();
+    first["case"] = json!(grown.id);
+    let taken = ask(cfg, "take_over", &first)["id"].clone();
+    let copy = json!({ "artifact": taken, "by": "b", "why": "w" });
+    c.bench_function("operation_working_copy_8_mebibytes", |b| {
+        grown.change(b, "working_copy", copy.clone())
     });
     fs::remove_dir_all(dir).unwrap();
 }

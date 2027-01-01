@@ -12,6 +12,7 @@ import Weapon.Findings
 import Weapon.Flow
 import Weapon.Follow
 import Weapon.Guard
+import Weapon.Images
 import Weapon.Handling
 import Weapon.Live
 import Weapon.Log

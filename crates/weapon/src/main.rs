@@ -658,7 +658,8 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
         all
     }))
     .reading(Arc::new(|reading| {
-        document::read(std::env::vars_os(), reading, document::LONGEST)
+        let longest = std::time::Duration::from_secs(reading.document.seconds);
+        document::read(std::env::vars_os(), reading, longest)
     }));
     for tool in catalog::TOOLS.iter().filter(|t| t.mode == Mode::Active) {
         let (own, again) = (cfg.clone(), again.clone());
