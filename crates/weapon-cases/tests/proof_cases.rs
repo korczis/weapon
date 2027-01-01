@@ -160,3 +160,42 @@ fn whose_eyes_a_review_had_is_what_the_model_says() {
         ))
     });
 }
+
+/// The entries go into a real case, whose artifact is changed on the disk where the case of the model says so.
+#[test]
+fn what_happened_to_the_material_is_entered_as_its_model_says() {
+    use weapon_cases::{Cases, Handling};
+    let root = std::env::temp_dir().join(format!("weapon-handling-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let shelf = Cases::new(&root);
+    asked("handling", |case| {
+        let opened = json!({ "title": "t", "question": "q", "client": "c", "synthetic": true });
+        let id = shelf
+            .open(serde_json::from_value(opened).unwrap(), "test")
+            .unwrap()
+            .id;
+        let one = json!({ "name": "n", "media": "text/plain", "source": "s" });
+        shelf
+            .add(&id, serde_json::from_value(one).unwrap(), b"bytes", "test")
+            .unwrap();
+        let hash = shelf.read(&id).unwrap().artifacts[0].sha256.clone();
+        let object = root.join(&id).join("objects").join(hash);
+        let enter = |entry: &Value| {
+            let bytes: &[u8] = if entry["intact"] == true {
+                b"bytes"
+            } else {
+                b"other"
+            };
+            std::fs::write(&object, bytes).unwrap();
+            let new = json!({ "act": entry["act"], "by": "b", "why": "w",
+                "to": (entry["to"] == true).then_some("somebody"),
+                "of": entry["of"].as_u64().map(|n| format!("k{n}")),
+                "keep_days": (entry["days"] == true).then_some(30) });
+            let new: Handling = serde_json::from_value(new).unwrap();
+            shelf.handle(&id, new, "test").is_ok()
+        };
+        let all = case["all"].as_array().unwrap();
+        json!(all.iter().map(enter).collect::<Vec<_>>())
+    });
+    std::fs::remove_dir_all(root).unwrap();
+}

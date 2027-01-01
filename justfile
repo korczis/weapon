@@ -77,6 +77,7 @@ gates:
     node scripts/gates/uses.mjs
     node scripts/gates/read.mjs
     node scripts/gates/existence.mjs
+    node scripts/gates/operations.mjs
 
 # Audit the built site as CI does before a deploy.
 site-audit:

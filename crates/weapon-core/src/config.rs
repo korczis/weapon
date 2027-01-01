@@ -978,7 +978,11 @@ impl Config {
     /// Refuses whoever has no right any more. A session outlives the moment in which a token was shown, so
     /// this is asked before each thing that runs. The right of an agent ends with that of its person.
     pub fn in_force(&self, who: Option<&Who>) -> Result<(), String> {
-        let now = Utc::now();
+        self.in_force_at(who, Utc::now())
+    }
+
+    /// The same at a time. Modelled in `lean/Weapon/Who.lean`.
+    pub fn in_force_at(&self, who: Option<&Who>, now: DateTime<Utc>) -> Result<(), String> {
         let of = |who: &Who, id: &str| id == who.id || Some(id) == who.acts_for.as_deref();
         let mut all = self.principals.iter();
         let ended = all.find_map(|p| {

@@ -926,11 +926,17 @@ fn source(of: &str, known: &Known) -> Vec<String> {
         "benchmarks" => {
             let of = [
                 "weapon-core/benches/discovery",
+                "weapon-core/benches/operations/mod",
                 "weapon-arsenal/benches/arsenal",
                 "weapon-cases/benches/cases",
             ];
             let all = of.iter().map(|f| format!("crates/{f}.rs"));
-            all.flat_map(|f| after(&f, "c.bench_function(\"")).collect()
+            let all = all.flat_map(|f| after(&f, "c.bench_function(\""));
+            // Those of the operations are held one by one by scripts/gates/operations.mjs, so a
+            // text names them together.
+            let (held, mut all): (Vec<_>, Vec<_>) = all.partition(|n| n.starts_with("operation_"));
+            all.extend(held.first().map(|_| "operations".to_string()));
+            all
         }
         _ => {
             let proof = of.strip_prefix("theorems of ").unwrap_or_else(|| {

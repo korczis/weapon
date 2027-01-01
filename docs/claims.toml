@@ -329,6 +329,9 @@ in = "proof"
 of = "proofs"
 [list.names]
 Basic = { en = "exec gate", cs = "bráně exec" }
+Arsenal = { en = "a program of the arsenal](topic:local-arsenal) starts", cs = "kdy se spustí [program arzenálu" }
+Handling = { en = "what may be entered of", cs = "co se smí zapsat o" }
+Who = { en = "whose right is in force", cs = "čí oprávnění platí" }
 Cases = { en = "where the review of a case may lead", cs = "kam smí vést revize případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scope gate", cs = "bráně rozsahu" }
@@ -349,6 +352,9 @@ in = "tests.suites.proofs.about"
 of = "proofs"
 [list.names]
 Basic = { en = "exec gate", cs = "brány exec" }
+Arsenal = { en = "a program of the arsenal begins", cs = "nebo program arzenálu" }
+Handling = { en = "what may be entered of", cs = "co se smí zapsat o" }
+Who = { en = "whose right is in force", cs = "čí oprávnění platí" }
 Cases = { en = "the review of a case", cs = "revizi případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scan scope", cs = "rozsahu skenu" }
@@ -385,6 +391,7 @@ read_1000_open_ports = { en = "open ports", cs = "otevřené porty" }
 case_read_200 = { en = "cases", cs = "případy" }
 case_report_200 = { en = "cases", cs = "případy" }
 export_verify_200 = { en = "cases", cs = "případy" }
+operations = { en = "and operations", cs = "a operace" }
 
 [[list]]
 file = "README.md"
@@ -403,11 +410,12 @@ findings_changes_10000 = "reading, difference and grouping of scans"
 findings_read_10000 = "reading, difference and grouping of scans"
 findings_groups_300 = "reading, difference and grouping of scans"
 library_survey_frame_1024 = "the benchmark of the library"
-cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
-read_1000_open_ports = "and the arsenal"
+cut_100_addresses_out_of_a_slash_15 = "the arsenal"
+read_1000_open_ports = "the arsenal"
 case_read_200 = "a case with its report"
 case_report_200 = "a case with its report"
 export_verify_200 = "the verification of its export"
+operations = "operations"
 
 [[list]]
 file = "PAPER.md"
@@ -426,11 +434,12 @@ findings_changes_10000 = "the comparison of scans"
 findings_read_10000 = "the comparison of scans"
 findings_groups_300 = "the comparison of scans"
 library_survey_frame_1024 = "the library"
-cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
-read_1000_open_ports = "and the arsenal"
+cut_100_addresses_out_of_a_slash_15 = "the arsenal"
+read_1000_open_ports = "the arsenal"
 case_read_200 = "a case with its report"
 case_report_200 = "a case with its report"
 export_verify_200 = "the verification of its export"
+operations = "operations"
 
 [[list]]
 file = "README.md"
@@ -510,6 +519,8 @@ file = "PAPER.md"
 in = "7.4 Controls as architecture, not promises"
 of = "proofs"
 [list.names]
+Arsenal = "when a program of the arsenal starts"
+Who = "whose right is in force"
 Basic = "the exec gate"
 Egress = "the scan scope"
 Exclusion = "once the excluded ones are cut out"
@@ -519,6 +530,7 @@ Tools = "the effect of a joined server's tool"
 [list.but]
 Correlation = "a score, no control"
 Cases = "it judges statements and stops no program"
+Handling = "it judges what is entered and stops no program"
 Evidence = "it judges an export and stops nothing"
 Findings = "it reads results and stops nothing"
 Follow = "it reads events and stops nothing"

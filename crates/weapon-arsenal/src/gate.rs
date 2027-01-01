@@ -3,7 +3,8 @@
 //!
 //! Nothing here decides anew. An active program needs a [`Permit`] of the engagement the
 //! configuration names, the same as `weapon scan`; its danger is asked of
-//! [`Modes::permit`](weapon_core::Modes::permit) and running anything of `modes.orchestrate`.
+//! [`Modes::permit`](weapon_core::Modes::permit) and running anything of `modes.orchestrate`. Modelled in
+//! `lean/Weapon/Arsenal.lean`.
 
 use std::ffi::OsString;
 
@@ -265,6 +266,33 @@ mod tests {
         let text = std::fs::read_to_string(&cfg.audit_log).unwrap_or_default();
         let lines = text.lines().map(|l| serde_json::from_str(l).unwrap());
         lines.collect()
+    }
+
+    /// Both programs are asked with the limits of the case, and then as a lookup asks them: without any.
+    #[test]
+    fn a_program_starts_as_its_model_says() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: Value = serde_json::from_str(all).unwrap();
+        let (dir, mut cfg) = desk("model");
+        for case in all["starts"].as_array().unwrap() {
+            let is = |name: &str| case["in"][name] == true;
+            cfg.modes.orchestrate = is("orchestrate");
+            cfg.modes.elevated = is("elevated");
+            let mut asked = scan(|a, _| {
+                // Only the first network is granted.
+                let (granted, other) = ("192.0.2.0/29", "198.51.100.0/29");
+                a.target = if is("granted") { granted } else { other }.into();
+            });
+            if !is("active") {
+                (asked.tool, asked.target) = (whois().tool, whois().target);
+            }
+            asked.limits = asked.limits.filter(|_| is("limits"));
+            let starts = ask(&cfg, &asked).is_ok();
+            asked.limits = None;
+            let told = json!({ "starts": starts, "looked_up": ask(&cfg, &asked).is_ok() });
+            assert_eq!(told, case["out"], "{case}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

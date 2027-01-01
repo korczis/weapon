@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::time::Instant;
 
+use chrono::DateTime;
 use serde_json::{json, Value};
+use weapon_cases::who::{Kind, Who};
 use weapon_core::capability::{Capability, CapabilityKind, Danger};
 use weapon_core::config::{Modes, ScanTools};
 use weapon_core::definition::{hash, Definition};
@@ -16,7 +18,9 @@ use weapon_core::findings::{changes, read, unanswered, Port, Seen, MOST_TIME};
 use weapon_core::jobs::{follow_from, Heard, Page};
 use weapon_core::operations::Needs;
 use weapon_core::reactor::Event;
+use weapon_core::registry::Registry;
 use weapon_core::remote::{effect_of, runs, Caller, Effect};
+use weapon_core::request::Invoke;
 use weapon_core::risk::{settle, Dangers, Rule};
 use weapon_core::Config;
 
@@ -123,6 +127,94 @@ fn the_danger_of_a_capability_is_settled_as_its_model_says() {
             modes.permit("own", level).is_ok()
         };
         json!({ "level": level, "closed": !permits(false), "elevated": permits(true) })
+    });
+}
+
+/// A script in a folder, listed with another text than it has when it is called. One that is not read whole
+/// goes on into a file outside the tree.
+#[test]
+fn a_call_begins_as_its_model_says() {
+    let base = std::env::temp_dir().join(format!("weapon-begins-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let root = base.join("tree");
+    std::fs::create_dir_all(root.join("scripts")).unwrap();
+    std::fs::write(base.join("far.sh"), "echo far\n").unwrap();
+    std::os::unix::fs::symlink(base.join("far.sh"), root.join("scripts/far.sh")).unwrap();
+    let (file, id) = (root.join("scripts/a.sh"), "local-a-sh");
+    asked("begins", |case| {
+        let is = |name: &str| case[name] == true;
+        let mut text = String::from(if is("signs") {
+            "sudo true\n"
+        } else {
+            "echo one\n"
+        });
+        if !is("read") {
+            text += "bash ./far.sh\n";
+        }
+        let mut cfg = Config {
+            root: root.clone(),
+            ..Config::default()
+        };
+        std::fs::write(&file, &text).unwrap();
+        let listed = Registry::discover(&cfg);
+        let made = listed.get(id).unwrap().definition.clone().unwrap();
+        assert_eq!(made.unread.is_empty(), is("read"), "{made:?}");
+        let sha = |name: &str| match number(case, name) {
+            0 => None,
+            1 => Some(made.sha256.clone()),
+            _ => Some(hash("another")),
+        };
+        if let Ok(level) = serde_json::from_value(case["rule"].clone()) {
+            let (why, sha256) = ("why".into(), sha("bound"));
+            cfg.danger
+                .rules
+                .insert(id.into(), Rule { level, why, sha256 });
+        }
+        std::fs::write(&file, "echo before\n").unwrap();
+        let listed = Registry::discover(&cfg);
+        std::fs::write(&file, &text).unwrap();
+        cfg.modes.elevated = is("elevated");
+        let call = Invoke {
+            id: id.into(),
+            args: vec![],
+            expect: sha("wanted"),
+        };
+        listed.judge(&cfg.modes, &call, None).is_ok().into()
+    });
+    std::fs::remove_dir_all(base).unwrap();
+}
+
+#[test]
+fn a_right_is_in_force_as_long_as_its_model_says() {
+    let all = [
+        ("1", "person", None, Some(1000)),
+        ("2", "agent", Some("1"), None),
+        ("3", "agent", Some("4"), Some(999)),
+        ("4", "person", None, None),
+    ];
+    let time = |s: i64| DateTime::from_timestamp(s, 0).unwrap();
+    let principals = all.map(|(id, kind, acts, until)| {
+        json!({ "id": id, "kind": kind, "for": acts, "until": until.map(time) })
+    });
+    let cfg = Config {
+        principals: serde_json::from_value(json!(principals)).unwrap(),
+        ..Config::default()
+    };
+    asked("in_force", |case| {
+        let who = case["id"].as_u64().map(|id| {
+            let acts_for = Some(number(case, "acts_for")).filter(|n| *n > 0);
+            let kind = match acts_for {
+                Some(_) => Kind::Agent,
+                None => Kind::Person,
+            };
+            Who {
+                id: id.to_string(),
+                kind,
+                acts_for: acts_for.map(|n| n.to_string()),
+            }
+        });
+        let now = time(number(case, "now") as i64);
+        cfg.in_force_at(who.as_ref(), now).is_ok().into()
     });
 }
 

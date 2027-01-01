@@ -239,3 +239,27 @@ fn a_passive_program_is_asked_alike_on_every_surface() {
     }
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// What the definitions of a tree are, and what changed since, is the same answer at every door.
+#[test]
+fn a_tree_is_read_and_compared_alike_on_every_surface() {
+    let dir = workspace("manifest", true);
+    let config = dir.join("weapon.toml");
+    let modes = std::fs::read_to_string(&config).unwrap();
+    let door = format!("bind = '{}'\nlocal_token = 'local'", common::ANY);
+    std::fs::write(&config, format!("{door}\n{modes}orchestrate = true\n")).unwrap();
+    let before = cli(&dir, &["manifest"]);
+    for told in everywhere("manifest", &dir, &json!({}), &[]) {
+        assert_eq!(told, before);
+    }
+    let (kept, script) = (dir.join("before.json"), dir.join("scripts/one.sh"));
+    std::fs::write(&kept, before.to_string()).unwrap();
+    std::fs::write(&script, "echo another\n").unwrap();
+    let input = json!({ "before": before });
+    let told = everywhere("drift", &dir, &input, &[kept.to_str().unwrap()]);
+    for one in &told {
+        assert_eq!(one, &told[0]);
+        assert_eq!(one["changed"][0]["id"], "local-one-sh", "{one}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -19,6 +19,7 @@ import * as domain from '../scripts/gates/domain.mjs';
 import * as done from '../scripts/gates/done.mjs';
 import * as existence from '../scripts/gates/existence.mjs';
 import * as production from '../scripts/gates/production.mjs';
+import * as operations from '../scripts/gates/operations.mjs';
 import * as proofs from '../scripts/gates/proofs.mjs';
 import * as rules from '../scripts/gates/rules.mjs';
 import * as generated from '../scripts/gates/generated.mjs';
@@ -94,7 +95,7 @@ test('no gate and no baseline stands outside these tests', () => {
   const own = readFileSync(import.meta.filename, 'utf8');
   const files = readdirSync(join(ROOT, 'scripts/gates')).sort();
   for (const file of files.filter((f) => f.endsWith('.mjs'))) assert.ok(own.includes(`from '../scripts/gates/${file}';`), `no test imports ${file}`);
-  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), [...Object.keys(baseline.SEEDS), existence.LIST, generated.LIST].sort());
+  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), [...Object.keys(baseline.SEEDS), existence.LIST, generated.LIST, operations.LIST].sort());
   // The floor of the Rust coverage has no switch either.
   const floor = readFileSync(join(ROOT, 'scripts/coverage.sh'), 'utf8');
   assert.match(floor, /--fail-under-lines 100 /);
@@ -1318,4 +1319,103 @@ test('domain: a browser is asked why it left http, and closed after that', async
   // The bundled Chromium has no list, so only the browser that readers have may answer.
   const load = async (name) => ({ chromium: { launch: async ({ channel }) => `${name} ${channel}` } });
   assert.equal(await domain.browser(load), 'playwright-core chrome');
+});
+
+const OPERATED = {
+  'site/operations.json': '',
+  'docs/federation.md': '<!-- derived:operations -->\n| What | Command | HTTP | MCP | Script | Modes |\n| --- | --- | --- | --- | --- | --- |\n'
+    + '| Look | `weapon look <x>` | `POST /look` | `weapon_look` | `operate("look", …)` | a |\n'
+    + '| Show | `weapon case show` | `POST /case` | `weapon_case` | `operate("case", …)` | a |\n'
+    + '| Add | `weapon case add` | `POST /case_more` | `weapon_case_more` | `operate("case_more", …)` | a |\n<!-- /derived -->\n',
+  'lean/theorems.txt': 'Weapon.Look.good: propext\n    Weapon.Look.good (x : Nat) : x = x\n',
+  '.ai/repo/features/README.md': 'before\n<!-- operations -->\n<!-- /operations -->\nafter\n',
+  'crates/a/tests/a.rs': `#[test]
+fn every_door() {
+    for told in everywhere("look", &[]) {}
+    everywhere("case", &[]);
+}
+
+#[test]
+#[ignore = "needs more"]
+fn with_more() {
+    everywhere("case_more", &[]);
+}
+
+fn helper() {
+    everywhere("look", &[]);
+}
+`,
+  'crates/a/src/lib.rs': 'fn look() { everywhere("look", &[]) }\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn inside() {\n        http("look", 1);\n    }\n}\n',
+  'crates/a/src/bare.rs': 'fn test() {}\n',
+  'crates/a/benches/b.rs': 'c.bench_function("operation_look_10", |b| b);\nc.bench_function("operation_case_10", |b| b);\nc.bench_function("operation_case_more_10", |b| b);\nc.bench_function("other", |b| b);\n',
+};
+const because = { en: 'It decides nothing.', cs: 'Nic nerozhoduje.' };
+const declared = (own) => JSON.stringify({ every: ['Weapon.Look.good'], operations: {
+  look: { theorems: ['Weapon.Look.good'] }, case: { reasons: { theorems: because } }, case_more: { reasons: { theorems: because } }, ...own } });
+/** A repository whose main has none of it yet. */
+function operated(own = {}, files = {}) {
+  const root = folder({ 'x.txt': '' });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'nothing yet'));
+  write(root, { ...OPERATED, [operations.LIST]: declared(own), ...files });
+  commit(root, 'operations');
+  return root;
+}
+
+test('operations: what holds each of them is found, and the table is kept', async () => {
+  const root = operated();
+  assert.match((await heard(() => operations.main([], root))).said, /README\.md is stale[\s\S]*site\/operations\.json is stale/);
+  const { code, said } = await heard(() => operations.main(['--write'], root));
+  assert.equal(code, 0, said);
+  assert.match(said, /3, of them with command 3, http 3, mcp 3, rhai 3, benchmark 3, theorems 1; 2 reasons/);
+  assert.match(said, /for the reviewer: case\.theorems, case_more\.theorems/);
+  assert.equal((await heard(() => operations.main([], root))).code, 0);
+  const text = readFileSync(join(root, '.ai/repo/features/README.md'), 'utf8');
+  assert.match(text, /^before\n[\s\S]*\nafter\n$/);
+  assert.match(text, /\| `look` \| 1 \| 2 \| 1 \| 1 \| `operation_look_10` \| `Weapon\.Look\.good` \|/);
+  // Only with more than a plain machine has, and the longer name takes its own benchmark.
+  assert.match(text, /\| `case_more` \| 1 with the neighbours \|.*`operation_case_more_10` \| none: It decides nothing\. \|/);
+  const { operations: rows } = JSON.parse(readFileSync(join(root, 'site/operations.json'), 'utf8'));
+  assert.deepEqual(rows[0].http.map((t) => t.name).sort(), ['every_door', 'inside'], 'a helper is no test, and neither is code');
+  assert.deepEqual(rows[1].benchmark.map((b) => b.name), ['operation_case_10']);
+});
+
+test('operations: an empty cell without a reason, and a reason that does not stand, are refused', async () => {
+  const more = OPERATED['docs/federation.md'].replace('<!-- /derived -->', '| New | `weapon new` | `POST /new` | `weapon_new` | `operate("new", …)` | a |\n<!-- /derived -->');
+  const judged = async (own, files) => (await heard(() => operations.main(['--write'], operated(own, files)))).said;
+  const fresh = await judged({}, { 'docs/federation.md': more });
+  for (const cell of ['command', 'http', 'mcp', 'rhai', 'benchmark', 'theorems']) assert.match(fresh, new RegExp(`new\\.${cell}: nothing holds it`));
+  assert.match(fresh, /FAIL, 6 refused/);
+  assert.match(await judged({ gone: {} }), /gone: the program has no such operation/);
+  assert.match(await judged({ look: { theorems: ['Weapon.gone'] } }), /Weapon\.gone: lean\/theorems\.txt has no such theorem[\s\S]*look\.theorems: nothing holds it/);
+  assert.match(await judged({ look: { theorems: ['Weapon.Look.good'], reasons: { theorems: because } } }), /look\.theorems: something holds it/);
+  assert.match(await judged({ case: { reasons: { theorems: { en: 'x', cs: ' ' } } } }), /case\.theorems: the reason is not there in cs/);
+  assert.match(await judged({ case: { reasons: { theorems: because, fax: because } } }), /case\.fax: no such cell/);
+  assert.throws(() => operations.main([], operated({}, { 'docs/federation.md': 'nothing' })), /lists no operation/);
+});
+
+test('operations: a reason does not take the place of what main has', async () => {
+  const root = operated();
+  assert.equal((await heard(() => operations.main(['--write'], root))).code, 0);
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'on main'));
+  commit(root, 'after');
+  write(root, { [operations.LIST]: declared({ look: { reasons: { theorems: because } } }) });
+  const { code, said } = await heard(() => operations.main(['--write'], root));
+  assert.equal(code, 1);
+  assert.match(said, /look\.theorems: main has something there, and a reason does not replace it/);
+  assert.doesNotMatch(said, /for the reviewer: case/);
+});
+
+test('operations: a word in a test is no use of an operation', () => {
+  const [one, verb] = [{ name: 'look', command: 'look' }, { name: 'open_case', command: 'case open' }];
+  const calls = {
+    command: [[one, 'weapon(&dir, &["look", "x"])'], [verb, 'place.case(&["open", "t"])'], [verb, 'place.case(ANN, &["open"])'], [verb, 'run(&["case", "open"])']],
+    http: [[one, 'post("/look", &x)'], [one, 'weapon.http("look", &x)']],
+    mcp: [[one, 'mcp(&dir, "weapon_look", x)'], [one, 'call_tool(&p, "weapon_look", &x)']],
+    rhai: [[one, 'run("operate(\\"look\\", x)")'], [one, 'script(&dir, "look", &x)']],
+  };
+  for (const [door, all] of Object.entries(calls)) for (const [o, text] of all) assert.equal(operations.asks(door, o, text), true, text);
+  for (const door of Object.keys(calls)) for (const text of ['let look = "look";', 'assert!(why.contains("open"))', 'file.open("case")']) {
+    for (const o of [one, verb]) assert.equal(operations.asks(door, o, text), false, `${door}: ${text}`);
+  }
 });
