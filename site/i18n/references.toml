@@ -1557,3 +1557,22 @@ by = "M. P. Herlihy, J. M. Wing, 1990"
 work = "Linearizability: A Correctness Condition for Concurrent Objects"
 venue = "ACM Transactions on Programming Languages and Systems"
 href = "https://doi.org/10.1145/78969.78972"
+[live-programming]
+by = "S. L. Tanimoto, 2013"
+work = "A Perspective on the Evolution of Live Programming"
+venue = "International Workshop on Live Programming"
+href = "https://doi.org/10.1109/LIVE.2013.6617346"
+[csrf]
+by = "A. Barth, C. Jackson, J. C. Mitchell, 2008"
+work = "Robust Defenses for Cross-Site Request Forgery"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/1455770.1455782"
+[cwe1385]
+by = "MITRE CWE"
+work = "CWE-1385: Missing Origin Validation in WebSockets"
+href = "https://cwe.mitre.org/data/definitions/1385.html"
+[rebinding]
+by = "C. Jackson, A. Barth, A. Bortz, W. Shao, D. Boneh, 2007"
+work = "Protecting Browsers from DNS Rebinding Attacks"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/1315245.1315298"
