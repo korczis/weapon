@@ -31,8 +31,8 @@ cs = "Kontroly a meze mezi otázkou a odpovědí a u každé to, co zastaví ([f
 en = "An experiment with six modules written byte by byte, one of which lies ([tab:outcomes])."
 cs = "Experiment se šesti moduly zapsanými bajt po bajtu, z nichž jeden lže ([tab:outcomes])."
 [[contributions]]
-en = "A bound on what one call can cost, and the part of it that nobody bounds ([eq:bounds])."
-cs = "Mez toho, co smí stát jedno volání, a část, kterou nikdo neomezuje ([eq:bounds])."
+en = "A bound on what one call can cost, and how each part of it is held ([eq:bounds])."
+cs = "Mez toho, co smí stát jedno volání, a co drží každou její část ([eq:bounds])."
 
 [evidence]
 en = '''
@@ -228,16 +228,16 @@ title = { en = "A question that never ends", cs = "Otázka, která nikdy neskon�
 formula = "instructions ≤ ( questions + 2 ) · fuel"
 [sections.text]
 en = '''
-A module without imports can still loop for ever or ask for all the memory there is. Two settings bound it: `library.fuel` is the number of instructions one question may cost, and `library.memory_mib` the memory the module may hold. The [table of settings](src:docs/settings.md) has their defaults. The size of its table of functions and the length of an answer are bounded as well, and not by a setting.
+A module without imports can still loop for ever or ask for all the memory there is. Settings bound it: `library.fuel` is the number of instructions one question may cost, and `library.memory_mib` the memory the module may hold. The [table of settings](src:docs/settings.md) has their defaults. The size of its table of functions and the length of an answer are bounded as well, and not by a setting.
 
-The fuel is filled up again for each question, and once each for loading the module and for the question that sets it up. So a whole call costs at most what [eq:bounds] says. The bound grows with the number of questions, and that number has no limit of its own. What ends a long row of them is the caller: [when nobody waits any more, the next question is not asked](test:weapon-core/operations::tests::nobody_waits_so_the_next_question_is_not_asked). Whoever stays and may ask may ask for long.
+The fuel is filled up again for each question, and once each for loading the module and for the question that sets it up. So a whole call costs at most what [eq:bounds] says. The bound grows with the number of questions, so that number has a limit too: `library.questions`, a thousand by default. [A longer row is refused before the first is asked](test:weapon-core/operations::tests::more_questions_than_the_library_allows_are_refused_before_the_first). Until January 2027 the number had none, and we noticed it while writing down the equation. A row also ends with its caller: [when nobody waits any more, the next question is not asked](test:weapon-core/operations::tests::nobody_waits_so_the_next_question_is_not_asked). Nothing counts the calls, so whoever may ask can ask again.
 
 A question that goes past a bound ends with an error. The module stopped in the middle of its work, so [it is not asked again](test:weapon-core/library::tests::one_that_fails_inside_is_not_asked_again): what stands in its memory is unknown. The next call opens it anew.
 '''
 cs = '''
-Modul bez importů se pořád může zacyklit nebo si říct o veškerou paměť. Omezují ho dvě nastavení: `library.fuel` je počet instrukcí, které smí stát jedna otázka, a `library.memory_mib` paměť, kterou smí modul držet. Výchozí hodnoty uvádí [tabulka nastavení](src:docs/settings.md). Omezená je i velikost jeho tabulky funkcí a délka odpovědi, to ale nastavením nezměníte.
+Modul bez importů se pořád může zacyklit nebo si říct o veškerou paměť. Omezují ho nastavení: `library.fuel` je počet instrukcí, které smí stát jedna otázka, a `library.memory_mib` paměť, kterou smí modul držet. Výchozí hodnoty uvádí [tabulka nastavení](src:docs/settings.md). Omezená je i velikost jeho tabulky funkcí a délka odpovědi, to ale nastavením nezměníte.
 
-Příděl instrukcí se doplní před každou otázkou a jednou navíc pro načtení modulu a pro otázku, která ho nastavuje. Celé volání proto stojí nejvýš tolik, kolik říká [eq:bounds]. Mez roste s počtem otázek (*questions*) a ten sám omezený není. Dlouhou řadu ukončí ten, kdo se ptá: [když už na odpověď nikdo nečeká, další otázka nepadne](test:weapon-core/operations::tests::nobody_waits_so_the_next_question_is_not_asked). Kdo čeká a ptát se smí, smí se ptát dlouho.
+Příděl instrukcí se doplní před každou otázkou a jednou navíc pro načtení modulu a pro otázku, která ho nastavuje. Celé volání proto stojí nejvýš tolik, kolik říká [eq:bounds]. Mez roste s počtem otázek (*questions*), a proto má svou mez i ten: `library.questions`, bez nastavení tisíc. [Delší řada se odmítne dřív, než padne první otázka](test:weapon-core/operations::tests::more_questions_than_the_library_allows_are_refused_before_the_first). Do ledna 2027 ji neměl a všimli jsme si toho, až když jsme tu rovnici psali. Řada skončí i s tím, kdo se ptá: [když už na odpověď nikdo nečeká, další otázka nepadne](test:weapon-core/operations::tests::nobody_waits_so_the_next_question_is_not_asked). Samotná volání nikdo nepočítá, takže kdo se ptát smí, může se ptát znovu.
 
 Otázka, která mez překročí, skončí chybou. Modul se zastavil uprostřed práce, a proto [se ho weapon znovu neptá](test:weapon-core/library::tests::one_that_fails_inside_is_not_asked_again): neví se, co v jeho paměti zůstalo. Další volání ho otevře nově.
 '''
@@ -312,14 +312,14 @@ cs = '''
 [boundary]
 en = '''
 - **Only the groups of `compare` are checked.** Every other answer of a library is handed over as it came.
-- **The questions of one call are not counted.** Each has its bound and their number has none.
+- **The calls are not counted.** One call has its bounds, and their number has none.
 - **A question shares the memory of those before it.** In one call an early question can influence a later answer.
 - **A question carries data.** A library cannot send your question anywhere. Its answer goes to whoever called weapon, and the question itself stands in [the audit log](topic:audit-log).
 - **The experiment uses one way of asking.** The other one is covered by tests and not by the six modules.
 '''
 cs = '''
 - **Kontrolují se jen skupiny v `compare`.** Každou jinou odpověď knihovny weapon předá tak, jak přišla.
-- **Otázky v jednom volání nikdo nepočítá.** Každá má svou mez, jejich počet žádnou.
+- **Volání nikdo nepočítá.** Jedno volání své meze má, jejich počet žádnou.
 - **Otázka sdílí paměť s těmi před ní.** V jednom volání může dřívější otázka ovlivnit pozdější odpověď.
 - **Otázka nese data.** Knihovna nemůže vaši otázku nikam poslat. Odpověď dostane ten, kdo weapon zavolal, a otázka sama stojí v [auditním logu](topic:audit-log).
 - **Experiment používá jeden způsob dotazování.** Druhý pokrývají testy, a ne těch šest modulů.

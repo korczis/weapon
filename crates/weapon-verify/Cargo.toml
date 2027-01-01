@@ -13,3 +13,6 @@ description = "Verifies an exported case of weapon without weapon, against a ref
 serde_json.workspace = true
 sha2.workspace = true
 chrono.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"

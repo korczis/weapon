@@ -51,3 +51,7 @@ name = "weapon-test-server"
 path = "tests/server/server.rs"
 test = false
 doc = false
+
+[lints.rust]
+# `deny`, not `forbid`: src/lib.rs lets plugin_ffi.rs open native plugins, and nothing else.
+unsafe_code = "deny"

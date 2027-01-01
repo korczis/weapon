@@ -58,6 +58,9 @@ pub struct LibraryEntry {
     /// The most memory it may hold, in MiB.
     #[serde(default = "memory_mib")]
     pub memory_mib: usize,
+    /// The most questions of one call. Each has its own `fuel`, so this bounds what a call may cost.
+    #[serde(default = "questions")]
+    pub questions: usize,
 }
 
 fn fuel() -> u64 {
@@ -65,6 +68,9 @@ fn fuel() -> u64 {
 }
 fn memory_mib() -> usize {
     256
+}
+fn questions() -> usize {
+    1000
 }
 
 /// Which calling convention a module's exports follow. An entry names one set or the other.

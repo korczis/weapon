@@ -144,6 +144,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `library.name` | musí být uvedené |
 | `library.output` | nic |
 | `library.path` | musí být uvedené |
+| `library.questions` | `1000` |
 | `library.run` | nic |
 | `library.sha256` | musí být uvedené |
 | `live_origins` | nic |

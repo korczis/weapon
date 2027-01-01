@@ -143,6 +143,7 @@ change, so to fill a very long list entry by entry takes long.
 | `library.name` | has to be there |
 | `library.output` | none |
 | `library.path` | has to be there |
+| `library.questions` | `1000` |
 | `library.run` | none |
 | `library.sha256` | has to be there |
 | `live_origins` | none |

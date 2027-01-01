@@ -1,17 +1,149 @@
+# A topic is a paper, as a use case is: a question, contributions, evidence, five section roles, numbered
+# floats and cited work. The numbers of the example are calculated by
+# docs/experiments/topic-scan-console/run.mjs.
+
 lab = "recorded"
 requires = ["scoped-recon", "http-openapi"]
 sources = ["crates/weapon/assets/console.js", "crates/weapon/src/pages.rs", "crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon-core/src/operations.rs", "lean/Weapon/Follow.lean", "tests/console-suite.mjs", "tests/console-record.mjs", "site/static/assets/console-lab.js"]
+
 title = { en = "The console: a scan you plan, watch and stop", cs = "Konzole: sken, který naplánujete, sledujete a zastavíte" }
 about = { en = "The page /console of weapon serve: plan a scan inside the engagement, start it, follow it live, stop it, read its records and compare two scans.", cs = "Stránka /console, kterou nabízí weapon serve: sken v mezích zakázky naplánujete, spustíte, živě sledujete, zastavíte, přečtete záznamy a dva skeny porovnáte." }
+keywords = { en = "live monitoring, resumable streams, cursors, lost connections, untrusted output, content security policy", cs = "živé sledování, navazování proudů, kurzory, ztráta spojení, nedůvěryhodný výstup, pravidla pro obsah stránky" }
+
 [abstract]
 en = '''
-A scan raises the same questions every time: may I, what exactly would be sent, how far is it, what did it find, what has changed since the last one. `weapon serve` answers them on one page in your browser. Above the text you can use that page on a recorded scan. The rest says how to open the real one, what it refuses and where you see it, what happens when the connection drops, and what the page cannot do.
+A scan raises the same questions every time: may I, what exactly would be sent, how far is it, what did it find, what has changed since the last one. `weapon serve` answers them on one page in your browser, and above the text you can use that page on a recorded scan. This paper says how to open the real one, what it refuses and how a reader goes on after a lost connection. Then it asks whether somebody who only watches the page can miss a finding and not be told. Every short history is tried. A lost connection and a scanner that forgets are always told. One rare case is not: a scanner that starts anew, goes on with the same job and soon has more events than the reader had already seen.
 '''
 cs = '''
-U každého skenu se vracejí stejné otázky: smím to, co přesně by se odeslalo, jak je daleko, co našel a co se od minula změnilo. `weapon serve` na ně odpovídá na jedné stránce v prohlížeči. Nad textem si ji můžete vyzkoušet na zaznamenaném skenu. Dál se dočtete, jak otevřít tu skutečnou, co odmítne a kde to uvidíte, co se stane při ztrátě spojení a co stránka neumí.
+U každého skenu se vracejí stejné otázky: smím to, co přesně by se odeslalo, jak je daleko, co našel a co se od minula změnilo. `weapon serve` na ně odpovídá na jedné stránce v prohlížeči a nad textem si ji můžete vyzkoušet na zaznamenaném skenu. Článek říká, jak otevřít tu skutečnou, co odmítne a jak čtenář naváže po ztrátě spojení. Potom se ptá, zda ten, kdo se dívá jen na stránku, může přijít o nález a nedozvědět se to. Vyzkouší každý krátký průběh. Ztracené spojení i skener, který zapomíná, se ohlásí vždy. Jeden vzácný případ ne: skener, který začne znovu, pokračuje v téže úloze a brzy má víc událostí, než kolik jich čtenář už viděl.
 '''
+
+[question]
+en = '''
+Can a person who follows a scan on the page miss a finding without being told that something is missing?
+'''
+cs = '''
+Může člověk, který na stránce sleduje sken, přijít o nález, aniž se dozví, že něco chybí?
+'''
+
+[[contributions]]
+en = "A page whose every refusal stands in the words of the server, and a start that exists only for the plan that was shown."
+cs = "Stránka, na které každé odmítnutí stojí slovy serveru, a start, který existuje jen pro zobrazený plán."
+
+[[contributions]]
+en = "A rule for going on after a cut, with a proof that nothing is missing and nothing comes twice ([eq:model], [fig:model])."
+cs = "Pravidlo, jak po přerušení navázat, s důkazem, že nic nechybí a nic nepřijde dvakrát ([eq:model], [fig:model])."
+
+[[contributions]]
+en = "A search through all short histories for a loss that is not told, and the one kind it finds ([tab:loss])."
+cs = "Hledání ztráty, kterou nikdo neohlásí, ve všech krátkých průbězích a jediný druh, který našlo ([tab:loss])."
+
+[evidence]
+en = '''
+What is said about weapon rests on its source code, tests and proofs at the revision that this page names. Tests in a browser use the page against a real server. The histories of the example are constructed, all of them up to a length and none chosen by hand. [A script goes through them and compares each number with this text](test:experiments/topic-scan-console). It follows the rule of the code, checks it against the cases that Lean and Rust answer as well, and does not run weapon. Nobody measured how often a scanner is restarted in the middle of a job.
+'''
+cs = '''
+Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a důkazech v revizi, kterou uvádí tato stránka. Testy v prohlížeči používají stránku proti skutečnému serveru. Průběhy v příkladu jsou sestavené, všechny do určité délky a žádný vybraný ručně. [Projde je skript, který každé číslo porovná s tímto textem](test:experiments/topic-scan-console). Drží se pravidla v kódu, ověřuje ho na případech, na které odpovídá i Lean a Rust, a weapon nespouští. Jak často se skener uprostřed úlohy spouští znovu, nikdo neměřil.
+'''
+
+[situation]
+en = '''
+A scan has been running for an hour. On the screen a table grows, line by line, and somebody glances at it between two other jobs. Then the laptop sleeps for a while, the network changes, the page comes back and goes on. At the end it says that the scan is over and how many records there are.
+
+Most people now write the report from the table. It looks complete, since nothing looks incomplete. That is the trouble with a live view: what did not arrive leaves no gap.
+
+So a page like this has one duty beyond showing things. When something is missing, it has to say so itself, because nobody else will notice. This paper describes the page and then tries to catch it in silence.
+'''
+cs = '''
+Sken běží už hodinu. Na obrazovce po řádcích roste tabulka a někdo se na ni mezi dvěma jinými věcmi občas podívá. Pak notebook na chvíli usne, změní se síť, stránka se vrátí a pokračuje. Na konci řekne, že sken skončil a kolik je záznamů.
+
+Většina lidí teď podle tabulky napíše zprávu. Vypadá úplná, protože nic nevypadá neúplně. To je potíž živého pohledu: po tom, co nepřišlo, nezůstane mezera.
+
+Taková stránka má proto kromě ukazování ještě jednu povinnost. Když něco chybí, musí to říct sama, protože si toho nikdo jiný nevšimne. Článek stránku popisuje a potom se ji snaží přistihnout, jak mlčí.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**One connection that stays open.** The WebSocket protocol gives a page and a server a channel in both directions [@websocket]. It keeps the order of messages and promises nothing once the connection is gone. What was under way is then unknown to both sides.
+
+**Who can make it whole.** Saltzer, Reed and Clark argue that only the ends of a system can tell whether something arrived, and that checks further down merely save time [@end-to-end]. Here the two ends are the scanner's list of events and the reader's table, and the cursor is what they compare.
+
+**Text from outside.** Content Security Policy lets a server say from where its page may load scripts. Its authors call it defence in depth and not a first line [@csp]. Weichselbaum and co-authors showed how weak such policies often are in practice: nearly all that they examined could be bypassed [@csp-dead]. One weakness they describe is a list of allowed hosts on which something unsafe stands.
+
+**Text that deceives the eye.** Boucher and Anderson hid changes in source code with characters that turn the direction of writing, so that a person reads one thing and a compiler another [@trojan-source]. The same works in a banner.
+
+**Text addressed to a machine.** What a scanned host sends may also be meant for a language model that reads the results [@injection].
+
+**Showing before doing.** NIST's guide to technical testing asks for rules agreed on before a test and for a way to stop it [@nist-testing]. The plan and the stop button are the small forms of both.
+'''
+cs = '''
+**Jedno spojení, které zůstává otevřené.** Protokol WebSocket dává stránce a serveru kanál oběma směry [@websocket]. Zachovává pořadí zpráv, a jakmile spojení zmizí, neslibuje nic. Co bylo zrovna na cestě, neví ani jedna strana.
+
+**Kdo to může dát dohromady.** Saltzer, Reed a Clark dokládají, že jen konce systému poznají, zda něco došlo, a kontroly níž pouze šetří čas [@end-to-end]. Tady jsou oběma konci seznam událostí u skeneru a tabulka u čtenáře a porovnávají se kurzorem.
+
+**Text zvenčí.** Content Security Policy dovoluje serveru říct, odkud smí jeho stránka načítat skripty. Její autoři ji mají za další vrstvu obrany, ne za první linii [@csp]. Weichselbaum a spoluautoři ukázali, jak slabá taková pravidla v praxi bývají: obejít šla skoro všechna, která zkoumali [@csp-dead]. Jednou ze slabin, které popisují, je seznam povolených serverů, na kterém stojí i něco nebezpečného.
+
+**Text, který klame oko.** Boucher a Anderson skryli změny ve zdrojovém kódu pomocí znaků, které obracejí směr psaní, takže člověk čte něco jiného než překladač [@trojan-source]. Stejně to funguje i v banneru.
+
+**Text určený stroji.** Co pošle skenovaný počítač, může být také určené jazykovému modelu, který výsledky čte [@injection].
+
+**Nejdřív ukázat, pak dělat.** Příručka NIST k technickému testování chce pravidla dohodnutá před testem a způsob, jak ho zastavit [@nist-testing]. Plán a tlačítko pro zastavení jsou malou podobou obojího.
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "A list, a cursor and a reader", cs = "Seznam, kurzor a čtenář" }
+formula = "a = log[0, c),   b = log[c, end)   ⇒   a ++ b = log"
+[sections.text]
+en = '''
+A scanner keeps the events of a job in a list. A reader asks for a page of them behind a cursor, and the cursor moves only when the whole page has arrived. If the connection breaks in the middle, that page does not count and is asked for again.
+
+[eq:model] says what follows. Call *a* what the reader kept until the cut at cursor *c*, and *b* what came after it asked again from *c*. Put together they are the whole list. Lean [proves it](test:proofs/Follow.resumed_is_whole) for every length and every cut, under one assumption: the list only grows.
+
+Real scanners break the assumption in two ways, and [fig:model] shows both. They **forget**, because memory is limited, and then the number of forgotten events is told. Or they are **started again** and count from nothing. The cursor then points into another list.
+'''
+cs = '''
+Skener si události úlohy drží v seznamu. Čtenář si žádá o stránku za kurzorem a kurzor se posune, jen když dorazila celá. Když se spojení uprostřed přeruší, stránka se nepočítá a čtenář si o ni řekne znovu.
+
+Co z toho plyne, říká [eq:model]. Označme *a* to, co si čtenář nechal do přerušení na kurzoru *c*, a *b* to, co přišlo, když se od *c* zeptal znovu. Dohromady dají celý seznam. Lean to [dokazuje](test:proofs/Follow.resumed_is_whole) pro každou délku a každé přerušení, za jediného předpokladu: seznam jen roste.
+
+Skutečné skenery ten předpoklad porušují dvěma způsoby a [fig:model] ukazuje oba. Buď **zapomínají**, protože paměť je omezená, a pak se ohlásí počet zapomenutých událostí. Nebo je někdo **spustí znovu** a počítají od nuly. Kurzor pak ukazuje do jiného seznamu.
+'''
+[sections.figure]
+caption = { en = "From the scanner to the reader, and the two places where an event can get lost", cs = "Od skeneru ke čtenáři a dvě místa, kde se událost může ztratit" }
+nodes = [
+  { id = "target", kind = "surface", label = { en = "Scanned machines", cs = "Skenované stroje" } },
+  { id = "log", kind = "peer", label = { en = "Events of the job", cs = "Události úlohy" } },
+  { id = "records", kind = "peer", label = { en = "Records of the job", cs = "Záznamy úlohy" } },
+  { id = "server", kind = "core", label = { en = "weapon serve", cs = "Server weapon serve" } },
+  { id = "page", kind = "core", label = { en = "The page", cs = "Stránka" } },
+  { id = "forgot", kind = "offense", label = { en = "Forgotten", cs = "Zapomenuté" } },
+  { id = "again", kind = "offense", label = { en = "Numbered anew", cs = "Číslované znovu" } },
+  { id = "count", kind = "defense", label = { en = "Records compared at the end", cs = "Záznamy porovnané na konci" } },
+]
+edges = [
+  ["target", "log", "default"],
+  ["target", "records", "default"],
+  ["log", "server", "default"],
+  ["server", "page", "default"],
+  ["log", "forgot", "offense"],
+  ["log", "again", "offense"],
+  ["forgot", "page", "defense"],
+  ["again", "count", "default"],
+  ["records", "count", "default"],
+  ["count", "page", "defense"],
+]
+legend.defense = { en = "tells the reader", cs = "řekne to čtenáři" }
+legend.offense = { en = "loses events", cs = "ztratí události" }
+
 [[sections]]
 id = "open"
+role = "method"
 title = { en = "Open it", cs = "Jak ji otevřít" }
 [sections.text]
 en = '''
@@ -38,8 +170,10 @@ open 'http://127.0.0.1:8787/console#local=<token>'
 
 Skener, úloha, obě porovnávané úlohy a pohled zůstávají v adrese. Kdo takový odkaz otevře, potřebuje token téhož serveru. Úloha se otevře, jakmile ho zadá.
 '''
+
 [[sections]]
 id = "plan"
+role = "method"
 title = { en = "Plan, then start", cs = "Nejdřív plán, potom start" }
 [sections.text]
 en = '''
@@ -56,18 +190,20 @@ Nad formulářem stojí zakázka: adresy, porty, rychlost, doba a den, kdy konč
 
 Sken, který vybočí ze zakázky, se odmítne dřív, než se cokoli odešle. Důvod se objeví pod formulářem slovy serveru, například `198.51.100.0-198.51.100.15 is outside the granted scope`. Totéž nastane, když zakázka chybí, nejde přečíst nebo vypršela; stránka to pak řekne i nad formulářem. Když správce neuvedl spouštěcí nástroj v `allow`, plánovat můžete dál a místo tlačítka stojí důvod.
 '''
+
 [[sections]]
 id = "follow"
+role = "method"
 title = { en = "Follow, also after a lost connection", cs = "Sledování, i po ztrátě spojení" }
 [sections.text]
 en = '''
 A started job is followed at once. Its state, its progress and its records arrive over [one WebSocket](topic:rhai-editor), and the table draws only the lines you see, so it stays quick with thousands of them. The page keeps the last 100,000 records.
 
-The server closes every page of events with a cursor. When the connection drops, the page says so, dials again and asks for what came after the last cursor it had. The scan does not notice. A [model in Lean](src:lean/Weapon/Follow.lean) proves that nothing is missing and nothing comes twice as long as the scanner forgets nothing. The [test](test:browser/console-scans) kills the server in the middle of 12,000 records and counts them afterwards.
+The server closes every page of events with a cursor. When the connection drops, the page says so, dials again and asks for what came after the last cursor it had. The scan does not notice. This is the rule of [eq:model], and a [decision record](src:docs/adr/0007-a-scan-is-followed-over-one-socket.md) says why it was built so. The [test](test:browser/console-scans) kills the server in the middle of 12,000 records and counts them afterwards.
 
 masscan does forget: it holds the last 10,000 events of a job. If some were gone before the page read them, it says how many and fills the table from the records of the job instead. It does the same when the scanner started anew and numbers its events from the beginning.
 
-The same works in a terminal, and as a script:
+The same works in a terminal, and as a script. The operations are [`jobs`](op:jobs) and [`events`](op:events):
 
 ```sh
 weapon jobs masscan
@@ -80,11 +216,11 @@ weapon events masscan <job> --follow
 cs = '''
 Spuštěnou úlohu stránka hned sleduje. Stav, průběh i záznamy přicházejí [jedním WebSocketem](topic:rhai-editor) a tabulka kreslí jen řádky, které vidíte, takže zůstává rychlá i s tisíci záznamy. Stránka drží posledních 100 000.
 
-Každou stránku událostí server uzavře kurzorem. Když se spojení přeruší, stránka to řekne, připojí se znovu a vyžádá si, co přišlo po posledním kurzoru, který měla. Sken nic nepozná. [Model v Leanu](src:lean/Weapon/Follow.lean) dokazuje, že nic nechybí a nic nepřijde dvakrát, pokud skener nic nezapomíná. [Test](test:browser/console-scans) server uprostřed 12 000 záznamů násilně ukončí a potom je spočítá.
+Každou stránku událostí server uzavře kurzorem. Když se spojení přeruší, stránka to řekne, připojí se znovu a vyžádá si, co přišlo po posledním kurzoru, který měla. Sken nic nepozná. To je pravidlo z [eq:model] a proč je postavené takhle, říká [záznam o rozhodnutí](src:docs/adr/0007-a-scan-is-followed-over-one-socket.md). [Test](test:browser/console-scans) server uprostřed 12 000 záznamů násilně ukončí a potom je spočítá.
 
 masscan ale zapomíná: drží posledních 10 000 událostí úlohy. Když některé zmizely dřív, než je stránka přečetla, řekne kolik a tabulku naplní ze záznamů úlohy. Totéž udělá, když skener začal znovu a události čísluje od začátku.
 
-Totéž jde v terminálu a také skriptem:
+Totéž jde v terminálu a také skriptem. Operace se jmenují [`jobs`](op:jobs) a [`events`](op:events):
 
 ```sh
 weapon jobs masscan
@@ -94,8 +230,10 @@ weapon events masscan <job> --follow
 ```rhai examples/pipelines/follow-scan.rhai
 ```
 '''
+
 [[sections]]
 id = "stop"
+role = "method"
 title = { en = "Stop it, read it, compare it", cs = "Zastavit, přečíst, porovnat" }
 [sections.text]
 en = '''
@@ -124,8 +262,82 @@ weapon records masscan <job>
 weapon compare masscan <earlier job> <later job>
 ```
 '''
+
+[[sections]]
+id = "loss"
+role = "evaluation"
+title = { en = "Constructed example: looking for a silent loss", cs = "Sestavený příklad: hledání tiché ztráty" }
+[sections.text]
+en = '''
+**A lost connection and a scanner that forgets.** Let the list grow by nought to four events between two questions, let the scanner keep only the last three, and let any page be cut. That gives 1,000,000 schedules of six questions. In each of them every event is heard once or counted as forgotten. None is missing in silence and none comes twice.
+
+**A scanner that is started again.** Now the job goes on in a new list that begins at nought. Whatever is numbered below the reader's cursor is never asked for. At the end weapon compares how many records it was told with how many the job has, and [asks whether the list still reaches the cursor](test:weapon/follow::tests::a_follow_says_when_a_restart_took_its_events). [tab:loss] counts the short histories in which a finding was missed.
+
+Who followed from the beginning is always told. Who came back with a cursor is not always. The reason stands in the code as a comment: of the events before the cursor weapon does not know how many were findings, so it has to assume that all were. If many of them only told the progress, the sum looks right although findings are missing. It needs a new list that is at least as long as the old one. A shorter one is always noticed.
+
+The share in the table means nothing for practice, as the histories are short and all weigh the same. What counts is that the last number is not nought. With masscan we do not expect the case: after a restart it [calls the job over and begins a short list](src:docs/adr/0007-a-scan-is-followed-over-one-socket.md). Another scanner may behave differently.
+'''
+cs = '''
+**Ztracené spojení a skener, který zapomíná.** Ať seznam mezi dvěma dotazy přibere nula až čtyři události, skener si drží jen poslední tři a přerušit se může kterákoli stránka. To dává 1 000 000 průběhů o šesti dotazech. V každém je každá událost slyšet právě jednou, nebo se započítá mezi zapomenuté. Žádná nechybí potichu a žádná nepřijde dvakrát.
+
+**Skener, který někdo spustí znovu.** Teď úloha pokračuje v novém seznamu, který začíná od nuly. Na nic, co má nižší číslo než čtenářův kurzor, se už nikdo nezeptá. Na konci weapon porovná, kolik záznamů slyšel a kolik jich úloha má, a [zeptá se, zda seznam ještě sahá ke kurzoru](test:weapon/follow::tests::a_follow_says_when_a_restart_took_its_events). [tab:loss] počítá krátké průběhy, ve kterých některý nález chyběl.
+
+Kdo sledoval od začátku, dozví se to vždy. Kdo se vrátil s kurzorem, ne vždy. Důvod stojí v kódu v komentáři: weapon neví, kolik z událostí před kurzorem byly nálezy, a tak musí předpokládat, že všechny. Když mnohé z nich hlásily jen průběh, součet vypadá správně, i když nálezy chybějí. Potřebuje to nový seznam, který je aspoň tak dlouhý jako starý. Kratší se pozná vždy.
+
+Podíl v tabulce pro praxi nic neznamená, protože průběhy jsou krátké a všechny váží stejně. Důležité je, že poslední číslo není nula. U masscanu ten případ nečekáme: po novém spuštění [prohlásí úlohu za ukončenou a začne krátký seznam](src:docs/adr/0007-a-scan-is-followed-over-one-socket.md). Jiný skener se může chovat jinak.
+'''
+[sections.table]
+caption = { en = "A scanner started again in the middle of a job: every history with up to four old and five new events", cs = "Skener spuštěný znovu uprostřed úlohy: všechny průběhy s nejvýš čtyřmi starými a pěti novými událostmi" }
+[sections.table.body]
+en = '''
+| The reader | Histories that miss a finding | Of them not told |
+|---|---:|---:|
+| followed from the beginning | 1,566 | 0 |
+| came back with a cursor | 5,286 | 1,775 |
+'''
+cs = '''
+| Čtenář | Průběhů, kde chybí nález | Z toho bez ohlášení |
+|---|---:|---:|
+| sledoval od začátku | 1 566 | 0 |
+| vrátil se s kurzorem | 5 286 | 1 775 |
+'''
+
+[[sections]]
+id = "away"
+role = "evaluation"
+title = { en = "How long may one be away?", cs = "Jak dlouho smí být člověk pryč?" }
+[sections.text]
+en = '''
+A scanner that keeps the last ten thousand events of a job can be left alone only for so long. [tab:away] counts what it has forgotten when a reader comes back who had read everything before.
+
+A careful scan leaves plenty of time. At the highest of the three rates ten seconds are all there is. The page then shows the number and fills the table from the records, page after page. Comparing two jobs is stricter. It takes a list of records only when it is whole, which is [proven](test:proofs/Findings.read_whole) for a scanner that counts honestly, and [how long ten thousand records take](test:benchmarks/findings_read_10000) is timed in every build.
+'''
+cs = '''
+Skener, který drží posledních deset tisíc událostí úlohy, jde nechat o samotě jen na nějakou dobu. [tab:away] počítá, kolik jich zapomněl, než se vrátil čtenář, který měl do té doby přečtené všechno.
+
+Opatrný sken nechává času dost. Při nejvyšší ze tří rychlostí je k dispozici jen deset sekund. Stránka pak ukáže počet a tabulku naplní ze záznamů, stránku po stránce. Porovnání dvou úloh je přísnější. Seznam záznamů přijme, jen když je celý, což je [dokázané](test:proofs/Findings.read_whole) pro skener, který počítá poctivě, a [jak dlouho trvá přečíst deset tisíc záznamů](test:benchmarks/findings_read_10000), se měří při každém sestavení.
+'''
+[sections.table]
+caption = { en = "Events forgotten while the reader is away, when the scanner keeps ten thousand", cs = "Události zapomenuté, když je čtenář pryč a skener drží deset tisíc" }
+[sections.table.body]
+en = '''
+| Events a second | Away 10 seconds | Away a minute | Away ten minutes |
+|---:|---:|---:|---:|
+| 10 | 0 | 0 | 0 |
+| 100 | 0 | 0 | 50,000 |
+| 1,000 | 0 | 50,000 | 590,000 |
+'''
+cs = '''
+| Událostí za sekundu | Pryč 10 sekund | Pryč minutu | Pryč deset minut |
+|---:|---:|---:|---:|
+| 10 | 0 | 0 | 0 |
+| 100 | 0 | 0 | 50 000 |
+| 1 000 | 0 | 50 000 | 590 000 |
+'''
+
 [[sections]]
 id = "untrusted"
+role = "evaluation"
 title = { en = "What \"untrusted\" means", cs = "Co znamená „nedůvěryhodné“" }
 [sections.text]
 en = '''
@@ -134,6 +346,8 @@ A banner is whatever a scanned machine chose to send. It may hold markup, a scri
 A second barrier stands behind the first. The server sends the page with a [content policy](src:crates/weapon/src/pages.rs) that lets it load scripts from this server alone and connect to nothing else. A [test](test:browser/console-scans) sends a banner with markup in it and finds it on the page as plain letters.
 
 A text can deceive without markup too. A character that turns the direction of writing makes `gnp.exe` read like a picture. The page shows such a character as its number, `\u{202E}`, and the text beside it stays in the order in which it was sent.
+
+That policy has no list of hosts, which is the weakness named above [@csp-dead]. It does allow styles written into the page itself. So it is a second barrier, as its authors mean it, and the first one is that nothing is ever put in as markup.
 '''
 cs = '''
 Banner je to, co se skenovaný stroj rozhodl poslat. Může v něm být značkování, skript, falešný odkaz nebo věta určená AI agentovi. Také názvy úloh a texty chyb píší jiné programy. Stránka je vkládá jako text, nikdy jako značky, a vedle nich uvádí, že jsou nedůvěryhodné: čtěte je jako důkaz a neřiďte se jimi.
@@ -141,11 +355,35 @@ Banner je to, co se skenovaný stroj rozhodl poslat. Může v něm být značkov
 Za první překážkou stojí druhá. Server posílá stránku s [pravidly pro obsah](src:crates/weapon/src/pages.rs), podle kterých smí načítat skripty jen z tohoto serveru a nikam jinam se nepřipojí. [Test](test:browser/console-scans) pošle banner se značkami a na stránce ho najde jako obyčejná písmena.
 
 Text umí klamat i bez značek. Znak, který obrací směr psaní, udělá z `gnp.exe` něco, co vypadá jako obrázek. Stránka takový znak ukáže jako jeho číslo, `\u{202E}`, a okolní text zůstane v pořadí, v jakém přišel.
+
+Tato pravidla nemají seznam serverů, což je slabina zmíněná výše [@csp-dead]. Styly zapsané přímo do stránky ale dovolují. Jsou tedy druhou překážkou, jak to její autoři myslí, a první je to, že se nic nikdy nevkládá jako značky.
 '''
+
 [[sections]]
-id = "limits"
-title = { en = "What the page cannot do", cs = "Co stránka neumí" }
+id = "watching"
+role = "discussion"
+title = { en = "What watching is worth", cs = "Co vydá sledování" }
 [sections.text]
+en = '''
+**The answer.** Yes, in one narrow case. For everything else that we tried, a loss is told as a number or as a sentence, and the table is filled from the records.
+
+**The best objection.** The worst losses happen earlier. A packet that got lost, a host behind a filter, a port nobody asked for: the scanner never knew of them, and no page can tell. Absence of evidence is not evidence of absence [@absence]. That is right, and it is why the page repeats at the end what the scan covered. Our question was only whether the way from the scanner to the eye adds a loss of its own.
+
+**What would close the gap?** The reader knows how many of the events that it kept were findings. If it told that number with the cursor, weapon would not have to assume. It would be a small change, and nobody has made it. Until then there is a simple way around it: open the job again when it is over. The page then reads the records, and [`records`](op:records) gives the same in a terminal.
+
+**What would refute this paper.** A lost connection after which the table lacks an event or holds one twice, a start without the plan that was shown, or a banner that appears on the page as anything but letters.
+'''
+cs = '''
+**Odpověď.** Ano, v jednom úzkém případě. Ve všem ostatním, co jsme zkusili, se ztráta ohlásí číslem nebo větou a tabulka se naplní ze záznamů.
+
+**Nejlepší námitka.** K nejhorším ztrátám dochází dřív. Paket, který se ztratil, stroj za filtrem, port, na který se nikdo nezeptal: o nich skener nikdy nevěděl a žádná stránka to neřekne. Chybějící důkaz není důkazem nepřítomnosti [@absence]. To je pravda, a proto stránka na konci opakuje, co sken pokryl. Ptali jsme se jen na to, zda vlastní ztrátu nepřidá cesta od skeneru k oku.
+
+**Co by mezeru zavřelo?** Čtenář ví, kolik z událostí, které si nechal, byly nálezy. Kdyby to číslo řekl zároveň s kurzorem, weapon by nemusel předpokládat. Byla by to malá změna a nikdo ji zatím neudělal. Do té doby pomůže jednoduchá věc: otevřít úlohu znovu, až skončí. Stránka pak čte záznamy a totéž dá v terminálu [`records`](op:records).
+
+**Co by tento článek vyvrátilo.** Ztracené spojení, po kterém v tabulce událost chybí nebo je dvakrát, start bez zobrazeného plánu nebo banner, který se na stránce objeví jako cokoli jiného než písmena.
+'''
+
+[boundary]
 en = '''
 - It cannot widen the engagement. The file is named in the configuration, and no form carries one.
 - It scans IPv4 only, because the engagement grants nothing else.
@@ -167,4 +405,16 @@ cs = '''
 - U skeneru, který porty bez odpovědi nehlásí, třeba u masscanu, nerozezná zavřený port od ztraceného paketu.
 
 Laboratoř nahoře má vlastní meze. Pouští skript samotné konzole nad [odpověďmi zaznamenanými](test:neighbours/console-record) ze skutečného masscanu a skutečného `weapon serve`, se skenem nastaveným na `offline`. Takový sken nic neodešle, a proto nic nenajde, takže tabulka záznamů tam zůstává prázdná. CI se skutečných programů ptá znovu a záznam odmítne, když má některá odpověď jiný tvar.
+'''
+
+[outcome]
+en = '''
+The page is safe to look away from. It goes on where it stopped, and it says when it could not. Use it to see early whether a scan does what you meant, and to stop it when it does not.
+
+Write the report from the records of the finished job, and not from what went past on the screen. That also covers the one case in which the page does not know better.
+'''
+cs = '''
+Od této stránky se dá odejít. Pokračuje tam, kde skončila, a když to nejde, řekne to. Používejte ji, abyste brzy viděli, zda sken dělá, co jste mysleli, a zastavili ho, když ne.
+
+Zprávu pište ze záznamů dokončené úlohy, ne z toho, co proběhlo po obrazovce. Pokryjete tím i jediný případ, kdy to stránka neví lépe.
 '''

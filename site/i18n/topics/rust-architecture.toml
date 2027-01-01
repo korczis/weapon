@@ -249,7 +249,7 @@ en = '''
 | No shell without the exec gate | a type with private fields | the same |
 | No capability beside the registry | a function that other crates cannot name | a process started with the standard library |
 | No circle between crates | Cargo | nothing |
-| `unsafe` code in one file | the experiment | a change before the experiment runs |
+| `unsafe` code in one file | a lint of the compiler in every crate | a change of the lint, which [a test reads](test:weapon/rules::unsafe_code_is_refused_by_the_compiler_outside_one_file) |
 | Processes start only in the ten files | the experiment | ways it does not look for |
 | The core knows no surface | its dependencies and a reader | a surface's idea written into the core |
 '''
@@ -260,7 +260,7 @@ cs = '''
 | Žádný shell bez brány exec | typ se soukromými poli | totéž |
 | Žádná schopnost mimo registr | funkce, kterou ostatní části nemohou pojmenovat | proces spuštěný standardní knihovnou |
 | Žádný kruh mezi částmi | Cargo | nic |
-| Kód `unsafe` v jednom souboru | experiment | změna, než experiment proběhne |
+| Kód `unsafe` v jednom souboru | nastavení překladače v každé části | změna toho nastavení, které [čte test](test:weapon/rules::unsafe_code_is_refused_by_the_compiler_outside_one_file) |
 | Procesy vznikají jen v těch deseti souborech | experiment | způsoby, které nehledá |
 | Jádro nezná rozhraní | jeho závislosti a čtenář | představa rozhraní zapsaná do jádra |
 '''
@@ -294,14 +294,14 @@ en = '''
 - **The reading sees words.** A macro, a new library or another spelling of the same call stays unseen.
 - **Libraries from outside are not in the list.** They run in the same process with the same rights, and the [lockfile](src:Cargo.lock) only says which they are.
 - **Starting is not the only effect.** Writing to files is not in [tab:effects]. The places that write are more, and nobody listed them here.
-- **No setting of the compiler forbids `unsafe` in the other crates.** That there is none is an observation of today.
+- **The ban on `unsafe` covers our crates.** Libraries from outside contain such code, and nobody counted it here.
 - **A snapshot can be old.** What a list shows may have changed on the disk since.
 '''
 cs = '''
 - **Čtení vidí slova.** Makro, nová knihovna nebo jiný zápis téhož volání mu uniknou.
 - **Cizí knihovny v seznamu nejsou.** Běží ve stejném procesu se stejnými právy a [lockfile](src:Cargo.lock) říká jen, které to jsou.
 - **Spuštění není jediný účinek.** Zápis do souborů v [tab:effects] není. Míst, která zapisují, je víc a tady je nikdo nevypsal.
-- **Žádné nastavení překladače nezakazuje `unsafe` v ostatních částech.** Že v nich není, je dnešní pozorování.
+- **Zákaz `unsafe` platí pro naše části.** Knihovny zvenčí takový kód obsahují a nikdo ho tu nepočítal.
 - **Snímek může být starý.** Co seznam ukazuje, se od té doby mohlo na disku změnit.
 '''
 

@@ -283,6 +283,7 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # output = "ag_lab_output"
 # fuel = 200000000000           # the lab builds a large registry; the default 2e9 is too little
 # memory_mib = 512
+# questions = 1000             # the most of one call; each has its own fuel
 #
 # With it, `weapon compare` groups hosts that answered alike. The limits are the capability's own.
 # [groups]

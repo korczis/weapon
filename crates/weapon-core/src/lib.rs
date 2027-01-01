@@ -35,6 +35,7 @@ pub mod manifest;
 pub mod observation;
 pub mod operations;
 pub mod plugin;
+#[allow(unsafe_code)] // the one file that may, see `[lints.rust]` in Cargo.toml
 pub mod plugin_ffi;
 #[cfg(unix)]
 pub mod program;

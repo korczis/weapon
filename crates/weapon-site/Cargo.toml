@@ -17,3 +17,6 @@ weapon-core = { path = "../weapon-core" }
 
 [dev-dependencies]
 weapon-flow = { path = "../weapon-flow" }
+
+[lints.rust]
+unsafe_code = "forbid"
