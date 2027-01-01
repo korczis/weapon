@@ -7,7 +7,7 @@
 //!
 //! A line is handed to the system and not forced to the disk, so the last ones can be lost with the power.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::fs::{File, TryLockError};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -101,6 +101,8 @@ kinds! {
     Arsenal = "arsenal.run",
     /// A change of a case.
     Case = "case",
+    /// A witness is asked to sign how far the log itself stands, or what it signed is taken.
+    Witness = "witness",
     /// A follow of a job, with [`After::Follow`].
     Follow = "follow",
 }
@@ -749,6 +751,16 @@ impl Audit {
         noted: Option<&str>,
         waited: &dyn Fn() -> bool,
     ) -> std::io::Result<chain::Told> {
+        self.check_at(noted, &BTreeSet::new(), waited)
+    }
+
+    /// The same, with the hashes of these lines for [`chain::Told::hashes`].
+    pub(crate) fn check_at(
+        &self,
+        noted: Option<&str>,
+        lines: &BTreeSet<u64>,
+        waited: &dyn Fn() -> bool,
+    ) -> std::io::Result<chain::Told> {
         let no = |why: &str| Err(std::io::Error::other(why));
         // Reading a long log is work, and whoever may look could ask for it many times at once.
         let Ok(_one) = self.checks.try_lock() else {
@@ -772,7 +784,7 @@ impl Audit {
         )?;
         let (long, file) = (held.0.metadata()?.len(), held.0.try_clone()?);
         drop(held);
-        chain::check(file.take(long), noted, waited)
+        chain::check(file.take(long), noted, lines, waited)
     }
 
     /// Refuses a link on the way to the log. There was none when it was named.

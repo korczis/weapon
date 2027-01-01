@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -493,7 +493,7 @@ pub const OPERATIONS: [Operation; 31] = [
     },
     Operation {
         name: "witness",
-        about: "Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds",
+        about: "Have a witness elsewhere sign how many lines a case or the audit log has and the hash of the last, or take what somebody signed. A witness learns nothing of what stands in them",
         effect: Effect::Emit,
         needs: Needs::Introspect,
         input: evidence::form::attest,
@@ -976,13 +976,21 @@ impl Desk<'_> {
             (Some(_), _) => return Err("`hash` is a SHA-256 in 64 hex digits".into()),
             (None, line) => line.map(|line| crate::chain::hash_of(&line)),
         };
-        let waited = || {
-            let late = self.until.is_some_and(|until| Instant::now() >= until);
-            !late && !self.gone.load(Ordering::Relaxed)
-        };
-        let told = self.audit.check(noted.as_deref(), &waited);
-        let told = told.map_err(|e| format!("the audit log cannot be checked: {e}"))?;
-        Ok(json!(told))
+        let (told, kept) = self.read_log(noted.as_deref(), None)?;
+        let mut answer = json!(told);
+        for (key, value) in self
+            .vouched(&told, &kept)?
+            .as_object()
+            .into_iter()
+            .flatten()
+        {
+            answer[key] = value.clone();
+        }
+        // The chain can be whole and still not be the one that a witness signed.
+        if answer["denied"].is_object() {
+            answer["state"] = json!("broken");
+        }
+        Ok(answer)
     }
 
     fn library(&self, asked: Ask) -> Result<Value, String> {

@@ -2,10 +2,10 @@
 //! without weapon. Nothing in it is changed or left out silently, so it holds secrets and personal data as they are.
 
 use std::collections::BTreeMap;
-use std::fs::DirBuilder;
+use std::fs::{DirBuilder, File};
 use std::io;
 use std::os::unix::fs::DirBuilderExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
@@ -26,40 +26,52 @@ pub struct Signed {
 }
 
 const UNWRITTEN: &str = "the export was not written";
+const UNKEPT: &str = "the statement was not kept";
 
 /// What went wrong, with what it means here.
 fn because<T, E: std::fmt::Display>(what: &str, told: Result<T, E>) -> Result<T, String> {
     told.map_err(|e| format!("{what}: {e}"))
 }
 
+/// The statements of witnesses that a folder holds, the oldest first. Without the folder there are none.
+pub fn statements_in(folder: &Path) -> Result<Vec<Signed>, String> {
+    let read = |n: usize, end: &str| std::fs::read_to_string(folder.join(format!("{n}.{end}")));
+    let each = (1..).map_while(|n| {
+        let words = read(n, "txt").ok()?;
+        Some(read(n, "txt.sig").map(|signature| Signed { words, signature }))
+    });
+    let all: io::Result<_> = each.collect();
+    because("a statement of a witness", all)
+}
+
+/// Keep a statement whose signature was checked. The same one is kept once. Gives its number.
+pub fn keep_in(folder: &Path, new: &Signed) -> Result<usize, String> {
+    // Two at once would take the same number.
+    let held = make(folder)
+        .and_then(|()| File::open(folder))
+        .and_then(|f| f.lock().map(|()| f));
+    let _held = because(UNKEPT, held)?;
+    let kept = statements_in(folder)?;
+    if let Some(at) = kept.iter().position(|s| s == new) {
+        return Ok(at + 1);
+    }
+    let n = kept.len() + 1;
+    let written = put(folder, &format!("{n}.txt.sig"), new.signature.as_bytes())
+        // The words make it a statement, so they come last.
+        .and_then(|()| put(folder, &format!("{n}.txt"), new.words.as_bytes()));
+    because(UNKEPT, written)?;
+    Ok(n)
+}
+
 impl Cases {
     /// The statements of witnesses that the case keeps, the oldest first.
     pub fn statements(&self, id: &str) -> Result<Vec<Signed>, String> {
-        let folder = self.folder(id)?.join("statements");
-        let read = |n: usize, end: &str| std::fs::read_to_string(folder.join(format!("{n}.{end}")));
-        let each = (1..).map_while(|n| {
-            let words = read(n, "txt").ok()?;
-            Some(read(n, "txt.sig").map(|signature| Signed { words, signature }))
-        });
-        let all: io::Result<_> = each.collect();
-        because("a statement of a witness", all)
+        statements_in(&self.folder(id)?.join("statements"))
     }
 
-    /// Keep a statement whose signature was checked. The same one is kept once. Gives its number.
+    /// Keep a statement about a case, see [`keep_in`].
     pub fn keep(&self, id: &str, new: &Signed) -> Result<usize, String> {
-        let _held = self.journal(id)?;
-        let kept = self.statements(id)?;
-        if let Some(at) = kept.iter().position(|s| s == new) {
-            return Ok(at + 1);
-        }
-        let folder = self.folder(id)?.join("statements");
-        let n = kept.len() + 1;
-        let written = make(&folder)
-            .and_then(|()| put(&folder, &format!("{n}.txt.sig"), new.signature.as_bytes()))
-            // The words make it a statement, so they come last.
-            .and_then(|()| put(&folder, &format!("{n}.txt"), new.words.as_bytes()));
-        because("the statement was not kept", written)?;
-        Ok(n)
+        keep_in(&self.folder(id)?.join("statements"), new)
     }
 
     /// Write the case as it stood at `case.head` to a folder of its own. `left_out` says why an artifact is not

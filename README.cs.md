@@ -1,4 +1,4 @@
-<!-- of: d2a59542 -->
+<!-- of: 27d3884c -->
 # weapon
 
 *[English](README.md)*
@@ -49,7 +49,8 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   `refused`, i když šlo o neznámou schopnost, a vstup, který nejde přečíst, v něm ze sebe nenechá nic. Co se spustilo,
   zanechá druhý řádek s návratovým kódem nebo chybou a s dobou běhu. Řádky tvoří řetěz otisků a `weapon audit` řekne,
   kde se láme. Bez otisku poznamenaného jinde se nepozná uříznutý konec, smazaný soubor, přepsaný soubor ani změněný
-  poslední řádek, proto si otisk posledního řádku uložte tam, kam nedosáhne nikdo, kdo smí do souboru psát. Číst
+  poslední řádek, proto si otisk posledního řádku uložte tam, kam nedosáhne nikdo, kdo smí do souboru psát, nebo ho nechte
+  přes `weapon audit --witness` podepsat svědkem na jiném stroji. Číst
   soubor může jen váš uživatel. Když se nahrne mnoho volajících bez tokenu, po 60 za minutu se už jen počítají. Brána
   režimu exec je dokázaná v Lean4.
 - **Server HTTP se ptá, kdo volá.** Požadavek, který jako svůj původ uvádí cizí webovou stránku, se odmítne a všechno
