@@ -95,7 +95,11 @@ title = { en = "A library is known from its description", cs = "Knihovnu zná we
 [sections.text]
 en = '''
 Discovery runs nothing: no recipe, no binary, no script and no [native plugin](topic:native-plugins). Loading a library would run its code, so discovery reads the description that lies beside it. A library is opened only when one of its capabilities is called in elevated mode, and [only from a folder that you name](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) in the configuration and that lies outside the workspace, with links followed. The files under examination are never run.
+
+What a capability does is read as well, from [the first comment of its file](test:weapon-core/discovery::tests::a_capability_tells_what_its_file_says_of_itself). weapon shows it as the text of a stranger, [short and without letters that steer a terminal](test:weapon-core/says::tests::what_a_file_says_is_short_and_plain): whoever can write the script can write there what they like, also an order meant for an agent. It tells a reader what to look for and proves nothing, so the danger is never judged by it.
 '''
 cs = '''
 Zjišťování nic nespouští: žádný recept, binárku, skript ani [nativní plugin](topic:native-plugins). Načtení knihovny by spustilo její kód, proto zjišťování čte popis, který leží vedle ní. Knihovna se otevře, až když se v režimu elevated zavolá některá její schopnost, a to [jen ze složky, kterou uvedete](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) v konfiguraci a která leží mimo workspace, i po sledování odkazů. Zkoumané soubory se nikdy nespustí.
+
+Čte se i to, co schopnost dělá, a to z [prvního komentáře jejího souboru](test:weapon-core/discovery::tests::a_capability_tells_what_its_file_says_of_itself). weapon ho ukazuje jako cizí text, [krátký a bez znaků, které ovládají terminál](test:weapon-core/says::tests::what_a_file_says_is_short_and_plain): kdo smí skript měnit, napíše tam cokoli, třeba i příkaz určený agentovi. Čtenáři komentář napoví, co má čekat, ale nic nedokazuje, a nebezpečí se podle něj nikdy neposuzuje.
 '''

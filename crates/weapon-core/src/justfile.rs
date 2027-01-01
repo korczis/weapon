@@ -165,6 +165,8 @@ struct Recipe {
     /// The same, understood. None: it was not.
     head: Option<(Vec<Parameter>, Vec<Need>)>,
     attributes: Vec<Attribute>,
+    /// The comment right above it.
+    says: Vec<String>,
     /// The line of its head, its commands as they stand, and the line where these begin.
     line: usize,
     body: String,
@@ -267,6 +269,7 @@ fn parse(mut text: &str) -> Parsed {
     let (mut body, mut at, mut moved) = (false, 1, false);
     let (mut systems, mut attributes) = (Vec::new(), String::new());
     let (mut told, mut odd) = (Vec::new(), false);
+    let mut says: Vec<String> = Vec::new();
     // Whether the line before belongs to the last recipe.
     let mut open = false;
     while !text.is_empty() {
@@ -301,6 +304,12 @@ fn parse(mut text: &str) -> Parsed {
             }
         }
         let next = at + raw.matches('\n').count();
+        // An empty line parts a comment from what follows it.
+        match raw.strip_prefix('#') {
+            Some(more) => says.push(more.trim().into()),
+            None if raw.trim().is_empty() => says.clear(),
+            None => {}
+        }
         if let Some((name, most)) = recipe(&line.folded) {
             let (head, tail) = raw.split_at(line.colon.unwrap_or(raw.len()));
             let head = head.trim();
@@ -318,6 +327,7 @@ fn parse(mut text: &str) -> Parsed {
                 tail: tail.trim_start_matches(':').trim().into(),
                 head: words(raw).and_then(|tokens| headed(&tokens)),
                 attributes: std::mem::take(&mut told),
+                says: std::mem::take(&mut says),
                 line: at,
                 body: String::new(),
                 first: next,
@@ -333,6 +343,7 @@ fn parse(mut text: &str) -> Parsed {
                 None => odd = true,
             }
         } else if !line.folded.trim().is_empty() {
+            says.clear();
             parsed.shared += &std::mem::take(&mut attributes);
             parsed.shared += raw;
             told.clear();
@@ -533,6 +544,8 @@ pub struct Read {
     pub most: Option<usize>,
     /// None when the file lies outside the tree.
     pub definition: Option<Definition>,
+    /// What the comment above it says. None when the file lies outside the tree.
+    pub says: Option<String>,
     pub signs: Vec<String>,
     /// The programs that its commands start and that stand in no list.
     pub strangers: BTreeSet<String>,
@@ -707,11 +720,15 @@ fn outer(tree: &Path, folder: &str, files: &[&Parsed]) -> Result<Option<Taken>, 
 
 /// The names of the recipes of a file. No command is followed.
 pub fn names(path: &Path) -> Result<Vec<Read>, String> {
-    Ok(bare(parse(&text_of(path)?), UNJUDGED))
+    Ok(bare(parse(&text_of(path)?), UNJUDGED, true))
+}
+
+fn says(lines: &[String]) -> Option<String> {
+    crate::says::line(lines.iter().map(String::as_str))
 }
 
 /// Each recipe of a file once, of which nothing is told but why.
-fn bare(own: Parsed, why: &str) -> Vec<Read> {
+fn bare(own: Parsed, why: &str, near: bool) -> Vec<Read> {
     let mut seen = HashSet::new();
     let recipes = own.recipes.into_iter();
     let recipes = recipes.filter(|r| seen.insert(r.name.clone()));
@@ -719,6 +736,7 @@ fn bare(own: Parsed, why: &str) -> Vec<Read> {
         name: r.name,
         most: Some(0),
         definition: None,
+        says: says(&r.says).filter(|_| near),
         signs: vec![why.into()],
         strangers: BTreeSet::new(),
         code: BTreeSet::new(),
@@ -738,7 +756,7 @@ pub fn read(path: &Path, tree: &Path) -> Result<Vec<Read>, String> {
         folder.and_then(|f| Some(f.strip_prefix(&tree).ok()?.to_string_lossy().into_owned()));
     let Some(folder) = folder.filter(|_| real.starts_with(&tree)) else {
         // Its names are listed, and nothing else is told of a file that lies elsewhere.
-        return Ok(bare(own, ELSEWHERE));
+        return Ok(bare(own, ELSEWHERE, false));
     };
     let (mut files, mut unread) = taken(&tree, &folder, &own, text.len());
     let all: Vec<&Parsed> = [&own]
@@ -1462,6 +1480,8 @@ fn whole(own: &Parsed, files: &[Taken], unread: &[String], ground: &Ground) -> (
                 Some(0)
             },
             definition: Some(definition),
+            // The first one of a name is the one that is listed.
+            says: runs().next().and_then(|r| says(&r.says)),
             signs: told,
             strangers,
             code: started.code,

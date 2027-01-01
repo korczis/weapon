@@ -1,3 +1,6 @@
+// Refuses a Czech document whose English has changed since, or that lacks a name, a number or a
+// command of it.
+//
 // A document has a Czech twin beside it, `docs/a.cs.md` for `docs/a.md`, and the twin says what the
 // English says today. Its first line holds the mark of the English it was made from. What a program can
 // compare in two languages is compared: the levels of the headings, the names in code marks, the

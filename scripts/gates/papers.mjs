@@ -1,3 +1,6 @@
+// Refuses an article that is no whole paper in both languages, or that leads to no document, test,
+// theorem, benchmark, experiment or API operation and gives no reason.
+//
 // Every article at the bar of a paper (rule project.every-article-is-a-paper). The bar itself is code of
 // the site: crates/weapon-site/src/paper.rs says what an article lacks, in both languages, and
 // `weapon-site data` refuses a use case or a service below it. This gate asks for all four families.

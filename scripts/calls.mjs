@@ -1,3 +1,6 @@
+// Writes how to run each capability from the shell, over MCP and over HTTP into the data of the
+// landing, with the code the other pages use.
+//
 // The pages show how to run each capability and how to call each operation without any script in the
 // page, so the sampler of the pages (site/static/assets/shared.js) writes the calls into the data the
 // templates read.

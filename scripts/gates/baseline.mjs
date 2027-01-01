@@ -1,3 +1,6 @@
+// Keeps the lists of tolerated faults honest: an entry needs a reason and an issue, and the list
+// may only shrink.
+//
 // What a gate tolerates today, and why that list can only shrink. The site audit and the existence
 // matrix judge with it. A baseline is `{ "description", "entries": [{ check, finding, reason,
 // issue }] }`; `finding` is exactly what the gate prints.
