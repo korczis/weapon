@@ -4,6 +4,7 @@
 
 mod common;
 
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -690,4 +691,177 @@ fn what_a_server_did_is_kept_or_the_loss_is_told() {
     let told = place.case(ANN, &["gather", &c, "call", &call("weapon_summary")]);
     assert!(told["kept"]["error"].is_string(), "{told:#}");
     assert!(told["answer"].to_string().contains("modes"), "{told:#}");
+}
+
+/// What one step answered on the command line, over HTTP, over MCP and in a script, each for its own case.
+type Told = [Result<Value, String>; 4];
+
+/// The four doors of weapon, with one case behind each and the same person in front of all of them.
+struct Doors<'a> {
+    place: &'a Place,
+    server: common::Served,
+    cases: [String; 4],
+}
+
+impl Doors<'_> {
+    fn everywhere(&self, name: &str, words: &[&str], input: &Value) -> Told {
+        let asked = |case: &str| {
+            let mut input = input.clone();
+            input["case"] = json!(case);
+            input
+        };
+        let [typed, web, tool, script] = &self.cases;
+        let mut line = vec![words[0], typed];
+        line.extend(&words[1..]);
+        [
+            answer(self.place.run(ANN, &line)),
+            self.http(name, asked(web)),
+            self.mcp(name, &asked(tool)),
+            self.rhai(name, &asked(script)),
+        ]
+    }
+
+    fn http(&self, name: &str, input: Value) -> Result<Value, String> {
+        let ask = ureq::post(&format!("{}/{name}", self.server.url));
+        match ask
+            .set("authorization", &format!("Bearer {ANN}"))
+            .send_json(input)
+        {
+            Ok(told) => Ok(told.into_json().unwrap()),
+            Err(ureq::Error::Status(_, told)) => Err(told.into_string().unwrap()),
+            Err(why) => panic!("{why}"),
+        }
+    }
+
+    fn mcp(&self, name: &str, input: &Value) -> Result<Value, String> {
+        let mut weapon = self.place.command(ANN);
+        let weapon = weapon.arg("mcp").stdin(Stdio::piped());
+        let mut weapon = weapon.stdout(Stdio::piped()).spawn().unwrap();
+        let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": format!("weapon_{name}"), "arguments": input } });
+        writeln!(weapon.stdin.take().unwrap(), "{call}").unwrap();
+        let out = weapon.wait_with_output().unwrap();
+        let told = &serde_json::from_slice::<Value>(&out.stdout).unwrap()["result"];
+        let text = told["content"][0]["text"].as_str().unwrap();
+        match told["isError"] == true {
+            true => Err(text.into()),
+            false => Ok(serde_json::from_str(text).unwrap()),
+        }
+    }
+
+    fn rhai(&self, name: &str, input: &Value) -> Result<Value, String> {
+        let file = self.place.0.join("ask.rhai");
+        let script = format!("to_json(operate(\"{name}\", parse_json(`{input}`)))");
+        std::fs::write(&file, script).unwrap();
+        answer(
+            self.place
+                .command(ANN)
+                .arg("rhai")
+                .arg(file)
+                .output()
+                .unwrap(),
+        )
+    }
+}
+
+fn answer(out: Output) -> Result<Value, String> {
+    match out.status.success() {
+        true => Ok(serde_json::from_slice(&out.stdout).unwrap()),
+        false => Err(String::from_utf8(out.stderr).unwrap()),
+    }
+}
+
+/// The same person gets the same decision at each door, whether it is a yes or a no.
+#[test]
+fn the_way_of_the_material_is_the_same_through_every_door() {
+    let place = place("doors");
+    let mut serve = place.command("");
+    serve.arg("serve");
+    let doors = Doors {
+        place: &place,
+        server: common::serving(serve),
+        cases: std::array::from_fn(|_| place.open()),
+    };
+    // A refused operation leaves the attempt in the case, and no material.
+    let scan = json!({ "tool": "nmap", "target": "192.0.2.7" });
+    let refused = doors.everywhere(
+        "gather",
+        &["gather", "lookup", &scan.to_string()],
+        &json!({ "operation": "lookup", "input": scan }),
+    );
+    for (told, case) in refused.iter().zip(&doors.cases) {
+        assert!(told.as_ref().unwrap_err().contains("nmap"), "{told:?}");
+        let shown = place.case(ANN, &["show", case, "runs"])["shown"].clone();
+        assert_eq!(shown[0]["outcome"], "unavailable");
+        assert!(place.refused(&["text", case, "a1"]).contains("a1"));
+    }
+    let whois: Value = serde_json::from_str(LOOKUP).unwrap();
+    let kept = doors.everywhere(
+        "gather",
+        &["gather", "lookup", LOOKUP],
+        &json!({ "operation": "lookup", "input": whois }),
+    );
+    for told in kept.map(Result::unwrap) {
+        assert_eq!(
+            (&told["kept"]["id"], &told["kept"]["run"]),
+            (&json!("a1"), &json!("x2")),
+            "{told}"
+        );
+    }
+    let unheard = doors.everywhere(
+        "handle",
+        &[
+            "handle",
+            "receipt_confirmed",
+            "--by",
+            "Ann",
+            "--why",
+            "w",
+            "--of",
+            "k9",
+        ],
+        &json!({ "act": "receipt_confirmed", "by": "Ann", "why": "w", "of": "k9" }),
+    );
+    for told in unheard {
+        assert!(told.as_ref().unwrap_err().contains("k9"), "{told:?}");
+    }
+    let checked = doors.everywhere(
+        "handle",
+        &["handle", "verified", "--by", "Ann", "--why", "w"],
+        &json!({ "act": "verified", "by": "Ann", "why": "w" }),
+    );
+    assert!(checked.iter().all(Result::is_ok), "{checked:?}");
+    for told in doors
+        .everywhere("witness", &["witness"], &json!({}))
+        .map(Result::unwrap)
+    {
+        assert_eq!(told["witnesses"][0]["witness"], "far-away", "{told}");
+    }
+    let sent = doors.everywhere(
+        "export_case",
+        &["export", "--by", "Ann", "--why", "w"],
+        &json!({ "by": "Ann", "why": "w" }),
+    );
+    let signers = place.signers();
+    for told in sent.map(Result::unwrap) {
+        assert_eq!(told["verified"]["verdict"], "holds", "{told}");
+        let outside = Reference {
+            head: told["head"].as_str(),
+            signers: Some(&signers),
+        };
+        let seen = verify(Path::new(told["folder"].as_str().unwrap()), &outside);
+        assert_eq!(seen.verdict(), Verdict::Holds, "{seen:#?}");
+    }
+    // Each step is entered under the person who showed the token, whichever door they took.
+    for case in &doors.cases {
+        let way = place.case(ANN, &["show", case, "custody"])["shown"].clone();
+        let way = way.as_array().unwrap();
+        let steps: Vec<_> = way.iter().map(|s| (&s["what"], &s["who"]["id"])).collect();
+        let wanted = ["processed", "processed", "made", "verified", "exported"]
+            .map(|what| (json!(what), json!("ann")));
+        assert!(
+            steps.iter().copied().eq(wanted.iter().map(|(a, b)| (a, b))),
+            "{steps:?}"
+        );
+    }
 }

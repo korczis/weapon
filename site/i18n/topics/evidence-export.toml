@@ -131,7 +131,7 @@ en = '''
 2. **Handle.** [`handle`](op:handle) enters what people did with the material: a copy, a handover, a longer retention. For "verified" weapon reads the bytes again. The export enters itself.
 3. **Witness.** [`witness`](op:witness) sends four things to a program that the operator chose: the case, its number of lines, the hash of the last one, and a time that the witness replaces by its own. The witness signs with a key that weapon does not have.
 4. **Export.** [`export_case`](op:export_case) asks each witness, writes the folder and looks at it as a recipient would. These are three results. A witness that is silent does not stop the export and is not passed over in the answer.
-5. **Verify.** The recipient runs `weapon-verify` with their reference, or follows the instructions in the folder with `shasum` and `ssh-keygen`. The signatures have the format of OpenSSH, whose namespace keeps a signature made for one purpose from passing for another [@sshsig].
+5. **Verify.** The recipient runs `weapon-verify` with their reference, or follows the instructions in the folder with `shasum` and `ssh-keygen`. The signatures have the format of OpenSSH, whose namespace keeps a signature made for one purpose from passing for another [@sshsig]. [The document on cases](src:docs/cases.md) names the commands of both sides.
 6. **Confirm.** The recipient signs a statement of the same form, and the case takes it as it takes that of a witness.
 
 The export holds everything as it is. Names and secrets in the originals are in it too, so it belongs only to somebody who may read them all. [An artifact that is left out is named with the reason](test:weapon/evidence::what_is_left_out_is_named_and_what_does_not_fit_is_refused), and such an export is never told as whole.
@@ -145,7 +145,7 @@ Cestu ukazuje [fig:way]. [Jeden test ji projde od první otázky po podepsané p
 2. **Zacházení.** [`handle`](op:handle) zapíše, co s podklady udělali lidé: kopii, předání, delší uchování. U „ověřeno“ weapon bajty znovu přečte. Export se zapíše sám.
 3. **Svědek.** [`witness`](op:witness) pošle programu, který zvolil provozovatel, čtyři věci: případ, počet řádků, otisk posledního z nich a čas, který svědek nahradí svým. Podepisuje klíčem, který weapon nemá.
 4. **Export složky.** [`export_case`](op:export_case) se zeptá každého svědka, zapíše složku a podívá se na ni očima příjemce. To jsou tři výsledky. Mlčící svědek export nezastaví a odpověď ho nezamlčí.
-5. **Ověření.** Příjemce spustí `weapon-verify` se svým údajem zvenčí, nebo postupuje podle návodu ve složce se `shasum` a `ssh-keygen`. Podpisy mají formát OpenSSH, jehož jmenný prostor brání tomu, aby podpis určený k jednomu účelu prošel za podpis k jinému [@sshsig].
+5. **Ověření.** Příjemce spustí `weapon-verify` se svým údajem zvenčí, nebo postupuje podle návodu ve složce se `shasum` a `ssh-keygen`. Podpisy mají formát OpenSSH, jehož jmenný prostor brání tomu, aby podpis určený k jednomu účelu prošel za podpis k jinému [@sshsig]. Příkazy pro obě strany uvádí [dokument o případech](src:docs/cases.md).
 6. **Potvrzení.** Příjemce podepíše prohlášení ve stejné podobě a případ ho přijme stejně jako to od svědka.
 
 Export obsahuje všechno beze změny. Jsou v něm i jména a tajné údaje z originálů, takže patří jen tomu, kdo je smí číst všechny. [Vynechaný podklad je v něm uvedený i s důvodem](test:weapon/evidence::what_is_left_out_is_named_and_what_does_not_fit_is_refused) a takový export se nikdy neoznačí za úplný.
