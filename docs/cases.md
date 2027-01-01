@@ -5,7 +5,7 @@
 A case holds what a client handed over, what is said about it, who reviewed that, and what is still not known. Its
 end is a report that names the source of every statement. Why it is built this way stands in
 [ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md), and how it is proved to somebody else in
-[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md).
+[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md). [ADR 0025](adr/0025-an-image-is-taken-over-and-copied-when-whole.md) says it for images and recordings.
 
 ```sh
 weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic
@@ -204,8 +204,8 @@ become statements on the timeline.
 
 ### A PDF, a Word document, a web page or a picture
 
-These are read by a program on your machine. weapon hands it the bytes and takes the text; the program gets no path to a file
-and no argument of yours, can write nothing into a file, and is stopped after 60 seconds or 16 MiB. Why, and what this does not bound, stands in
+These are read by a program on your machine. weapon hands it the bytes and takes the text; the program gets no path to a file,
+except for the images and recordings below, and no argument of yours, can write nothing into a file, and is stopped after 60 seconds or 16 MiB. Why, and what this does not bound, stands in
 [ADR 0021](adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md).
 
 <!-- derived:documents -->
@@ -218,6 +218,9 @@ and no argument of yours, can write nothing into a file, and is stopped after 60
 | `docx` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f docx -t plain --wrap=none` |
 | `odt` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f odt -t plain --wrap=none` |
 | `html` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f html -t plain --wrap=none` |
+| `image` | [ewfverify](https://github.com/libyal/libewf) | `ewfverify -q -d sha256 image.E01` |
+| `recording` | [capinfos](https://www.wireshark.org/docs/man-pages/capinfos.html) | `capinfos -M -A recording` |
+| `copy` | [ewfexport](https://github.com/libyal/libewf) | `ewfexport -q -u -f raw -t - image.E01` |
 <!-- /derived -->
 
 ```sh
@@ -239,6 +242,55 @@ weapon providers                                   # which of the programs are i
   not keep which language data Tesseract used, and other data can give another text.
 - `lookups` in the configuration bounds how many programs each process of weapon runs at once, those of `weapon lookup`
   included. With `0` none runs, and these readers are refused.
+
+### An image of a disk or a packet recording
+
+weapon makes no image and records no traffic. It takes over what somebody made, lets a proven program check it, and makes a working copy.
+
+```sh
+weapon case take CASE disk.E01 --kind physical_image --source "the client" --by "an analyst" \
+    --range "sectors 0 to 8191" --read-errors none --write-protection "a write blocker" \
+    --reference HASH --reference-from "the signed protocol"
+weapon case read CASE a2 image                     # is the image whole, and does it agree with that hash
+weapon case copy CASE a2 --by "an analyst" --why "To look for a mail"
+weapon case take CASE traffic.pcapng --kind live_collection --source "the client" --by "an analyst" \
+    --range "the interface of the mail server" --consistency "recorded while the server worked"
+weapon case read CASE a5 recording                 # its period, its packets, and what it lost
+```
+
+Files come from one folder, which `intake` in the configuration names; without it nothing is taken over. A caller gives the plain name of a file there. A
+path, a link and a folder are refused, and so is a folder inside the tree that weapon examines. One acquisition has 1 TiB at most and leaves 1 GiB of the disk free.
+Images in the format of EnCase come in parts, `.E01`, `.E02` and so on. Name the first, and weapon takes the others along. A part that is missing is named, and
+then the image is neither verified nor copied.
+
+**How it came to be is the word of a person.** weapon does not read it out of the file, because a program writes there what it was told. What somebody has to say
+depends on the kind, and "not known" is an answer too. What nobody said stands in the record and in the report as such.
+
+<!-- derived:acquisitions -->
+| Kind | What it is | Has to say | What it cannot show |
+| --- | --- | --- | --- |
+| `physical_image` | image of a whole medium | `range`, `read_errors`, `write_protection` | It holds what the medium gave when it was read. What stood in an unreadable sector is not in it, and an encrypted medium stays encrypted. |
+| `logical_export` | export of chosen data | `range`, `consistency` | It holds what was chosen. Deleted files, free space and what the program that exported left out are not in it. |
+| `snapshot` | snapshot | `range`, `consistency` | It holds what the system had written by then. What was only in memory is not in it, and a database in it may be unfinished. |
+| `live_collection` | collected from a running system | `range`, `consistency` | The system went on and the collection itself changed it. Its parts come from different moments, and nobody can repeat it. |
+| `handed_over` | handed over, made by somebody else |  | Nobody in this case saw how it was made. What is told about that is the word of the one who handed it over. |
+<!-- /derived -->
+
+From the moment in `vouched_from` weapon vouches that the bytes are the same. It says nothing of the time before.
+
+- **Verified** means that `ewfverify` read the image to its end and found the hash that is stored in it. Whoever changes an image can store a new hash, so the
+  answer says that the image only agrees with itself, unless `--reference` gives a hash that came another way. The outcome is taken from
+  what the program printed: whole, damaged with its sectors, cut short, no image, or not known. Its exit code is the same for most of them.
+- **A working copy** of an image is its content, written by `ewfexport`. It gets a name only when its hash is the one that was verified. If the
+  program is stopped or fails, nothing is left of it. Every other file is copied as it is. The copy lies in the folder named after the audit log with `.copies` behind it, and the
+  case says that it was made. weapon does not delete it: `weapon case forget` names the copies that are still there.
+- **A recording** is counted by `capinfos`. Losses are known only when the recording tells them, as pcapng can; otherwise the answer says so. Packets that were
+  cut to a length make it partial.
+- These programs get a copy in a folder of its own and never the file of the case. An image may take twelve hours and a recording one. The disk needs room for the
+  image twice and for its content.
+- Install them with `brew install libewf wireshark`, or with `apt-get install ewf-tools wireshark-common`.
+- Other forms of images, such as a raw copy or AFF4, are kept and copied as files. Of a raw copy `--reference` compares a SHA-256 at once. An encrypted
+  medium stays encrypted: weapon has no way to open one.
 
 ## Where it lies and who can read it
 
@@ -267,7 +319,7 @@ The view **Cases** of `/console` works on the cases of the server it comes from.
 - **Timeline** and **Relations**: the events in their order, and the entities as a graph. A line in it is solid when a source
   states the relation, dashed when it was derived, and dotted when it is only a candidate.
 - **Material**: what was handed over and what was made of it. A file is chosen or a text written; a request takes only a small file, and a
-  larger file goes in with `weapon case add`. A citation opens at its line, and each line shows the statements that cite it.
+  larger file goes in with `weapon case add`, or from the intake folder with the form for images and recordings. A working copy is made here too. A citation opens at its line, and each line shows the statements that cite it.
 - **Runs and sources**: how each ended, and what all sources say together.
 - **Custody and export**: what happened to the material, who entered it and who showed a token, and up to which line somebody outside has
   confirmed the case. From here a handover is written down, a witness is asked, what a recipient signed is brought in, and the case is

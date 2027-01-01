@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 use weapon_cases::case::{Dated, Judged};
+use weapon_cases::image::{copied_from, judge, Agrees, Hashes, Seen};
 use weapon_cases::item::{Course, State};
 use weapon_cases::who::Eyes;
 use weapon_cases::{outcome, pack, Case, Item, Outcome, Review};
@@ -158,6 +159,46 @@ fn whose_eyes_a_review_had_is_what_the_model_says() {
             who(&case["wrote"]).as_ref(),
             who(&case["reviewed"]).as_ref()
         ))
+    });
+}
+
+#[test]
+fn an_image_is_judged_as_its_model_says() {
+    asked("image", |case| {
+        let is = |name: &str| case[name] == true;
+        let verdict = judge(Seen {
+            refused: is("refused"),
+            read: is("read"),
+            stored: is("stored"),
+            same: is("same"),
+            errors: is("errors"),
+            success: is("success"),
+        });
+        let copied = |reference: &Agrees| {
+            let content = Hashes {
+                sha256: Some("h".into()),
+                ..Hashes::default()
+            };
+            let told = weapon_cases::image::Judged {
+                verdict,
+                stored: Hashes::default(),
+                content,
+                damaged_sectors: Vec::new(),
+                more_damage: 0,
+                reference: *reference,
+                reference_from: None,
+                says: String::new(),
+            };
+            copied_from(&told).is_ok()
+        };
+        let all = [
+            Agrees::NotGiven,
+            Agrees::Yes,
+            Agrees::No,
+            Agrees::NotCompared,
+        ];
+        let copied: Vec<_> = all.into_iter().filter(copied).collect();
+        json!({ "verdict": verdict, "copied": copied })
     });
 }
 

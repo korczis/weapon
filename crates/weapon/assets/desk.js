@@ -119,6 +119,8 @@
         },
       });
     }
+    /** A path or a hash under its name; it breaks anywhere. */
+    const long = (name, text) => make('p', { className: 'grid gap-1 text-sm' }, name, make('code', { className: 'font-mono text-heading [overflow-wrap:anywhere]' }, text));
     /** The same schema with other choices for some of its fields. */
     const narrow = (schema, properties, required = schema.required) => ({ ...schema, required, properties: { ...schema.properties, ...properties } });
 
@@ -258,6 +260,8 @@
         const [artifacts, items] = [await all('artifacts'), await all('statements')];
         const [, open] = PLACE.exec(at) || [];
         const cites = (one, of) => [...one.supports, ...one.contradicts, ...one.reviews.flatMap((each) => each.supports)].some((place) => place.split('#')[0] === of);
+        const { kind } = inputs.take_over.properties;
+        const taking = narrow(inputs.take_over, { kind: { ...kind, called: Object.fromEntries(Object.entries(told.acquisitions).map(([name, one]) => [name, one.word])) } });
         const artifact = (one) => {
           const said = items.filter((each) => cites(each, one.id));
           const made = artifacts.filter((each) => each.made?.from.includes(one.id));
@@ -269,11 +273,16 @@
               [words.cited, links('statements', said.map((each) => each.id))], ['SHA-256', make('code', { className: 'font-mono' }, one.sha256)],
             ]),
             row(link('artifacts', one.id, words.open)),
+            fold('copy', words.copy, () => [note(words.copy_about, 'about'), ask('working_copy', { without: ['artifact'], fixed: { artifact: one.id }, then(answer) {
+              now.copied = answer;
+              go('runs', answer.run);
+            } })]),
             fold('read', words.read, () => [ask('read_evidence', { without: ['artifact'], fixed: { artifact: one.id }, then: (answer) => go('runs', answer.run) })]));
         };
         return [
           ...(open ? [await viewer(at, items)] : []),
           fold('add', words.add, adding),
+          fold('take', words.take, () => [note(words.take_about, 'about'), ask('take_over', { schema: taking, then: (answer) => go('artifacts', answer.id) })]),
           ...(artifacts.length ? some('artifacts', artifacts, artifact) : [note(words.artifacts_none, 'none')]),
         ];
       },
@@ -293,6 +302,7 @@
         const schema = narrow(inputs.source, { ...(names.length ? { source: { ...inputs.source.properties.source, list: 'registers' } } : {}), outcome: { ...outcome, called: Object.fromEntries(Object.entries(told.outcomes).map(([name, one]) => [name, one.word])) } });
         return [
           ...(sources.together ? [note(told.outcomes[sources.together].together, 'together')] : []),
+          ...(now.copied?.folder ? [make('section', { className: 'panel grid min-w-0 gap-3 p-4', data: { copied: '' } }, under(words.copied), long(words.folder, now.copied.folder), ...now.copied.files.map((one) => long(one.name, one.sha256)))] : []),
           make('datalist', { id: 'registers' }, ...names.map((value) => make('option', { value }))),
           fold('source', words.ask_source, () => [note(words.ask_source_about, 'about'), ask('source', { schema, value: { at: new Date().toISOString() }, then: (answer) => go('runs', answer.id) })]),
           ...(runs.length ? some('runs', runs, run, runs.findIndex((one) => one.id === at)) : [note(words.runs_none, 'none')]),
@@ -358,7 +368,6 @@
     /** What witnesses answered, and the export as its recipient finds it: three results, each by itself. */
     function sealed({ witnesses, folder, head, verified }) {
       const foreign = (text) => make('span', { lang: 'en', className: '[overflow-wrap:anywhere]' }, text);
-      const long = (name, text) => make('p', { className: 'grid gap-1 text-sm' }, name, make('code', { className: 'font-mono text-heading [overflow-wrap:anywhere]' }, text));
       const answers = witnesses.map((one) => make('li', { className: 'grid gap-1', data: { witness: one.witness } },
         make('p', { className: 'flex flex-wrap items-center gap-2' }, badge(one.error ? words.unsigned : words.signed, Boolean(one.error)), id(one.witness)), ...(one.error ? [foreign(one.error)] : [])));
       const verdict = (word) => badge(words.verdicts[VERDICTS[word]], word !== 'holds');
@@ -471,7 +480,7 @@
       }
     }
     function show(which, part = PARTS[0], at = '') {
-      Object.assign(now, { id: which, sealed: null });
+      Object.assign(now, { id: which, sealed: null, copied: null });
       now.read.clear();
       top.replaceChildren();
       body.replaceChildren();

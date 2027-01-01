@@ -49,9 +49,11 @@
     "evidence": { "reasons": { "theorems": {
       "en": "It shows the lines of a stored text, page by page. It decides nothing.",
       "cs": "Ukazuje řádky uloženého textu po stránkách. Nic nerozhoduje." } } },
-    "read_evidence": { "reasons": { "theorems": {
-      "en": "It parses formats of others, such as mail. A model of a parser would repeat the parser, so tests with real forms hold it.",
-      "cs": "Rozebírá cizí formáty, například poštu. Model rozboru by jen opakoval rozbor, proto ho drží testy se skutečnými tvary." } } },
+    "read_evidence": { "theorems": ["Weapon.Images.whole_needs_everything", "Weapon.Images.without_a_hash_nothing_is_compared", "Weapon.Images.a_difference_shows"] },
+    "take_over": { "reasons": { "theorems": {
+      "en": "It copies bytes from one folder and hashes them on the way. That no link leads out of the folder and that nothing half written gets a name are facts about the disk, and tests look there.",
+      "cs": "Kopíruje bajty z jediné složky a počítá přitom jejich otisk. Že ze složky nevede odkaz a že nic napůl zapsaného nedostane jméno, jsou skutečnosti na disku a dívají se tam testy." } } },
+    "working_copy": { "theorems": ["Weapon.Images.no_part_is_copied", "Weapon.Images.whole_needs_everything"] },
     "source": { "theorems": ["Weapon.Cases.a_part_never_becomes_the_whole", "Weapon.Cases.nothing_needs_all"] },
     "state": { "theorems": ["Weapon.Cases.accepted_cites_what_is_there", "Weapon.Cases.a_missing_line_refuses", "Weapon.Cases.a_missing_artifact_refuses"] },
     "review": { "theorems": ["Weapon.Cases.a_judgement_stays", "Weapon.Cases.verified_was_authorized_and_performed", "Weapon.Evidence.an_agent_is_no_second_person"] },

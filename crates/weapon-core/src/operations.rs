@@ -22,6 +22,7 @@ use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
 use crate::evidence;
 use crate::findings;
+use crate::images;
 use crate::jobs;
 use crate::library::{hash, Library};
 use crate::lookup::{Lookup, Question};
@@ -492,11 +493,27 @@ pub const OPERATIONS: &[Operation] = &[
     },
     Operation {
         name: "read_evidence",
-        about: "Read a mail, a table, the audit export of a service, a document or a picture into new artifacts of the case; the original stays as it was, and no service is asked",
+        about: "Read a mail, a table, the audit export of a service, a document, a picture, an image of a disk or a packet recording into new artifacts of the case; the original stays as it was, and no service is asked",
         effect: Effect::Change,
         needs: Needs::Introspect,
         input: form::read_out,
         run: |desk, own, input| desk.open(own, input, Desk::read_evidence),
+    },
+    Operation {
+        name: "take_over",
+        about: "Take an image of a disk, an export, a snapshot or a packet recording over into a case from the folder that `intake` names, and keep what somebody says of how it came to be",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: images::form::take_over,
+        run: |desk, own, input| desk.open(own, input, Desk::take_over),
+    },
+    Operation {
+        name: "working_copy",
+        about: "Copy a file of a case, or the content of an image that was verified as whole, into a folder outside the case, compare its hash and enter that it was made",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: images::form::work_on,
+        run: |desk, own, input| desk.open(own, input, Desk::working_copy),
     },
     Operation {
         name: "source",

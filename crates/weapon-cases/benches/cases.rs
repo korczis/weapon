@@ -2,6 +2,9 @@
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use serde_json::json;
+use weapon_cases::acquisition::{Acquisition, Given, Kind};
+use weapon_cases::image::Agrees;
+use weapon_cases::intake::Folder;
 use weapon_cases::report::Language;
 use weapon_cases::Cases;
 
@@ -48,7 +51,46 @@ fn bench(c: &mut Criterion) {
     c.bench_function("export_verify_200", |b| {
         b.iter(|| weapon_verify::verify(&folder, &weapon_verify::Reference::default()))
     });
+    large(c, &cases, &id, &root);
     let _ = std::fs::remove_dir_all(root);
+}
+
+/// A file goes into a case and out of it, and is hashed on the way.
+fn large(c: &mut Criterion, cases: &Cases, id: &str, root: &std::path::Path) {
+    let intake = root.join("intake");
+    std::fs::create_dir_all(&intake).unwrap();
+    std::fs::write(intake.join("disk.raw"), vec![7; 8 << 20]).unwrap();
+    let folder = Folder::open(&intake).unwrap();
+    let record = |segments| Acquisition {
+        form: weapon_cases::acquisition::FORM.into(),
+        given: Given {
+            kind: Kind::HandedOver,
+            by: "bench".into(),
+            facts: Default::default(),
+            reference: None,
+        },
+        untold: Vec::new(),
+        segments,
+        missing: Vec::new(),
+        vouched_from: String::new(),
+        compared: Agrees::NotGiven,
+    };
+    let take = || {
+        let files = [folder.file("disk.raw").unwrap()];
+        let from = ("bench", None);
+        cases
+            .take(id, &files, from, record, "bench", &|| false)
+            .unwrap()
+    };
+    c.bench_function("artifact_take_8_mib", |b| b.iter(take));
+    let of = take().record.segments[0].artifact.clone();
+    let (case, to) = (cases.read(id).unwrap(), root.join("copy"));
+    c.bench_function("artifact_copy_8_mib", |b| {
+        b.iter(|| {
+            cases.copy(&case, &of, &to, &|| false).unwrap();
+            std::fs::remove_file(&to).unwrap();
+        })
+    });
 }
 
 criterion_group!(benches, bench);

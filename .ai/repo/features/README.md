@@ -130,16 +130,18 @@ model on those cases, not on all.
 | `cases` | 5 | 1 | 1 | 1 | `operation_cases_200_statements` | `Weapon.Cases.answered_is_complete`, `Weapon.Cases.undecided_says_why` |
 | `open_case` | 3 | 2 | 1 | 1 | none: It writes one short line into a new folder. Nothing in it grows. | none: It writes the first line of a case. That a required field is there is a check of one value, and a test holds it. |
 | `case` | 9 | 2 | 2 | 2 | `operation_case_200_statements` | `Weapon.Cases.answered_is_complete`, `Weapon.Cases.undecided_says_why` |
-| `add_evidence` | 2 | 2 | 2 | 1 | `operation_add_evidence_1_mebibyte` | none: It stores bytes under their hash. That two contents do not share a hash is assumed of SHA-256 and not proven here. |
-| `evidence` | 4 | 1 | 1 | 1 | `operation_evidence_200_lines` | none: It shows the lines of a stored text, page by page. It decides nothing. |
-| `read_evidence` | 2 | 2 | 1 | 2 | `operation_read_evidence_1000_lines` | none: It parses formats of others, such as mail. A model of a parser would repeat the parser, so tests with real forms hold it. |
+| `add_evidence` | 2 | 4 | 2 | 1 | `operation_add_evidence_1_mebibyte` | none: It stores bytes under their hash. That two contents do not share a hash is assumed of SHA-256 and not proven here. |
+| `evidence` | 4 | 3 | 1 | 1 | `operation_evidence_200_lines` | none: It shows the lines of a stored text, page by page. It decides nothing. |
+| `read_evidence` | 3 | 3 | 2 | 3 | `operation_read_evidence_1000_lines` | `Weapon.Images.whole_needs_everything`, `Weapon.Images.without_a_hash_nothing_is_compared`, `Weapon.Images.a_difference_shows` |
+| `take_over` | 2 | 1 | 1 | 1 | `operation_take_over_8_mebibytes` | none: It copies bytes from one folder and hashes them on the way. That no link leads out of the folder and that nothing half written gets a name are facts about the disk, and tests look there. |
+| `working_copy` | 1 | 2 | 1 | 1 | `operation_working_copy_8_mebibytes` | `Weapon.Images.no_part_is_copied`, `Weapon.Images.whole_needs_everything` |
 | `source` | 2 | 1 | 2 | 1 | `operation_source_200_statements` | `Weapon.Cases.a_part_never_becomes_the_whole`, `Weapon.Cases.nothing_needs_all` |
 | `state` | 1 | 2 | 2 | 2 | `operation_state_200_statements` | `Weapon.Cases.accepted_cites_what_is_there`, `Weapon.Cases.a_missing_line_refuses`, `Weapon.Cases.a_missing_artifact_refuses` |
 | `review` | 2 | 1 | 1 | 1 | `operation_review_200_statements` | `Weapon.Cases.a_judgement_stays`, `Weapon.Cases.verified_was_authorized_and_performed`, `Weapon.Evidence.an_agent_is_no_second_person` |
-| `report` | 2 | 1 | 1 | 1 | `operation_report_200_statements` | `Weapon.Cases.a_part_never_becomes_the_whole`, `Weapon.Cases.nothing_needs_all`, `Weapon.Evidence.two_were_verified` |
+| `report` | 2 | 3 | 1 | 1 | `operation_report_200_statements` | `Weapon.Cases.a_part_never_becomes_the_whole`, `Weapon.Cases.nothing_needs_all`, `Weapon.Evidence.two_were_verified` |
 | `gather` | 4 | 1 | 1 | 1 | `operation_gather_1000_lines` | `Weapon.Arsenal.a_lookup_sends_nothing`, `Weapon.Tools.open_world_never_runs` |
 | `handle` | 1 | 1 | 1 | 1 | `operation_handle_200_statements` | `Weapon.Handling.a_receipt_follows_its_handover`, `Weapon.Handling.every_entry_is_sound`, `Weapon.Handling.nothing_entered_is_lost` |
 | `witness` | 3 | 1 | 1 | 2 | none: Nearly all of its time is the program of the witness and `ssh-keygen`, which checks the signature. weapon's own share is reading the case, which the benchmark of `case` measures. | `Weapon.Evidence.a_witness_never_signs_two_pasts`, `Weapon.Evidence.a_shorter_case_is_not_signed` |
 | `export_case` | 3 | 1 | 1 | 1 | `operation_export_case_200_statements` | `Weapon.Evidence.holds_is_whole`, `Weapon.Evidence.nothing_holds_by_itself`, `Weapon.Evidence.a_contradiction_shows` |
-| `forget_case` | 3 | 1 | 1 | 1 | `operation_forget_case_200_statements` | none: It compares the title and deletes one folder. That the folder is gone is a fact about the disk, and a test looks there. |
+| `forget_case` | 3 | 2 | 1 | 1 | `operation_forget_case_200_statements` | none: It compares the title and deletes one folder. That the folder is gone is a fact about the disk, and a test looks there. |
 <!-- /operations -->

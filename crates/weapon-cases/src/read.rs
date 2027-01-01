@@ -84,7 +84,8 @@ pub struct Read {
 /// The names of the readers: `mail`, `table`, those of the exports and the programs of [`crate::document`].
 pub fn readers() -> Vec<&'static str> {
     let own = ["mail", "table"].into_iter();
-    let programs = documents().iter().map(|d| d.id.as_str());
+    let programs = documents().iter().filter(|d| d.reads());
+    let programs = programs.map(|d| d.id.as_str());
     own.chain(EXPORTS.iter().map(|e| e.id.as_str()))
         .chain(programs)
         .collect()
