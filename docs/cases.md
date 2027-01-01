@@ -4,7 +4,8 @@
 
 A case holds what a client handed over, what is said about it, who reviewed that, and what is still not known. Its
 end is a report that names the source of every statement. Why it is built this way stands in
-[ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md).
+[ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md), and how it is proved to somebody else in
+[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md).
 
 ```sh
 weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic
@@ -19,7 +20,7 @@ weapon case report CASE --language cs --keep --to out
 ```
 
 `CASE` stands for the id that the first command prints. The same goes over HTTP, MCP and Rhai: every line but the last option
-is one of the operations in [`federation.md`](federation.md). `weapon case export` writes the case with its originals into a new folder.
+is one of the operations in [`federation.md`](federation.md).
 
 ## What a case holds
 
@@ -55,6 +56,61 @@ last two need a place that shows it.
 **A run** says what a reader did and how it ended. A source that somebody asked, such as a register, is a run too: `weapon case source` keeps
 who asked it for what and how it answered, also when it did not. weapon asks nobody here and did not see the answer, so an
 outcome that is whole needs the artifact that holds it.
+
+**An answer of a program or a joined server** goes into the case whole. `weapon case gather` runs a `call` or a `lookup` and keeps
+the answer as an artifact, with the run, the input and the contract of the server that was in force. weapon cannot say
+whether an answer is all there is, so such a run is `partial`. One that failed is kept as a run without an answer.
+
+## Who did it
+
+The names behind `--by` are what somebody typed. A `[[principal]]` of the configuration has a token of their own, and what comes with it is
+noted under their `id` in the audit log and in the case, whatever name was typed: over HTTP as the bearer token, on the
+command line and for `weapon mcp` in `WEAPON_TOKEN`. Each review says how it compares with the author of the statement:
+
+| `eyes` | What it means |
+| --- | --- |
+| `two` | two persons, and both showed who they are |
+| `same` | one person did both, or an agent of theirs did one of it |
+| `unknown` | at least one of them did not show who they are |
+
+`until` says when a right ends. From then on its token opens nothing, and a session that began with it starts nothing more. The right
+of an agent ends with that of its person.
+
+A token says who holds it. It gives nobody other rights than the local token does.
+
+## From a case to somebody else
+
+```sh
+weapon case gather CASE lookup '{"tool":"whois","target":"example.com"}'
+weapon case handle CASE verified --by "an analyst" --why "Before the export"
+weapon case export CASE --by "an analyst" --why "The client asked for the evidence"
+weapon case handle CASE handed_over --by "an analyst" --to "Example Ltd" --why "By hand"
+weapon case witness CASE --signed receipt.txt      # with the signature in receipt.txt.sig
+weapon case handle CASE receipt_confirmed --by "an analyst" --of k3 --why "The receipt is signed"
+weapon case show CASE custody                      # the whole way of the material, with who entered each step
+```
+
+**The export** is a folder inside the case, and its path stands in the answer. It holds the journal, the originals, the
+statements of the witnesses and a text that says how to verify it. The answer tells three things apart: that it was written, what each
+witness said, and what a look at the folder came to. What `--leave-out a1=reason` leaves out is named there with the reason, and such an
+export is never told as whole.
+
+**A witness** has a key that weapon does not have, best on a machine that the operator of weapon does not control. It learns the id of the case, the
+number of its lines and the hash of the last one, and nothing of what the case holds. `weapon-verify witness` is one: it remembers what it
+signed, and refuses a case that became shorter or whose last line is another one. `weapon case show` says up to which line somebody
+confirms the case. A witness that does not answer is told, and the export is written.
+
+**The recipient** needs a reference that came another way than the folder: the hash of the last line, or the public keys of the witnesses.
+
+```sh
+cargo install --locked --path crates/weapon-verify
+weapon-verify FOLDER --head HASH --signers FILE
+```
+
+It ends with 0 when all holds and is confirmed from outside, with 10 when something is broken and with 12 when it cannot tell.
+Without a reference it cannot tell, because the parts of a folder that somebody made anew fit each other as well. The program is a crate of its own that
+takes no code from the one that writes exports, and `README.txt` in the folder says how to do the same with `shasum` and
+`ssh-keygen` alone. `weapon-verify statement FOLDER --by NAME` prints what a recipient signs to confirm the receipt.
 
 ## How a run ends
 
@@ -104,11 +160,49 @@ the report, in English and in Czech. Two of the nine end with the answer that th
 
 ## What weapon reads
 
-`mail` splits a message into headers, text and attachments. `table` reads CSV with a line of names. The others are audit exports: the
-name of each, its form and the address of its description stand in
-[`exports.toml`](../crates/weapon-cases/exports.toml). weapon reads the file you hand it and asks no service. A line that it
+`mail` splits a message into headers, text and attachments. `table` reads CSV with a line of names. The readers of audit exports stand in
+[`exports.toml`](../crates/weapon-cases/exports.toml), with the name of each, its form and the address of its
+description. weapon reads these files itself and asks no service. A line that it
 could not read makes the run partial, and the answer says how many there were. With `events` the earliest events found also
 become statements on the timeline.
+
+### A PDF, a Word document, a web page or a picture
+
+These are read by a program on your machine. weapon hands it the bytes and takes the text; the program gets no path to a file
+and no argument of yours, can write nothing into a file, and is stopped after 60 seconds or 16 MiB. Why, and what this does not bound, stands in
+[ADR 0021](adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md).
+
+<!-- derived:documents -->
+| Reader | Program | How it is called |
+| --- | --- | --- |
+| `metadata` | [exiftool](https://exiftool.org/exiftool_pod.html) | `exiftool -config '' -json -G1 --System:all -` |
+| `pdf` | [pdftotext](https://poppler.freedesktop.org/) | `pdftotext -layout -enc UTF-8 - -` |
+| `ocr` | [tesseract](https://tesseract-ocr.github.io/tessdoc/) | `tesseract stdin stdout -l eng` |
+| `ocr_czech` | [tesseract](https://tesseract-ocr.github.io/tessdoc/) | `tesseract stdin stdout -l ces+eng` |
+| `docx` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f docx -t plain --wrap=none` |
+| `odt` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f odt -t plain --wrap=none` |
+| `html` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f html -t plain --wrap=none` |
+<!-- /derived -->
+
+```sh
+weapon case read CASE a4 pdf                       # the text, page by page: cite it as a5#P2
+weapon case read CASE a4 metadata                  # what the file says of itself
+weapon providers                                   # which of the programs are installed here
+```
+
+- When a program or the language data of Tesseract are not installed, the run ends with `dependency_missing`.
+  `weapon providers` looks for the programs only, not for the language data. Install all with
+  `brew install exiftool poppler tesseract tesseract-lang pandoc`, or with
+  `apt-get install libimage-exiftool-perl poppler-utils tesseract-ocr tesseract-ocr-ces pandoc`.
+- A page of a PDF without text may be a scan, so the answer is partial and says which pages these
+  are, up to twenty, or that no text was found at all. Export the page as a PNG,
+  JPEG or TIFF, hand that over and read it with `ocr` or `ocr_czech`.
+- A recognised text can be wrong. Compare it with the picture before you cite it.
+- Metadata say what somebody or some program wrote into the file. They are no proof of origin or time.
+- The run keeps the version of the program and its whole command line, so somebody else can repeat the call. It does
+  not keep which language data Tesseract used, and other data can give another text.
+- `lookups` in the configuration bounds how many programs each process of weapon runs at once, those of `weapon lookup`
+  included. With `0` none runs, and these readers are refused.
 
 ## Where it lies and who can read it
 
@@ -116,17 +210,39 @@ The folder is named after the audit log with `.cases` behind it, so without a se
 Every case has a folder of its own there, with a journal and the originals. Each line of the journal holds the hash of the
 one before.
 
-- weapon knows no users. The name of a reviewer is what the caller wrote.
+- Who has no `[[principal]]` stays nameless: the name of a reviewer is then only what the caller wrote.
 - Whoever has the local token, or your account, reads every case. Clients that must be kept apart get a configuration each,
   with an audit log of its own.
 - The files are not encrypted by weapon.
-- The audit log holds the id of a case and the hashes of what was added, and no text of a client.
+- The audit log holds the id of a case, the hashes of what was added and which program read which artifact, and no
+  text of a client.
 - Known forms of secrets, such as keys, tokens and a password behind its name, are replaced in every answer and report. The original
-  keeps them, and so does `weapon case export`. A form that weapon does not know stays, so read a report before you hand it over.
+  keeps them, and so does an export, which holds the journal and the originals as they are. A form that weapon does not know stays, so read a report before you hand it over.
 - `keep_days` says when a client wants the case deleted. weapon shows that it is due and deletes nothing by itself.
   `weapon case forget` deletes the folder; a backup may still hold it.
+
+## In the browser
+
+The view **Cases** of `/console` works on the cases of the server it comes from. It lists them with what each still lacks, and shows one in parts:
+
+- **Overview**: the steps of its service, done or missing, and what else is open.
+- **Statements**: each with its facts, its places, its reviews and what corrects it. A new one is written in a form that asks for the
+  facts of its kind only, and a review offers only the states that may follow.
+- **Timeline** and **Relations**: the events in their order, and the entities as a graph. A line in it is solid when a source
+  states the relation, dashed when it was derived, and dotted when it is only a candidate.
+- **Material**: what was handed over and what was made of it. A file is chosen or a text written; a request takes only a small file, and a
+  larger file goes in with `weapon case add`. A citation opens at its line, and each line shows the statements that cite it.
+- **Runs and sources**: how each ended, and what all sources say together.
+- **Custody and export**: what happened to the material, who entered it and who showed a token, and up to which line somebody outside has
+  confirmed the case. From here a handover is written down, a witness is asked, what a recipient signed is brought in, and the case is
+  exported. The answer tells the witnesses, the export and its check apart.
+- **Report**: as it reads now, to download with its manifest or to keep in the case.
+
+The address names the case, the part and the place, so a link leads to the same line. Every change is asked for twice.
+The page is a client of the operations above: it can do nothing that they refuse. The public site has no such view, because it holds no case.
 
 ## What it does not judge
 
 It does not say whether a document is genuine, a statement true or a review careful. The chain of the journal shows a change
-only to someone who noted its last hash elsewhere, for example from a report.
+only to someone who noted its last hash elsewhere, for example from a report, or who has the key of a witness. No witness knows what happened
+before the first line, or what nobody entered. A token and a key say who holds them, and a stolen one speaks for its owner.

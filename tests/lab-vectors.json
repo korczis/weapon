@@ -23,7 +23,7 @@
   "rpc": [
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", "out": { "id": 1 } },
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"initialize\"}", "out": { "id": "a", "version": "2024-11-05" } },
-    { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_rhai_check", "weapon_rhai_functions", "weapon_exec", "weapon_tools", "weapon_call", "weapon_scan", "weapon_jobs", "weapon_records", "weapon_engagement", "weapon_stop", "weapon_events", "weapon_compare", "weapon_library", "weapon_lookup", "weapon_correlate", "weapon_react", "weapon_audit", "weapon_manifest", "weapon_drift", "weapon_cases", "weapon_open_case", "weapon_case", "weapon_add_evidence", "weapon_evidence", "weapon_read_evidence", "weapon_source", "weapon_state", "weapon_review", "weapon_report", "weapon_forget_case"] } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_rhai_check", "weapon_rhai_functions", "weapon_exec", "weapon_tools", "weapon_call", "weapon_scan", "weapon_jobs", "weapon_records", "weapon_engagement", "weapon_stop", "weapon_events", "weapon_compare", "weapon_library", "weapon_lookup", "weapon_correlate", "weapon_react", "weapon_audit", "weapon_providers", "weapon_manifest", "weapon_drift", "weapon_cases", "weapon_open_case", "weapon_case", "weapon_add_evidence", "weapon_evidence", "weapon_read_evidence", "weapon_source", "weapon_state", "weapon_review", "weapon_report", "weapon_gather", "weapon_handle", "weapon_witness", "weapon_export_case", "weapon_forget_case"] } },
     { "in": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "out": null },
     { "in": "  ", "out": null },
     { "in": "{\"id\":2,\"method\":\"resources/list\"}", "out": { "id": 2, "code": -32601 } },
@@ -108,8 +108,8 @@
     { "in": {"tool":"whois","target":"192.0.2.7","orchestrate":true,"lookups":4}, "out": {"runs":"whois 192.0.2.7"} },
     { "in": {"tool":"whois","target":"192.0.2.9/28","orchestrate":true,"lookups":4}, "out": {"runs":"whois 192.0.2.0/28"} },
     { "in": {"tool":"whois","target":"192.0.2.1-192.0.2.9","orchestrate":true,"lookups":4}, "out": {"runs":"whois 192.0.2.1-192.0.2.9"} },
-    { "in": {"tool":"dig","target":"Example.COM","orchestrate":true,"lookups":4}, "out": {"runs":"dig +short -q example.com"} },
-    { "in": {"tool":"dig","target":"ns","orchestrate":true,"lookups":4}, "out": {"runs":"dig +short -q ns"} },
+    { "in": {"tool":"dig","target":"Example.COM","orchestrate":true,"lookups":4}, "out": {"runs":"dig +noall +comments +answer -q example.com"} },
+    { "in": {"tool":"dig","target":"ns","orchestrate":true,"lookups":4}, "out": {"runs":"dig +noall +comments +answer -q ns"} },
     { "in": {"tool":"whois","target":"a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.aa","orchestrate":true,"lookups":4}, "out": {"refused":"url"} },
     { "in": {"tool":"dig","target":"192.0.2.7","orchestrate":true,"lookups":4}, "out": {"refused":"name"} },
     { "in": {"tool":"subfinder","target":"example.com","orchestrate":true,"lookups":4}, "out": {"runs":"subfinder -silent -duc -d example.com"} },
@@ -180,5 +180,26 @@
     {"in":["nothing_found","nothing_found","denied"],"out":"partial"},
     {"in":["denied","denied","denied"],"out":"partial"},
     {"in":[],"out":"not_verified_live"}
+  ],
+  "export": [
+    {"in":{"change":"none","at":1,"reference":"none","signed":0},"out":"unknown"},
+    {"in":{"change":"none","at":1,"reference":"head","signed":0},"out":"holds"},
+    {"in":{"change":"none","at":1,"reference":"key","signed":20},"out":"holds"},
+    {"in":{"change":"none","at":1,"reference":"key","signed":12},"out":"unknown"},
+    {"in":{"change":"none","at":1,"reference":"key","signed":0},"out":"unknown"},
+    {"in":{"change":"original","at":1,"reference":"none","signed":0},"out":"broken"},
+    {"in":{"change":"original","at":1,"reference":"head","signed":0},"out":"broken"},
+    {"in":{"change":"line","at":8,"reference":"none","signed":0},"out":"broken"},
+    {"in":{"change":"line","at":20,"reference":"none","signed":0},"out":"broken"},
+    {"in":{"change":"anew","at":8,"reference":"none","signed":20},"out":"unknown"},
+    {"in":{"change":"anew","at":8,"reference":"head","signed":0},"out":"broken"},
+    {"in":{"change":"anew","at":8,"reference":"key","signed":20},"out":"broken"},
+    {"in":{"change":"anew","at":8,"reference":"key","signed":8},"out":"broken"},
+    {"in":{"change":"anew","at":8,"reference":"key","signed":7},"out":"unknown"},
+    {"in":{"change":"anew","at":20,"reference":"head","signed":0},"out":"broken"},
+    {"in":{"change":"anew","at":20,"reference":"key","signed":19},"out":"unknown"},
+    {"in":{"change":"left","at":1,"reference":"none","signed":0},"out":"unknown"},
+    {"in":{"change":"left","at":1,"reference":"head","signed":0},"out":"unknown"},
+    {"in":{"change":"left","at":1,"reference":"key","signed":20},"out":"unknown"}
   ]
 }

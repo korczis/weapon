@@ -1477,3 +1477,23 @@ by = "M. K. Dhami, I. K. Belton, D. R. Mandel, 2019"
 work = "The \"analysis of competing hypotheses\" in intelligence analysis"
 venue = "Applied Cognitive Psychology"
 href = "https://doi.org/10.1002/acp.3550"
+[ct2]
+by = "B. Laurie, E. Messeri, R. Stradling, 2021"
+work = "RFC 9162: Certificate Transparency Version 2.0"
+venue = "IETF, Experimental"
+href = "https://www.rfc-editor.org/rfc/rfc9162"
+[cosi]
+by = "E. Syta, I. Tamas, D. Visher and others, 2016"
+work = "Keeping Authorities \"Honest or Bust\" with Decentralized Witness Cosigning"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SP.2016.38"
+[knight-leveson]
+by = "J. C. Knight, N. G. Leveson, 1986"
+work = "An Experimental Evaluation of the Assumption of Independence in Multiversion Programming"
+venue = "IEEE Transactions on Software Engineering"
+href = "https://doi.org/10.1109/TSE.1986.6312924"
+[sshsig]
+by = "OpenSSH, 2020"
+work = "PROTOCOL.sshsig: a lightweight SSH signature format"
+venue = "OpenBSD, OpenSSH"
+href = "https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig"

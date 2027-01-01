@@ -33,7 +33,7 @@ pub enum Case {
     /// What a case holds and what it lacks.
     Show {
         case: String,
-        /// overview, artifacts, statements, runs or timeline.
+        /// overview, artifacts, statements, runs, timeline or custody.
         #[arg(default_value = "overview")]
         view: String,
         #[arg(long, default_value_t = 0)]
@@ -60,7 +60,7 @@ pub enum Case {
         #[arg(long, default_value_t = 0)]
         offset: usize,
     },
-    /// Read a mail, a table or an audit export into new artifacts.
+    /// Read a mail, a table, an audit export, a document or a picture into new artifacts.
     Read {
         case: String,
         artifact: String,
@@ -136,6 +136,57 @@ pub enum Case {
         /// A new folder that gets the report and its manifest.
         #[arg(long)]
         to: Option<PathBuf>,
+    },
+    /// Run a call or a lookup for a case and keep its whole answer there.
+    Gather {
+        case: String,
+        /// call or lookup.
+        operation: String,
+        /// The input of that operation, as JSON.
+        input: String,
+    },
+    /// Enter what happened to the material of a case.
+    Handle {
+        case: String,
+        /// verified, copied, handed_over, receipt_confirmed, retention_changed or copy_disposed.
+        act: String,
+        #[arg(long)]
+        by: String,
+        #[arg(long)]
+        why: String,
+        /// An artifact it was about; several times. None means the whole case.
+        #[arg(long = "artifact")]
+        artifacts: Vec<String>,
+        #[arg(long)]
+        to: Option<String>,
+        #[arg(long)]
+        at: Option<String>,
+        /// The handover that is confirmed.
+        #[arg(long)]
+        of: Option<String>,
+        #[arg(long)]
+        keep_days: Option<u32>,
+    },
+    /// Have the witnesses of the configuration sign how far a case stands.
+    Witness {
+        case: String,
+        /// One of them only.
+        #[arg(long, conflicts_with = "signed")]
+        name: Option<String>,
+        /// Instead of asking: a text that somebody signed, with its signature beside it in FILE.sig.
+        #[arg(long)]
+        signed: Option<PathBuf>,
+    },
+    /// Write a case to a folder that a recipient verifies without weapon.
+    Export {
+        case: String,
+        #[arg(long)]
+        by: String,
+        #[arg(long)]
+        why: String,
+        /// An artifact that is named and not contained, as a1=reason; several times.
+        #[arg(long = "leave-out", value_parser = pair)]
+        leave_out: Vec<(String, String)>,
     },
     /// Delete a case with all it holds, for good.
     Forget {
@@ -253,6 +304,64 @@ impl Case {
                 "report",
                 json!({ "case": case, "language": language, "keep": keep }),
             ),
+            Self::Gather {
+                case,
+                operation,
+                input,
+            } => {
+                let input: Value =
+                    serde_json::from_str(&input).map_err(|e| format!("the input: {e}"))?;
+                (
+                    "gather",
+                    json!({ "case": case, "operation": operation, "input": input }),
+                )
+            }
+            Self::Handle {
+                case,
+                act,
+                by,
+                why,
+                artifacts,
+                to,
+                at,
+                of,
+                keep_days,
+            } => (
+                "handle",
+                json!({ "case": case, "act": act, "by": by, "why": why, "artifacts": artifacts, "to": to, "at": at,
+                    "of": of, "keep_days": keep_days }),
+            ),
+            Self::Witness { case, name, signed } => {
+                let read = |path: PathBuf| {
+                    std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+                };
+                let beside = |path: &PathBuf| {
+                    let mut name = path.clone().into_os_string();
+                    name.push(".sig");
+                    PathBuf::from(name)
+                };
+                let signature = signed.as_ref().map(beside).map(read).transpose()?;
+                let statement = signed.map(read).transpose()?;
+                (
+                    "witness",
+                    json!({ "case": case, "witness": name, "statement": statement, "signature": signature }),
+                )
+            }
+            Self::Export {
+                case,
+                by,
+                why,
+                leave_out,
+            } => {
+                let out = leave_out.into_iter();
+                let out: Vec<_> = out
+                    .map(|(id, why)| json!({ "artifact": id, "why": why }))
+                    .collect();
+                (
+                    "export_case",
+                    json!({ "case": case, "by": by, "why": why, "leave_out": out }),
+                )
+            }
             Self::Forget { case, title } => {
                 ("forget_case", json!({ "case": case, "title": title }))
             }

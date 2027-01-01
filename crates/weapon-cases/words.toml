@@ -1,4 +1,19 @@
-# What a report calls the facts of a statement and their fixed values. The manifest keeps the names of the program.
+# What a report and the console call the kinds of statements, their facts and the fixed values. The manifest keeps the names of the program.
+
+[kind]
+action = { en = "measure", cs = "opatření" }
+assessment = { en = "assessment", cs = "posouzení" }
+claim = { en = "claim", cs = "tvrzení" }
+decision = { en = "decision", cs = "rozhodnutí" }
+entity = { en = "entity", cs = "entita" }
+event = { en = "event", cs = "událost" }
+finding = { en = "finding", cs = "nález" }
+hypothesis = { en = "explanation", cs = "vysvětlení" }
+observation = { en = "observation", cs = "pozorování" }
+question = { en = "open question", cs = "otevřená otázka" }
+recommendation = { en = "recommendation", cs = "doporučení" }
+relation = { en = "relation", cs = "vztah" }
+requirement = { en = "requirement", cs = "požadavek" }
 
 [fact]
 about = { en = "concerns", cs = "týká se" }
@@ -68,3 +83,15 @@ source = { en = "said by a source", cs = "říká to zdroj" }
 supplies = { en = "supplies", cs = "dodává" }
 transferred = { en = "transferred", cs = "přenesena" }
 undocumented = { en = "undocumented", cs = "nedoložený" }
+
+[step]
+copied = { en = "copied", cs = "zkopírováno" }
+copy_disposed = { en = "a copy destroyed", cs = "zničena kopie" }
+exported = { en = "exported", cs = "exportováno" }
+handed_over = { en = "handed over", cs = "předáno" }
+made = { en = "made from other material", cs = "vzniklo z jiného podkladu" }
+processed = { en = "processed", cs = "zpracováno" }
+receipt_confirmed = { en = "receipt confirmed", cs = "převzetí potvrzeno" }
+received = { en = "received", cs = "přijato" }
+retention_changed = { en = "to be kept for another time", cs = "změněna doba uchování" }
+verified = { en = "bytes verified", cs = "bajty ověřeny" }

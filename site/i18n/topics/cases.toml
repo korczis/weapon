@@ -199,9 +199,9 @@ A case follows [fig:course]. Each step is an operation of weapon, and [one case 
 
 1. **Open** a case with the question of the client. A service can be named, which gives the case a list of what it has to hold.
 2. **Hand over** the files with [`add_evidence`](op:add_evidence). [The same file from the same source is taken once](test:weapon-cases/cases::the_same_import_twice_is_one_artifact).
-3. **Read** a mail, a table or an audit export with [`read_evidence`](op:read_evidence). weapon reads the file and asks no service. A record that it could not read [makes the run incomplete, and the run says how many there were](test:weapon-cases/read::tests::what_an_export_leaves_out_is_said).
+3. **Read** a mail, a table, an audit export, a document or a picture with [`read_evidence`](op:read_evidence). No service is asked. A PDF, a Word document, a saved web page and the text in a picture are read by programs on the same machine, and [the run keeps the program, its version and its whole command line](test:weapon-core/document::tests::a_program_reads_an_artifact_and_the_case_says_which_and_how). A record of an export that weapon could not read [makes the run incomplete, and the run says how many there were](test:weapon-cases/read::tests::what_an_export_leaves_out_is_said).
 4. **State** what the material says with [`state`](op:state), with the place, and state the open questions as well.
-5. **Review** with [`review`](op:review), by name and with a reason. An agent can add and judge statements like any other caller, so the client should ask who the reviewers were.
+5. **Review** with [`review`](op:review), by name and with a reason. An agent can add and judge statements like any other caller. [Whoever shows a token of their own](test:weapon/who::whoever_shows_their_own_token_is_named_on_every_surface) is noted beside the typed name, and [an agent is no second person beside the one it acts for](test:proofs/Evidence.an_agent_is_no_second_person). For everybody else the client has to ask who the reviewers were.
 6. **Report** with [`report`](op:report), in English or Czech. weapon reads every cited place again and prints it beside the statement. The report also lists what nobody reviewed, the runs that were not whole, and what was rejected or corrected.
 
 **A correction is a new statement.** It names the one it replaces. [The old one keeps its text and its review](test:weapon-cases/cases::a_correction_keeps_what_it_corrects), leaves the current findings and stands at the end of the report with an arrow to the new one. A client who acted on the first report can see what it said.
@@ -215,9 +215,9 @@ Případ postupuje podle [fig:course]. Každý krok je operace weaponu a [jeden 
 
 1. **Založení** případu s otázkou klienta. Dá se určit služba a případ pak dostane seznam toho, co má obsahovat.
 2. **Předání** souborů operací [`add_evidence`](op:add_evidence). [Stejný soubor ze stejného zdroje se uloží jednou](test:weapon-cases/cases::the_same_import_twice_is_one_artifact).
-3. **Čtení** e-mailu, tabulky nebo auditního exportu operací [`read_evidence`](op:read_evidence). weapon čte soubor a žádné služby se neptá. Záznam, který přečíst nešel, [udělá běh neúplným a běh řekne, kolik takových bylo](test:weapon-cases/read::tests::what_an_export_leaves_out_is_said).
+3. **Čtení** e-mailu, tabulky, auditního exportu, dokumentu nebo obrázku operací [`read_evidence`](op:read_evidence). Žádné služby se nikdo neptá. PDF, dokument Wordu, uloženou webovou stránku a text v obrázku čtou programy na témže stroji a [běh si pamatuje program, jeho verzi i celý příkaz](test:weapon-core/document::tests::a_program_reads_an_artifact_and_the_case_says_which_and_how). Záznam, který přečíst nešel, [udělá běh neúplným a běh řekne, kolik takových bylo](test:weapon-cases/read::tests::what_an_export_leaves_out_is_said).
 4. **Výroky** o tom, co v podkladech stojí, operací [`state`](op:state), vždy s místem. Zapisují se i otevřené otázky.
-5. **Revize** operací [`review`](op:review), se jménem a důvodem. Přidávat a posuzovat výroky může i agent jako kterýkoli jiný volající, klient se proto má ptát, kdo posuzoval.
+5. **Revize** operací [`review`](op:review), se jménem a důvodem. Přidávat a posuzovat výroky může i agent jako kterýkoli jiný volající. [Kdo se prokáže vlastním tokenem](test:weapon/who::whoever_shows_their_own_token_is_named_on_every_surface), zapíše se vedle napsaného jména a [agent není druhý člověk vedle toho, za koho jedná](test:proofs/Evidence.an_agent_is_no_second_person). U ostatních se klient musí ptát, kdo posuzoval.
 6. **Zpráva** operací [`report`](op:report), česky nebo anglicky. weapon každé citované místo znovu přečte a vypíše ho k výroku. Zpráva uvádí i to, co nikdo neposoudil, které běhy nebyly úplné a co bylo odmítnuto nebo opraveno.
 
 **Oprava je nový výrok.** Uvádí, který nahrazuje. [Starý si nechá text i revizi](test:weapon-cases/cases::a_correction_keeps_what_it_corrects), zmizí z platných výroků a na konci zprávy stojí s šipkou k novému. Klient, který jednal podle první zprávy, tak vidí, co v ní bylo.
@@ -259,18 +259,22 @@ role = "method"
 title = { en = "What weapon records itself, and what a person enters", cs = "Co weapon zapíše sám a co zadává člověk" }
 [sections.text]
 en = '''
-weapon records the runs of its own readers and of its reports by itself. It does not ask a register for a case. Whoever asked one enters it with the operation [`source`](op:source): who was asked, for what, when, by whom, and which of the outcomes it was. [A whole answer needs the artifact that holds it](test:weapon-cases/cases::a_source_that_did_not_answer_is_told_from_one_without_a_record); a silence has nothing to show and is kept as a silence.
+weapon records the runs of its own readers and of its reports by itself. With [`gather`](op:gather) it also asks a joined server or a lookup for a case, and [keeps the whole answer](topic:evidence-export). Whoever asked a source outside weapon enters it with the operation [`source`](op:source): who was asked, for what, when, by whom, and which of the outcomes it was. [A whole answer needs the artifact that holds it](test:weapon-cases/cases::a_source_that_did_not_answer_is_told_from_one_without_a_record); a silence has nothing to show and is kept as a silence.
 
 The condition of [eq:whole] is then applied to all sources that were asked, and the report writes the result under them. A source that was asked the same thing again counts with its last answer, and the earlier one stays in the journal. What nobody entered, weapon cannot know. The step of a service that asks for the sources counts how many were entered and not whether they were the right ones.
 
 weapon also cannot stop anybody from writing "the register has no record" as a statement that cites an error page. The place exists, so the citation is accepted. The reader of the report sees the excerpt beside the statement, and that is the safeguard. It is missing where somebody cites a whole artifact and no line of it.
+
+The console of `weapon serve` shows the same case in a browser. A citation there is a link: it opens the artifact at the cited line, and beside each line stand the statements that cite it. [A browser test](test:browser/console-desk) takes a constructed case from the first document to the report by the forms and links of that page alone.
 '''
 cs = '''
-Běhy svých čteček a zpráv zapisuje weapon sám. Rejstříků se pro případ neptá. Kdo se některého ptal, zadá to operací [`source`](op:source): koho se ptal, na co, kdy, kdo to byl a který z výsledků to byl. [Úplná odpověď potřebuje podklad, který ji obsahuje](test:weapon-cases/cases::a_source_that_did_not_answer_is_told_from_one_without_a_record). Mlčení nemá co ukázat a uloží se jako mlčení.
+Běhy svých čteček a zpráv zapisuje weapon sám. Operací [`gather`](op:gather) se pro případ zeptá i připojeného serveru nebo spustí dotaz a [celou odpověď uloží](topic:evidence-export). Kdo se ptal zdroje mimo weapon, zadá to operací [`source`](op:source): koho se ptal, na co, kdy, kdo to byl a který z výsledků to byl. [Úplná odpověď potřebuje podklad, který ji obsahuje](test:weapon-cases/cases::a_source_that_did_not_answer_is_told_from_one_without_a_record). Mlčení nemá co ukázat a uloží se jako mlčení.
 
 Podmínka z [eq:whole] se pak použije na všechny dotázané zdroje a zpráva pod ně napíše výsledek. U zdroje, kterého se někdo ptal na totéž znovu, platí poslední odpověď a ta dřívější zůstává v journalu. Co nikdo nezadal, weapon neví. Krok služby, který se ptá na zdroje, počítá, kolik jich je zadaných, a ne zda to byly ty správné.
 
 weapon také nikomu nezabrání napsat „rejstřík záznam nemá“ a citovat přitom chybovou stránku. Místo existuje, takže citace projde. Čtenář zprávy má ale vedle výroku i úryvek a to je ta pojistka. Chybí tam, kde někdo cituje celý podklad, a ne jeho řádek.
+
+Tentýž případ ukáže v prohlížeči konzole `weapon serve`. Citace je v ní odkaz: otevře podklad na citovaném řádku a u každého řádku stojí tvrzení, která ho citují. [Test v prohlížeči](test:browser/console-desk) provede sestavený případ od prvního dokumentu ke zprávě jen přes formuláře a odkazy této stránky.
 '''
 
 [[sections]]
@@ -385,26 +389,26 @@ The script writes this case as a journal by the rule of weapon and then changes 
 
 A clumsy change breaks the chain at the next line. Whoever writes all later lines anew leaves a chain in perfect order, and only a hash from outside shows it. The end of the journal has no next line, so a change there passes too. A noted hash speaks for what stood before it and is silent about everything after: the first report cannot tell that the last lines were cut.
 
-weapon does not make the comparison for you. It takes one command in the folder of the case, with the number of lines that the report gives:
+For a report somebody has to make the comparison. It takes one command in the folder of the case, with the number of lines that the report gives:
 
 ```sh
 sed -n '13p' journal.jsonl | shasum -a 256
 ```
 
-The result has to be the hash in the report. The chain protects only the record. A lie that was handed over in the beginning is kept as faithfully as the truth.
+The result has to be the hash in the report. An export takes this further: [`export_case`](op:export_case) has witnesses elsewhere sign the last hash, and [its recipient verifies the folder without weapon](test:weapon/evidence::an_operation_becomes_an_export_that_its_recipient_verifies_without_weapon). The chain protects only the record. A lie that was handed over in the beginning is kept as faithfully as the truth.
 '''
 cs = '''
 Skript zapíše tento případ jako journal podle pravidla weaponu a potom ho mění. První zpráva vznikla po řádku 13, druhá po řádku 22. [tab:changed-journal] říká, čeho si čtenář všimne. První sloupec s výsledky je kontrola, kterou weapon dělá při každém otevření případu. U dalších dvou k ní někdo navíc porovná otisk vytištěný ve zprávě s dnešním otiskem téhož řádku.
 
 Neobratná změna přetrhne řetěz na dalším řádku. Kdo znovu zapíše i všechny následující, zanechá řetěz v naprostém pořádku a prozradí ho jen otisk zvenčí. Za koncem journalu už žádný řádek není, takže projde i změna tam. Poznamenaný otisk ručí za to, co stálo před ním, a o všem dalším mlčí: z první zprávy se nepozná, že někdo uřízl poslední řádky.
 
-Toto porovnání weapon za vás neudělá. Stačí na něj jeden příkaz ve složce případu, s počtem řádků, který uvádí zpráva:
+Se zprávou to musí porovnat člověk. Stačí jeden příkaz ve složce případu, s počtem řádků, který uvádí zpráva:
 
 ```sh
 sed -n '13p' journal.jsonl | shasum -a 256
 ```
 
-Výsledkem musí být otisk ze zprávy. Řetěz chrání jen záznam. Lež předanou na začátku uchová stejně věrně jako pravdu.
+Výsledkem musí být otisk ze zprávy. Export jde dál: [`export_case`](op:export_case) nechá poslední otisk podepsat svědky jinde a [příjemce ověří složku bez weaponu](test:weapon/evidence::an_operation_becomes_an_export_that_its_recipient_verifies_without_weapon). Řetěz chrání jen záznam. Lež předanou na začátku uchová stejně věrně jako pravdu.
 '''
 [sections.table]
 caption = { en = "Five changes of the constructed journal, and who notices", cs = "Pět změn sestaveného journalu a kdo si jich všimne" }
@@ -475,11 +479,13 @@ Metoda se vyplatí, když na jedné otázce pracuje víc lidí, když může zpr
 [boundary]
 en = '''
 - **It judges no truth.** weapon does not say whether a document is genuine, a statement true or a review careful. It checks that the cited place exists and that the bytes have not changed.
-- **It knows no users.** The name of an author or a reviewer is what the caller wrote, and one person can use two names. A second pair of eyes is a promise that weapon cannot check.
+- **A typed name proves nobody.** One person can use two names. weapon calls a review a second pair of eyes only when both showed a token of their own, and a token says who holds it, not who sits at the keyboard.
 - **Whoever has the local token, or your account on the machine, reads every case.** Clients who must be kept apart need a configuration each, with its own audit log.
 - **The files are not encrypted by weapon.** The folder is open to your account only. Encrypt the disk.
 - **Redaction knows only listed forms of secrets.** It [looks for them in the whole artifact](test:weapon-cases/cases::a_secret_leaves_in_no_line_and_in_no_cut) before a line or an excerpt is taken, and what has another form passes. Personal data are not redacted at all. Read a report before you hand it over. The original keeps everything.
 - **The readers of audit exports were [tested on constructed files in the documented form](test:weapon-cases/read::tests::every_export_gives_the_same_five_facts)**, never on a live service. A service that changes its form is read wrongly or not at all.
+- **A document can attack the program that reads it.** The program [gets the bytes and no path](test:weapon-flow/document::tests::a_program_gets_the_bytes_and_neither_a_secret_nor_a_folder), [can write nothing into a file](test:weapon-flow/document::tests::a_program_writes_no_file) and is stopped when it takes too long or says too much. Tesseract takes what it does not know as a picture for a list of files to open, so [it gets only what starts as a picture](test:weapon-cases/document::tests::a_list_of_files_is_no_picture). A program that was taken over could still read, delete or empty what your account can, and reach the network, so keep these programs up to date and a copy of the originals elsewhere.
+- **A recognised text can be wrong, and metadata can be made up.** The run says so. [A page without text makes the answer incomplete](test:weapon-cases/document::tests::a_page_without_text_is_told_and_is_not_nothing), because it may be a scan.
 - **An outcome speaks for the file.** An export that leaves out a month is read whole. What the service did not export, nobody here can know.
 - **Nothing is deleted by itself, and nothing alone.** The GDPR requires that personal data be kept in an identifiable form no longer than their purpose needs, with exceptions for archiving in the public interest, research and statistics (Article 5(1)(e)), and that the controller can show compliance (Article 5(2)) [@gdpr]. A case can carry the number of days that a client allows, and weapon says when they are over. Deleting is up to you, and it takes the whole case; one statement or one file cannot be taken out. A backup may still hold it.
 - **The [audit log](topic:audit-log) holds ids and hashes and [no text of a client](test:weapon/cases::a_mail_becomes_a_reviewed_report_from_the_command_line).** It cannot replace a lost case.
@@ -487,11 +493,13 @@ en = '''
 '''
 cs = '''
 - **Neposuzuje pravdu.** weapon neříká, zda je dokument pravý, výrok pravdivý nebo revize pečlivá. Kontroluje, že citované místo existuje a bajty se nezměnily.
-- **Nezná uživatele.** Jméno autora i toho, kdo posuzuje, je to, co volající napsal, a jeden člověk může použít dvě. Druhý pár očí je slib, který weapon ověřit nemůže.
+- **Napsané jméno nikoho neprokazuje.** Jeden člověk může použít dvě. Za druhý pár očí weapon revizi označí, jen když oba předložili vlastní token, a token říká, kdo ho drží, ne kdo sedí u klávesnice.
 - **Kdo má lokální token nebo váš účet na stroji, přečte každý případ.** Klienti, kteří se nesmějí potkat, potřebují každý vlastní konfiguraci s vlastním auditním logem.
 - **weapon soubory nešifruje.** Do složky smí jen váš účet. Zašifrujte disk.
 - **Začerňování zná jen vyjmenované podoby tajných údajů.** [Hledá je v celém podkladu](test:weapon-cases/cases::a_secret_leaves_in_no_line_and_in_no_cut), ještě než z něj vezme řádek nebo úryvek, a co má jinou podobu, projde. Osobní údaje se nezačerňují vůbec. Zprávu před předáním přečtěte. V originálu zůstává všechno.
 - **Čtečky auditních exportů jsou [vyzkoušené na sestavených souborech podle popsané podoby](test:weapon-cases/read::tests::every_export_gives_the_same_five_facts)**, nikdy na živé službě. Když služba podobu změní, čtečka ji přečte špatně, nebo vůbec.
+- **Dokument může zaútočit na program, který ho čte.** Program [dostane obsah, a ne cestu k souboru](test:weapon-flow/document::tests::a_program_gets_the_bytes_and_neither_a_secret_nor_a_folder), [nemůže do žádného souboru nic zapsat](test:weapon-flow/document::tests::a_program_writes_no_file) a zastaví se, když mu to trvá moc dlouho nebo toho řekne příliš. Tesseract bere to, co nepozná jako obrázek, za seznam souborů k otevření, a proto [dostane jen to, co jako obrázek začíná](test:weapon-cases/document::tests::a_list_of_files_is_no_picture). Ovládnutý program by pořád mohl číst, smazat nebo vyprázdnit vše, k čemu má přístup váš účet, a připojit se k síti. Tyto programy proto aktualizujte a kopii originálů mějte i jinde.
+- **Rozpoznaný text může být chybný a metadata vymyšlená.** Běh to uvádí. [Stránka bez textu dělá odpověď neúplnou](test:weapon-cases/document::tests::a_page_without_text_is_told_and_is_not_nothing), protože může jít o sken.
 - **Výsledek běhu mluví o souboru.** Export, ve kterém chybí měsíc, se přečte celý. Co služba nevyvezla, se tady nikdo nedozví.
 - **Nic se nesmaže samo a nic jednotlivě.** GDPR žádá, aby se osobní údaje neuchovávaly v podobě umožňující identifikaci déle, než je nutné pro jejich účel, s výjimkami pro archivaci ve veřejném zájmu, výzkum a statistiku (čl. 5 odst. 1 písm. e)), a aby správce uměl soulad doložit (čl. 5 odst. 2) [@gdpr]. Případ může nést počet dní, který klient dovolí, a weapon řekne, že uplynuly. Smazat ho musíte vy, a to celý; jeden výrok ani jeden soubor vyjmout nejde. V záloze může zůstat.
 - **[Auditní log](topic:audit-log) obsahuje id a otisky a [žádný text klienta](test:weapon/cases::a_mail_becomes_a_reviewed_report_from_the_command_line).** Ztracený případ nenahradí.

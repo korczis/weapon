@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { accessible, launch, open as browse, overflow, PHONE, NO_STORAGE, WAIT } from './site-suite.mjs';
+import { desk, deskHanded, deskStrange } from './desk-suite.mjs';
 import { banner, log, open, progress, scanner } from './scanner.mjs';
 import { grant, joined, library, run, weapon } from './weapon-server.mjs';
 
@@ -42,6 +43,10 @@ async function reader(browser, l, options, env) {
   return {
     ...view,
     prepare: env.prepare,
+    token: LOCAL,
+    hostile: [HOSTILE, SHOWN],
+    straight: () => straight(page),
+    until,
     it,
     act: (name) => it('act', name),
     /** Without a text any will do; a word the page does not have is no text. */
@@ -1751,7 +1756,7 @@ async function unoffered(r, l, { server }) {
     await accessible(page, `${l.lang} /console without webmcp.js`);
     await r.shot(`unoffered-${viewport.width}`, false);
     // Asked again in vain it says the same; then the tools are offered, without a reload.
-    await it('again').focus();
+    await missing.locator('[data-again]').focus();
     await page.keyboard.press('Enter');
     await until(async () => asked === 2 && await status.textContent() === w.agent_missing, 'a second try');
     // A connection that ends takes the button along, and the next one asks by itself.
@@ -1761,7 +1766,7 @@ async function unoffered(r, l, { server }) {
     const offered = () => page.evaluate(async () => (await document.modelContext.getTools()).length);
     broken = false;
     held = new Promise((done) => { release = done; });
-    await it('again').click();
+    await missing.locator('[data-again]').click();
     await until(async () => await status.textContent() === w.agent_bringing, 'it is on its way');
     await it('act', 'connect').click();
     await missing.waitFor({ state: 'hidden', timeout: WAIT });
@@ -1778,14 +1783,14 @@ async function unoffered(r, l, { server }) {
     await r.go(server);
     await it('tab', 'operations').click();
     await missing.waitFor({ timeout: WAIT });
-    await it('again').focus();
+    await missing.locator('[data-again]').focus();
     await it('act', 'connect').evaluate((el) => el.click());
     await said('agent', 'off', w.agent_off);
     assert.ok(await it('said', 'agent').evaluate((el) => el === document.activeElement), 'the keyboard went with the connection');
     await it('act', 'connect').click();
     await missing.waitFor({ timeout: WAIT });
     broken = false;
-    await it('again').focus();
+    await missing.locator('[data-again]').focus();
     await page.keyboard.press('Enter');
     await said('agent', 'on', w.agent_on.split('{')[0]);
     await missing.waitFor({ state: 'hidden', timeout: WAIT });
@@ -1994,13 +1999,13 @@ async function unkept(r, l, { server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, modes, switched, compares, undrawn, heads, asked, scriptless, typed, written, uncoloured, operations, agents, unoffered, laboratory, manager, late, silence, strange, broken, unkept, phone, closed].map((part) => {
+export const consoles = [scans, others, modes, switched, compares, undrawn, heads, asked, scriptless, typed, written, uncoloured, operations, agents, unoffered, laboratory, manager, late, silence, strange, broken, unkept, phone, desk, deskStrange, deskHanded, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
-    const place = [closed, laboratory, switched, modes].includes(part) ? null : await whole();
+    const place = [closed, laboratory, switched, modes, deskHanded].includes(part) ? null : await whole();
     // Chrome has its WebMCP behind this flag, the pinned browser of CI (153) as well.
     const own = [agents, unoffered, laboratory].includes(part) ? await launch(browser.browserType(), ['--enable-blink-features=WebMCP']) : browser;
-    const r = await reader(own, l, part === phone ? PHONE : {}, env);
+    const r = await reader(own, l, [phone, desk, deskHanded].includes(part) ? PHONE : {}, env);
     try {
       await part(r, l, place);
       // A server that was killed, or one that refuses, makes the browser itself write a line.

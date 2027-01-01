@@ -50,6 +50,22 @@ Weapon.Danger.unread_code_is_no_sign: none
     Weapon.Danger.unread_code_is_no_sign (code : Bool) : Danger.coded (Danger.found false) code false = Danger.Level.medium
 Weapon.Danger.what_is_not_read_is_not_lowered: Quot.sound, propext
     Weapon.Danger.what_is_not_read_is_not_lowered (now : Danger.Level) (plugin : Bool) (r : Danger.Rule) : now.rank ≤ (Danger.settled now { plugin := plugin, hash := none } (some r)).rank
+Weapon.Evidence.a_contradiction_shows: propext
+    Weapon.Evidence.a_contradiction_shows (s : Evidence.Seen) (h : s.broken = true) : Evidence.verdict s = Evidence.Verdict.broken
+Weapon.Evidence.a_shorter_case_is_not_signed: Classical.choice, Quot.sound, propext
+    Weapon.Evidence.a_shorter_case_is_not_signed (past : Evidence.Signed) (p : Nat × Nat) (hp : p ∈ past) (lines head : Nat) (h : lines < p.fst) : Evidence.signs past lines head = false
+Weapon.Evidence.a_witness_never_signs_two_pasts: Classical.choice, Quot.sound, propext
+    Weapon.Evidence.a_witness_never_signs_two_pasts (all : List (Nat × Nat)) (a : Nat × Nat) : a ∈ List.foldl Evidence.asked [] all → ∀ (b : Nat × Nat), b ∈ List.foldl Evidence.asked [] all → a.fst = b.fst → a.snd = b.snd
+Weapon.Evidence.an_agent_is_no_second_person: propext
+    Weapon.Evidence.an_agent_is_no_second_person (p a : Evidence.Who) (hp : p.kind = Evidence.Kind.person) (ha : a.kind = Evidence.Kind.agent) (h : a.actsFor = p.id) : Evidence.eyes (some p) (some a) = Evidence.Eyes.same ∧ Evidence.eyes (some a) (some p) = Evidence.Eyes.same
+Weapon.Evidence.asked_agrees: Classical.choice, Quot.sound, propext
+    Weapon.Evidence.asked_agrees (past : Evidence.Signed) (q : Nat × Nat) (h : ∀ (a : Nat × Nat), a ∈ past → ∀ (b : Nat × Nat), b ∈ past → a.fst = b.fst → a.snd = b.snd) (a : Nat × Nat) : a ∈ Evidence.asked past q → ∀ (b : Nat × Nat), b ∈ Evidence.asked past q → a.fst = b.fst → a.snd = b.snd
+Weapon.Evidence.holds_is_whole: Classical.choice, Quot.sound, propext
+    Weapon.Evidence.holds_is_whole (s : Evidence.Seen) (h : Evidence.verdict s = Evidence.Verdict.holds) : s.broken = false ∧ s.leftOut = false ∧ 0 < s.confirmed ∧ s.lines ≤ s.confirmed
+Weapon.Evidence.nothing_holds_by_itself: Classical.choice, Quot.sound, propext
+    Weapon.Evidence.nothing_holds_by_itself (s : Evidence.Seen) (h : s.confirmed = 0) : Evidence.verdict s ≠ Evidence.Verdict.holds
+Weapon.Evidence.two_were_verified: propext
+    Weapon.Evidence.two_were_verified (w r : Option Evidence.Who) (h : Evidence.eyes w r = Evidence.Eyes.two) : ∃ a b, w.bind Evidence.person = some a ∧ r.bind Evidence.person = some b ∧ a ≠ b
 Weapon.Findings.disjoint: none
     Weapon.Findings.disjoint {Port : Type} (before after : Port → Prop) (p : Port) : ¬(Findings.opened before after p ∧ Findings.closed before after p)
 Weapon.Findings.read_counts: propext

@@ -366,7 +366,7 @@ impl Place {
         let old = held(&self.state).process.clone();
         let gone = old.map_or(Ok(()), |old| old.gone(left()));
         gone.map_err(|why| log.refuse(why))?;
-        let start = Start::of(order).map_err(|why| log.hide(log.refuse(why)))?;
+        let start = Start::of(&order.cfg, &order.trees).map_err(|why| log.hide(log.refuse(why)))?;
         let now = self.since.elapsed().as_millis() as u64;
         self.may_start(now).map_err(|why| log.refuse(why))?;
         let mut env = cfg.pass_env.clone();
@@ -423,14 +423,22 @@ struct Start<'a> {
     vars: Vec<(&'a String, OsString)>,
 }
 
+/// Whether the program of an entry could be started now. Nothing is started, and the reason names no
+/// path and no variable, as for every caller.
+pub(crate) fn ready(cfg: &RemoteMcp, trees: &[PathBuf]) -> Result<(), String> {
+    let found = Start::of(cfg, trees).map(drop);
+    found.map_err(|_| {
+        "its program, its folder or a variable it needs is missing or not accepted; the first call says which on weapon's error output".into()
+    })
+}
+
 impl<'a> Start<'a> {
-    fn of(order: &'a Order) -> Result<Self, String> {
-        let cfg = &order.cfg;
+    fn of(cfg: &'a RemoteMcp, trees: &[PathBuf]) -> Result<Self, String> {
         let own = std::env::var("PATH").unwrap_or_default();
         let program = find(&cfg.command[0], &own)?;
         // The examined tree would choose what runs, under a name the operator trusts.
         let by_name = !cfg.command[0].contains('/');
-        if by_name && lies_in(Path::new(&program), &order.trees) {
+        if by_name && lies_in(Path::new(&program), trees) {
             return Err(format!(
                 "PATH finds `{}` in the folder that weapon examines ({program}); write its whole path into `command` if you mean it",
                 cfg.command[0]
@@ -445,7 +453,7 @@ impl<'a> Start<'a> {
         // A launcher such as `npx` takes programs from the folder it starts in.
         let (none, here) = (cfg.folder.as_os_str().is_empty(), Path::new("."));
         let folder = if none { here } else { &cfg.folder };
-        if (none || cfg.folder_left_out) && lies_in(folder, &order.trees) {
+        if (none || cfg.folder_left_out) && lies_in(folder, trees) {
             return Err(format!(
                 "it would start in {}, which weapon examines, because its entry names no `folder`; write `folder` with the one you mean",
                 folder.display()
@@ -455,7 +463,7 @@ impl<'a> Start<'a> {
         let path = |all: &OsString| {
             let all = absolute(&all.to_string_lossy());
             let folders = all.split(':');
-            let own = folders.filter(|f| !lies_in(Path::new(f), &order.trees));
+            let own = folders.filter(|f| !lies_in(Path::new(f), trees));
             own.collect::<Vec<_>>().join(":")
         };
         let value = |name: &'a String| match std::env::var_os(name) {

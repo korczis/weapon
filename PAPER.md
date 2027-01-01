@@ -126,10 +126,11 @@ tooling tends to encode safety as decaying prose.
 
 ### 3.1 Overview
 
-`weapon` is one binary over four libraries: `weapon-core` (the capability registry, joined servers and
+`weapon` is one binary over five libraries: `weapon-core` (the capability registry, joined servers and
 the gates), `weapon-arsenal` (installed programs such as nmap, and the gate before them),
-`weapon-flow` (runs and stops them, keeps their jobs, and hands the hosts of one scanner to the next) and
-`weapon-cases` (the case of a client: its documents, statements, reviews and report).
+`weapon-flow` (runs and stops them, keeps their jobs, and hands the hosts of one scanner to the next),
+`weapon-cases` (the case of a client: its documents, statements, reviews and report) and
+`weapon-verify` (verifies an exported case for its recipient, and takes no code from the others).
 It has three front-ends, a Rhai composition layer and an append-only audit log. The figure shows
 the registry; the arsenal and the joined servers stand beside it.
 
@@ -587,7 +588,7 @@ line-coverage gate (target 100%, two documented exemptions: the I/O bootstrap in
 (`just gates`), the demo test and the experiments. It needs
 macOS, because one experiment does. Criterion benchmarks
 (`just bench`) cover discovery, slugs, filtering, the script engine, the audit log, the engagement check, the
-library, the comparison of scans, a case with its report and the arsenal. The demo adds
+library, the comparison of scans, a case with its report, the verification of its export and the arsenal. The demo adds
 `just demo` (end to end) and `just demo-test` (assertions on the demo's
 behavior). The published engine embeds no workspace data.
 
@@ -649,14 +650,16 @@ engagement and read it, `weapon engagement` tells what is granted, `weapon jobs`
 jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
 the hosts, `weapon library` asks a WebAssembly module, `weapon lookup` asks a
 passive program such as whois, `weapon correlate` judges whether a radio sighting and a
-network one may be of one device, `weapon audit` checks the chain of the log and lists what has no end, `weapon manifest` lists
+network one may be of one device, `weapon audit` checks the chain of the log and lists what has no end, `weapon providers` tells
+the state of each program, library and server behind weapon without asking it, `weapon manifest` lists
 every capability with its danger and the hash of what defines it, `weapon drift` says what changed since such a list, and
 `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
 bounds are proven in `lean/Weapon/Guard.lean`). `weapon case` keeps the case of a client: `open_case`, `cases` and `case` open, list and show it, `add_evidence`,
 `evidence` and `read_evidence` take, show and read a document, `source` keeps how a source that somebody asked answered, `state` and `review` add a statement and judge it,
-`report` writes the report and `forget_case` deletes the case. weapon knows no users, so the name of a reviewer is what the
-caller wrote, and whoever has the token reads every case. All of these are served over HTTP and MCP too;
+`report` writes the report, `gather` keeps the whole answer of a call or a lookup, `handle` enters a handover, `witness` has somebody elsewhere sign
+how far the case stands, `export_case` writes a folder that its recipient verifies without weapon, and `forget_case` deletes the case. Whoever shows a token of
+their own is noted beside the typed name; a name alone is what the caller wrote, and whoever has a token reads every case. All of these are served over HTTP and MCP too;
 there `react` only rehearses the handlers on what a job has told so far. `weapon arsenal` runs an installed program: nmap inside the engagement, and passive ones such as
 `whois` and `dig`. nmap is a scanner as well, `local:nmap`, so `weapon scan` starts it and the commands for
 jobs reach it on every surface. A flow, `local:flow`, joins scanners in a line and hands the hosts one
@@ -702,9 +705,10 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Cases.lean` (review of a case, outcome of several runs), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Danger.lean` (how danger is settled), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Evidence.lean` (export, witness, whose eyes a review had), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Cases.lean` (review of a case, outcome of several runs), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Danger.lean` (how danger is settled), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
 | Installed programs: their catalogue and gate, the process that runs and stops them, their jobs, and flows | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Cases of clients: documents, statements, reviews, services as data, reports | `crates/weapon-cases/` |
+| Verification of an exported case, and a witness | `crates/weapon-verify/` |
 | Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |
 | Talk outline | `TALK.md` |

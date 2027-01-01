@@ -41,8 +41,8 @@ rhai_dir = ".weapon/scripts"
 # do not ask it.
 engagement = ""
 
-# How many passive programs (whois, dig, subfinder, gau, dnstwist) each process of weapon runs at
-# once for the callers of `lookup`. 0: none.
+# How many programs each process of weapon runs at once for its callers: the passive ones of `lookup`
+# (whois, dig, subfinder, gau, dnstwist) and those that read a document for a case. 0: none.
 # lookups = 4
 
 # Exec also needs a non-empty token, supplied out of band.
@@ -283,3 +283,28 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # capability = "algoglyph.connected-components"
 # most_vertices = 400
 # most_edges = 4000
+
+# Who works here. Whoever shows a token of their own is named in the log and in the cases, beside the names that
+# people only type. It opens the same doors as the local token and gives no other rights: over HTTP as
+# `Authorization: Bearer <token>`, on the command line and for `weapon mcp` in WEAPON_TOKEN. An agent acts for
+# a person, and its review of that person's statement is not a second pair of eyes. A token has at least
+# 32 characters and stands in the variable that `token_env` names, never in this file. Default: none.
+# [[principal]]
+# id = "analyst"
+# kind = "person"      # person, service or agent
+# until = "2027-06-30T00:00:00Z"   # when the right ends; without it, it lasts as long as the entry
+# token_env = "TOKEN_OF_ANALYST"
+#
+# [[principal]]
+# id = "assistant"
+# kind = "agent"
+# for = "analyst"
+# token_env = "TOKEN_OF_ASSISTANT"
+
+# Who signs how many lines a case has and the hash of the last, with a key that weapon does not have. The
+# `command` reads a statement and answers it with a signature, such as `weapon-verify witness` on another
+# machine; it runs without the variables of weapon. A recipient of an export has a `key` only. Default: none.
+# [[witness]]
+# name = "far-away"
+# key = "ssh-ed25519 AAAA..."
+# command = ["ssh", "witness@example.com", "weapon-verify", "witness", "--by", "far-away", "--key", "key", "--memory", "seen"]

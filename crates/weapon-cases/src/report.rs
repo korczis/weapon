@@ -13,12 +13,13 @@ use serde_json::{json, Value};
 
 use crate::case::{Case, Judged};
 use crate::cite::Cite;
-use crate::item::{Holds, KINDS};
+use crate::item::{Course, Holds, State, KINDS};
 use crate::journal::hash;
 use crate::outcome::Outcome;
-use crate::pack::{self, End};
+use crate::pack::{self, End, LACKS};
 use crate::redact::redact;
 use crate::store::Cases;
+use crate::who::Eyes;
 
 /// The form of the manifest.
 pub const VERSION: u32 = 1;
@@ -60,8 +61,11 @@ fn plain(text: &str) -> String {
 /// What a client reads for the names of the program: the facts, and the values that a fact may only have.
 #[derive(Deserialize)]
 struct Named {
+    kind: BTreeMap<String, pack::Text>,
     fact: BTreeMap<String, pack::Text>,
     value: BTreeMap<String, pack::Text>,
+    /// What happened to the material, for the page alone.
+    step: BTreeMap<String, pack::Text>,
 }
 
 static NAMED: LazyLock<Named> =
@@ -110,6 +114,76 @@ const PARTS: &[([&str; 2], &[&str])] = &[
     (["Measures", "Opatření"], &["action"]),
     (["Open questions", "Otevřené otázky"], &["question"]),
 ];
+
+/// Where a case stands, as a client reads it.
+fn ends(end: End) -> [&'static str; 2] {
+    match end {
+        End::Open => [
+            "The case is open. This is no final report.",
+            "Případ je otevřený. Toto není závěrečná zpráva.",
+        ],
+        End::Answered => ["The question is answered.", "Otázka je zodpovězena."],
+        End::CannotDecide => [
+            "The available material does not allow an answer.",
+            "Z dostupných podkladů nelze rozhodnout.",
+        ],
+    }
+}
+
+/// What all sources that were asked say together.
+fn together(outcome: Outcome) -> [&'static str; 2] {
+    match outcome {
+        Outcome::Found => ["Every source answered in full, and at least one has a record.", "Každý zdroj odpověděl úplně a aspoň jeden záznam má."],
+        Outcome::Nothing => ["Every source answered in full, and none has a matching record.", "Každý zdroj odpověděl úplně a žádný odpovídající záznam nemá."],
+        _ => ["Not every source answered in full. That no record was found there does not mean that there is none.", "Ne každý zdroj odpověděl úplně. Že se v něm záznam nenašel, neznamená, že tam není."],
+    }
+}
+
+/// What a page needs to show a case in one language: the words of a report, the parts it has, and
+/// where a review may lead from each state.
+pub fn words(language: Language) -> Value {
+    let say = Words(language);
+    let of = |all: &BTreeMap<String, pack::Text>| -> serde_json::Map<String, Value> {
+        let word = |(name, text): (&String, &pack::Text)| (name.clone(), json!(say.text(text)));
+        all.iter().map(word).collect()
+    };
+    let states = State::ALL.iter();
+    let ways = |course: Course| -> serde_json::Map<String, Value> {
+        let from = |s: &State| {
+            let to = State::ALL.iter().filter(|to| s.leads_to(**to, course));
+            (s.word().into(), json!(to.collect::<Vec<_>>()))
+        };
+        State::ALL.iter().map(from).collect()
+    };
+    let kinds = KINDS.iter().map(|k| {
+        let word = NAMED.kind.get(k.name).map_or(k.name, |w| say.text(w));
+        let told =
+            json!({ "word": word, "cites": k.cites, "ways": ways(k.course), "facts": k.facts });
+        (k.name.to_string(), told)
+    });
+    let outcomes = Outcome::ALL.iter().map(|o| {
+        let told = json!({ "word": say.of(o.told()), "whole": o.is_whole(), "together": say.of(together(*o)) });
+        (o.word().to_string(), told)
+    });
+    let ends = [End::Open, End::Answered, End::CannotDecide];
+    let ends = ends.map(|e| {
+        (
+            json!(e).as_str().unwrap_or_default().to_string(),
+            json!(say.of(self::ends(e))),
+        )
+    });
+    json!({
+        "kinds": kinds.collect::<serde_json::Map<_, _>>(),
+        "facts": of(&NAMED.fact),
+        "values": of(&NAMED.value),
+        "states": states.map(|s| (s.word().to_string(), json!(say.of(s.told())))).collect::<serde_json::Map<_, _>>(),
+        "steps": of(&NAMED.step),
+        "outcomes": outcomes.collect::<serde_json::Map<_, _>>(),
+        "ends": serde_json::Map::from_iter(ends),
+        "lacks": LACKS.map(|both| (both[0].to_string(), json!(say.of(both)))).into_iter().collect::<serde_json::Map<_, _>>(),
+        "parts": PARTS.iter().map(|(title, kinds)| json!({ "title": say.of(*title), "kinds": kinds })).collect::<Vec<_>>(),
+    })
+}
 
 struct Writer<'a> {
     cases: &'a Cases,
@@ -178,7 +252,15 @@ impl Writer<'_> {
         if let Some(last) = one.reviews.last() {
             let (by, why) = (plain(&last.review.by), plain(&last.review.why));
             let word = self.say.of(["reviewed by", "revidoval(a)"]);
-            self.line(&format!("  - {word} {by}: {why}"));
+            let eyes = self.say.of(match last.eyes {
+                Eyes::Two => [
+                    "verified as another person than the author",
+                    "ověřeno jako jiná osoba než autor",
+                ],
+                Eyes::Same => ["verified as the author", "ověřeno jako autor"],
+                Eyes::Unknown => ["the name is not verified", "jméno není ověřené"],
+            });
+            self.line(&format!("  - {word} {by} ({eyes}): {why}"));
             self.places(["shown by", "prokazuje"], &last.review.supports)?;
         }
         Ok(())
@@ -199,17 +281,7 @@ impl Writer<'_> {
             ]);
             self.line(&format!("\n{word}"));
         }
-        let end = self.say.of(match stood.end {
-            End::Open => [
-                "The case is open. This is no final report.",
-                "Případ je otevřený. Toto není závěrečná zpráva.",
-            ],
-            End::Answered => ["The question is answered.", "Otázka je zodpovězena."],
-            End::CannotDecide => [
-                "The available material does not allow an answer.",
-                "Z dostupných podkladů nelze rozhodnout.",
-            ],
-        });
+        let end = self.say.of(ends(stood.end));
         let words = [
             ["Question", "Otázka"],
             ["Client", "Klient"],
@@ -267,11 +339,7 @@ impl Writer<'_> {
                 );
                 self.line(line.trim_end());
             }
-            let all = self.say.of(match together {
-                Outcome::Found => ["Every source answered in full, and at least one has a record.", "Každý zdroj odpověděl úplně a aspoň jeden záznam má."],
-                Outcome::Nothing => ["Every source answered in full, and none has a matching record.", "Každý zdroj odpověděl úplně a žádný odpovídající záznam nemá."],
-                _ => ["Not every source answered in full. That no record was found there does not mean that there is none.", "Ne každý zdroj odpověděl úplně. Že se v něm záznam nenašel, neznamená, že tam není."],
-            });
+            let all = self.say.of(self::together(together));
             self.line(&format!("\n{all}"));
         }
         let open: Vec<_> = stood.steps.iter().filter(|s| !s.done).collect();
@@ -420,6 +488,7 @@ pub fn clear(value: &mut Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::custody::Act;
     use std::collections::BTreeSet;
 
     #[test]
@@ -435,10 +504,46 @@ mod tests {
             all.keys().map(String::as_str).collect()
         };
         assert_eq!((names, values), (told(&NAMED.fact), told(&NAMED.value)));
+        let kinds: BTreeSet<_> = KINDS.iter().map(|k| k.name).collect();
+        assert_eq!(kinds, told(&NAMED.kind));
         let words = NAMED.fact.values().chain(NAMED.value.values());
+        let words = words.chain(NAMED.kind.values());
         assert!(words
             .into_iter()
             .all(|w| !w.en.is_empty() && !w.cs.is_empty()));
+    }
+
+    #[test]
+    fn a_page_gets_every_word_and_every_way_of_a_review() {
+        for (language, open) in [(Language::En, "not reviewed"), (Language::Cs, "bez revize")] {
+            let words = words(language);
+            assert_eq!(words["states"]["draft"], open);
+            let ways = |kind: &str, state: &str| words["kinds"][kind]["ways"][state].clone();
+            assert_eq!(ways("claim", "undecided"), json!(["confirmed", "rejected"]));
+            assert_eq!(
+                ways("action", "authorized"),
+                json!(["performed", "failed", "cancelled"])
+            );
+            assert_eq!(ways("claim", "confirmed"), json!([]));
+            // A form asks for the facts of one kind, and offers what each of them may hold.
+            let facts = &words["kinds"]["relation"]["facts"];
+            assert_eq!(facts[0]["holds"], "item");
+            assert_eq!(facts[3]["holds"]["one_of"][2], "candidate");
+            assert_eq!(words["outcomes"]["unavailable"]["whole"], false);
+            // Every kind stands in one part; the events have the timeline.
+            let parts = words["parts"].as_array().unwrap().iter();
+            let kinds = parts.flat_map(|p| p["kinds"].as_array().unwrap());
+            let mut kinds: BTreeSet<_> = kinds.filter_map(Value::as_str).collect();
+            assert!(kinds.insert("event"));
+            assert_eq!(kinds.len(), KINDS.len());
+            let steps = words["steps"].as_object().unwrap();
+            let entered = Act::ENTERED.iter().map(|a| a.word());
+            for one in entered.chain(["exported", "received", "made", "processed"]) {
+                assert!(steps.contains_key(one), "{one}");
+            }
+            assert_eq!(words["ends"].as_object().unwrap().len(), 3);
+            assert_eq!(words["lacks"].as_object().unwrap().len(), LACKS.len());
+        }
     }
 
     #[test]

@@ -772,6 +772,7 @@ async function models(page) {
       plugin: labs.plugin,
       library: labs.library,
       cases: labs.together,
+      export: labs.received,
     };
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const out = [];
@@ -1793,7 +1794,7 @@ const LABS = {
     await green(page, '[data-answer]');
     await says(page, '[data-answer]', 'whois example.com');
     await page.locator('#lab-tool').selectOption('dig');
-    await says(page, '[data-answer]', 'dig +short -q example.com');
+    await says(page, '[data-answer]', 'dig +noall +comments +answer -q example.com');
     await target.fill('192.0.2.7');
     await red(page, '[data-answer]');
     await page.locator('#lab-tool').selectOption('whois');
@@ -1813,6 +1814,30 @@ const LABS = {
     await green(page, '[data-answer]');
     assert.notEqual(await page.locator('[data-answer]').innerText(), found);
     await page.locator('#lab-third').selectOption('denied');
+    await red(page, '[data-answer]');
+  },
+  async export(page, view, path) {
+    const pick = (name, value) => page.locator(`#lab-${name}`).selectOption(value);
+    const open = () => page.waitForFunction(() => !/success|danger/.test(document.querySelector('[data-answer]').className), null, { timeout: WAIT });
+    // Without a reference, a journal chained anew is not told from the first one.
+    await open();
+    await pick('reference', 'head');
+    await red(page, '[data-answer]');
+    await pick('change', 'none');
+    await green(page, '[data-answer]');
+    // The witness signed twelve lines of the twenty.
+    await pick('reference', 'key');
+    await open();
+    await page.locator('#lab-signed').fill('20');
+    await green(page, '[data-answer]');
+    await pick('change', 'anew');
+    await red(page, '[data-answer]');
+    await view.visit(`${path}?change=anew&reference=key&at=13`);
+    await open();
+    await page.locator('#lab-at').fill('12');
+    await red(page, '[data-answer]');
+    // An emptied field stands for the first line, which the witness signed as well.
+    await page.locator('#lab-at').fill('');
     await red(page, '[data-answer]');
   },
   async plugin(page) {
@@ -2408,7 +2433,7 @@ export async function suite(browser, env) {
         console.log(`  ok    ${name}${pages ? `, ${pages} pages` : ''} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
       } catch (e) {
         failed.push(name);
-        const at = [...e.stack.replace(e.message, '').matchAll(/(?:site|reader)-suite\.mjs:\d+/g)].map((m) => m[0].replace('-suite.mjs', '')).join(' < ');
+        const at = [...e.stack.replace(e.message, '').matchAll(/(?:site|reader|console|desk)-suite\.mjs:\d+/g)].map((m) => m[0].replace('-suite.mjs', '')).join(' < ');
         console.error(`  FAIL  ${name}: ${e.message} ${at}`);
       }
     }

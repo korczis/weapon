@@ -377,7 +377,7 @@ title = { en = "How each part works, and where it ends", cs = "Jak jednotlivé �
 lead = { en = "Each paper names its sources, its limits and the code it describes. Most have a lab.", cs = "Každý výklad uvádí zdroje, meze a kód, který popisuje. Většina má laboratoř." }
 [[papers.groups]]
 title = { en = "Reach", cs = "Dosah" }
-tiles = [{ topic = "scoped-recon" }, { topic = "scan-console" }, { topic = "scan-flows" }, { topic = "local-arsenal" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "weak-evidence" }, { topic = "cases" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
+tiles = [{ topic = "scoped-recon" }, { topic = "scan-console" }, { topic = "scan-flows" }, { topic = "local-arsenal" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "weak-evidence" }, { topic = "cases" }, { topic = "evidence-export" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
 [[papers.groups]]
 title = { en = "Control", cs = "Kontrola" }
 tiles = [{ topic = "exec-gate" }, { topic = "audit-log" }, { topic = "bounded-automation" }, { topic = "proofs-and-measurements" }]
@@ -494,7 +494,7 @@ expect = { en = "The sha256 that `manifest` told of it; another definition is no
 "/rhai/functions" = { cs = "Funkce, které weapon dává skriptu v Rhai", of = "6427a0e2" }
 "/live" = { cs = "WebSocket editoru a konzole: {requests}; v každém textovém rámci jeden objekt JSON", of = "23807f61" }
 "/editor" = { cs = "Editor Rhai, stránka, která mluví s /live", of = "4ec4d717" }
-"/console" = { cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live", of = "631e08a1" }
+"/console" = { cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů, případy s důkazy a zprávou; stránka nad operacemi a /live", of = "298b3748" }
 "/exec" = { cs = "Spustí libovolný příkaz (režim exec; vyžaduje X-Weapon-Token)", of = "9f2940f2" }
 
 [list]
@@ -687,8 +687,9 @@ weapon = { label = { en = "Program and servers", cs = "Program a servery" }, abo
 weapon-arsenal = { label = { en = "Arsenal: the gate", cs = "Arzenál: brána" }, about = { en = "Which programs on your own machine may run, on what target and within which limits.", cs = "Které programy na vašem stroji smějí běžet, na jaký cíl a v jakých mezích." } }
 weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about = { en = "Starting such a program, passing on what it says and ending it in time, and handing what one scanner found to the next.", cs = "Spuštění takového programu, předávání toho, co vypisuje, včasné ukončení a předání nálezů jednoho skeneru dalšímu." } }
 weapon-cases = { label = { en = "Cases", cs = "Případy" }, about = { en = "What a case may hold, where a review may lead, what a mail or an audit export says, and what the report leaves open.", cs = "Co smí případ obsahovat, kam může vést revize, co říká e-mail nebo auditní export a co nechává zpráva otevřené." } }
+weapon-verify = { label = { en = "Recipient of an export", cs = "Příjemce exportu" }, about = { en = "What a recipient can say about an exported case with a reference and without one, and what a witness signs and refuses.", cs = "Co může příjemce říct o exportovaném případu s údajem zvenčí a bez něj a co svědek podepíše a co odmítne." } }
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
-proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, the review of a case and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, revizi případu a skóre, které spojuje pozorování z rádia a ze sítě." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, the review of a case, what an export shows its recipient and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, revizi případu, to, co export ukáže příjemci, a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 benchmarks = { label = { en = "Benchmarks", cs = "Benchmarky" }, about = { en = "How long the parts that run on every call take: a line of the audit log, the gate before a scan, the comparison of two scans. Each is timed in the run that builds this site.", cs = "Jak dlouho trvá to, co běží při každém volání: zápis do auditního logu, kontrola před skenem, porovnání dvou skenů. Každý se měří při běhu, který sestavuje tento web." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
@@ -881,6 +882,7 @@ plugin = { en = "The manifest is checked by a script, so it cannot be edited her
 correlate = { en = "The score is worked out by a script, so the two sightings cannot be changed here. How it is made and what is refused stands in the sections below; `weapon correlate` answers the same in a terminal.", cs = "Skóre počítá skript, takže tu pozorování nezměníte. Jak vzniká a co se odmítne, popisují oddíly níže; v terminálu totéž odpoví `weapon correlate`." }
 
 cases = { en = "The answer is worked out by a script, so nothing can be tried here. Which outcomes are whole stands in the sections below; `weapon case show` tells the same of a real case.", cs = "Odpověď počítá skript, takže tu nic nevyzkoušíte. Které výsledky jsou úplné, popisují oddíly níže; o skutečném případu totéž řekne `weapon case show`." }
+export = { en = "The answer is worked out by a script, so nothing can be tried here. The table of the seven changes in the sections below gives the same answers; `weapon-verify` gives them for a real export.", cs = "Odpověď počítá skript, takže tu nic nevyzkoušíte. Tytéž odpovědi dává níže tabulka sedmi změn; o skutečném exportu je dá `weapon-verify`." }
 library = { en = "The answer is worked out by a script, so nothing can be tried here. The order in which weapon checks a library stands in the sections below.", cs = "Odpověď počítá skript, takže tu nic nevyzkoušíte. Pořadí, v jakém weapon knihovnu kontroluje, je v oddílech níže." }
 
 [status]
@@ -952,9 +954,11 @@ link = { en = "Console", cs = "Konzole" }
 home = { en = "weapon, to the console", cs = "weapon, na konzoli" }
 pages = { en = "Pages of this server", cs = "Stránky tohoto serveru" }
 title = { en = "Console", cs = "Konzole" }
-about = { en = "Plan and follow a scan, see what changed between two, and ask the programs this server has joined.", cs = "Naplánujte a sledujte sken, podívejte se, co se mezi dvěma skeny změnilo, a ptejte se programů, které má tento server připojené." }
+about = { en = "Plan and follow a scan, see what changed between two, work on cases, and ask the programs this server has joined.", cs = "Naplánujte a sledujte sken, podívejte se, co se mezi dvěma skeny změnilo, veďte případy a ptejte se programů, které má tento server připojené." }
 views = { en = "Parts of the console", cs = "Části konzole" }
 scan = { en = "Scan", cs = "Sken" }
+cases = { en = "Cases", cs = "Případy" }
+too_large = { en = "the server does not take so much at once; hand a large file over in a terminal, with `weapon case add`", cs = "tolik najednou server nepřijme; velký soubor předejte v terminálu příkazem `weapon case add`" }
 compare = { en = "Compare", cs = "Porovnat" }
 operations = { en = "Operations", cs = "Operace" }
 operations_title = { en = "Operations with joined programs", cs = "Operace s připojenými programy" }
@@ -1083,9 +1087,150 @@ calls = { en = "The same call over HTTP, MCP, Rhai and WebMCP", cs = "Totéž vo
 not_permitted = { en = "weapon does not call this tool: the operator would have to list it in `allow`, or it reaches the network and goes only through a scan.", cs = "weapon tento nástroj nevolá: správce by ho musel uvést v `allow`, nebo vysílá do sítě a jde jen přes sken." }
 yes = { en = "yes", cs = "ano" }
 no = { en = "no", cs = "ne" }
+# The cases (crates/weapon/assets/desk.js). Kinds, states and outcomes have the words of weapon-cases.
+[labs.console.desk]
+about = { en = "A case holds what a client handed over, what is said about it and who reviewed that. Every statement leads to its place in the material.", cs = "Případ drží, co klient předal, co se o tom tvrdí a kdo to posoudil. Každé tvrzení vede na své místo v podkladech." }
+unbrought = { en = "The script of the cases could not be loaded.", cs = "Skript případů se nepodařilo načíst." }
+cases = { en = "Cases on this machine", cs = "Případy na tomto stroji" }
+counted = { en = "Cases: {n}.", cs = "Případů: {n}." }
+cases_none = { en = "There is no case yet.", cs = "Zatím tu žádný případ není." }
+new = { en = "Open a new case", cs = "Založit nový případ" }
+look = { en = "Open", cs = "Otevřít" }
+broken = { en = "This case cannot be read.", cs = "Tento případ nelze přečíst." }
+lacking = { en = "Still missing: {n}.", cs = "Ještě chybí: {n}." }
+synthetic = { en = "Constructed example. No person, company or event in it is real.", cs = "Vymyšlený příklad. Žádná osoba, firma ani událost v něm není skutečná." }
+due = { en = "The client wants this case deleted by now.", cs = "Podle klienta už má být tento případ smazaný." }
+client = { en = "Client", cs = "Klient" }
+question = { en = "Question", cs = "Otázka" }
+scope = { en = "Scope", cs = "Rozsah" }
+scope_none = { en = "not stated", cs = "neuveden" }
+service = { en = "Service", cs = "Služba" }
+version = { en = "version {n}", cs = "verze {n}" }
+since = { en = "Opened", cs = "Založeno" }
+id = { same = "Id" }
+parts = { en = "Parts of the case", cs = "Části případu" }
+overview = { en = "Overview", cs = "Přehled" }
+statements = { en = "Statements", cs = "Tvrzení" }
+timeline = { en = "Timeline", cs = "Časová osa" }
+relations = { en = "Relations", cs = "Vztahy" }
+artifacts = { en = "Material", cs = "Podklady" }
+runs = { en = "Runs and sources", cs = "Běhy a zdroje" }
+custody = { en = "Custody and export", cs = "Předávání a export" }
+report = { en = "Report", cs = "Zpráva" }
+steps = { en = "Steps of the service", cs = "Kroky služby" }
+step_done = { en = "done", cs = "hotovo" }
+step_open = { en = "missing", cs = "chybí" }
+step_optional = { en = "optional", cs = "nepovinné" }
+no_service = { en = "This case follows no service, so it has no steps of its own.", cs = "Případ se neřídí žádnou službou, takže nemá vlastní kroky." }
+lacks = { en = "Also missing", cs = "Chybí také" }
+sources = { en = "Sources asked", cs = "Dotázané zdroje" }
+head = { en = "Lines and last hash", cs = "Řádků a poslední hash" }
+forget = { en = "Delete the case", cs = "Smazat případ" }
+forget_about = { en = "It deletes the material, the statements and the reports of this case for good. A backup may still hold them.", cs = "Nenávratně smaže podklady, tvrzení i zprávy tohoto případu. Záloha je ještě mít může." }
+state = { en = "State something", cs = "Něco tvrdit" }
+choose_kind = { en = "Choose what is stated", cs = "Vyberte, co se tvrdí" }
+kind = { en = "Kind", cs = "Druh" }
+show = { en = "Show", cs = "Ukázat" }
+every = { en = "Everything", cs = "Všechno" }
+unreviewed = { en = "Waiting for a review", cs = "Čeká na posouzení" }
+none = { en = "Nothing here yet.", cs = "Zatím tu nic není." }
+more = { en = "Show more ({n} left)", cs = "Ukázat další (zbývá {n})" }
+review = { en = "Review", cs = "Posoudit" }
+replaced_by = { en = "corrected by", cs = "opravuje" }
+replaces = { en = "Corrects", cs = "Opravuje" }
+supports = { en = "Supported by", cs = "Dokládá" }
+contradicts = { en = "Contradicted by", cs = "V rozporu s" }
+by = { en = "Stated by", cs = "Tvrdí" }
+timeline_about = { en = "In the order of the times that the sources give. A number leads to the statement, a place to the material.", cs = "V pořadí časů, které uvádějí zdroje. Číslo vede na tvrzení, místo do podkladů." }
+timeline_none = { en = "No statement is an event yet. An audit export can give some when it is read.", cs = "Žádné tvrzení zatím není událost. Některé může dát auditní export, když se přečte." }
+relations_none = { en = "No two things are related yet. It takes two entities and a relation between them.", cs = "Zatím nic není ve vztahu. Jsou potřeba dvě entity a vztah mezi nimi." }
+lines = { en = "A solid line is stated by a source, a dashed one is derived, and a dotted one is only a candidate.", cs = "Plnou čáru uvádí zdroj, čárkovaná je odvozená a tečkovaná je jen kandidát." }
+graph_about = { en = "The entities of the case and how they belong together", cs = "Entity případu a jak k sobě patří" }
+graph_instead = { en = "The same relations stand in the list.", cs = "Stejné vztahy jsou v seznamu." }
+original = { en = "original", cs = "originál" }
+derived = { en = "derived", cs = "odvozeno" }
+media = { en = "Type and size", cs = "Typ a velikost" }
+source = { en = "Comes from", cs = "Pochází od" }
+acquired = { en = "Taken there", cs = "Získáno" }
+made_from = { en = "Made from", cs = "Vzniklo z" }
+gave = { en = "What was made of it", cs = "Co z něj vzniklo" }
+cited = { en = "Cited by", cs = "Cituje ho" }
+open = { en = "Read it here", cs = "Přečíst tady" }
+read = { en = "Read something out of it", cs = "Něco z něj vyčíst" }
+add = { en = "Hand over a file or a text", cs = "Předat soubor nebo text" }
+add_about = { en = "Choose a file or write a text, not both. The bytes are kept as they are.", cs = "Vyberte soubor, nebo napište text, ne obojí. Bajty se uloží přesně, jak jsou." }
+artifacts_none = { en = "Nothing was handed over yet.", cs = "Zatím nikdo nic nepředal." }
+made_by = { en = "Made by {tool}: {outcome}.", cs = "Vytvořil {tool}: {outcome}." }
+lines_of = { en = "Lines: {n}. The number of a line is a link to it.", cs = "Řádků: {n}. Číslo řádku je odkaz na něj." }
+content = { en = "Content of the artifact", cs = "Obsah podkladu" }
+earlier = { en = "Earlier lines", cs = "Předchozí řádky" }
+later = { en = "Later lines", cs = "Další řádky" }
+cut = { en = "[the line goes on]", cs = "[řádek pokračuje]" }
+no_text = { en = "It is no text, so only what is known about it stands here. `weapon case export` gives the bytes.", cs = "Není to text, takže je tu jen to, co se o něm ví. Bajty vydá `weapon case export`." }
+state_on = { en = "State something about {place}", cs = "Něco tvrdit o {place}" }
+material = { en = "Material", cs = "Podklady" }
+limits = { en = "Limits", cs = "Meze" }
+asked_by = { en = "Asked by", cs = "Ptal(a) se" }
+ended = { en = "Ended", cs = "Skončilo" }
+runs_none = { en = "Nothing was read out and no source was asked.", cs = "Nic se nevyčetlo a žádný zdroj nebyl dotázán." }
+ask_source = { en = "Keep how a source answered", cs = "Zapsat, jak odpověděl zdroj" }
+ask_source_about = { en = "weapon asks nobody here. Write down whom you asked and how it answered, also when it did not.", cs = "weapon se tu nikoho neptá. Zapište, koho jste se zeptali a jak odpověděl, i když neodpověděl." }
+report_about = { en = "Written now, from what the case holds. Until the case is at its end, it is no final report.", cs = "Napsaná teď z toho, co případ drží. Dokud případ není u konce, není to závěrečná zpráva." }
+download = { en = "Download {name}", cs = "Stáhnout {name}" }
+keep = { en = "Keep it in the case", cs = "Uložit do případu" }
+services = { en = "Services a case can follow", cs = "Služby, kterými se případ může řídit" }
+services_about = { en = "A service says what a case has to hold before its question is answered. It starts nothing by itself.", cs = "Služba říká, co musí případ obsahovat, než je jeho otázka zodpovězená. Sama nic nespouští." }
+output = { en = "What the client gets", cs = "Co klient dostane" }
+version_of = { en = "Version", cs = "Verze" }
+needs = { en = "Needs", cs = "Potřebuje" }
+helps = { en = "Helped by", cs = "Pomáhá" }
+way = { en = "What happened to the material", cs = "Co se s podklady stalo" }
+way_none = { en = "Nothing was handed over and nothing left the case yet.", cs = "Zatím nikdo nic nepředal a nic z případu neodešlo." }
+shown_by = { en = "Showed a token", cs = "Prokázal(a) se" }
+shown_none = { en = "nobody showed who they are", cs = "nikdo neprokázal, kdo je" }
+acts_for = { en = "for {name}", cs = "za {name}" }
+done_by = { en = "Done by", cs = "Provedl(a)" }
+done_to = { en = "Handed to", cs = "Předáno komu" }
+done_at = { en = "Done at", cs = "Provedeno" }
+done_why = { en = "Reason", cs = "Důvod" }
+confirms = { en = "Confirms", cs = "Potvrzuje" }
+keep_days = { en = "Kept for days", cs = "Uchovat dní" }
+confirmed = { en = "{name} confirmed {n} of the {all} lines of this case on {at}.", cs = "{name} potvrzuje {n} z {all} řádků tohoto případu, podepsáno {at}." }
+confirmed_none = { en = "Nobody outside this machine has confirmed this case. Its hashes agree with each other, but whoever rules this machine could write them anew.", cs = "Nikdo mimo tento stroj případ nepotvrdil. Jeho hashe si odpovídají, ale kdo ovládá tento stroj, mohl by je zapsat znovu." }
+unconfirmed = { en = "Later lines that nobody outside has confirmed: {n}.", cs = "Pozdějších řádků, které nikdo zvenku nepotvrdil: {n}." }
+handle = { en = "Write down a handover, a copy or a receipt", cs = "Zapsat předání, kopii nebo převzetí" }
+witness = { en = "Ask the witnesses to sign", cs = "Požádat svědky o podpis" }
+witness_about = { en = "A witness gets the number of lines and the last hash. It learns nothing of what the case holds.", cs = "Svědek dostane počet řádků a poslední hash. Z obsahu případu se nedozví nic." }
+bring = { en = "Bring what a recipient signed", cs = "Vložit, co podepsal příjemce" }
+bring_about = { en = "The recipient signs with `weapon-verify` and sends the text and its signature. Their key has to stand in the configuration.", cs = "Příjemce podepisuje programem `weapon-verify` a pošle text i podpis. Jeho klíč musí být v konfiguraci." }
+export = { en = "Export the case for its recipient", cs = "Exportovat případ pro příjemce" }
+export_about = { en = "The folder holds the originals as they are, with every name and secret in them. To leave one out, write for example [{\"artifact\": \"a2\", \"why\": \"privileged\"}].", cs = "Složka obsahuje originály beze změny, se všemi jmény i tajnými údaji. Vynechat podklad jde třeba takto: [{\"artifact\": \"a2\", \"why\": \"důvěrné\"}]." }
+export_made = { en = "The export is written", cs = "Export je zapsaný" }
+folder = { en = "Folder on the machine of weapon", cs = "Složka na stroji, kde běží weapon" }
+last_hash = { en = "Last hash", cs = "Poslední hash" }
+export_next = { en = "Send the last hash to the recipient by another way than the folder. README.txt in the folder says how to verify it without weapon.", cs = "Poslední hash pošlete příjemci jinou cestou než složku. Jak ji ověřit bez weaponu, říká README.txt ve složce." }
+witnesses = { en = "Witnesses", cs = "Svědci" }
+witnesses_none = { en = "No witness was asked: the configuration names none with a command.", cs = "Žádný svědek nebyl dotázán: v konfiguraci není žádný s příkazem." }
+signed = { en = "signed", cs = "podepsáno" }
+unsigned = { en = "not signed", cs = "nepodepsáno" }
+as_recipient = { en = "The folder as its recipient finds it", cs = "Složka očima příjemce" }
+[labs.console.desk.verdicts]
+holds = { en = "holds", cs = "platí" }
+unknown = { en = "cannot be told", cs = "nelze určit" }
+broken = { en = "does not hold", cs = "neplatí" }
 [labs.console.acts]
 call = { en = "Call the tool", cs = "Zavolat nástroj" }
 stop = { en = "Stop the job", cs = "Zastavit úlohu" }
+open_case = { en = "Open the case", cs = "Založit případ" }
+add_evidence = { en = "Hand it over", cs = "Předat" }
+read_evidence = { en = "Read it out", cs = "Vyčíst" }
+source = { en = "Keep the answer", cs = "Zapsat odpověď" }
+state = { en = "State it", cs = "Zapsat tvrzení" }
+review = { en = "Keep the review", cs = "Zapsat posouzení" }
+forget_case = { en = "Delete the case", cs = "Smazat případ" }
+handle = { en = "Write it down", cs = "Zapsat" }
+witness = { en = "Have it signed", cs = "Nechat podepsat" }
+export_case = { en = "Write the export", cs = "Zapsat export" }
 [labs.console.effects]
 read = { en = "reads", cs = "čte" }
 change = { en = "changes its own server", cs = "mění vlastní server" }
@@ -1154,6 +1299,7 @@ lookup = { cs = "Zeptá se na jméno pasivního programu na tomto stroji, třeba
 correlate = { cs = "Zda může jít o jedno zařízení, když jedno pozorování je z rádia a druhé ze sítě; skóre nikdy nepřekročí 25 ze 100 a nic se neodesílá", of = "249be6d9" }
 react = { cs = "Zkusí obsluhy na tom, co úloha zatím oznámila: které by se spustily a co by zavolaly. Nástroje, které jen čtou, opravdu zavolá, a nic nezmění", of = "c619fc44" }
 audit = { cs = "Zkontroluje auditní log: zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná.", of = "a984ce3e" }
+providers = { cs = "Kdo práci dělá: programy, knihovny a připojené servery, zda je každý nainstalovaný, nastavený, připnutý na jeden obsah a povolený a kdy naposledy odpověděl nebo selhal; nikoho se neptá", of = "d2814b65" }
 manifest = { cs = "Každá schopnost s její nebezpečností, kódem, který weapon nečte, a hashem toho, co ji určuje, a jeden hash přes všechny; jen čte a nic nespustí", of = "9fe1ae40" }
 drift = { cs = "Co od uloženého manifestu přibylo, zmizelo, změnilo se nebo nebylo celé přečteno, proti současnému stromu nebo druhému manifestu", of = "b28f847d" }
 cases = { cs = "Případy na tomto stroji a služby, podle kterých mohou postupovat; u každé je výstup pro klienta, kroky a meze", of = "ce80b3ed" }
@@ -1161,11 +1307,15 @@ open_case = { cs = "Založí případ k otázce klienta. Dostane na tomto stroji
 case = { cs = "Co případ obsahuje a co mu ještě chybí: podklady, tvrzení, běhy nebo časová osa. Jeho textům nevěřte", of = "64401a20" }
 add_evidence = { cs = "Předá do případu dokument, e-mail nebo export. Uloží se přesně tak, jak je, i se svým SHA-256; tentýž podklad jen jednou", of = "d520d53f" }
 evidence = { cs = "Přečte podklad řádek po řádku, u každého s místem pro citaci. Textu nevěřte; známé podoby tajných údajů se vynechají", of = "fb702178" }
-read_evidence = { cs = "Přečte e-mail, tabulku nebo auditní export služby do nových podkladů případu; originál zůstane, jak byl, a žádné služby se neptá", of = "61df8e24" }
+read_evidence = { cs = "Přečte e-mail, tabulku, auditní export služby, dokument nebo obrázek do nových podkladů případu; originál zůstane, jak byl, a žádné služby se neptá", of = "61a1a39a" }
 source = { cs = "Uloží do případu, že se někdo ptal zdroje a jak zdroj odpověděl, i když neodpověděl. weapon se tu nikoho neptá", of = "6b827b87" }
 state = { cs = "Přidá do případu výrok: tvrzení, událost, entitu, vztah, nález, otevřenou otázku, rozhodnutí nebo opatření. Místo, které cituje, musí existovat", of = "60d1bf3d" }
 review = { cs = "Posoudí výrok nebo posune opatření dál. Co už bylo posouzeno, zůstává; provedení a ověření potřebuje místo, které je dokládá", of = "f017f5ef" }
 report = { cs = "Napíše zprávu o případu: u každého výroku zdroj, co je s ním v rozporu, co nikdo neposoudil a co chybí", of = "7c316279" }
+gather = { cs = "Spustí pro případ call nebo lookup a celou odpověď v něm uloží i s během, kontraktem a tím, co se o ní neví. Odpovědi nevěřte", of = "f2594d29" }
+handle = { cs = "Zapíše, co se s podklady případu stalo: znovu ověřeny, zkopírovány, předány, převzaty, drženy déle, nebo zničena kopie", of = "b9addc99" }
+witness = { cs = "Nechá svědka jinde podepsat, kolik má případ řádků a jaký hash má poslední, nebo přijme, co podepsal příjemce. O obsahu se svědek nedozví nic", of = "1193f4fb" }
+export_case = { cs = "Zapíše případ do složky, kterou příjemce ověří bez weaponu. Originály v ní jsou beze změny, se všemi jmény a tajnými údaji; nejdřív se zeptá každého svědka", of = "72536919" }
 forget_case = { cs = "Nadobro smaže případ se vším, co obsahuje. Musíte zopakovat jeho název", of = "dcb58c3d" }
 [labs.console.labels]
 remote = { same = "Server" }
@@ -1213,7 +1363,7 @@ case = { en = "Case", cs = "Případ" }
 case_offset = { en = "Skip", cs = "Přeskočit" }
 view = { en = "View", cs = "Pohled" }
 acquired = { en = "Acquired", cs = "Získáno" }
-base64 = { en = "Bytes in base64", cs = "Bajty v base64" }
+base64 = { en = "File", cs = "Soubor" }
 media = { en = "Media type", cs = "Typ média" }
 add_evidence_name = { en = "File name", cs = "Název souboru" }
 add_evidence_source = { en = "Comes from", cs = "Pochází od" }
@@ -1272,6 +1422,22 @@ review_why = { en = "Reason", cs = "Důvod" }
 keep = { en = "Keep in the case", cs = "Uložit do případu" }
 language = { en = "Language", cs = "Jazyk" }
 forget_case_title = { en = "Title, repeated", cs = "Název znovu" }
+gather_operation = { en = "Operation", cs = "Operace" }
+gather_input = { en = "Its input", cs = "Její vstup" }
+act = { en = "What happened", cs = "Co se stalo" }
+artifacts = { en = "Artifacts", cs = "Podklady" }
+handle_by = { en = "Done by", cs = "Kdo to udělal" }
+handle_to = { en = "Handed over to", cs = "Komu se předalo" }
+handle_at = { en = "When", cs = "Kdy" }
+handle_why = { en = "Reason", cs = "Důvod" }
+handle_of = { en = "Confirms", cs = "Co se potvrzuje" }
+handle_keep_days = { en = "Keep for days", cs = "Držet dní" }
+witness = { en = "Witness", cs = "Svědek" }
+statement = { en = "Signed text", cs = "Podepsaný text" }
+signature = { en = "Signature", cs = "Podpis" }
+export_case_by = { en = "Exported by", cs = "Kdo exportuje" }
+export_case_why = { en = "Reason", cs = "Důvod" }
+leave_out = { en = "Leave out", cs = "Vynechat" }
 [labs.console.fields]
 lookup_tool = { en = "whois, dig, subfinder, gau or dnstwist; it has to be installed", cs = "whois, dig, subfinder, gau nebo dnstwist; musí být nainstalovaný" }
 lookup_target = { en = "A host name, or for whois also an address; no URL", cs = "Název hostitele, u whois i adresa; ne URL" }
@@ -1315,7 +1481,7 @@ case = { en = "The id of the case, from `open_case` or `cases`", cs = "Id příp
 case_offset = { en = "How many entries to leave out, from `next` of the answer before", cs = "Kolik položek vynechat, podle `next` z předchozí odpovědi" }
 view = { en = "What to list; the overview says what the case still lacks", cs = "Co vypsat; přehled říká, co případu ještě chybí" }
 acquired = { en = "When it was taken there, as a date or a time with its zone", cs = "Kdy tam byl získán, jako datum nebo čas s pásmem" }
-base64 = { en = "Instead of the text, the exact bytes in base64", cs = "Místo textu přesné bajty v base64" }
+base64 = { en = "Instead of the text, a file; its exact bytes are sent in base64", cs = "Místo textu soubor; jeho přesné bajty se pošlou v base64" }
 media = { en = "Its media type, such as text/plain or message/rfc822", cs = "Typ média, třeba text/plain nebo message/rfc822" }
 add_evidence_name = { en = "The name of the file", cs = "Název souboru" }
 add_evidence_source = { en = "Who or what it comes from", cs = "Od koho nebo odkud pochází" }
@@ -1323,7 +1489,7 @@ add_evidence_text = { en = "The content, for a text", cs = "Obsah, je-li to text
 artifact = { en = "The id of the artifact, such as a1", cs = "Id podkladu, třeba a1" }
 evidence_offset = { en = "How many lines to leave out, from `next` of the answer before", cs = "Kolik řádků vynechat, podle `next` z předchozí odpovědi" }
 events = { en = "How many of the events it finds also become statements for the timeline, the earliest first", cs = "Kolik nalezených událostí se má zapsat i na časovou osu, od nejstarší" }
-reader = { en = "How to read it: a mail, a table with a line of names, or the audit export of a service", cs = "Jak ho číst: jako e-mail, jako tabulku s řádkem názvů, nebo jako auditní export služby" }
+reader = { en = "How to read it. weapon itself reads a mail, a table with a line of names and the audit export of a service; programs on this machine read what a file says of itself (metadata), a PDF, a Word document, an OpenDocument text, a saved web page and the text in a picture (ocr)", cs = "Jak ho číst. weapon sám čte e-mail, tabulku s řádkem názvů a auditní export služby; programy na tomto stroji čtou, co soubor uvádí sám o sobě (metadata), PDF, dokument Wordu, textový dokument OpenDocument, uloženou webovou stránku a text v obrázku (ocr)" }
 answers = { en = "The artifacts that hold the answer, such as a2", cs = "Podklady, které odpověď obsahují, třeba a2" }
 source_asked = { en = "What it was asked for, such as the number of a company", cs = "Na co se ptal, třeba číslo firmy" }
 source_at = { en = "When it was asked, as a date or a time with its zone", cs = "Kdy se ptal, jako datum nebo čas s pásmem" }
@@ -1373,6 +1539,22 @@ review_why = { en = "The reason", cs = "Proč tak rozhodl" }
 keep = { en = "Keep the report and its manifest in the case, so that it can be found later as it was", cs = "Uložit zprávu s manifestem do případu, aby se dala později najít, jak byla" }
 language = { en = "The language of the text around the statements", cs = "Jazyk textu kolem výroků" }
 forget_case_title = { en = "The title of the case, so that no wrong one is deleted", cs = "Název případu, aby se nesmazal jiný" }
+gather_operation = { en = "The operation to run", cs = "Operace, která se má spustit" }
+gather_input = { en = "The input of that operation. What it refuses is refused here too", cs = "Vstup té operace. Co odmítne ona, odmítne se i tady" }
+act = { en = "What happened. For `verified` weapon reads the bytes again and compares their hashes", cs = "Co se stalo. U `verified` weapon znovu přečte bajty a porovná jejich hashe" }
+artifacts = { en = "The artifacts it was about, such as a1; none means the whole case", cs = "Podklady, kterých se to týká, třeba a1; žádný znamená celý případ" }
+handle_by = { en = "Who did it. The name is a claim; whoever shows a token of their own is noted beside it", cs = "Kdo to udělal. Jméno je jen tvrzení; kdo se prokáže vlastním tokenem, zapíše se vedle něj" }
+handle_to = { en = "Who got it, for `handed_over`", cs = "Kdo to dostal, u `handed_over`" }
+handle_at = { en = "When it was done, as a date or a time with its zone, if that was not now", cs = "Kdy se to stalo, jako datum nebo čas s pásmem, pokud to nebylo teď" }
+handle_why = { en = "The reason", cs = "Proč se to stalo" }
+handle_of = { en = "The handover that is confirmed, such as k1, for `receipt_confirmed`", cs = "Předání, které se potvrzuje, třeba k1, u `receipt_confirmed`" }
+handle_keep_days = { en = "After how many days since its opening the case is to be deleted, for `retention_changed`", cs = "Za kolik dní od založení se má případ smazat, u `retention_changed`" }
+witness = { en = "The name of a [[witness]] of the configuration with a `command`. Without it each of them is asked", cs = "Jméno [[witness]] z konfigurace, který má `command`. Bez něj se zeptá každého" }
+statement = { en = "Instead of asking: the text that a witness or a recipient signed", cs = "Místo dotazu: text, který podepsal svědek nebo příjemce" }
+signature = { en = "The signature of that text, as ssh-keygen wrote it", cs = "Podpis toho textu tak, jak ho zapsal ssh-keygen" }
+export_case_by = { en = "Who exports. The name is a claim; whoever shows a token of their own is noted beside it", cs = "Kdo exportuje. Jméno je jen tvrzení; kdo se prokáže vlastním tokenem, zapíše se vedle něj" }
+export_case_why = { en = "The reason, such as who asked for it", cs = "Důvod, třeba kdo o export požádal" }
+leave_out = { en = "Artifacts that are named and not contained", cs = "Podklady, které export uvede, ale neobsahuje" }
 [labs.recorded]
 title = { en = "The console over a recorded scan", cs = "Konzole nad zaznamenaným skenem" }
 note = { en = "This is the console's own script, and its answers were recorded from the real masscan. Nothing leaves your browser: plan the scan, start it, follow it and stop it. It takes 13 seconds and starts over each time. A target or a port outside the engagement, 198.51.100.0/28 or 80,8080, shows a refusal.", cs = "Běží tu skript samotné konzole a odpovědi jsou zaznamenané ze skutečného masscanu. Z prohlížeče se nic neodesílá: sken naplánujte, spusťte, sledujte a zastavte. Trvá 13 sekund a pokaždé začne znovu. Odmítnutí uvidíte, když zadáte cíl nebo porty mimo zakázku: 198.51.100.0/28 nebo 80,8080." }
@@ -1395,6 +1577,26 @@ nothing_found = { en = "answered, without a record", cs = "odpověděl, záznam 
 unavailable = { en = "did not answer", cs = "neodpověděl" }
 denied = { en = "refused access", cs = "odmítl přístup" }
 partial = { en = "answered in part", cs = "odpověděl jen zčásti" }
+
+[labs.export]
+title = { en = "What can the recipient say?", cs = "Co může příjemce říct?" }
+at = { en = "First line rewritten, up to 20", cs = "První přepsaný řádek, nejvýš 20" }
+signed = { en = "Lines the witness signed, up to 20", cs = "Kolik řádků svědek podepsal, nejvýš 20" }
+holds = { en = "It holds: nothing contradicts anything, nothing is missing, and somebody outside confirms every line.", cs = "Platí: nic si neodporuje, nic nechybí a každý řádek potvrzuje někdo zvenčí." }
+broken = { en = "It is broken: a part contradicts another part or what came from outside.", cs = "Porušeno: část odporuje jiné části nebo údaji zvenčí." }
+unknown = { en = "Nobody can tell from this: nothing contradicts anything, but not everything is there and confirmed from outside.", cs = "Z tohohle to nejde poznat: nic si neodporuje, ale všechno tu není nebo to nikdo zvenčí nepotvrzuje." }
+[labs.export.change]
+label = { en = "What happened to the export", cs = "Co se s exportem stalo" }
+none = { en = "nothing", cs = "nic" }
+original = { en = "an original was replaced", cs = "někdo vyměnil originál" }
+line = { en = "one line of the journal was rewritten", cs = "někdo přepsal jeden řádek journalu" }
+anew = { en = "a line was rewritten and all after it chained anew", cs = "někdo přepsal řádek a všechno po něm znovu zřetězil" }
+left = { en = "an original was left out, and the export says so", cs = "originál chybí a export to říká" }
+[labs.export.reference]
+label = { en = "What the recipient has from elsewhere", cs = "Co má příjemce odjinud" }
+none = { en = "nothing", cs = "nic" }
+head = { en = "the hash of the last line", cs = "otisk posledního řádku" }
+key = { en = "the public key of the witness", cs = "veřejný klíč svědka" }
 
 [labs.recipes]
 title = { en = "What discovery reads in a justfile", cs = "Co zjišťování vyčte z justfile" }

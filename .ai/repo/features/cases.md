@@ -17,16 +17,20 @@ rules: [project.a-case-says-what-it-rests-on, project.refusals-are-logged-and-do
 ## What it does
 
 A case follows the steps of one of the cell's services and says at any time what it still lacks. A mail, a table and
-the audit exports of common services are read into events for its timeline.
+the audit exports of common services are read into events for its timeline. A PDF, a Word document, a saved web page and
+the text in a picture are read by programs of this machine that get no path, and the run keeps their version. The answer of a
+call or a lookup is kept whole, with the run and the person who asked, and the case is exported to a folder that its recipient
+verifies without weapon. The view Cases of `/console` leads from a statement to its line in the material and back, and shows the
+way of the material, who confirmed it and what an export holds.
 
 ## What it does not do
 
-It does not judge whether a document or a reviewer tells the truth, and it knows no users: whoever has the token reads every case.
+It does not judge whether a document or a reviewer tells the truth, and who has the local token or one of their own reads every case. A witness confirms how far a case stood and not what is in it.
 
 ## Made of
 
 - Commands: case
-- Routes: /cases, /open_case, /case, /add_evidence, /evidence, /read_evidence, /source, /state, /review, /report, /forget_case
-- Tools: weapon_cases, weapon_open_case, weapon_case, weapon_add_evidence, weapon_evidence, weapon_read_evidence, weapon_source, weapon_state, weapon_review, weapon_report, weapon_forget_case
+- Routes: /cases, /open_case, /case, /add_evidence, /evidence, /read_evidence, /source, /state, /review, /report, /gather, /handle, /witness, /export_case, /forget_case
+- Tools: weapon_cases, weapon_open_case, weapon_case, weapon_add_evidence, weapon_evidence, weapon_read_evidence, weapon_source, weapon_state, weapon_review, weapon_report, weapon_gather, weapon_handle, weapon_witness, weapon_export_case, weapon_forget_case
 - Functions: operate
 - Topic: cases

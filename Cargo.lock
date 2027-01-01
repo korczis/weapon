@@ -1938,6 +1938,7 @@ dependencies = [
  "weapon-cases",
  "weapon-core",
  "weapon-flow",
+ "weapon-verify",
 ]
 
 [[package]]
@@ -1964,6 +1965,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "toml",
+ "weapon-verify",
 ]
 
 [[package]]
@@ -1989,6 +1991,7 @@ dependencies = [
  "walkdir",
  "wasmi",
  "weapon-cases",
+ "weapon-verify",
 ]
 
 [[package]]
@@ -2002,6 +2005,7 @@ dependencies = [
  "sha2",
  "tokio",
  "weapon-arsenal",
+ "weapon-cases",
  "weapon-core",
 ]
 
@@ -2014,6 +2018,15 @@ dependencies = [
  "toml",
  "weapon-core",
  "weapon-flow",
+]
+
+[[package]]
+name = "weapon-verify"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

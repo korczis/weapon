@@ -52,6 +52,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
+      # The tests and the demo start recipes. A restored cache once held just, and hid that nobody installed it here.
+      - uses: taiki-e/install-action@just
       - name: Test + 100% coverage gate
         shell: bash scripts/evidence.sh rust -eo pipefail {0}
         run: bash scripts/coverage.sh --lcov --output-path lcov.info
@@ -60,8 +62,6 @@ jobs:
         with:
           name: lcov
           path: lcov.info
-      # The demo starts the recipes of its lab, so it needs just beside the program.
-      - uses: taiki-e/install-action@just
       - name: Build the program
         run: cargo build --locked -p weapon
       - name: The demo, asserted
@@ -103,8 +103,8 @@ jobs:
             external/masscan/rust
             external/waveglass/native/server
             external/algoglyph
-      - name: nmap, and the capture library masscan loads
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev nmap
+      - name: nmap, the readers of documents, and the capture library masscan loads
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev nmap libimage-exiftool-perl poppler-utils tesseract-ocr tesseract-ocr-ces pandoc
       # The console of `weapon serve` runs in a browser here, against the real scanner.
       - uses: actions/setup-node@v4
         with:

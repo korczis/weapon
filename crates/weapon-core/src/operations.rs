@@ -19,12 +19,14 @@ use crate::cases::form;
 use crate::config::{Config, JobEvents};
 use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
+use crate::evidence;
 use crate::findings;
 use crate::jobs;
 use crate::library::{hash, Library};
 use crate::lookup::{Lookup, Question};
 use crate::manifest::{drift, Manifest};
 use crate::observation::{Observation, Provenance, TimeSpan};
+use crate::providers;
 use crate::reactor::{Limits, Reactor};
 use crate::remote::{Caller, Effect, Hub};
 use crate::rhai_engine::on_its_stack;
@@ -82,7 +84,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 27] = [
+pub const OPERATIONS: [Operation; 32] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -365,6 +367,19 @@ pub const OPERATIONS: [Operation; 27] = [
         run: |desk, own, input| desk.open(own, input, Desk::audit),
     },
     Operation {
+        name: "providers",
+        about: "Who does the work: the programs, libraries and joined servers, whether each is installed, configured, pinned and allowed, and when it last answered or failed; nobody is asked",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || object(&[], json!({}), json!({})),
+        run: |desk, own, input| {
+            desk.open(own, input, |desk, Nothing {}| {
+                let seen = desk.audit.seen(&|| desk.waited());
+                Ok(json!(providers::all(desk.cfg, seen, Utc::now())))
+            })
+        },
+    },
+    Operation {
         name: "manifest",
         about: "Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing",
         effect: Effect::Read,
@@ -436,7 +451,7 @@ pub const OPERATIONS: [Operation; 27] = [
     },
     Operation {
         name: "read_evidence",
-        about: "Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked",
+        about: "Read a mail, a table, the audit export of a service, a document or a picture into new artifacts of the case; the original stays as it was, and no service is asked",
         effect: Effect::Change,
         needs: Needs::Introspect,
         input: form::read_out,
@@ -473,6 +488,38 @@ pub const OPERATIONS: [Operation; 27] = [
         needs: Needs::Introspect,
         input: form::tell,
         run: |desk, own, input| desk.open(own, input, Desk::report),
+    },
+    Operation {
+        name: "gather",
+        about: "Run a call or a lookup for a case and keep its whole answer there, with the run, the contract and what is not known of it. The answer is untrusted",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: evidence::form::gather,
+        run: |desk, own, input| desk.open(own, input, Desk::gather),
+    },
+    Operation {
+        name: "handle",
+        about: "Enter what happened to the material of a case: verified again, copied, handed over, received, kept longer, or a copy destroyed",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: evidence::form::handle,
+        run: |desk, own, input| desk.open(own, input, Desk::handle),
+    },
+    Operation {
+        name: "witness",
+        about: "Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: evidence::form::attest,
+        run: |desk, own, input| desk.open(own, input, Desk::witness),
+    },
+    Operation {
+        name: "export_case",
+        about: "Write a case to a folder that a recipient verifies without weapon. It holds the originals as they are, with every name and secret in them; each witness is asked first",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: evidence::form::export,
+        run: |desk, own, input| desk.open(own, input, Desk::export_case),
     },
     Operation {
         name: "forget_case",
@@ -702,11 +749,19 @@ impl Desk<'_> {
             true => serde_json::from_value::<T>(input).map_err(|e| e.to_string()),
             false => Err("the input is not an object".into()),
         };
-        operation.needs.met(self.cfg).map_err(|why| {
-            let detail = asked.as_ref().map_or_else(|_| json!({}), |a| json!(a));
-            self.audit.refuse(operation.name, self.caller, detail, why)
-        })?;
+        let may = self.cfg.in_force(self.audit.who());
+        may.and_then(|()| operation.needs.met(self.cfg))
+            .map_err(|why| {
+                let detail = asked.as_ref().map_or_else(|_| json!({}), |a| json!(a));
+                self.audit.refuse(operation.name, self.caller, detail, why)
+            })?;
         go(self, asked?)
+    }
+
+    /// Whether somebody still waits for the answer.
+    fn waited(&self) -> bool {
+        let late = self.until.is_some_and(|until| Instant::now() >= until);
+        !late && !self.gone.load(Ordering::Relaxed)
     }
 
     fn hub(&self) -> Hub {
@@ -941,11 +996,7 @@ impl Desk<'_> {
             (Some(_), _) => return Err("`hash` is a SHA-256 in 64 hex digits".into()),
             (None, line) => line.map(|line| crate::chain::hash_of(&line)),
         };
-        let waited = || {
-            let late = self.until.is_some_and(|until| Instant::now() >= until);
-            !late && !self.gone.load(Ordering::Relaxed)
-        };
-        let told = self.audit.check(noted.as_deref(), &waited);
+        let told = self.audit.check(noted.as_deref(), &|| self.waited());
         let told = told.map_err(|e| format!("the audit log cannot be checked: {e}"))?;
         Ok(json!(told))
     }
@@ -1170,6 +1221,35 @@ mod tests {
         let start: Value = serde_json::from_str(seen.last().unwrap()).unwrap();
         assert_eq!(start["params"]["name"], "masscan_scan_start");
         assert_eq!(start["params"]["arguments"]["exclude"], left);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A session goes on after its token was shown, and the right behind it may end in the meantime.
+    #[test]
+    fn a_right_that_ended_starts_nothing() {
+        let dir = dir("ended");
+        let mut cfg = scanner(&dir, vec![]);
+        let principals = json!([
+            { "id": "ann", "kind": "person", "until": "2026-01-01T00:00:00Z" },
+            { "id": "ben", "kind": "person", "until": "9999-01-01T00:00:00Z" },
+            { "id": "assistant", "kind": "agent", "for": "ann" },
+        ]);
+        cfg.principals = serde_json::from_value(principals).unwrap();
+        let asks = |n: usize| Desk {
+            cfg: &cfg,
+            audit: Audit::new(&cfg.audit_log).by(Some(cfg.principals[n].who())),
+            caller: "test",
+            gone: Arc::default(),
+            until: None,
+        };
+        // Neither the person nor the agent of theirs, whose own entry has no end.
+        for n in [0, 2] {
+            let why = asks(n).run("engagement", json!({})).unwrap_err();
+            assert_eq!(why, "the right of `ann` ended 2026-01-01 00:00:00 UTC");
+        }
+        asks(1).run("engagement", json!({})).unwrap();
+        let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        assert_eq!(log.matches("the right of `ann` ended").count(), 2, "{log}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

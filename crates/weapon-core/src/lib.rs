@@ -17,8 +17,10 @@ pub mod correlation;
 mod danger_cases;
 pub mod definition;
 pub mod discovery;
+pub mod document;
 pub mod egress;
 pub mod engagement;
+pub mod evidence;
 pub mod federation;
 pub mod findings;
 pub mod grammar;
@@ -38,6 +40,7 @@ pub mod program;
 #[cfg(not(unix))]
 #[path = "no_program.rs"]
 pub mod program;
+pub mod providers;
 pub mod reactor;
 pub mod registry;
 pub mod remote;
@@ -59,3 +62,4 @@ pub use correlation::{correlate, Correlation, Refused, VENDOR_TIME_CAP};
 pub use egress::{authorize, Denied, EgressPermit, Ipv4Range, Request, ScopeToken};
 pub use observation::{Kind, Observation, Provenance, TimeSpan};
 pub use registry::Registry;
+pub use weapon_cases::Who;

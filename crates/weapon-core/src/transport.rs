@@ -60,6 +60,10 @@ impl Locals {
     pub fn add(&mut self, name: &str, open: Open) {
         self.0.insert(name.into(), open);
     }
+
+    pub(crate) fn knows(&self, name: &str) -> bool {
+        self.0.contains_key(name)
+    }
 }
 
 impl fmt::Debug for Locals {

@@ -6,7 +6,7 @@
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
 # `script/`, `program/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs and door.rs, and the
-# defaults of `[script]`; `arsenal/`, `lookup/` and `flows/` from those of their crates and
+# defaults of `[script]`; `arsenal/`, `lookup/`, `reader/` and `flows/` from those of their crates and
 # the default of `lookups`; `rehearsal/` from those of
 # operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
@@ -332,6 +332,7 @@ Basic = { en = "exec gate", cs = "bráně exec" }
 Cases = { en = "where the review of a case may lead", cs = "kam smí vést revize případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scope gate", cs = "bráně rozsahu" }
+Evidence = { en = "shows its recipient", cs = "ukáže příjemci" }
 Exclusion = { en = "excluded ones are cut out", cs = "po odečtení vyloučených" }
 Findings = { en = "difference of two scans", cs = "rozdílu dvou skenů" }
 Flow = { en = "hosts a flow hands on", cs = "předává flow" }
@@ -351,6 +352,7 @@ Basic = { en = "exec gate", cs = "brány exec" }
 Cases = { en = "the review of a case", cs = "revizi případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scan scope", cs = "rozsahu skenu" }
+Evidence = { en = "what an export shows its recipient", cs = "co export ukáže příjemci" }
 Exclusion = { en = "left after exclusions", cs = "zbudou po vyloučení" }
 Findings = { en = "difference of two scans", cs = "rozdíl dvou skenů" }
 Flow = { en = "hosts a flow hands on", cs = "které předává flow" }
@@ -382,6 +384,7 @@ cut_100_addresses_out_of_a_slash_15 = { en = "cutting out addresses", cs = "vyjm
 read_1000_open_ports = { en = "open ports", cs = "otevřené porty" }
 case_read_200 = { en = "cases", cs = "případy" }
 case_report_200 = { en = "cases", cs = "případy" }
+export_verify_200 = { en = "cases", cs = "případy" }
 
 [[list]]
 file = "README.md"
@@ -404,6 +407,7 @@ cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
 read_1000_open_ports = "and the arsenal"
 case_read_200 = "a case with its report"
 case_report_200 = "a case with its report"
+export_verify_200 = "the verification of its export"
 
 [[list]]
 file = "PAPER.md"
@@ -426,6 +430,7 @@ cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
 read_1000_open_ports = "and the arsenal"
 case_read_200 = "a case with its report"
 case_report_200 = "a case with its report"
+export_verify_200 = "the verification of its export"
 
 [[list]]
 file = "README.md"
@@ -514,6 +519,7 @@ Tools = "the effect of a joined server's tool"
 [list.but]
 Correlation = "a score, no control"
 Cases = "it judges statements and stops no program"
+Evidence = "it judges an export and stops nothing"
 Findings = "it reads results and stops nothing"
 Follow = "it reads events and stops nothing"
 
@@ -619,3 +625,7 @@ says = [
   "when at least {detection-rules/refusals/at_least:w} of the last {detection-rules/refusals/among:w} requests",
   "Four steps start the same {detection-rules/pair/0/starts:w} recipes",
 ]
+
+[[claim]]
+file = "docs/cases.md"
+says = ["can write nothing into a file, and is stopped after {reader/seconds} seconds or {reader/mib} MiB"]

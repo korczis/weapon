@@ -255,7 +255,7 @@
   // lookup.rs of weapon-core and of weapon-flow, then target.rs and catalog.rs: the first thing that is
   // wrong ends the question. A command line has the place of a NAME, or of ANY target.
   const PROGRAMS = {
-    whois: 'whois ANY', dig: 'dig +short -q NAME', subfinder: 'subfinder -silent -duc -d NAME', gau: 'gau NAME',
+    whois: 'whois ANY', dig: 'dig +noall +comments +answer -q NAME', subfinder: 'subfinder -silent -duc -d NAME', gau: 'gau NAME',
     dnstwist: 'dnstwist --registered --format csv NAME',
   };
   function lookup({ tool, target, orchestrate, lookups }) {
@@ -306,7 +306,15 @@
     return all.includes('found') ? 'found' : 'nothing_found';
   }
 
-  window.weaponLabs = { together, lookup, recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin, library };
+  // weapon-verify over a case of 20 lines: what its recipient can say with the reference they have.
+  function received({ change, at, reference, signed }) {
+    const outside = { none: 0, head: 20, key: signed }[reference];
+    // Whoever chains the journal anew contradicts a reference to that line or to a later one.
+    if (change === 'original' || change === 'line' || (change === 'anew' && outside >= at)) return 'broken';
+    return change === 'left' || outside < 20 ? 'unknown' : 'holds';
+  }
+
+  window.weaponLabs = { received, together, lookup, recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin, library };
 
   /** What an address says of a number: null when it is none, as an emptied field gives. */
   const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
@@ -420,6 +428,12 @@
     }),
     casesLab: lab({ first: 'found', second: 'unavailable', third: 'found' }, {
       get said() { return together([this.first, this.second, this.third]); },
+    }),
+    exportLab: lab({ change: 'anew', at: 8, reference: 'none', signed: 12 }, {
+      get said() {
+        const within = (value, least) => Math.min(20, Math.max(least, Math.trunc(Number(value)) || least));
+        return received({ change: this.change, reference: this.reference, at: within(this.at, 1), signed: within(this.signed, 0) });
+      },
     }),
     libraryLab: lab({ entry: true, alloc: true, free: true, input: false, run: false, output: false, changed: false, imports: '', answer: '' }, {
       preset: (answer) => ({ answer }),

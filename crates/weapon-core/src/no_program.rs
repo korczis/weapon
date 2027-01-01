@@ -32,3 +32,7 @@ pub(crate) fn find(program: &str, _: &str) -> Result<String, String> {
     let whole = Path::new(program).is_absolute();
     whole.then(|| program.into()).ok_or("not looked for".into())
 }
+
+pub(crate) fn ready(_: &RemoteMcp, _: &[PathBuf]) -> Result<(), String> {
+    Err("a server that is a program needs a Unix system".into())
+}

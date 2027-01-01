@@ -44,7 +44,7 @@ const MOST_TOLD: usize = 100;
 pub(crate) const ALONE: &str = "nobody waits for the answer any more, or the time for it is over";
 
 /// Asks at each piece that is read whether somebody still waits, however long a line is.
-struct Awaited<'a, R>(R, &'a dyn Fn() -> bool);
+pub(crate) struct Awaited<'a, R>(pub R, pub &'a dyn Fn() -> bool);
 
 impl<R: Read> Read for Awaited<'_, R> {
     fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
@@ -462,7 +462,7 @@ pub(crate) fn check(
 }
 
 /// Reads on to the end of a line, or as much as a line may hold.
-fn part(from: &mut impl BufRead, text: &mut Vec<u8>) -> io::Result<usize> {
+pub(crate) fn part(from: &mut impl BufRead, text: &mut Vec<u8>) -> io::Result<usize> {
     from.take(MOST_LINE as u64).read_until(b'\n', text)
 }
 

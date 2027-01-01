@@ -48,7 +48,7 @@ Where does a case live, what may be added to it, and who can call that?
 
 ## What this does not give
 
-- weapon knows no users. The name of a reviewer is what the caller wrote, and the report says so. Whoever has the
+- weapon knows no users; ADR 0023 names those who show a token of their own. The name of a reviewer is what the caller wrote, and the report says so. Whoever has the
   token, or the account on this machine, reads every case. Clients who must be kept apart get configurations of
   their own, with an audit log each.
 - The chain shows a change to someone who noted its last hash elsewhere. Whoever can write the folder can write

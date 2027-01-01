@@ -19,6 +19,7 @@ en = '''
 - `invoke` runs one capability and passes further arguments on to it.
 - `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file. Its value goes to standard output and what it prints to standard error. `functions` lists what a script may call.
 - `tools` and `call` work with a [federated server](topic:mcp-federation).
+- `providers` lists the programs, libraries and joined servers behind weapon: whether each is installed, configured, pinned to one content and allowed now, and when it last answered or failed. It asks none of them.
 - `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
 - `engagement` says what your engagement grants and until when.
 - `audit` checks the [audit log](topic:audit-log): whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show.
@@ -50,6 +51,7 @@ cs = '''
 - `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.
 - `lookup` se zeptá některého z těch programů, které jen čtou veřejné zdroje, třeba whois, [stejně jako agent nebo skript](topic:local-arsenal).
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
+- `providers` vypíše programy, knihovny a připojené servery za weaponem: zda je každý nainstalovaný, nastavený, připnutý na jeden obsah a právě povolený a kdy naposledy odpověděl nebo selhal. Žádného z nich se neptá.
 - `manifest` vypíše každou schopnost s hashem toho, co ji určuje, a `drift` řekne, co se od takového výpisu změnilo.
 - `case` vede [případ klienta](topic:cases): co kdo předal, co se o tom tvrdí, kdo to posoudil, a zprávu.
 - `correlate` posoudí, zda může být [pozorování z rádia a pozorování ze sítě](topic:weak-evidence) od jednoho zařízení.
