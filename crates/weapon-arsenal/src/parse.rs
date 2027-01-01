@@ -1,14 +1,16 @@
-//! What a program's output says, as [`Finding`]s, line by line while it runs.
+//! What a program's output says, as [`Finding`]s, line by line while it runs. Each program has a
+//! [`Reader`] of its own, which its entry in [`crate::catalog`] names.
 //!
 //! Output is untrusted text. It is read and never run, and a line that is not understood gives
 //! nothing; the line itself still reaches the caller.
 
+use std::fmt::Debug;
 use std::net::Ipv4Addr;
 
 use serde::Serialize;
 use weapon_core::Ipv4Range;
 
-use crate::catalog::Plan;
+use crate::catalog::{get, Plan};
 use crate::target::Target;
 
 /// One thing a program found.
@@ -44,113 +46,213 @@ const NO_END: &str = "the program did not say that it was done";
 const NO_ANSWER: &str = "the name server did not answer the question, so nobody knows whether the name exists; the output holds its status";
 const HOSTS: &str = "the program did not report every address it was given";
 
-/// Reads the output of one program.
-#[derive(Debug)]
-pub struct Parser {
-    tool: &'static str,
-    /// nmap: the text after the last element that was read.
-    rest: String,
-    /// nmap: how much of it was searched for its end already, so that no byte is read twice.
-    searched: usize,
-    /// nmap: the host that the next ports belong to.
-    host: Option<Target>,
-    unanswered: u64,
-    /// nmap: whether the ports that are told together next gave an answer.
-    answered: bool,
-    /// nmap: how many addresses it was given, where that is known.
-    addresses: Option<u64>,
-    /// nmap: whether it said that it is done.
-    done: bool,
-    /// nmap: the first reason to think that something is missing.
-    lost: Option<&'static str>,
+/// Reads what one program writes.
+pub trait Reader: Debug + Send {
+    /// What this line completes.
+    fn push(&mut self, line: &str) -> Vec<Finding>;
+
+    /// How many ports gave no answer, so that nobody knows whether they are open.
+    fn unanswered(&self) -> u64 {
+        0
+    }
+
+    /// Why the output is not whole, for a program that can tell. An exit code of 0 alone does not say it.
+    fn missing(&self) -> Option<&'static str> {
+        None
+    }
 }
 
+/// The reader of one run.
+#[derive(Debug)]
+pub struct Parser(Box<dyn Reader>);
+
 impl Parser {
-    pub fn new(tool: &'static str) -> Self {
-        Self {
-            tool,
-            rest: String::new(),
-            searched: 0,
-            host: None,
-            unanswered: 0,
-            answered: true,
-            addresses: None,
-            done: false,
-            lost: None,
-        }
+    /// The reader of a program by its id, without a run that is known. A program the arsenal does
+    /// not have is not understood, so it gives nothing.
+    pub fn new(tool: &str) -> Self {
+        Self::with(Self::reader(tool), None)
     }
 
     /// The reader of a planned run, which also knows how many addresses there are.
     pub fn of(plan: &Plan) -> Self {
-        let ranges = plan.networks.iter().flat_map(|n| Ipv4Range::parse(n));
-        let addresses = ranges.map(|r| u64::from(r.end - r.start) + 1).sum();
-        Self {
-            addresses: Some(addresses),
-            ..Self::new(plan.tool)
-        }
+        Self::with(Self::reader(plan.tool), Some(plan.addresses()))
     }
 
-    /// How many ports gave no answer, so that nobody knows whether they are open.
+    fn reader(tool: &str) -> fn(Option<u64>) -> Box<dyn Reader> {
+        get(tool).map_or(unread, |tool| tool.reader)
+    }
+
+    pub(crate) fn with(reader: fn(Option<u64>) -> Box<dyn Reader>, addresses: Option<u64>) -> Self {
+        Self(reader(addresses))
+    }
+
+    /// See [`Reader::push`].
+    pub fn push(&mut self, line: &str) -> Vec<Finding> {
+        self.0.push(line)
+    }
+
+    /// See [`Reader::unanswered`].
     pub fn unanswered(&self) -> u64 {
-        self.unanswered
+        self.0.unanswered()
     }
 
-    /// Why the output is not whole. nmap says when it is done, and dig whether the name server
-    /// answered; an exit code of 0 alone says neither. The other programs have no such mark.
+    /// See [`Reader::missing`].
     pub fn missing(&self) -> Option<&'static str> {
-        let end = (self.tool == "nmap" && !self.done).then_some(NO_END);
-        self.lost.or(end)
+        self.0.missing()
+    }
+}
+
+/// A program each of whose lines stands for itself. None of them says when it is done.
+#[derive(Debug)]
+struct Lines(fn(&str) -> Option<Finding>);
+
+impl Reader for Lines {
+    fn push(&mut self, line: &str) -> Vec<Finding> {
+        (self.0)(line.trim()).into_iter().collect()
+    }
+}
+
+fn about(kind: &'static str, text: &str, title: &str) -> Option<Finding> {
+    Some(Finding {
+        kind,
+        target: Target::parse(text).ok()?,
+        title: title.into(),
+    })
+}
+
+/// Of a program whose lines are passed on and not read.
+pub(crate) fn unread(_: Option<u64>) -> Box<dyn Reader> {
+    Box::new(Lines(|_| None))
+}
+
+pub(crate) fn subfinder(_: Option<u64>) -> Box<dyn Reader> {
+    Box::new(Lines(|line| about("subdomain", line, line)))
+}
+
+/// The registry of web archives holds pages of the host and of its subdomains.
+pub(crate) fn gau(_: Option<u64>) -> Box<dyn Reader> {
+    Box::new(Lines(|line| {
+        let page = || about("known-url", line, line);
+        line.contains("://").then(page).flatten()
+    }))
+}
+
+/// fuzzer,domain,dns_a,...; the name itself is the row `*original`.
+pub(crate) fn dnstwist(_: Option<u64>) -> Box<dyn Reader> {
+    Box::new(Lines(|line| {
+        let mut cells = line.split(',');
+        match (cells.next()?, cells.next()?) {
+            ("fuzzer" | "*original", _) => None,
+            (how, name) => about("lookalike-domain", name, how),
+        }
+    }))
+}
+
+/// dig ends with 0 also when the name server failed or refused, and only its status tells.
+#[derive(Debug, Default)]
+struct Dig {
+    lost: Option<&'static str>,
+}
+
+pub(crate) fn dig(_: Option<u64>) -> Box<dyn Reader> {
+    Box::new(Dig::default())
+}
+
+impl Reader for Dig {
+    fn push(&mut self, line: &str) -> Vec<Finding> {
+        let known = |status| line.contains(&format!("status: {status},"));
+        if line.contains("->>HEADER<<-") && !["NOERROR", "NXDOMAIN"].into_iter().any(known) {
+            self.lost = Some(NO_ANSWER);
+        }
+        Vec::new()
     }
 
+    fn missing(&self) -> Option<&'static str> {
+        self.lost
+    }
+}
+
+/// nmap writes XML. An address names the host that the ports after it belong to.
+#[derive(Debug, Default)]
+struct Nmap {
+    /// The text after the last element that was read.
+    rest: String,
+    /// How much of it was searched for its end already, so that no byte is read twice.
+    searched: usize,
+    /// The host that the next ports belong to.
+    host: Option<Target>,
+    unanswered: u64,
+    /// Whether the ports that are told together next gave no answer.
+    silent: bool,
+    /// How many addresses it was given, where that is known.
+    addresses: Option<u64>,
+    /// Whether it said that it is done.
+    done: bool,
+    /// The first reason to think that something is missing.
+    lost: Option<&'static str>,
+}
+
+pub(crate) fn nmap(addresses: Option<u64>) -> Box<dyn Reader> {
+    Box::new(Nmap {
+        addresses,
+        ..Nmap::default()
+    })
+}
+
+impl Nmap {
     fn lose(&mut self, why: &'static str) {
         self.lost.get_or_insert(why);
     }
 
-    /// What this line completes.
-    pub fn push(&mut self, line: &str) -> Vec<Finding> {
-        let whole = line;
-        let line = line.trim();
-        let about = |kind, text: &str, title: String| {
-            let target = Target::parse(text).ok()?;
-            Some(Finding {
+    fn port(&mut self, element: &str, out: &mut Vec<Finding>) {
+        let part = |name| element.split_once(name).map_or("", |(_, rest)| rest);
+        let state = attribute(part("<state "), "state");
+        let (port, protocol) = (attribute(element, "portid"), attribute(element, "protocol"));
+        if state.is_empty() || port.parse::<u16>().is_err() || protocol.is_empty() {
+            self.lose(UNREAD);
+        } else if state == "open" {
+            let service = attribute(part("<service "), "name");
+            let title = format!("{port}/{protocol} {service}");
+            self.tell("open-port", title.trim_end().into(), out);
+        } else if !answered(state) {
+            self.unanswered = self.unanswered.saturating_add(1);
+            self.no_answer(port, protocol, out);
+        }
+    }
+
+    /// Ports and ranges of ports that gave no answer. Nobody may take them for closed.
+    fn no_answer(&mut self, ports: &str, protocol: &str, out: &mut Vec<Finding>) {
+        let ranges: Vec<_> = ports.split(',').collect();
+        let is_port = |p: &str| p.parse::<u16>().is_ok();
+        let known = |r: &&str| {
+            r.split_once('-')
+                .map_or(is_port(r), |(a, b)| is_port(a) && is_port(b))
+        };
+        if protocol.is_empty() || !ranges.iter().all(known) {
+            return self.lose(UNREAD);
+        }
+        for ranges in ranges.chunks(MOST) {
+            self.tell("no-answer", format!("{}/{protocol}", ranges.join(",")), out);
+        }
+    }
+
+    /// A port of nobody is not told as one of somebody.
+    fn tell(&mut self, kind: &'static str, title: String, out: &mut Vec<Finding>) {
+        match self.host.clone() {
+            Some(target) => out.push(Finding {
                 kind,
                 target,
                 title,
-            })
-        };
-        let found = match self.tool {
-            // With its blanks: an element can go on in the next piece of a long line.
-            "nmap" => return self.nmap(whole),
-            "subfinder" => about("subdomain", line, line.into()),
-            // The registry of web archives holds pages of the host and of its subdomains.
-            "gau" if line.contains("://") => about("known-url", line, line.into()),
-            // dig ends with 0 also when the name server failed or refused, and only its status tells.
-            "dig" if line.contains("->>HEADER<<-") => {
-                if !["NOERROR", "NXDOMAIN"]
-                    .iter()
-                    .any(|s| line.contains(&format!("status: {s},")))
-                {
-                    self.lose(NO_ANSWER);
-                }
-                None
-            }
-            // fuzzer,domain,dns_a,...; the name itself is the row `*original`.
-            "dnstwist" => {
-                let mut cells = line.split(',');
-                match (cells.next(), cells.next()) {
-                    (Some("fuzzer" | "*original"), _) => None,
-                    (Some(how), Some(name)) => about("lookalike-domain", name, how.into()),
-                    _ => None,
-                }
-            }
-            _ => None,
-        };
-        found.into_iter().collect()
+            }),
+            None => self.lose(UNREAD),
+        }
     }
+}
 
-    /// nmap writes XML. An address names the host that the ports after it belong to. The text is
+impl Reader for Nmap {
+    /// With the blanks of the line: an element can go on in the next piece of a long one. The text is
     /// walked once, so that no output takes more time than its length.
-    fn nmap(&mut self, line: &str) -> Vec<Finding> {
+    fn push(&mut self, line: &str) -> Vec<Finding> {
         self.rest.push_str(line);
         let mut text = std::mem::take(&mut self.rest);
         let mut searched = std::mem::take(&mut self.searched);
@@ -211,18 +313,18 @@ impl Parser {
                 }
                 // Many ports of the same state are told together, and which they are in the reasons.
                 "extraports" => {
-                    self.answered = answered(attribute(element, "state"));
+                    self.silent = !answered(attribute(element, "state"));
                     match attribute(element, "count").parse::<u64>() {
-                        Ok(_) if self.answered => {}
+                        Ok(_) if !self.silent => {}
                         Ok(count) => self.unanswered = self.unanswered.saturating_add(count),
                         Err(_) => self.lose(UNREAD),
                     }
                 }
-                "extrareasons" if self.answered => {}
+                "extrareasons" if !self.silent => {}
                 "extrareasons" if !element.contains(" ports=") => self.lose(OLD),
                 "extrareasons" => {
                     let of = |key| attribute(element, key);
-                    self.silent(of("ports"), of("proto"), &mut out);
+                    self.no_answer(of("ports"), of("proto"), &mut out);
                 }
                 "finished" => self.done = attribute(element, "exit") == "success",
                 _ => self.port(element, &mut out),
@@ -235,48 +337,13 @@ impl Parser {
         out
     }
 
-    fn port(&mut self, element: &str, out: &mut Vec<Finding>) {
-        let part = |name| element.split_once(name).map_or("", |(_, rest)| rest);
-        let state = attribute(part("<state "), "state");
-        let (port, protocol) = (attribute(element, "portid"), attribute(element, "protocol"));
-        if state.is_empty() || port.parse::<u16>().is_err() || protocol.is_empty() {
-            self.lose(UNREAD);
-        } else if state == "open" {
-            let service = attribute(part("<service "), "name");
-            let title = format!("{port}/{protocol} {service}");
-            self.tell("open-port", title.trim_end().into(), out);
-        } else if !answered(state) {
-            self.unanswered = self.unanswered.saturating_add(1);
-            self.silent(port, protocol, out);
-        }
+    fn unanswered(&self) -> u64 {
+        self.unanswered
     }
 
-    /// Ports and ranges of ports that gave no answer. Nobody may take them for closed.
-    fn silent(&mut self, ports: &str, protocol: &str, out: &mut Vec<Finding>) {
-        let ranges: Vec<_> = ports.split(',').collect();
-        let is_port = |p: &str| p.parse::<u16>().is_ok();
-        let known = |r: &&str| {
-            r.split_once('-')
-                .map_or(is_port(r), |(a, b)| is_port(a) && is_port(b))
-        };
-        if protocol.is_empty() || !ranges.iter().all(known) {
-            return self.lose(UNREAD);
-        }
-        for ranges in ranges.chunks(MOST) {
-            self.tell("no-answer", format!("{}/{protocol}", ranges.join(",")), out);
-        }
-    }
-
-    /// A port of nobody is not told as one of somebody.
-    fn tell(&mut self, kind: &'static str, title: String, out: &mut Vec<Finding>) {
-        match self.host.clone() {
-            Some(target) => out.push(Finding {
-                kind,
-                target,
-                title,
-            }),
-            None => self.lose(UNREAD),
-        }
+    /// nmap says when it is done.
+    fn missing(&self) -> Option<&'static str> {
+        self.lost.or((!self.done).then_some(NO_END))
     }
 }
 
@@ -497,10 +564,7 @@ mod tests {
     #[test]
     fn every_address_has_to_be_reported() {
         let reads = |total: &str| {
-            let mut parser = Parser {
-                addresses: Some(3),
-                ..Parser::new("nmap")
-            };
+            let mut parser = nmap(Some(3));
             parser.push(&format!("{DONE}<hosts up=\"1\" down=\"0\" {total}/>"));
             parser.missing()
         };
@@ -580,6 +644,10 @@ mod tests {
             told("dnstwist", &rows),
             ["lookalike-domain examp1e.com homoglyph"]
         );
-        assert!(told("whois", &["Domain Name: EXAMPLE.COM"]).is_empty());
+        for unread in ["whois", "nobody"] {
+            assert!(told(unread, &["Domain Name: EXAMPLE.COM"]).is_empty());
+            let reader = Parser::new(unread);
+            assert_eq!((reader.unanswered(), reader.missing()), (0, None));
+        }
     }
 }
