@@ -114,6 +114,25 @@ fn what_cannot_be_read_or_started_is_told_before_anything_starts() {
     );
 }
 
+/// It can be opened and not read. The program must not take that for an input that ended.
+#[test]
+fn an_input_that_cannot_be_read_stops_the_program() {
+    let desk = Desk::with("unread", "jq", "/bin/cat; echo whole");
+    let mut command = desk.command();
+    command.args(["arsenal", "local", "jq", "filter=."]);
+    // Open for writing only.
+    command.stdin(std::fs::File::create(desk.0.join("written")).unwrap());
+    let out = command.output().unwrap();
+    let told = String::from_utf8(out.stdout).unwrap();
+    let end: Value = serde_json::from_str(told.lines().last().unwrap()).unwrap();
+    let why = end["why"].as_str().unwrap();
+    assert!(
+        why.starts_with("stopped, its input cannot be read: "),
+        "{why}"
+    );
+    assert_eq!(out.status.code(), Some(1));
+}
+
 /// A guard that somebody starts by hand gets no input, so it starts nothing.
 #[test]
 fn a_guard_without_an_input_starts_nothing() {

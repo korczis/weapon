@@ -66,10 +66,9 @@ pub(crate) fn take(wire: &UnixStream) -> io::Result<File> {
     let (mut byte, mut file) = ([0], None);
     let into = &mut [IoSliceMut::new(&mut byte)];
     recvmsg(wire, into, &mut with, RecvFlags::empty())?;
-    for message in with.drain() {
-        if let RecvAncillaryMessage::ScmRights(mut files) = message {
-            file = files.next();
-        }
+    let mut came = with.drain();
+    while let Some(RecvAncillaryMessage::ScmRights(mut files)) = came.next() {
+        file = files.next();
     }
     let file = file.ok_or_else(|| io::Error::other("its input did not arrive"))?;
     // The program gets the bytes and not this file.
