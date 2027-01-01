@@ -81,7 +81,7 @@ role = "related"
 title = { en = "Related work", cs = "Související práce" }
 [sections.text]
 en = '''
-**Limits of reading.** Rice proved that no non-trivial property of the sets that programs enumerate can be decided for every program [@rice]. "Does this script do harm?" is such a question, so any reader of scripts has to choose its mistakes. Livshits and co-authors observe that practical analyses of whole programs deliberately leave out parts of a language, and they ask the authors to name those parts [@soundiness]. This paper tries to do that for discovery.
+**Limits of reading.** What a script does depends on what it meets when it runs, and somebody who only reads its text does not have that. Any reader of scripts therefore has to choose its mistakes. Livshits and co-authors observe that practical analyses of whole programs deliberately leave out parts of a language, and they ask the authors to name those parts [@soundiness]. This paper tries to do that for discovery.
 
 **Shell as an object of study.** Greenberg and Blatt gave the POSIX shell a formal semantics that can be executed, and compared it with seven shells [@smoosh]. Mazurak and Zdancewic looked for bugs in bash scripts by abstract interpretation; they promise neither to find every bug nor to report only real ones [@abash]. Rahman, Parnin and Williams searched infrastructure scripts for security smells and found that these can stay for years [@smells]. weapon has a humbler aim than any of them. It reads the words of a command and asks whether it knows them.
 
@@ -90,7 +90,7 @@ en = '''
 **Looking without running.** POSIX lets a library run its initialisation when it is opened [@dlopen]. To ask a plugin what it offers by opening it means to run it.
 '''
 cs = '''
-**Meze čtení.** Rice dokázal, že žádnou netriviální vlastnost množin, které programy vypisují, nelze rozhodnout pro každý program [@rice]. „Uškodí tento skript?“ je právě taková otázka, takže kdo skripty čte, musí si své chyby vybrat. Livshits a spoluautoři si všímají, že praktické analýzy celých programů části jazyka záměrně vynechávají, a chtějí, aby je autoři jmenovali [@soundiness]. O to se tento text u zjišťování pokouší.
+**Meze čtení.** Co skript udělá, závisí na tom, co při běhu potká, a to ten, kdo čte jen jeho text, nemá. Kdo skripty čte, musí si proto své chyby vybrat. Livshits a spoluautoři si všímají, že praktické analýzy celých programů části jazyka záměrně vynechávají, a chtějí, aby je autoři jmenovali [@soundiness]. O to se tento text u zjišťování pokouší.
 
 **Shell jako předmět zkoumání.** Greenberg a Blatt dali shellu podle POSIX formální sémantiku, kterou lze spustit, a porovnali ji se sedmi shelly [@smoosh]. Mazurak a Zdancewic hledali chyby ve skriptech pro bash abstraktní interpretací; neslibují, že najdou každou, ani že ohlásí jen skutečné [@abash]. Rahman, Parnin a Williams hledali bezpečnostní prohřešky ve skriptech pro infrastrukturu a zjistili, že v nich mohou zůstat celé roky [@smells]. weapon má cíl skromnější než kdokoli z nich. Přečte slova příkazu a ptá se, zda je zná.
 
@@ -155,14 +155,14 @@ A line is the header of a recipe when it matches [eq:pattern], shown here with w
 
 The header also says [how many arguments the recipe takes](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). weapon [refuses a word too many](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), because `just` would [run it as a second recipe](use-case:audit-mcp-agent-reach).
 
-Where the text leaves that number uncertain, weapon [passes fewer arguments](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) rather than one too many. It passes none to a recipe marked `[arg(…)]`, none to a recipe written only for other systems, such as `[linux]` on a Mac, because the name may belong to an imported recipe or a module there, and none to any recipe of a file with a string that holds code. Of two recipes with one name the smaller number counts. As a second barrier weapon calls `just --one`, which refuses to start two recipes at once and needs just 1.36 or newer.
+Where the text leaves that number uncertain, weapon [passes fewer arguments](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) rather than one too many. It passes none to a recipe marked `[arg(…)]`, none to a recipe written only for other systems, such as `[linux]` on a Mac, because the name may belong to an imported recipe or a module there, and none to any recipe of a file with a string that holds code. Of two recipes with one name the smaller number counts. As a second barrier weapon calls `just --one`, which refuses to start two recipes at once and came with [just 1.36](https://github.com/casey/just/blob/master/CHANGELOG.md).
 '''
 cs = '''
 Řádek je hlavičkou receptu, když odpovídá [eq:pattern], kde jsou místo tříd znaků slova. Před porovnáním se každý řetězec, příkaz a závorka složí do jednoho slova, takže výchozí hodnota může obsahovat dvojtečky i rovnítka. Řetězec nebo hlavička přes několik řádků se čte jako jeden celek. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. [Přiřazení se vyloučí samo](test:weapon-core/discovery::tests::finds_just_recipes_but_not_assignments), protože po jeho dvojtečce následuje rovnítko.
 
 Hlavička také říká, [kolik argumentů recept bere](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). Slovo navíc [weapon odmítne](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), protože `just` by ho [spustil jako druhý recept](use-case:audit-mcp-agent-reach).
 
-Kde text tento počet neurčuje jistě, [předá weapon argumentů raději méně](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) než o jeden víc. Žádný nedostane recept s označením `[arg(…)]` ani recept určený jen pro jiné systémy, třeba `[linux]` na Macu, protože totéž jméno tam může patřit importovanému receptu nebo modulu. Žádný nedostane ani recept ze souboru, v němž některý řetězec obsahuje kód. U dvou receptů stejného jména platí menší počet. Jako druhou pojistku volá weapon `just --one`, který odmítne spustit dva recepty najednou a vyžaduje just 1.36 nebo novější.
+Kde text tento počet neurčuje jistě, [předá weapon argumentů raději méně](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) než o jeden víc. Žádný nedostane recept s označením `[arg(…)]` ani recept určený jen pro jiné systémy, třeba `[linux]` na Macu, protože totéž jméno tam může patřit importovanému receptu nebo modulu. Žádný nedostane ani recept ze souboru, v němž některý řetězec obsahuje kód. U dvou receptů stejného jména platí menší počet. Jako druhou pojistku volá weapon `just --one`, který odmítne spustit dva recepty najednou a přibyl v [just 1.36](https://github.com/casey/just/blob/master/CHANGELOG.md).
 '''
 
 [[sections]]
@@ -330,7 +330,7 @@ role = "discussion"
 title = { en = "The objection: why not ask the tool", cs = "Námitka: proč se nezeptat nástroje" }
 [sections.text]
 en = '''
-A tool knows its own files best. `just` prints the names of its recipes, imported ones included, and weapon does not list the imported ones. In the experiment above `just` named two recipes that weapon did not: one below the depth, and one hidden by an equal name. Copying a parser badly looks like a poor trade.
+A tool knows its own files best. `just` prints the names of its recipes, imported ones included, and [weapon does not list the imported ones](test:experiments/imported-recipes), although it notices when the imported file changes. In the experiment above `just` named two recipes that weapon did not: one below the depth, and one hidden by an equal name. Copying a parser badly looks like a poor trade.
 
 For recipes the objection is right about precision. We keep to reading for three reasons. Asking starts a program over files nobody has examined yet. It needs the tool to be installed, in a version that understands the file. And it answers only for its own format: no tool lists the scripts in a folder. Whoever trusts the tree should ask `just` as well and compare, which is the second list of the experiment.
 
@@ -343,7 +343,7 @@ For recipes the objection is right about precision. We keep to reading for three
 **What would refute this paper.** A recipe that gets more arguments than its header takes, a text that weapon could not follow and that is listed as `medium` without a word about it, or a program started while the list is made.
 '''
 cs = '''
-Nástroj zná své soubory nejlíp. `just` vypíše jména svých receptů i s importovanými a ty weapon v seznamu nemá. V experimentu výše uvedl `just` dva recepty, které weapon neuvedl: jeden ležel pod nastavenou hloubkou a druhý schovalo stejné jméno. Špatně napodobovat cizí parser vypadá jako mizerný obchod.
+Nástroj zná své soubory nejlíp. `just` vypíše jména svých receptů i s importovanými a [ty weapon v seznamu nemá](test:experiments/imported-recipes), i když si všimne, že se importovaný soubor změnil. V experimentu výše uvedl `just` dva recepty, které weapon neuvedl: jeden ležel pod nastavenou hloubkou a druhý schovalo stejné jméno. Špatně napodobovat cizí parser vypadá jako mizerný obchod.
 
 U receptů má námitka pravdu, pokud jde o přesnost. U čtení zůstáváme ze tří důvodů. Kdo se ptá, spouští program nad soubory, které ještě nikdo neprohlédl. Potřebuje mít nástroj nainstalovaný, a to ve verzi, která souboru rozumí. A nástroj odpoví jen za svůj formát: skripty ve složce nevypíše žádný. Kdo stromu věří, ať se `just` zeptá také a seznamy porovná, což je druhý seznam z experimentu.
 

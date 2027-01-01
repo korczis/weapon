@@ -1505,11 +1505,6 @@ href = "https://cwe.mitre.org/data/definitions/88.html"
 by = "MITRE CWE"
 work = "CWE-367: Time-of-check Time-of-use (TOCTOU) Race Condition"
 href = "https://cwe.mitre.org/data/definitions/367.html"
-[rice]
-by = "H. G. Rice, 1953"
-work = "Classes of recursively enumerable sets and their decision problems"
-venue = "Transactions of the American Mathematical Society"
-href = "https://doi.org/10.1090/S0002-9947-1953-0053041-6"
 [smoosh]
 by = "M. Greenberg, A. J. Blatt, 2020"
 work = "Executable Formal Semantics for the POSIX Shell"
