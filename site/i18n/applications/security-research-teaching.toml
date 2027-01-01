@@ -1,63 +1,436 @@
-# Application content. Grammar matches topics and use-cases.
-# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
-# use_cases lists the use-cases this application composes (bidirectional).
+# An application is a paper too: the bar of project.use-case-is-a-paper holds, and its example is calculated
+# by docs/experiments/application-security-research-teaching.
+# use_cases lists the use cases this application composes (bidirectional).
 
 use_cases = ["reproduce-a-finding", "verify-control-enforced", "purple-flip", "threat-synthetic-identity-assembly", "threat-ransomware-affiliate-kill-chain", "threat-networked-extortion"]
 
 modelled = true
-title = { en = "Security research and teaching: economics and proof", cs = "Bezpečnostní výzkum a výuka: ekonomika a důkaz" }
-about = { en = "A workshop or course module on how attack economics change: an agent maps a workspace faster than a person can supervise, and formal methods catch what prose misses. weapon is small and readable, so students can reproduce its results.", cs = "Workshop nebo část kurzu o měnící se ekonomice útoku: agent projde workspace rychleji, než člověk stačí dohlížet, a formální metody odhalí, co slovní popis nezachytí. weapon je malý a čitelný, takže studenti mohou jeho výsledky sami zopakovat." }
+title = { en = "Teaching security with exercises that can be repeated", cs = "Výuka bezpečnosti na cvičeních, která se dají zopakovat" }
+about = { en = "How to run a bounded security exercise that every student can repeat, and what a teacher may conclude from the work that comes back.", cs = "Jak vést bezpečnostní cvičení s pevnými mezemi, které si každý student může zopakovat, a co smí učitel vyvodit z odevzdané práce." }
+keywords = { en = "security education, reproducible exercises, assessment validity, collusion, mutation analysis, formal proof", cs = "výuka bezpečnosti, reprodukovatelná cvičení, platnost hodnocení, opisování, mutační analýza, formální důkaz" }
+
+[abstract]
+en = '''
+A security exercise should give every student the same result, or nobody can learn from repeating it. An assessment needs the opposite: a result that only this student could have handed in. This paper separates the two demands. It sets a short module in which students examine a generated workspace, stay inside a written scope, read a proof beside the tests of the same rule and write tests of their own. It then asks what each piece of returned work supports. In a constructed course a student who can do nothing but copy passes with a chance of 57.8 % when four variants of the lab circulate and each student keeps one for the whole module, and with 0.05 % when every student has their own. A set of tests that is wrong scores as many planted faults as a good one until the correct program is tried as well. weapon supplies the exercise and its record. It grades nobody, and its evidence ends where a capable agent does the work.
+'''
+cs = '''
+Bezpečnostní cvičení má dát každému studentovi stejný výsledek, jinak se z opakování nikdo nic nenaučí. Hodnocení potřebuje opak: výsledek, který mohl odevzdat jen tento student. Tento text oba požadavky odděluje. Navrhuje krátký modul, ve kterém studenti prozkoumají vygenerovaný pracovní adresář, drží se písemného rozsahu, čtou důkaz vedle testů téhož pravidla a píšou vlastní testy. Potom se ptá, co která odevzdaná práce dokládá. V sestaveném kurzu projde student, který umí jen opsat, s pravděpodobností 57,8 %, když kolují čtyři varianty laboratoře a každý má jednu na celý modul, a s pravděpodobností 0,05 %, když má každý svou. Chybná sada testů odhalí stejně nasazených chyb jako dobrá, dokud se nevyzkouší i správný program. weapon dodá cvičení a jeho záznam. Nikoho nehodnotí a jeho doklady končí tam, kde práci udělá schopný agent.
+'''
+
+[question]
+en = '''
+How can an exercise be the same for everybody and bounded for everybody, and what may a teacher conclude about one student from the answers, files, logs and tests that come back?
+'''
+cs = '''
+Jak může být cvičení pro všechny stejné a pro všechny ohraničené a co smí učitel vyvodit o jednom studentovi z odpovědí, souborů, logů a testů, které se mu vrátí?
+'''
+
+[[contributions]]
+en = "A table of what each kind of returned work supports and which rival explanation it leaves standing ([tab:claims])."
+cs = "Tabulka, která u každého druhu odevzdané práce říká, co dokládá a které jiné vysvětlení nevyvrací ([tab:claims])."
+[[contributions]]
+en = "A calculation of how often a student without the skill passes, with copying and guessing as visible assumptions ([eq:rivals], [tab:copies])."
+cs = "Výpočet, jak často projde student, který látku neumí, s opisováním a hádáním jako viditelnými předpoklady ([eq:rivals], [tab:copies])."
+[[contributions]]
+en = "A module of four exercises whose limits come from the program and from the assignment, with the step that neither holds named ([fig:module])."
+cs = "Modul o čtyřech cvičeních, jehož meze drží program a zadání, i s krokem, který nedrží ani jedno ([fig:module])."
+[[contributions]]
+en = "A small gate with planted faults, on which a wrong set of tests earns the mark of a good one ([tab:faults])."
+cs = "Malá brána s nasazenými chybami, u které si chybná sada testů vyslouží známku dobré ([tab:faults])."
+
+[evidence]
+en = '''
+The argument rests on published studies of education and assessment, on statutes, on the source code of weapon at the revision named above with its tests and proofs, on experiments kept in this repository, and on one constructed course. We taught no class for this paper. No student, school or result is described, and the counts of the course are invented.
+'''
+cs = '''
+Text se opírá o publikované studie o výuce a hodnocení, o zákony, o zdrojový kód weaponu v revizi uvedené výše s jeho testy a důkazy, o pokusy uložené v tomto repozitáři a o jeden sestavený kurz. Kvůli tomuto textu jsme žádnou třídu neučili. Nepopisujeme žádného studenta, školu ani výsledek a počty v kurzu jsou vymyšlené.
+'''
 
 [context]
 en = '''
-A teaching setting — a CEH module, a DEFCON-style workshop — needs a concrete artifact, not slideware. The lesson here is not a new exploit; it is a shift in economics: a capable agent enumerates a workspace and composes capability faster than a human can supervise, and it tends to treat probability as proof. The exploit primitives are the same ones taught for years; what changed is who runs them and how fast. weapon is a small, readable codebase that makes that shift reproducible on a student's own hardware without handing them an offensive platform.
+A module in a security course or an afternoon workshop needs something the students can run. Slides about attacks teach the names of attacks.
+
+The lesson we have in mind begins with economics. The steps of an intruder are old: list the files, list the software, see which interpreters are there [@t1083] [@t1518]. Public catalogues list what the programs of a system can be misused for [@gtfobins]. No catalogue lists the recipes and scripts of one team's workspace, yet a program reads them out of the files at no cost. The [working paper](src:PAPER.md) behind weapon argues that the exploit stayed the same while the pace and the supervision changed: an agent composes such steps faster than a person reviews them, and it may take a likely path for a proven one. Students can hold that thesis against a run of their own.
+
+The second lesson is the difference between a rule that is written down, one that is tested and one that is proven. It needs a program small enough to read.
+
+Then comes the part that courses treat as an afterthought. Somebody has to decide whether the student has learned it. A correct answer has many possible origins, and in a class where everybody works on the same lab, one of them is the neighbour.
 '''
 cs = '''
-Výuka, ať je to modul CEH, nebo workshop ve stylu DEFCON, potřebuje něco konkrétního, ne slajdy. Lekce tu není o novém exploitu, ale o tom, jak se změnila ekonomika útoku: schopný agent projde pracovní adresář a poskládá z něj postup rychleji, než na něj člověk stačí dohlížet, a rád zamění pravděpodobné za dokázané. Exploity jsou tytéž, jaké se učí léta. Změnilo se, kdo je spouští a jak rychle. weapon je malý a čitelný program, na kterém si to student ověří na vlastním počítači, aniž by dostal do ruky útočnou platformu.
+Modul v kurzu bezpečnosti nebo odpolední workshop potřebuje něco, co si studenti spustí. Ze slajdů o útocích se naučí jména útoků.
+
+Lekce, kterou máme na mysli, začíná ekonomikou. Kroky útočníka jsou staré: vypsat soubory, vypsat software, zjistit, jaké jsou tu interprety [@t1083] [@t1518]. Veřejné katalogy uvádějí, k čemu se dají zneužít programy systému [@gtfobins]. Recepty a skripty z pracovního adresáře jednoho týmu žádný katalog nemá, program si je ale ze souborů přečte zadarmo. [Pracovní článek](src:PAPER.md), ze kterého weapon vychází, tvrdí, že exploit zůstal stejný a změnilo se tempo a dohled: agent takové kroky skládá rychleji, než je člověk zkontroluje, a pravděpodobnou cestu může pokládat za dokázanou. Tuto tezi mohou studenti porovnat s vlastním během.
+
+Druhá lekce je rozdíl mezi pravidlem, které je napsané, pravidlem, které je otestované, a pravidlem, které je dokázané. Potřebuje program tak malý, aby se dal přečíst.
+
+Potom přijde část, na kterou se v kurzech myslí až nakonec. Někdo musí rozhodnout, zda se to student naučil. Správná odpověď může mít mnoho původů, a kde celá třída pracuje na stejné laboratoři, je jedním z nich soused.
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Teaching with attacks.** Logan and Clarkson discuss the ethical problem of laboratory work that involves destructive actions and what it asks of the design of a course [@teaching-hack]. Švábenský, Vykopal and Čeleda reviewed 71 papers on security education from two conferences: the evaluation mostly collected what students thought of the course, and fewer than a third of the papers gave other teachers any material to use [@education-review].
+
+**A lab for each student.** Burket et al. generated several instances of one competition problem, which let them recognise a copied answer. About 0.8 % of the answers to such problems were copied, and 14 % of the teams handed in at least one shared answer [@problem-generation]. Schreuders et al. generate whole virtual machines from randomised scenarios, because a challenge that never changes cannot be used again without a risk of collusion [@secgen].
+
+**How many variants.** Chen, West and Zilles studied exams that students of one course took at different times. Students who had learned about a question beforehand gained 13 percentage points when everybody got the same one, even with other parameters for each student, and two to three when each got one drawn from a pool of two or four [@exam-pools].
+
+**What a score means.** Kane holds that the interpretation of a score is validated, not the score, and that a more ambitious claim needs more support [@kane]. Chothia and Novakovic compared the results of competition-style tasks with written answers and an examination in the same course [@ctf-exam]. Weiss, Locasto and Mache call the count of correct answers inferior to an assessment in depth and use the history of typed commands to support one [@command-history].
+
+**Assessing tests.** Aaltonen, Ihantola and Seppälä saw students rewarded for high code coverage although their tests were poor, and tried planted faults as another measure [@student-mutants].
+'''
+cs = '''
+**Výuka na útocích.** Logan a Clarkson rozebírají etický problém laboratorní výuky s ničivými zásahy a co z něj plyne pro stavbu kurzu [@teaching-hack]. Švábenský, Vykopal a Čeleda prošli 71 článků o výuce bezpečnosti ze dvou konferencí: vyhodnocení většinou zjišťovalo, co si o kurzu mysleli studenti, a materiály, které by mohli použít jiní učitelé, dala k dispozici necelá třetina článků [@education-review].
+
+**Laboratoř pro každého.** Burket a kol. vytvářeli z jedné soutěžní úlohy více podob, a poznali tak opsanou odpověď. U takových úloh bylo opsaných asi 0,8 % odpovědí a aspoň jednu sdílenou odevzdalo 14 % týmů [@problem-generation]. Schreuders a kol. vytvářejí z náhodně obměňovaných scénářů celé virtuální stroje, protože úlohu, která se nemění, nelze použít znovu bez rizika, že si studenti řešení předají [@secgen].
+
+**Kolik variant.** Chen, West a Zilles zkoumali zkoušky, které studenti jednoho kurzu skládali v různou dobu. Kdo se o otázce dozvěděl předem, získal 13 procentních bodů navíc, když dostali všichni tutéž, a to i s jinými parametry pro každého, a dva až tři, když každý dostal jednu vylosovanou ze dvou nebo čtyř [@exam-pools].
+
+**Co znamená výsledek.** Podle Kanea se neověřuje platnost výsledku, ale jeho výkladu, a náročnější tvrzení potřebuje větší oporu [@kane]. Chothia a Novakovic porovnali výsledky soutěžních úloh s písemnými odpověďmi a se zkouškou v témže kurzu [@ctf-exam]. Weiss, Locasto a Mache považují počet správných odpovědí za horší než hloubkové hodnocení a opírají ho o historii zadaných příkazů [@command-history].
+
+**Hodnocení testů.** Aaltonen, Ihantola a Seppälä viděli, že vysoké pokrytí kódu vynášelo studentům body i za špatné testy, a zkusili měřit nasazenými chybami [@student-mutants].
+'''
+
+[[sections]]
+id = "claims"
+role = "model"
+title = { en = "What the work that comes back can support", cs = "Co může odevzdaná práce doložit" }
+[sections.text]
+en = '''
+Take the sentence a teacher wants to write: this student can do it. The returned work supports it only as far as other explanations would have led to different work. There are four worth asking about. The student guessed. The student copied. A tool did the work. Or the checker accepted something it should have refused.
+
+[tab:claims] goes through the kinds of work in this module. A correct result shows that a correct result exists. Equal files after a real second run show that the exercise can be repeated, and here lies the conflict of this paper. The more exactly an exercise can be repeated, the less its result says about who repeated it. weapon's manifest is a clear case: [the same tree gives the same bytes wherever it lies](test:weapon-core/manifest::tests::the_same_tree_gives_the_same_bytes_wherever_it_lies). That lets a teacher compare a student's lab with the original in one step. It also makes the honest copy and the borrowed one equal.
+
+The last two rows differ from the others. They ask for something that did not exist before the question was put: a change nobody announced, or a reason in the student's own words. They cost a person's time, so the table is also a list of where to spend it.
+'''
+cs = '''
+Vezměme větu, kterou chce učitel napsat: tento student to umí. Odevzdaná práce ji podpírá jen potud, pokud by jiná vysvětlení vedla k jiné práci. Za otázku stojí čtyři. Student hádal. Student opsal. Práci udělal nástroj. Nebo kontrola přijala něco, co měla odmítnout.
+
+[tab:claims] prochází druhy práce v tomto modulu. Správný výsledek dokládá, že správný výsledek existuje. Stejné soubory po skutečném druhém běhu dokládají, že se cvičení dá zopakovat, a tady vzniká rozpor, o kterém tento text je. Čím přesněji se cvičení opakuje, tím méně jeho výsledek říká o tom, kdo ho zopakoval. Zřetelné je to u výpisu, kterému weapon říká manifest: [stejný strom dá stejné bajty, ať leží kdekoli](test:weapon-core/manifest::tests::the_same_tree_gives_the_same_bytes_wherever_it_lies). Učitel tak jedním krokem porovná laboratoř studenta s původní. A poctivá kopie je kvůli tomu k nerozeznání od vypůjčené.
+
+Poslední dva řádky se od ostatních liší. Chtějí něco, co před položením otázky neexistovalo: změnu, kterou nikdo neohlásil, nebo důvod vlastními slovy studenta. Stojí čas člověka, takže tabulka je zároveň seznamem míst, kam ho dát.
+'''
+[sections.table]
+caption = { en = "Kinds of returned work, what each supports and what it leaves open", cs = "Druhy odevzdané práce, co která dokládá a co nechává otevřené" }
+[sections.table.body]
+en = '''
+| Returned work | Supports | Leaves open |
+|---|---|---|
+| Correct answer | that the answer is known | guessed, copied, found by a tool |
+| Manifest of the lab | which lab the manifest was taken from | whether any work was done on it, and by whom |
+| Files equal after normalization | that the run can be repeated | whether there was a second run at all, and whether it was understood |
+| Audit log with a hash noted in time | that the log has not been changed since the hash was noted | whether it was true before that, who typed the calls, and what went past weapon |
+| Tests that accept the correct program and notice planted faults | that the tests tell wrong from right | who wrote them |
+| An unannounced change, made while watched | that this person can do it now | whether they can in a month |
+| A reason given aloud | that this person sees why | whether they could carry it out |
+'''
+cs = '''
+| Odevzdaná práce | Co dokládá | Co nechává otevřené |
+|---|---|---|
+| Správná odpověď | že je odpověď známá | uhodnutá, opsaná, nalezená nástrojem |
+| Manifest laboratoře | ze které laboratoře manifest vznikl | zda na ní někdo pracoval a kdo to byl |
+| Soubory po normalizaci stejné | že se běh dá zopakovat | zda druhý běh vůbec proběhl a zda mu student rozumí |
+| Auditní log s otiskem poznamenaným včas | že se log od poznamenání otisku nezměnil | zda byl pravdivý předtím, kdo volání zadal a co šlo mimo weapon |
+| Testy, které přijmou správný program a odhalí nasazené chyby | že testy odliší špatné od správného | kdo je napsal |
+| Neohlášená změna, provedená pod dohledem | že to tento člověk teď dokáže | zda to dokáže za měsíc |
+| Důvod vyslovený nahlas | že tento člověk ví proč | zda by to uměl provést |
+'''
+
+[[sections]]
+id = "rivals"
+role = "model"
+title = { en = "The chance of passing without the skill", cs = "Pravděpodobnost, že projde, kdo to neumí" }
+formula = "c = 1 − (1 − 1/k)ˢ ,     r = g + (1 − g)·c ,     P = Σ C(n, j)·rʲ·(1 − r)ⁿ⁻ʲ ,  j = m … n"
+[sections.text]
+en = '''
+Suppose *k* variants of the lab are in use, each student got one at random, and somebody without the skill can see the finished work of *s* others. [eq:rivals] first gives *c*, the chance that at least one of them had the same variant. A task is then solved by copying or, failing that, by a lucky guess with the chance *g*. That is *r*. With *n* tasks and a pass mark of *m*, the last part gives *P*, the chance of passing.
+
+The formula hides a choice. It draws a new variant for each task. If a student keeps one lab for the whole module, one friend with the same lab gives away everything at once, and the chance of passing is *c* plus what guessing adds in the other cases. The two designs look alike in the syllabus and differ widely in the result.
+
+The model is harsh on purpose. It assumes that variants differ enough for a copied answer to fail, and that shared work is complete, available in time and always used. Chen, West and Zilles explain the effect of a larger pool in part by the less complete information of those who cheat [@exam-pools]. Our model serves a decision and is no estimate of dishonesty.
+'''
+cs = '''
+Dejme tomu, že se používá *k* variant laboratoře, každý student dostal jednu náhodně a ten, kdo látku neumí, vidí hotovou práci *s* jiných. [eq:rivals] dá nejdřív *c*, pravděpodobnost, že aspoň jeden z nich měl stejnou variantu. Úlohu pak vyřeší opsáním, a když to nejde, šťastným odhadem s pravděpodobností *g*. To je *r*. Při *n* úlohách a hranici *m* dá poslední část *P*, pravděpodobnost, že projde.
+
+Vzorec v sobě skrývá volbu. Losuje novou variantu pro každou úlohu. Má-li student jednu laboratoř na celý modul, prozradí mu jediný kamarád se stejnou laboratoří všechno najednou a pravděpodobnost, že projde, je *c* a k tomu to, co v ostatních případech přidá hádání. V osnově kurzu vypadají obě uspořádání stejně, výsledkem se velmi liší.
+
+Model je přísný záměrně. Předpokládá, že se varianty liší dost na to, aby opsaná odpověď neuspěla, a že sdílená práce je úplná, včas po ruce a student ji vždy použije. Chen, West a Zilles vysvětlují účinek větší zásoby mimo jiné tím, že podvádějící mají méně úplné informace [@exam-pools]. Náš model slouží k rozhodování a neodhaduje nepoctivost.
+'''
+
+[[sections]]
+id = "module"
+role = "method"
+title = { en = "Four exercises", cs = "Čtyři cvičení" }
+[sections.text]
+en = '''
+The module in [fig:module] runs on the student's own machine, and its exercises send nothing to a network. The benchmark at the end needs the Rust toolchain and its packages, fetched beforehand.
+
+**One: build the lab and note its state.** [The generator](src:demo/gen-lab.sh) writes a workspace of invented recipes that print what they would do and note in the lab that they ran. The student takes [`manifest`](op:manifest) of it and hands that in. A second one later, compared by [`drift`](op:drift), [names what came, went and changed](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed). The generator writes the same lab every time. A teacher who wants variants has to change it, and weapon offers nothing for that. New names alone make a poor variant, because the method can still be copied; the recipes and the way they compose have to differ.
+
+**Two: find and compose.** Students list the workspace by hand first and then with weapon, and explain the difference. The list of weapon is not complete either, which [an experiment on a constructed host](test:experiments/host-inventory) shows. They compose two steps in a [Rhai pipeline](topic:rhai-pipelines) and discuss who would have noticed.
+
+**Three: repeat a result.** Two students compare runs. Their raw logs differ in every time stamp, so they must say beforehand which differences count. In [our own series of twenty labs](test:experiments/reproduce-finding) the raw logs were all different and the normalized ones all equal. A checker that compares raw files would fail every honest student.
+
+**Four: test a gate.** Students write tests for a small rule, and the teacher plants faults in it. What stands behind weapon's own gate is told under [proofs and measurements](topic:proofs-and-measurements).
+
+For a class on detection there is a [paired experiment](use-case:purple-flip): one recipe is started by different callers, and students see that a rule can recognise the caller and not the intent.
+'''
+cs = '''
+Modul na [fig:module] běží na počítači studenta a jeho cvičení do sítě nic neposílají. Benchmark na závěr potřebuje nástroje Rustu a balíčky stažené předem.
+
+**Za prvé: vytvořit laboratoř a zapsat její stav.** [Generátor](src:demo/gen-lab.sh) vytvoří pracovní adresář s vymyšlenými recepty, které jen vypíšou, co by udělaly, a v laboratoři poznamenají, že běžely. Student z něj pořídí [`manifest`](op:manifest) a odevzdá ho. Pozdější manifest porovná [`drift`](op:drift), který [pojmenuje, co přibylo, zmizelo a změnilo se](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed). Generátor vytvoří pokaždé stejnou laboratoř. Kdo chce varianty, musí ho upravit a weapon k tomu nic nenabízí. Jen jiná jména jsou slabá varianta, protože postup se dá opsat dál; lišit se musí recepty a to, jak se skládají.
+
+**Za druhé: najít a složit.** Studenti si pracovní adresář nejdřív vypíšou ručně, potom weaponem a rozdíl vysvětlí. Úplný není ani výpis weaponu, jak ukazuje [pokus na sestaveném stroji](test:experiments/host-inventory). Dva kroky složí do [skriptu v Rhai](topic:rhai-pipelines) a proberou, kdo by si toho všiml.
+
+**Za třetí: zopakovat výsledek.** Dva studenti porovnají své běhy. Surové logy se liší v každém časovém údaji, takže musí předem říct, na kterých rozdílech záleží. V [naší řadě dvaceti laboratoří](test:experiments/reproduce-finding) byly všechny surové logy různé a všechny normalizované stejné. Kontrola, která by porovnávala surové soubory, by vyřadila každého poctivého studenta.
+
+**Za čtvrté: otestovat bránu.** Studenti píšou testy malého pravidla a učitel do něj nasadí chyby. Co stojí za bránou samotného weaponu, popisuje téma [důkazy a měření](topic:proofs-and-measurements).
+
+Do výuky detekce se hodí [párový pokus](use-case:purple-flip): jeden recept spouštějí různí volající a studenti vidí, že pravidlo pozná volajícího, ne úmysl.
+'''
+[sections.figure]
+caption = { en = "The module: the noted hash and the watched change are the two points where a person outside the student's machine takes part", cs = "Modul: poznamenaný otisk a změna pod dohledem jsou dvě místa, kde vstupuje člověk mimo počítač studenta" }
+nodes = [
+  { id = "assignment", kind = "defense", label = { en = "Written assignment", cs = "Písemné zadání" } },
+  { id = "lab", kind = "surface", label = { en = "Generated lab", cs = "Vygenerovaná laboratoř" } },
+  { id = "find", kind = "core", label = { en = "Find and compose", cs = "Najít a složit" } },
+  { id = "repeat", kind = "peer", label = { en = "Repeat with another", cs = "Zopakovat s druhým" } },
+  { id = "tests", kind = "core", label = { en = "Test a gate", cs = "Otestovat bránu" } },
+  { id = "faults", kind = "offense", label = { en = "Planted faults", cs = "Nasazené chyby" } },
+  { id = "hash", kind = "defense", label = { en = "Hash noted by the teacher", cs = "Otisk u učitele" } },
+  { id = "watched", kind = "defense", label = { en = "Watched change", cs = "Změna pod dohledem" } },
+  { id = "mark", kind = "core", label = { en = "Mark with reasons", cs = "Známka s důvody" } },
+]
+edges = [
+  ["assignment", "lab", "defense"],
+  ["lab", "find", "default"],
+  ["find", "repeat", "peer"],
+  ["repeat", "tests", "default"],
+  ["faults", "tests", "offense"],
+  ["find", "hash", "defense"],
+  ["repeat", "hash", "defense"],
+  ["hash", "mark", "default"],
+  ["tests", "mark", "default"],
+  ["watched", "mark", "defense"],
+]
+
+[[sections]]
+id = "bounds"
+role = "method"
+title = { en = "What keeps an exercise bounded", cs = "Co drží cvičení v mezích" }
+[sections.text]
+en = '''
+Three limits hold without anybody watching. The [free shell](topic:exec-gate) is off as shipped, and in the model [the default configuration never allows it, whatever the token](test:proofs/default_exec_off). With `orchestrate` off, [neither a capability nor a script runs](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai), which suits a class that only reads. And [a script ends by time and by a number of steps](test:weapon-core/rhai_engine::tests::a_script_has_an_end_by_time_and_by_steps), so one endless loop does not end the lesson.
+
+The fourth limit is the lesson itself. If the teacher joins a scanner, [`engagement`](op:engagement) tells what is granted, and [`scan`](op:scan) can be asked only to plan. A request outside the [scope](topic:scoped-recon) [is refused at every door](test:neighbours/neighbours::every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope). The right to scan is a value that only the check hands out, and [code that makes one by hand does not compile](test:weapon-core/doc::engagement::Permit::4). A caller cannot bring a permission of its own, which is one answer to the confused deputy [@hardy].
+
+What none of this holds is a recipe. [A script of the workspace that starts a scanner by itself runs without an engagement](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement). We suggest showing it to the class, because it teaches where a control ends. In the generated lab the recipes print text and note that they ran, nothing more. As soon as students add their own, the limit is the assignment and the network the machine is on.
+'''
+cs = '''
+Tři meze drží, i když nikdo nedohlíží. [Volný shell](topic:exec-gate) se dodává vypnutý a v modelu ho [výchozí nastavení nepovolí nikdy, ať je token jakýkoli](test:proofs/default_exec_off). S vypnutým `orchestrate` se [nespustí schopnost ani skript](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai), což se hodí pro výuku, která jen čte. A [skript skončí po čase i po počtu kroků](test:weapon-core/rhai_engine::tests::a_script_has_an_end_by_time_and_by_steps), takže nekonečná smyčka neukončí hodinu.
+
+Čtvrtá mez je sama látkou. Připojí-li učitel skener, [`engagement`](op:engagement) řekne, co je povoleno, a [`scan`](op:scan) lze požádat jen o plán. Žádost mimo [rozsah](topic:scoped-recon) [odmítnou všechna rozhraní](test:neighbours/neighbours::every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope). Právo skenovat je hodnota, kterou vydává jen kontrola, a [kód, který si ji vyrobí sám, se nepřeloží](test:weapon-core/doc::engagement::Permit::4). Volající si nemůže přinést vlastní povolení, a to je jedna z odpovědí na problém zmateného zástupce [@hardy].
+
+Recept ale nic z toho neudrží. [Skript z pracovního adresáře, který spustí skener sám, běží bez zakázky](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement). Doporučujeme to třídě ukázat, protože je na tom vidět, kde kontrola končí. Ve vygenerované laboratoři recepty jen vypisují text a poznamenají, že běžely. Jakmile si studenti přidají vlastní, je mezí zadání a síť, ve které počítač stojí.
+'''
+
+[[sections]]
+id = "three-kinds"
+role = "method"
+title = { en = "Written, tested, proven", cs = "Napsáno, otestováno, dokázáno" }
+[sections.text]
+en = '''
+The fourth exercise starts from weapon's own rule about the scope of a scan, because the rule exists in all three forms. Students read the comment that states it. They read [the theorem that a request with a range outside every granted one is not permitted](test:proofs/out_of_scope_refused), written in [Lean](topic:proofs-and-measurements) [@lean4]. And they read the test that [puts the cases of the model to the running code](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model).
+
+Then the class says what each form leaves out. The comment binds nobody. A test shows that the rule held on the cases somebody chose; Dijkstra's remark that testing shows the presence of bugs and never their absence fits here [@ewd249]. The theorem covers every case, but it speaks of a model and not of the program, and the link between the two is again a set of tests. [Checking that a control is enforced](use-case:verify-control-enforced) follows the same path for other rules.
+
+Planted faults turn the discussion into work. [An experiment in this repository](test:experiments/scope-gate) plants faults in the real gate and records which of them its tests notice. Not all are.
+
+A measurement completes the set. Students repeat a benchmark with Criterion [@criterion], for instance the one that times [the discovery of a generated tree with fifty crates](test:benchmarks/discover_50_crates). Discovery is the first step each of them takes in every lab, so its cost is felt by the class. They compare how they measured, not who has the faster machine.
+'''
+cs = '''
+Čtvrté cvičení vychází z pravidla o rozsahu skenu, které má weapon sám, protože existuje ve všech třech podobách. Studenti přečtou komentář, který ho vyslovuje. Přečtou [větu, že žádost s rozmezím mimo všechna povolená není dovolena](test:proofs/out_of_scope_refused), zapsanou v [Leanu](topic:proofs-and-measurements) [@lean4]. A přečtou test, který [případy z modelu předloží běžícímu kódu](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model).
+
+Potom třída řekne, co která podoba vynechává. Komentář nikoho nezavazuje. Test ukáže, že pravidlo obstálo v případech, které někdo vybral; sem patří Dijkstrova poznámka, že testování ukáže přítomnost chyb, a nikdy jejich nepřítomnost [@ewd249]. Věta pokrývá všechny případy, mluví ale o modelu, ne o programu, a spojnicí mezi nimi je zase sada testů. Stejnou cestou jde u jiných pravidel [ověření, že je kontrola opravdu vynucená](use-case:verify-control-enforced).
+
+Nasazené chyby promění debatu v práci. [Pokus v tomto repozitáři](test:experiments/scope-gate) nasadí chyby do skutečné brány a zapíše, kterých si její testy všimnou. Všech ne.
+
+Sadu doplní měření. Studenti zopakují benchmark s nástrojem Criterion [@criterion], třeba ten, který měří [prohledání vygenerovaného stromu s padesáti balíčky](test:benchmarks/discover_50_crates). Prohledáním začíná každý z nich v každé laboratoři, takže jeho cenu pocítí celá třída. Porovnávají, jak měřili, ne kdo má rychlejší počítač.
+'''
+
+[[sections]]
+id = "copies"
+role = "evaluation"
+title = { en = "Constructed example: who passes by copying", cs = "Sestavený příklad: kdo projde opsáním" }
+[sections.text]
+en = '''
+The course in [tab:copies] is constructed, and [a script calculates every number again](test:experiments/application-security-research-teaching). It has 5 tasks and passes a student with 4. A guess succeeds with a chance of 10 %. A student without the skill sees the finished work of 3 others.
+
+With one lab for everybody, copying always works. Four variants sound like a remedy, yet the student who keeps one lab passes with a chance of 57.8 %. Drawing a new variant for each task lowers this to 37.3 %. With 24 variants the two designs give 12.0 % and 0.8 %. At two variants the order turns round: 87.5 % against 90.0 %, because the pass mark forgives one task. If each student has a lab that nobody else has, only guessing is left, and 0.05 % pass.
+
+**What strictness costs.** A student who solves each task with a chance of 90 % passes with a chance of 91.9 %. The rule fails 8.1 % of those who can do the work. A mark that is hard to cheat is still a mark with errors.
+
+**Where the model has no answer.** Let the student hand every task to an agent that solves 90 % of them. It does not matter how many variants there are. The agent passes with 91.9 %, exactly like the student who learned the subject, and the returned work cannot tell them apart. No better checker helps, because nothing is wrong with the work. The only way out is evidence of another kind. Add one watched change that a capable student manages with a chance of 90 % and the other with 20 %. Then 82.7 % of the capable pass and 18.4 % of the others. The gap was bought with a person's time and with more capable students who fail.
+'''
+cs = '''
+Kurz v [tab:copies] je sestavený a [každé číslo znovu počítá skript](test:experiments/application-security-research-teaching). Má 5 úloh a projde, kdo splní 4. Odhad se povede s pravděpodobností 10 %. Student, který látku neumí, vidí hotovou práci 3 jiných.
+
+S jednou laboratoří pro všechny se opsání podaří vždycky. Čtyři varianty znějí jako náprava, student s jednou laboratoří na celý modul ale projde s pravděpodobností 57,8 %. Nová varianta pro každou úlohu to sníží na 37,3 %. Při 24 variantách dávají obě uspořádání 12,0 % a 0,8 %. U dvou variant se pořadí obrátí, 87,5 % proti 90,0 %, protože hranice jednu úlohu promíjí. Má-li každý student laboratoř, kterou nemá nikdo jiný, zbývá jen hádání a projde 0,05 %.
+
+**Co stojí přísnost.** Student, který každou úlohu vyřeší s pravděpodobností 90 %, projde s pravděpodobností 91,9 %. Pravidlo vyřadí 8,1 % těch, kdo práci zvládají. I známka, kterou je těžké získat podvodem, má své chyby.
+
+**Kde model odpověď nemá.** Dejme tomu, že student každou úlohu předá agentovi, který jich vyřeší 90 %. Na počtu variant nezáleží. Agent projde s pravděpodobností 91,9 %, přesně jako student, který se látku naučil, a odevzdaná práce je nerozliší. Lepší kontrola nepomůže, protože na té práci nic špatného není. Východiskem je jen doklad jiného druhu. Přidejme jednu změnu pod dohledem, kterou schopný student zvládne s pravděpodobností 90 % a ten druhý s 20 %. Potom projde 82,7 % schopných a 18,4 % ostatních. Rozdíl se zaplatil časem člověka a tím, že víc schopných studentů neprojde.
+'''
+[sections.table]
+caption = { en = "The chance that a student without the skill passes the constructed course", cs = "Pravděpodobnost, že sestaveným kurzem projde student, který látku neumí" }
+[sections.table.body]
+en = '''
+| Variants of the lab | Same variant among 3 others | Passes, one lab for the module | Passes, new variant for each task |
+|---|---:|---:|---:|
+| 1 | 100.0 % | 100.0 % | 100.0 % |
+| 2 | 87.5 % | 87.5 % | 90.0 % |
+| 4 | 57.8 % | 57.8 % | 37.3 % |
+| 8 | 33.0 % | 33.0 % | 8.5 % |
+| 24 | 12.0 % | 12.0 % | 0.8 % |
+| one for each student, none twice | 0 % | 0.05 % | 0.05 % |
+'''
+cs = '''
+| Variant laboratoře | Stejná varianta mezi 3 jinými | Projde, jedna laboratoř na modul | Projde, nová varianta pro každou úlohu |
+|---|---:|---:|---:|
+| 1 | 100,0 % | 100,0 % | 100,0 % |
+| 2 | 87,5 % | 87,5 % | 90,0 % |
+| 4 | 57,8 % | 57,8 % | 37,3 % |
+| 8 | 33,0 % | 33,0 % | 8,5 % |
+| 24 | 12,0 % | 12,0 % | 0,8 % |
+| každý svou, žádná dvakrát | 0 % | 0,05 % | 0,05 % |
+'''
+
+[[sections]]
+id = "faults"
+role = "evaluation"
+title = { en = "Constructed example: the right mark for the wrong tests", cs = "Sestavený příklad: správná známka za špatné testy" }
+[sections.text]
+en = '''
+For the fourth exercise we built a gate small enough for a blackboard. It knows 16 addresses, allows a stretch of eight of them, leaves one out and limits the rate. The teacher plants 8 faults, one at a time, and [runs four sets of tests against each](test:experiments/application-security-research-teaching). [tab:faults] shows how many faults a set notices.
+
+The first set asks for addresses far away. Every line of the gate runs, so its coverage is complete, and it notices 2 of the 8. This is the weakness that Aaltonen, Ihantola and Seppälä describe [@student-mutants].
+
+The second set expects a refusal for each of 136 requests, also for those the rule permits. It notices 7 faults, as many as the best. But it rejects the correct gate as well, and it is not the same seven: it counts the harmless change described below and misses a real fault, a gate that refuses the highest permitted rate. It tells nothing apart, it only refuses. A script that counts faults and forgets to run the correct program gives this set the highest mark.
+
+The third set has 6 tests, placed at the edges, and notices 7. The last one asks all 408 requests that the small world allows and also stops at 7. The eighth change only asks two conditions in another order. It alters no answer, and no test with a correct expectation can notice it. A teacher who demands 8 of 8 demands the impossible, and only the complete list of requests shows that. In a real program such a list seldom exists, so a fault that nobody noticed has to be read by a person before it costs a student a point.
+'''
+cs = '''
+Pro čtvrté cvičení jsme sestavili bránu tak malou, že se vejde na tabuli. Zná 16 adres, povoluje osm z nich, které jdou za sebou, jednu z nich vynechává a omezuje rychlost. Učitel nasadí 8 chyb, vždy jednu, a [na každou pustí čtyři sady testů](test:experiments/application-security-research-teaching). [tab:faults] ukazuje, kolika chyb si která sada všimne.
+
+První sada se ptá na vzdálené adresy. Proběhne při ní každý řádek brány, takže pokrytí je úplné, a všimne si 2 z 8 chyb. Tuto slabinu popisují Aaltonen, Ihantola a Seppälä [@student-mutants].
+
+Druhá sada čeká odmítnutí u každého ze 136 požadavků, i u těch, které pravidlo povoluje. Všimne si 7 chyb, stejně jako nejlepší. Jenže zamítne i správnou bránu a není to týchž sedm: počítá i neškodnou změnu popsanou níže a mine skutečnou chybu, bránu, která odmítá nejvyšší povolenou rychlost. Nic nerozlišuje, jen odmítá. Skript, který počítá chyby a zapomene spustit správný program, dá této sadě nejvyšší známku.
+
+Třetí sada má 6 testů umístěných na okrajích a všimne si 7 chyb. Poslední se zeptá na všech 408 požadavků, které malý svět připouští, a zastaví se také na 7. Osmá změna jen klade dvě podmínky v jiném pořadí. Nemění žádnou odpověď a žádný test se správným očekáváním si jí všimnout nemůže. Učitel, který chce 8 z 8, chce nemožné, a ukáže to jen úplný seznam požadavků. U skutečného programu takový seznam bývá málokdy, a chybu, které si nikdo nevšiml, si proto musí přečíst člověk dřív, než za ni student přijde o bod.
+'''
+[sections.table]
+caption = { en = "Four sets of tests against a small gate and eight planted faults", cs = "Čtyři sady testů proti malé bráně a osmi nasazeným chybám" }
+[sections.table.body]
+en = '''
+| Set of tests | Tests | Accepts the correct gate | Faults noticed | What the teacher may conclude |
+|---|---:|---|---:|---|
+| Addresses far away | 3 | yes | 2 | runs the code, tests little |
+| Expects a refusal always | 136 | no | 7 | nothing, the expectation is wrong |
+| At the edges | 6 | yes | 7 | every fault that can be noticed |
+| Every request | 408 | yes | 7 | one change is harmless |
+'''
+cs = '''
+| Sada testů | Testů | Přijme správnou bránu | Odhalených chyb | Co smí učitel vyvodit |
+|---|---:|---|---:|---|
+| Vzdálené adresy | 3 | ano | 2 | kód spustí, otestuje málo |
+| Čeká vždy odmítnutí | 136 | ne | 7 | nic, očekávání je chybné |
+| Na okrajích | 6 | ano | 7 | všechny chyby, které se odhalit dají |
+| Každý požadavek | 408 | ano | 7 | jedna změna je neškodná |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**The log as evidence about a student.** The [audit log](topic:audit-log) says which calls went through weapon. It lies on the student's machine, and in the model [any texts written in weapon's way make a whole log, whoever writes them](test:proofs/Log.what_is_written_is_whole). A whole chain therefore proves no honesty. It helps when the teacher collects the last hash during the lesson: [a log whose end was cut off afterwards still looks whole, and only the noted hash shows it](test:weapon/log_chain::a_log_that_is_not_whole_ends_with_a_code_of_its_own). [`audit`](op:audit) tells whether the chain is whole and whether it still holds the noted hash. [What the log does not show](src:docs/ARCHITECTURE.md) is part of the lesson.
+
+**Personal data.** A log that a school ties to a student is personal data under Article 4(1) of the GDPR. Article 22(1) gives a person the right, with exceptions, not to be subject to a decision based solely on automated processing that has legal or similarly significant effects for them. Whether a failed course is such a decision depends on what follows from it. A person who reads the reasons before the mark is given is the safer arrangement, and the better one for teaching too [@gdpr].
+
+**Tools in class.** The EU directive on attacks against information systems asks member states to punish making tools available when this is done without right and with the intention that they be used for the offences it lists (Article 7) [@attacks-directive]. Czech law requires in § 231(1) of the Criminal Code the intent that the tool be used for the offences named there [@cz-criminal-code]. A course in an authorised lab has another purpose. The written assignment, which names the lab and its limits, is what shows it.
+
+**What threatens our argument.** The rival student in the model copies without understanding and without scruple. Real ones do something in between, and learning from a friend's solution is learning too. The numbers of tasks, variants and friends were chosen to show the mechanism. The gate has sixteen addresses, and edges are easy to find in a world of that size.
+
+**Between two aims.** For practice, use one lab for everybody and let students help each other. For the mark, use what a person saw. The mistake is to take the evidence of the first for the second.
+'''
+cs = '''
+**Log jako doklad o studentovi.** [Auditní log](topic:audit-log) říká, která volání šla přes weapon. Leží na počítači studenta a v modelu platí, že [texty zapsané způsobem weaponu dají celý log, ať je píše kdokoli](test:proofs/Log.what_is_written_is_whole). Celý řetěz tedy poctivost nedokazuje. Pomůže, když si učitel během hodiny opíše poslední otisk: [log, kterému někdo potom uřízl konec, vypadá pořád celý a pozná se to jen podle poznamenaného otisku](test:weapon/log_chain::a_log_that_is_not_whole_ends_with_a_code_of_its_own). [`audit`](op:audit) řekne, zda je řetěz celý a zda ještě obsahuje poznamenaný otisk. K látce patří i to, [co log neukáže](src:docs/ARCHITECTURE.md).
+
+**Osobní údaje.** Log, který škola spojí se studentem, je osobní údaj podle čl. 4 bodu 1 GDPR. Podle čl. 22 odst. 1 má člověk právo, i s výjimkami, nebýt předmětem rozhodnutí založeného výhradně na automatizovaném zpracování, které má pro něj právní nebo podobně významné účinky. Zda je takovým rozhodnutím nesplněný kurz, záleží na tom, co z něj plyne. Bezpečnější je, když si důvody před udělením známky přečte člověk, a pro výuku je to i lepší [@gdpr].
+
+**Nástroje ve výuce.** Směrnice EU o útocích na informační systémy ukládá členským státům trestat zpřístupnění nástrojů, děje-li se neoprávněně a s úmyslem, aby byly použity k trestným činům, které vyjmenovává (článek 7) [@attacks-directive]. České právo vyžaduje v § 231 odst. 1 trestního zákoníku úmysl, aby bylo nástroje užito ke spáchání trestných činů, které tam uvádí [@cz-criminal-code]. Kurz v povolené laboratoři má jiný účel. Doloží ho písemné zadání, které laboratoř a její meze pojmenuje.
+
+**Co naši úvahu ohrožuje.** Student v modelu opisuje bez porozumění a bez zábran. Skuteční dělají něco mezi tím, a kdo se učí z řešení kamaráda, ten se také učí. Počty úloh, variant a kamarádů jsou zvolené tak, aby byl vidět mechanismus. Brána má šestnáct adres a v tak malém světě se okraje hledají snadno.
+
+**Mezi dvěma cíli.** K procvičování použijte jednu laboratoř pro všechny a nechte studenty, ať si pomáhají. Pro známku použijte to, co viděl člověk. Chyba je vydávat doklady prvního za doklady druhého.
 '''
 
 [fits]
 en = '''
-It fits when you teach how agentic tooling changes post-exploitation economics and want a reproducible artifact students run themselves. weapon shows the [workspace attack surface](topic:workspace-attack-surface) an agent reads after a foothold, lets students [reproduce a finding](test:experiments/reproduce-finding) from a saved script on the same files, and shows how a control whose decision is [proven on a model](topic:proofs-and-measurements) differs from one described in prose. It fits a class that uses the [purple flip](topic:purple-team-detection) so students see offense and detection side by side, and that wants [bounded automation](topic:bounded-automation) — an agent that acts, under a gate — as the thing to reason about.
+It fits a teacher who wants students to run something, read all of it and argue about it.
+
+- You bring machines the students may use, a written assignment that names the lab and its limits, and time for a talk with each student.
+- weapon brings a [workspace whose surface can be listed](topic:workspace-attack-surface), a generator for a harmless one, a record of the calls, a rule in three forms, and [automation with limits](topic:bounded-automation) as something to reason about.
+- You prepare variants, plant the faults, set the pass mark and decide.
+
+It also suits research groups that want a class to repeat a published result: the [procedure for reproducing a finding](use-case:reproduce-a-finding) is written for two parties who do not share a machine. The papers on [ransomware](use-case:threat-ransomware-affiliate-kill-chain), [networked extortion](use-case:threat-networked-extortion) and [synthetic identities](use-case:threat-synthetic-identity-assembly) can be read in a seminar. They model stages and costs for a defender and contain no instructions.
 '''
 cs = '''
-Hodí se, když učíte, jak se s agenty změnila ekonomika postupu po průniku, a chcete něco, co si studenti spustí a zopakují sami. weapon ukazuje [útočnou plochu pracovního adresáře](topic:workspace-attack-surface), kterou agent po průniku čte, nechá studenty [zopakovat nález](test:experiments/reproduce-finding) z uloženého skriptu nad stejnými soubory a předvede, čím se kontrola, jejíž rozhodování je [dokázané na modelu](topic:proofs-and-measurements), liší od kontroly popsané jen slovy. Hodí se do výuky, která používá [detekci v purple týmu](topic:purple-team-detection), aby studenti viděli útok a detekci vedle sebe, a chce přemýšlet o [automatizaci s mezemi](topic:bounded-automation), tedy o agentovi, který jedná, ale jen za bránou.
+Hodí se učiteli, který chce, aby studenti něco spustili, celé to přečetli a přeli se o to.
+
+- Vy přinesete počítače, které studenti smějí používat, písemné zadání, které pojmenuje laboratoř a její meze, a čas na rozhovor s každým studentem.
+- weapon přinese [pracovní adresář, jehož plocha se dá vypsat](topic:workspace-attack-surface), generátor neškodného adresáře, záznam volání, jedno pravidlo ve třech podobách a [automatizaci s mezemi](topic:bounded-automation), nad kterou se dá přemýšlet.
+- Vy připravíte varianty, nasadíte chyby, určíte hranici a rozhodnete.
+
+Hodí se i výzkumným skupinám, které chtějí nechat třídu zopakovat zveřejněný výsledek: [postup pro reprodukci nálezu](use-case:reproduce-a-finding) je napsaný pro dvě strany, které nesdílejí stroj. Články o [ransomwaru](use-case:threat-ransomware-affiliate-kill-chain), o [síťovém vydírání](use-case:threat-networked-extortion) a o [syntetických identitách](use-case:threat-synthetic-identity-assembly) se dají číst v semináři. Popisují fáze a náklady pro obránce a návod v nich není.
 '''
 
 [does_not_fit]
 en = '''
-It does not fit as a turnkey exploitation lab or a C2 to teach offense with: [`exec`](topic:exec-gate) ships off and needs a token, by design, so students get no free shell. `invoke` still runs the recipes and scripts of the workspace, though, and a recipe can do anything. For reading only, turn `orchestrate` off: then neither a capability nor a script runs. It does not fit as accredited courseware or a certification: weapon is a research artifact. It is for authorized or lab systems only. The packets of a networked demo come from the masscan server [@masscan], whose scan `weapon scan` starts inside the engagement and `weapon react` follows, or from nmap, which weapon starts from its [arsenal](topic:local-arsenal) under the same engagement. The masscan server stands in weapon's list as [one entry](test:weapon-core/federation::tests::remotes_become_mcp_capabilities), and its tools do not become capabilities of weapon. That is a decision worth a place in the lesson: through [federation](topic:mcp-federation) an agent gets one tool that lists the server's tools and one that calls them, because it could not work with hundreds of tools at once.
+It is no exploitation lab and no control server to teach attacks with. Students get no free shell and no exploit. weapon is a research artifact: this is no accredited course and leads to no certificate.
+
+weapon does not grade. It generates no variants, knows no students, compares no work for plagiarism, plants no faults in a student's program and does not calculate the table above. The teacher does that, with scripts of their own.
+
+It cannot show who sat at the keyboard. Nothing in a log, a manifest or a test does. Where the mark has to hold against somebody who uses an agent, the evidence has to come from a conversation or a watched task.
+
+A demonstration with packets needs more than this module. The packets come from the masscan server [@masscan], whose scan weapon starts inside the engagement, or from nmap, which weapon starts from its [arsenal](topic:local-arsenal) under the same engagement. Both need a network whose owner has agreed, also in a classroom. The server stands in weapon's list as [one entry](test:weapon-core/federation::tests::remotes_become_mcp_capabilities) and its tools do not become capabilities of weapon. [Federation](topic:mcp-federation) gives an agent one tool that lists the server's tools and one that calls them. Why an agent should not face hundreds of tools at once is a good question for the seminar.
+
+A small group with an hour to spare needs none of the calculations. Let them explain what they did.
 '''
 cs = '''
-Nehodí se jako hotová laboratoř na exploitaci ani jako řídicí server k výuce útoku: [`exec`](topic:exec-gate) se záměrně dodává vypnutý a chce token, takže studenti volný shell nedostanou. `invoke` ale recepty a skripty z pracovního adresáře spouští dál a recept může udělat cokoli. Pokud chcete jen číst, vypněte `orchestrate`: pak se nespustí schopnost ani skript. Nehodí se jako akreditovaný výukový materiál ani jako certifikace: weapon vznikl jako výzkum. Je jen pro autorizované nebo laboratorní systémy. Pakety síťové ukázky posílá server masscan [@masscan], jehož sken v mezích zakázky spouští `weapon scan` a sleduje `weapon react`, nebo nmap, který weapon spouští ze svého [arzenálu](topic:local-arsenal) podle téže zakázky. Server masscan je v seznamu weaponu [jednou položkou](test:weapon-core/federation::tests::remotes_become_mcp_capabilities) a jeho nástroje se nestávají schopnostmi weaponu. Je to rozhodnutí, které stojí za zmínku i ve výuce: přes [federaci](topic:mcp-federation) dostane agent jeden nástroj, který nástroje serveru vypíše, a jeden, který je volá, protože se stovkami nástrojů najednou by pracovat neuměl.
+Není to laboratoř na exploitaci ani řídicí server k výuce útoku. Studenti nedostanou volný shell ani exploit. weapon vznikl jako výzkum: tohle není akreditovaný kurz a nevede k certifikátu.
+
+weapon neznámkuje. Nevytváří varianty, nezná studenty, neporovnává práce kvůli opisování, nenasazuje chyby do programu studenta a uvedenou tabulku nepočítá. To dělá učitel s vlastními skripty.
+
+Neukáže, kdo seděl u klávesnice. To neukáže žádný log, manifest ani test. Má-li známka obstát proti tomu, kdo použije agenta, musí doklad přijít z rozhovoru nebo z úlohy pod dohledem.
+
+Ukázka s pakety potřebuje víc než tento modul. Pakety posílá server masscan [@masscan], jehož sken weapon spouští v mezích zakázky, nebo nmap, který weapon spouští ze svého [arzenálu](topic:local-arsenal) podle téže zakázky. Obojí chce síť, jejíž vlastník souhlasil, i ve třídě. Server je v seznamu weaponu [jednou položkou](test:weapon-core/federation::tests::remotes_become_mcp_capabilities) a jeho nástroje se nestávají schopnostmi weaponu. [Federace](topic:mcp-federation) dá agentovi jeden nástroj, který nástroje serveru vypíše, a jeden, který je volá. Proč by agent neměl mít před sebou stovky nástrojů najednou, je dobrá otázka do semináře.
+
+Malá skupina, která má hodinu navíc, žádný z těch výpočtů nepotřebuje. Nechte studenty vysvětlit, co udělali.
 '''
 
-[abstract]
+[outcome]
 en = '''
-This application frames weapon as teaching material for a specific thesis: the economics of post-exploitation changed when a capable system could enumerate and compose faster than people supervise, while the underlying exploit did not change at all. A class makes that concrete by running weapon's read-only enumeration and reproducing a finding, then by comparing a control written in prose with the decision about a scan, [proven on a model in Lean 4](test:proofs/out_of_scope_refused). weapon is a research artifact. It teaches a method; it is not a certified curriculum or an offensive platform.
-'''
-cs = '''
-Zde weapon slouží jako výukový materiál k jedné tezi: ekonomika postupu po průniku se změnila, když schopný systém začal hledat a skládat možnosti rychleji, než na něj lidé stačí dohlížet, zatímco samotné exploity zůstaly stejné. Třída si to ověří tak, že nechá weapon vypsat, co se dá spustit, a zopakuje nález. Potom porovná kontrolu popsanou slovy s rozhodováním o skenu, které je [dokázané na modelu v Lean 4](test:proofs/out_of_scope_refused). weapon vznikl jako výzkum. Učí metodu, není to certifikovaný kurz ani útočná platforma.
-'''
+What makes an exercise good for practice makes its result weak as evidence about one student. Equal labs, equal files and a checker that anybody can run are worth having, and they say nothing about who did the work. In the constructed course four variants, one kept for the whole module, still let 57.8 % of the copying students through, and against an agent no number of variants helps. In the small gate a wrong set of tests reached the best count of faults until the correct program was run.
 
-[[sections]]
-id = "what-changes-what-does-not"
-title = { en = "What changes, and what does not", cs = "Co se mění a co ne" }
-[sections.text]
-en = '''
-Teach the economics first, because that is the part students get wrong. The adversary primitives are old — enumerate files, enumerate software, read the interpreters a host offers [@t1083] [@t1518]. Public catalogs have long listed what the programs of a system can be misused for [@lolbas] [@gtfobins]. No catalog lists a workspace's own `just` recipes and scripts, but an agent reads them out of the files at no cost. What is new is the rate and the supervision gap: an agent composes these primitives in a [Rhai pipeline](topic:rhai-pipelines) faster than a human reviews them, and it can mistake a likely path for a verified one. The attack-tree reasoning students already know still holds; with weapon they can run such an automated walk themselves, on a synthetic lab, and watch it.
+Three habits follow. Say before the exercise which claim each piece of work is to support. Run every checker on a correct solution and on one that is wrong on purpose. Keep some minutes for a change that nobody announced. The next step is one lesson: take the last exercise you graded and ask what a student who understood nothing would have had to hand in to pass.
 '''
 cs = '''
-Začněte ekonomikou, protože v té studenti chybují nejčastěji. Základní kroky protivníka jsou staré: vypsat soubory, vypsat software, zjistit, jaké interprety stroj nabízí [@t1083] [@t1518]. Veřejné katalogy dávno uvádějí, k čemu se dají zneužít programy systému [@lolbas] [@gtfobins]. Vlastní recepty `just` a skripty pracovního adresáře v žádném katalogu nejsou, agent si je ale přečte ze souborů zadarmo. Nové je tempo a to, že dohled nestačí: agent tyto kroky skládá ve [skriptu v Rhai](topic:rhai-pipelines) rychleji, než je člověk stihne zkontrolovat, a může pravděpodobnou cestu pokládat za ověřenou. Uvažování pomocí stromů útoku, které studenti znají, platí dál. S weaponem si takový automatický průchod sami spustí na umělé laboratoři a mohou ho sledovat.
-'''
+Co dělá cvičení dobrým k procvičování, dělá z jeho výsledku slabý doklad o jednom studentovi. Stejné laboratoře, stejné soubory a kontrola, kterou si pustí každý, mají svou cenu a o tom, kdo práci udělal, neříkají nic. V sestaveném kurzu propustí čtyři varianty, z nichž má každý jednu na celý modul, pořád 57,8 % opisujících a proti agentovi nepomůže žádný počet variant. U malé brány dosáhla chybná sada testů nejlepšího počtu chyb, dokud se nespustil správný program.
 
-[[sections]]
-id = "why-formal-methods-in-a-class"
-title = { en = "Why formal methods, in a class", cs = "Proč formální metody do výuky" }
-[sections.text]
-en = '''
-The second lesson is what a proof adds to prose, and weapon makes it tangible. Have students read a control stated in a comment, then read [the theorem about the scope of a scan](test:proofs/out_of_scope_refused) and the tests that [put the same cases to the running code](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model). Then have them try to get an out-of-scope request through `weapon scan`. [It is refused](test:neighbours/neighbours::every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope). The [right to scan](topic:scoped-recon) is a value that only the check hands out, and [code that makes one by hand does not compile](test:weapon-core/doc::engagement::Permit::4). A caller therefore cannot bring a permission of its own making, which is one answer to the confused deputy [@hardy]. [A recipe that runs a scanner by itself](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement) goes past the gate, which is worth showing too. A test shows that a control held on the cases someone chose; it cannot show that it never fails elsewhere [@ewd249]. A proof covers every case, but only of the model it speaks of. [An experiment](test:experiments/scope-gate) plants faults in the gate and shows which of them the tests catch. Pair that with a measurement the student repeats on their own machine [@criterion], and the class leaves able to tell enforced from asserted.
-'''
-cs = '''
-Druhá lekce je o tom, co důkaz přidává k popisu slovy, a na weaponu se to dá osahat. Nechte studenty přečíst kontrolu popsanou v komentáři, potom [větu o rozsahu skenu](test:proofs/out_of_scope_refused) a testy, které [stejné případy předloží běžícímu kódu](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model). Pak ať zkusí protlačit přes `weapon scan` požadavek mimo rozsah. [Brána ho odmítne](test:neighbours/neighbours::every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope). [Právo skenovat](topic:scoped-recon) je hodnota, kterou vydává jen kontrola, a [kód, který si ji vyrobí sám, se nepřeloží](test:weapon-core/doc::engagement::Permit::4). Volající si tedy nemůže přinést vlastní povolení, a to je jedna z odpovědí na problém zmateného zástupce [@hardy]. [Recept, který skener spustí sám](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement), bránu obejde, a i to stojí za ukázku. Test ukáže, že kontrola obstála v případech, které někdo vybral, ale ne že jinde nikdy neselže [@ewd249]. Důkaz pokrývá všechny případy, ale jen u modelu, o kterém mluví. [Jeden z pokusů](test:experiments/scope-gate) do brány nasadí chyby a ukáže, které z nich testy zachytí. Přidejte měření, které si student zopakuje na vlastním počítači [@criterion], a třída odejde s tím, že pozná vynucené od pouze tvrzeného.
+Plynou z toho tři návyky. Před cvičením řekněte, které tvrzení má která práce doložit. Každou kontrolu pusťte na správné řešení i na takové, které je špatně schválně. A nechte si několik minut na změnu, kterou nikdo neohlásil. Další krok je na jednu hodinu: vezměte poslední cvičení, které jste známkovali, a zeptejte se, co by musel odevzdat student, který nerozuměl ničemu, aby prošel.
 '''

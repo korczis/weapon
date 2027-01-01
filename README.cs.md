@@ -1,4 +1,4 @@
-<!-- of: 25e3cb3c -->
+<!-- of: e5f8fa82 -->
 # weapon
 
 *[English](README.md)*
@@ -280,7 +280,7 @@ témata.
 Případ užití je **článek**: otázka, přínosy, související práce, model, metoda, vyhodnocení, meze a ověřená literatura,
 s obrázky, tabulkami a rovnicemi, které čísluje sestavení, a s tlačítkem, které ho vytiskne jako PDF.
 `crates/weapon-site/src/paper.rs` odmítne článek, kterému některá část chybí (pravidlo
-`project.use-case-is-a-paper`). Totéž platí pro každou službu a postupně pro každé použití i téma (pravidlo
+`project.use-case-is-a-paper`). Totéž platí pro každou službu a každé použití a postupně i pro každé téma (pravidlo
 `project.every-article-is-a-paper`): všechny kreslí jedna šablona, `site/templates/paper.html`, a článek vede
 k dokumentům, testům, větám, benchmarkům, experimentům a operacím API, o které se opírá, nebo řekne, proč některé z nich
 být nemůže. Ostatní odmítne `node scripts/gates/papers.mjs`; starší články, které na to zatím nedosáhnou, drží seznam,
