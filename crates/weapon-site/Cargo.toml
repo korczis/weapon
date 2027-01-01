@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Derives the bilingual Zola site of weapon and refuses a build that is not whole in both languages."
+description = "Turns the discovered capabilities and the two languages into this website, and refuses a page that lacks one of them."
 publish = false
 
 [dependencies]

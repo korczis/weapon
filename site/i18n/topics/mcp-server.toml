@@ -20,6 +20,8 @@ MCP messages follow JSON-RPC 2.0 [@jsonrpc]. Over standard input and output [eac
 Every tool call runs on its own, so a ping or another call [is answered while a long one works](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). The replies may therefore come in another order than the requests; the `id` says which is which. The notification `notifications/cancelled` [ends a call without a reply](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). After the client closes the input, weapon still finishes the calls it has, except that a [script](topic:rhai-pipelines) is stopped after a few seconds, and then the process ends.
 
 Because standard output carries the protocol, everything else has to stay away from it: weapon writes its own log to standard error. The process inherits the rights of whoever started it, and no port is opened. The [local token](topic:http-openapi) of the HTTP server is therefore not asked for here: only the program that started the process can write to it.
+
+A client has to be told how to start the server. The repository of weapon does it for itself in the file `.mcp.json`: an agent that works there [finds the tools](test:weapon/registration::an_agent_in_this_repository_finds_the_tools_of_weapon) once the program is installed and the person has approved the server. The entry names that folder alone and [leaves `exec` and `elevated` off](test:weapon/registration::the_registration_opens_nothing_that_is_closed).
 '''
 cs = '''
 Zprávy MCP se řídí JSON-RPC 2.0 [@jsonrpc]. Přes standardní vstup a výstup [zabírá každá zpráva jeden řádek](test:weapon/mcp::tests::run_loop_over_pipe), takže konec řádku tvoří rámec a uvnitř zprávy být nesmí [@mcp-2024]. Zpráva s `id` je požadavek a dostane právě jednu odpověď se stejným `id`. Zpráva bez něj je oznámení a [nedostane žádnou](test:weapon/mcp::tests::notification_has_no_response).
@@ -27,6 +29,8 @@ Zprávy MCP se řídí JSON-RPC 2.0 [@jsonrpc]. Přes standardní vstup a výstu
 Každé volání nástroje běží samostatně, takže ping nebo jiné volání [dostane odpověď, i když dlouhé ještě pracuje](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). Odpovědi proto mohou přijít v jiném pořadí než požadavky a ke kterému patří, říká `id`. Oznámení `notifications/cancelled` [volání ukončí bez odpovědi](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). Když klient zavře vstup, weapon rozdělaná volání dokončí, jen [skript](topic:rhai-pipelines) po několika sekundách zastaví, a potom proces skončí.
 
 Standardní výstup nese protokol, takže nic jiného na něj nesmí: vlastní hlášení píše weapon na chybový výstup. Proces dědí práva toho, kdo ho spustil, a neotevírá žádný port. [Místní token](topic:http-openapi) serveru HTTP se tu proto nežádá: psát procesu může jen program, který ho spustil.
+
+Klient se musí dozvědět, jak server spustit. Repozitář weaponu to pro sebe říká v souboru `.mcp.json`: agent, který v něm pracuje, [najde nástroje](test:weapon/registration::an_agent_in_this_repository_finds_the_tools_of_weapon), jakmile je program nainstalovaný a člověk server schválil. Záznam jmenuje jen tuto složku a [nechává `exec` i `elevated` vypnuté](test:weapon/registration::the_registration_opens_nothing_that_is_closed).
 '''
 [[sections]]
 id = "failures"

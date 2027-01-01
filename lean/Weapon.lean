@@ -1,4 +1,5 @@
 -- weapon: formal specification entry point.
+import Weapon.Arsenal
 import Weapon.Basic
 import Weapon.Cases
 import Weapon.Correlation
@@ -11,6 +12,9 @@ import Weapon.Flow
 import Weapon.Follow
 import Weapon.Guard
 import Weapon.Images
+import Weapon.Handling
 import Weapon.Live
 import Weapon.Log
+import Weapon.Seen
 import Weapon.Tools
+import Weapon.Who

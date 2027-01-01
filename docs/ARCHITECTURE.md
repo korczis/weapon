@@ -33,6 +33,10 @@ in a folder the operator names outside the tree; only a call opens the library
 ([`justfile.rs`](../crates/weapon-core/src/justfile.rs) takes recipes apart) and a danger with its reasons: signs in
 the text, where what is not read or not understood is one as well ([`signs.rs`](../crates/weapon-core/src/signs.rs)), then the operator's word
 ([`risk.rs`](../crates/weapon-core/src/risk.rs)). Before a call its files are read again.
+What a capability does is read from its own file ([`says.rs`](../crates/weapon-core/src/says.rs)): the first comment of a
+script or a pipeline, the comment above a recipe, the `description` of a crate. Every surface shows it as
+`untrusted_text`, one short line without control characters, because whoever can write the file wrote it. It
+is no instruction, and no danger is judged by it.
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
 reach the joined servers and the libraries, or judge what they are given: `tools`, `call`, `scan`,
@@ -139,7 +143,7 @@ reactions (`Guard`), the origins of web pages (`Live`), the effect of a joined s
 an operation needs (`Tools`), the cap on a correlation's score
 (`Correlation`), the difference of two scans (`Findings`), a follow that goes on after a lost
 connection (`Follow`), how the danger of a capability is settled once its signs are given (`Danger`), the
-chain of the audit log (`Log`), the review of a case with what several runs say together (`Cases`), and what a recipient may conclude from an export (`Evidence`), and when a disk image is whole and may be copied (`Images`). The proofs are about the models. The cases of
+chain of the audit log (`Log`), the review of a case with what several runs say together (`Cases`), what a recipient may conclude from an export (`Evidence`), when a program of the arsenal starts (`Arsenal`), whose right is in force (`Who`), what the log tells of a provider (`Seen`), what may be entered of the material of a case (`Handling`), and when a disk image is whole and may be copied (`Images`). The proofs are about the models. The cases of
 [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of them, and
 put to their Rust code, so a constant or a comparison that changes on one side fails. A model that
 shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)

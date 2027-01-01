@@ -120,6 +120,49 @@ pub fn with_routes(text: &str, openapi: &Value) -> Result<String, String> {
     }
 }
 
+/// The words of the capabilities with the English of each that its own file holds, in its first comment. The
+/// words hold the Czech of it, and in `of` the mark of the English it was made from. A server of somebody
+/// else has no such file here, so both its languages stand in the words.
+pub fn with_comments(text: &str, caps: &Value) -> Result<String, String> {
+    let mut tree: toml::Table = text.parse().map_err(|e| format!("i18n: {e}"))?;
+    let mut faults = Vec::new();
+    let caps = caps.as_array().into_iter().flatten();
+    let said: BTreeMap<&str, &str> = caps
+        .filter_map(|c| Some((s(c, "id"), c["untrusted_text"].as_str()?)))
+        .collect();
+    let about = tree.get_mut("about").and_then(Toml::as_table_mut);
+    for (id, own) in about.into_iter().flat_map(|t| t.iter_mut()) {
+        let Some(own) = own.as_table_mut() else {
+            continue;
+        };
+        let known = said.get(id.as_str());
+        match (known, own.contains_key("en")) {
+            (None, true) => continue,
+            (Some(_), true) => faults.push(format!(
+                "about.{id}: its English stands in the first comment of its file"
+            )),
+            (None, false) => faults.push(format!(
+                "about.{id}: its file says nothing of itself in a first comment"
+            )),
+            (Some(en), false) => {
+                own.insert("en".into(), (*en).into());
+                let of = mark(en);
+                if own.remove("of") != Some(Toml::String(of.clone())) {
+                    let cs = own.get("cs").and_then(Toml::as_str).unwrap_or("");
+                    faults.push(format!("about.{id}: the Czech was not made from this English; read both, then write of = \"{of}\"\n    en: {en}\n    cs: {cs}"));
+                }
+            }
+        }
+    }
+    match faults.is_empty() {
+        true => Ok(tree.to_string()),
+        false => Err(format!(
+            "i18n/capabilities.toml:\n  {}",
+            faults.join("\n  ")
+        )),
+    }
+}
+
 const REQUESTS: &str = "{requests}";
 
 /// The first eight digits of a text's SHA-256: enough to see that it changed.
@@ -355,5 +398,35 @@ mod tests {
             let said = load(text).unwrap_err();
             assert!(said.contains(why), "{text}: {said}");
         }
+    }
+
+    #[test]
+    fn the_english_of_a_capability_is_the_comment_of_its_file() {
+        let caps = json!([{ "id": "a", "untrusted_text": "Runs a." }, { "id": "server" }]);
+        let told = |about: &str| with_comments(&format!("[about]\n{about}\n[about.near]"), &caps);
+        let of = mark("Runs a.");
+        let right = format!("a = {{ cs = 'Spustí a.', of = '{of}' }}");
+        let whole = format!("{right}\nserver = {{ en = 'A server', cs = 'Server' }}\nsame = 1");
+        let read: toml::Table = with_comments(&format!("[about]\n{whole}"), &caps)
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert_eq!(read["about"]["a"]["en"].as_str(), Some("Runs a."));
+        for (about, why) in [
+            (
+                "a = { cs = 'Spustí a.', of = '00000000' }",
+                "was not made from this English",
+            ),
+            ("a = { of = '00000000' }", "was not made from this English"),
+            (
+                "a = { en = 'Runs a.', cs = 'Spustí a.' }",
+                "stands in the first comment",
+            ),
+            ("server = { cs = 'Server' }", "says nothing of itself"),
+        ] {
+            let said = told(about).unwrap_err();
+            assert!(said.contains(why), "{said}");
+        }
+        assert!(with_comments("no toml", &caps).is_err());
     }
 }

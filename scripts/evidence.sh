@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Runs one script of CI and keeps what it said, with the commit, so that the site can show how each
+# test ended.
+#
 # The shell of a CI step whose output is evidence: it runs the script, shows what it says and keeps it
 # in evidence/<job>.log, which the site is built from (crates/weapon-site/src/results.rs). One pipe
 # keeps the order of what cargo and the tests write. The first line names the commit. The last line, with

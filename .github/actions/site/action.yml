@@ -30,6 +30,7 @@ runs:
         node scripts/gates/uses.mjs
         node scripts/gates/read.mjs
         node scripts/gates/existence.mjs
+        node scripts/gates/operations.mjs
     - name: The recipe runner that the example of /invoke starts
       uses: taiki-e/install-action@just
     - name: Test both languages in a real browser

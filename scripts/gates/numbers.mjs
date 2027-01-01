@@ -1,3 +1,6 @@
+// Refuses a new number in a published text that no measurement, program or cited work holds. Older
+// ones stand in a list that only shrinks.
+//
 // Every number a published text states has somebody who holds it. A number is written in digits and
 // followed by a unit or a word it counts. It is held when
 //

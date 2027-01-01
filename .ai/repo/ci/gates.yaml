@@ -85,6 +85,10 @@ gates:
     job: site
     runs: node scripts/gates/existence.mjs
     summary: every command, route, tool and Rhai function belongs to a feature, and no feature has a new gap on a surface
+  - id: operations
+    job: site
+    runs: node scripts/gates/operations.mjs
+    summary: every operation has a test at each door, a benchmark and a theorem, or a written reason in both languages
   - id: site-browser
     job: site
     runs: node tests/site.e2e.mjs

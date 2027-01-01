@@ -1,3 +1,6 @@
+// Asks from outside whether the domain leads to GitHub Pages, its certificate is valid, every plain
+// page leads to https and a real browser never asks without encryption.
+//
 // The domain of the site, asked from outside: where DNS leads, who holds the certificate, and that nobody
 // reads the site unencrypted. The check of production runs it on every deploy, before the browser suite,
 // and .github/workflows/domain.yml every day.

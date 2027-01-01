@@ -1,3 +1,6 @@
+// Opens the published site in a real browser, in both languages, once production serves the
+// expected commit.
+//
 // Verify the deployed site in a real browser, against production, in both languages.
 //
 // First production must serve the commit under test: data/build.json names it, and both home

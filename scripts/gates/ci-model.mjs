@@ -1,3 +1,6 @@
+// Compares the declared gates with the workflows, the hooks and the policy, and refuses a
+// difference either way.
+//
 // .ai/repo/ci/gates.yaml says what CI and the hooks run, and Majordomus plans by it. This compares
 // it with the workflows, the hooks and the policy.
 //
