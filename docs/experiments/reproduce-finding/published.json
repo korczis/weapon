@@ -8,7 +8,7 @@
   },
   "result": 1,
   "lines_differ": 18,
-  "lines": 144,
+  "lines": 150,
   "seeds": {
     "script added": "differs, differs, differs",
     "same name found earlier": "differs, equal, differs",
