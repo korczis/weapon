@@ -245,6 +245,18 @@ fn what_is_found_is_of_the_kind_the_tool_names() {
     }
 }
 
+/// Whoever holds only the plan, as the guard does, gets the reader of the same tool.
+#[test]
+fn a_plan_leads_to_the_reader_of_its_tool() {
+    for tool in &TOOLS {
+        let text = sample(tool.id).text;
+        let (found, _) = read(tool, text);
+        let mut parser = Parser::of(&plan(tool));
+        let again: Vec<_> = text.lines().flat_map(|line| parser.push(line)).collect();
+        assert_eq!((again, parser.missing()), (found, None), "{}", tool.id);
+    }
+}
+
 /// After whichever line the output ends, nothing is found that the whole one does not hold, and
 /// nmap, the one program that says when it is done, is never taken for whole.
 #[test]
