@@ -207,7 +207,7 @@ fn a_mail_becomes_a_reviewed_report_from_the_command_line() {
         (&listed["cases"][0]["case"], &listed["cases"][0]["due"]),
         (&json!(c), &json!(false))
     );
-    assert_eq!(listed["services"].as_array().unwrap().len(), 9);
+    assert_eq!(listed["services"].as_array().unwrap().len(), 10);
 
     // The log says that something was done to which case, and nothing of what was said.
     let log = place.log();

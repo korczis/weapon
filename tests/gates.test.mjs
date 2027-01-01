@@ -534,6 +534,9 @@ test('existence: "not applicable" is listed, and never hides what was there', as
     assert.match(hidden.said, new RegExp(`scan\\.mcp: does not apply, and ${on}`));
   }
   assert.equal(existence.cellsOf('no table here').size, 0);
+  // The file holds a second table after the matrix, whose rows name no feature.
+  const two = `<!-- matrix -->\n| Feature | mcp |\n| --- | --- |\n| [Scan](scan.md) | yes |\n<!-- /matrix -->\n\n| Operation | mcp |\n| --- | --- |\n| \`scan\` | 5 |\n`;
+  assert.deepEqual([...existence.cellsOf(two)], [['scan.mcp', 'yes']]);
 });
 
 test('existence: a reason answers a gap, and only a gap', () => {

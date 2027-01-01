@@ -9,6 +9,7 @@ use crate::custody::{Act, Handling, Step};
 use crate::item::{self, Course, State};
 use crate::journal::Line;
 use crate::outcome::{self, Outcome};
+use crate::pack::{pack, Access};
 use crate::who::{eyes, Eyes, Who};
 
 /// The question of a client and its bounds.
@@ -387,6 +388,14 @@ impl Case {
 
     pub(crate) fn run_to_add(&self, mut new: Run) -> Result<Run, String> {
         filled(&[("tool", &new.tool)])?;
+        let service = self.opened.pack.as_ref().and_then(|m| pack(&m.id).ok());
+        let mut registers = service.into_iter().flat_map(|p| &p.registers);
+        if registers.any(|r| r.access == Access::Shown && r.is(&new.tool)) {
+            return Err(format!(
+                "no case keeps an answer of `{}`: the people of the case show it to each other",
+                new.tool
+            ));
+        }
         match &new.by {
             None => filled(&[("version", &new.version)])?,
             Some(by) => {

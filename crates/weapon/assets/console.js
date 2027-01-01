@@ -208,6 +208,7 @@
     },
     string(schema, value) {
       const el = make('input', { className: 'control', value: value ?? '', autocomplete: 'off', spellcheck: false });
+      if (schema.list) el.setAttribute('list', schema.list);
       return [el, () => el.value];
     },
     script(schema, value) {
