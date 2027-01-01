@@ -73,7 +73,7 @@ pub struct Cleared {
     /// What the engagement permits; a passive program needs nothing.
     permit: Option<Permit>,
     /// How many seconds a local program has.
-    local: Option<u64>,
+    seconds: Option<u64>,
     env: Vec<(String, String)>,
     audit: Audit,
     caller: String,
@@ -228,7 +228,7 @@ pub fn clear(
     Ok(Cleared {
         plan,
         permit,
-        local: asked.given.as_ref().map(|given| given.seconds),
+        seconds: asked.given.as_ref().map(|given| given.seconds),
         env,
         audit,
         caller: caller.into(),
@@ -248,7 +248,7 @@ impl Cleared {
             self.audit
                 .refuse("arsenal", &self.caller, json!(self.plan), why)
         })?;
-        let seconds = permit.map(|p| p.action().seconds).or(self.local);
+        let seconds = permit.map(|p| p.action().seconds).or(self.seconds);
         let detail = json!({
             "plan": self.plan,
             "engagement": permit.map(Permit::reference),
@@ -260,7 +260,7 @@ impl Cleared {
         Ok(Run {
             // The permit was asked just now, so the sum is a time and before the engagement ends.
             limit: seconds.map(|s| (s, now + TimeDelta::seconds(s as i64))),
-            most: self.local.map(|_| LARGEST),
+            most: self.seconds.map(|_| LARGEST),
             plan: self.plan,
             env: self.env,
             audit: self.audit,

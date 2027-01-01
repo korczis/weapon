@@ -377,7 +377,7 @@ def questions : List Question := [
         mode := ← (match ← field String case "mode" with
           | "passive" => .ok .passive
           | "active" => .ok .active
-          | "local" => .ok .local
+          | "local" => .ok .byHand
           | other => throw s!"no mode {other}")
         limits := ← field Bool case "limits", given := ← field Bool case "given", granted := ← field Bool case "granted"
         modes := { defaultModes with orchestrate := ← field Bool case "orchestrate" }

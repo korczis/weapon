@@ -814,7 +814,7 @@ pub fn programs(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<Pro
         name: tool.id,
         about: tool.about,
         active: tool.mode == Mode::Active,
-        local: tool.mode == Mode::Local,
+        by_hand: tool.mode == Mode::Local,
         leaves: match tool.mode {
             Mode::Active => "packets, to the addresses the engagement permits",
             Mode::Passive => {

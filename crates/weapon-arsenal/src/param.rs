@@ -90,7 +90,7 @@ impl Kind {
 const LONGEST: usize = 4096;
 
 /// A filter that loads a module reads any file of the user, whatever the command line says:
-/// `import "x" as $x {search: "/home/me"}`. The grammar of jq has `module`, `import` and `include`
+/// `import "x" as $x {search: "/folder"}`. The grammar of jq has `module`, `import` and `include`
 /// only before everything else, and a comment ends with a line, which a filter here has one of.
 fn filter(text: &str) -> Option<String> {
     let word = |c: char| c.is_ascii_alphanumeric() || c == '_';

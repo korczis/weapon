@@ -163,7 +163,7 @@ pub fn programs(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<Pro
         name: &program.name,
         about: &program.about,
         active: false,
-        local: false,
+        by_hand: false,
         leaves: "nothing; the document goes to a program on this machine, which opens no address",
         danger: Danger::Medium,
         missing: find(&program.name, &env).err(),

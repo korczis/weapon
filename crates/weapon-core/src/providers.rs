@@ -32,7 +32,7 @@ pub struct Program {
     /// It sends packets to its target, so it needs an engagement.
     pub active: bool,
     /// It works on what the one at the command line gives it, and no caller can ask it.
-    pub local: bool,
+    pub by_hand: bool,
     /// What leaves weapon when it is asked, and who gets it.
     pub leaves: &'static str,
     pub danger: Danger,
@@ -152,7 +152,7 @@ pub fn all(cfg: &Config, seen: io::Result<AllSeen>, now: DateTime<Utc>) -> Told 
 
 fn of_program(cfg: &Config, program: Program, now: DateTime<Utc>) -> Provider {
     let room = || match cfg.lookups {
-        0 if !program.active && !program.local => {
+        0 if !program.active && !program.by_hand => {
             Err("`lookups` is 0 in the configuration, so no program is asked".into())
         }
         _ => Ok(()),
@@ -327,7 +327,7 @@ mod tests {
                 name,
                 about: "a program",
                 active,
-                local: false,
+                by_hand: false,
                 leaves: "a name",
                 danger: if active { Danger::High } else { Danger::Medium },
                 missing: missing.map(String::from),
