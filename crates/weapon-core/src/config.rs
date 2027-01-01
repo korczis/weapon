@@ -1466,7 +1466,17 @@ mod tests {
         std::env::set_var("WEAPON_MAX_DEPTH", "not-a-number");
         let mut cfg = Config::default();
         let before = cfg.max_depth;
+        // A person without a variable, one whose variable is not set, and one who can show a token.
+        let named = ["", "WEAPON_TEST_NOBODY", "WEAPON_TEST_ANN"].map(|name| {
+            format!("[[principal]]\nid = 'a'\nkind = 'person'\ntoken_env = '{name}'\n")
+        });
+        let read: Config = toml::from_str(&named.concat()).unwrap();
+        cfg.principals = read.principals;
+        std::env::set_var("WEAPON_TEST_ANN", "token-of-ann");
         cfg.apply_env();
+        std::env::remove_var("WEAPON_TEST_ANN");
+        let shown: Vec<_> = cfg.principals.iter().map(|p| p.token.reveal()).collect();
+        assert_eq!(shown, ["", "", "token-of-ann"]);
         assert_eq!(cfg.max_depth, before);
         std::env::remove_var("WEAPON_MAX_DEPTH");
     }
