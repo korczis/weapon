@@ -731,10 +731,11 @@ pub(crate) mod tests {
         let s = AppState::within(cfg, Duration::ZERO);
         let until = Instant::now() + Duration::from_secs(20);
         let mut tick = tokio::time::interval(Duration::from_millis(5));
-        while {
+        let mut seen = Danger::High;
+        while seen == Danger::High && Instant::now() < until {
             tick.tick().await;
-            danger(s.registry().await) == Danger::High && Instant::now() < until
-        } {}
+            seen = danger(s.registry().await);
+        }
         assert_eq!(danger(s.registry().await), Danger::Medium);
     }
 
