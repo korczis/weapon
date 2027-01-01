@@ -1,0 +1,423 @@
+//! What a program takes: each parameter with its kind, its bounds and its place on the command line.
+//!
+//! A value is read as its kind and written anew, so what reaches a program is what was understood.
+//! Every word is one argument and no shell reads it. A refusal never repeats the value, which can
+//! hold a password.
+
+use serde::Serialize;
+use serde_json::{json, Map, Value};
+use weapon_core::Ipv4Range;
+
+use crate::target::{written, Target};
+
+/// A text for a reader, in both languages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Words {
+    pub en: &'static str,
+    pub cs: &'static str,
+}
+
+/// What a value is. A program says it of what it takes and of what it gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// A host name.
+    Host,
+    /// One IPv4 address, network or range.
+    Networks,
+    /// Either of the two, as `whois` takes it.
+    Target,
+    /// Ports and ranges of ports, with commas between them.
+    Ports,
+    /// The address of a page, without a user or a password in it.
+    Url,
+    /// A whole number.
+    Int,
+    /// Anything a reader may see.
+    Text,
+}
+
+impl Kind {
+    /// The value written anew, or nothing where the text is no such value. No kind takes what a
+    /// program could read as an option, or a control character such as a line break or NUL.
+    pub fn read(self, text: &str) -> Option<String> {
+        let text = text.trim_matches(' ');
+        if text.is_empty() || text.starts_with('-') || text.contains(char::is_control) {
+            return None;
+        }
+        match self {
+            Self::Host => host(text),
+            Self::Networks => Ipv4Range::parse(text).ok().map(|range| written(&range)),
+            // `Target` would keep the host of a URL and drop the rest without a word.
+            Self::Target if text.contains("://") => None,
+            Self::Target => Target::parts(text).ok().map(|target| target.to_string()),
+            Self::Ports => ports(text),
+            Self::Url => url(text),
+            Self::Int => text.parse::<u64>().ok().map(|number| number.to_string()),
+            Self::Text => Some(text.into()),
+        }
+    }
+
+    fn words(self) -> &'static str {
+        match self {
+            Self::Host => "a host name",
+            Self::Networks => "an IPv4 address, network or range",
+            Self::Target => "a host name or IPv4 addresses",
+            Self::Ports => "ports such as 80,8000-8099",
+            Self::Url => "the address of a page, without a user in it",
+            Self::Int => "a whole number",
+            Self::Text => "a text on one line that does not begin with `-`",
+        }
+    }
+}
+
+fn host(text: &str) -> Option<String> {
+    match Target::parse(text) {
+        Ok(Target::Name(name)) if !text.contains("://") => Some(name),
+        _ => None,
+    }
+}
+
+fn ports(text: &str) -> Option<String> {
+    let port = |text: &str| text.parse::<u16>().ok();
+    let one = |item: &str| match item.split_once('-') {
+        None => port(item).map(|port| port.to_string()),
+        Some((low, high)) => {
+            let (low, high) = (port(low)?, port(high)?);
+            (low <= high).then(|| format!("{low}-{high}"))
+        }
+    };
+    let all: Option<Vec<_>> = text.split(',').map(one).collect();
+    all.map(|all| all.join(","))
+}
+
+fn url(text: &str) -> Option<String> {
+    let (scheme, rest) = text.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    let known = ["http", "https"].contains(&&*scheme);
+    let whole = known && !host.contains('@') && !rest.contains(char::is_whitespace);
+    (whole && Target::parse(text).is_ok()).then(|| format!("{scheme}://{rest}"))
+}
+
+/// How a value stands on the command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Spelling {
+    /// After its flag, as a word of its own.
+    Flag(&'static str),
+    /// By itself.
+    Positional,
+}
+
+/// A limit that an engagement sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Limit {
+    Networks,
+    Ports,
+    Rate,
+}
+
+/// Who fills a parameter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// It is what the program is pointed at.
+    Target,
+    /// Whoever asks for the run.
+    Caller,
+    /// Only what was permitted, never a caller.
+    Permit(Limit),
+}
+
+/// One parameter of a program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Param {
+    pub name: &'static str,
+    pub kind: Kind,
+    pub source: Source,
+    pub spelling: Spelling,
+    /// What a number counts.
+    pub unit: Option<&'static str>,
+    /// The least and the most of a number.
+    pub min: Option<u64>,
+    pub max: Option<u64>,
+    /// Taken when nobody gives a value, unless a parameter that excludes this one is given.
+    pub default: Option<&'static str>,
+    pub required: bool,
+    pub repeatable: bool,
+    /// The names of parameters that cannot stand beside it. One of the two has to say it.
+    pub conflicts: &'static [&'static str],
+    pub help: Words,
+}
+
+/// The values a caller gives, each with the name of its parameter.
+pub type Given<'a> = &'a [(&'a str, &'a str)];
+
+impl Param {
+    /// One value, written anew.
+    pub fn read(&self, tool: &str, text: &str) -> Result<String, String> {
+        let within = |value: &String| match value.parse::<u64>() {
+            Ok(number) if self.kind == Kind::Int => {
+                self.min.is_none_or(|min| min <= number) && self.max.is_none_or(|max| number <= max)
+            }
+            _ => true,
+        };
+        self.kind.read(text).filter(within).ok_or_else(|| {
+            let least = self.min.map(|min| format!(", at least {min}"));
+            let most = self.max.map(|max| format!(", at most {max}"));
+            let (least, most) = (least.unwrap_or_default(), most.unwrap_or_default());
+            let (kind, name) = (self.kind.words(), self.name);
+            match self.source {
+                Source::Target => format!("`{tool}` takes {kind}"),
+                _ => format!("`{tool}` takes {kind}{least}{most} as `{name}`"),
+            }
+        })
+    }
+
+    /// The words of some values on the command line.
+    pub(crate) fn spell(&self, tool: &str, values: &[String]) -> Result<Vec<String>, String> {
+        if values.is_empty() && self.required {
+            return Err(format!("`{tool}` needs `{}`", self.name));
+        }
+        let mut words = Vec::new();
+        for value in values {
+            if let Spelling::Flag(flag) = self.spelling {
+                words.push(flag.into());
+            }
+            words.push(self.read(tool, value)?);
+        }
+        Ok(words)
+    }
+
+    fn excludes(&self, other: &Param) -> bool {
+        self.conflicts.contains(&other.name) || other.conflicts.contains(&self.name)
+    }
+}
+
+/// The values a caller gave for `param`, or its default.
+pub(crate) fn given(param: &Param, params: &[&Param], given: Given) -> Vec<String> {
+    let of = |param: &Param| -> Vec<String> {
+        let own = given.iter().filter(|(name, _)| *name == param.name);
+        own.map(|(_, value)| value.to_string()).collect()
+    };
+    let values = of(param);
+    let excluded = params
+        .iter()
+        .any(|p| p.excludes(param) && !of(p).is_empty());
+    if !values.is_empty() || excluded {
+        return values;
+    }
+    param
+        .default
+        .iter()
+        .map(|value| value.to_string())
+        .collect()
+}
+
+/// Refuse names a caller may not give, a value too many and two that exclude each other.
+pub(crate) fn check(tool: &str, params: &[&Param], given: Given) -> Result<(), String> {
+    let times = |name: &str| given.iter().filter(|(given, _)| *given == name).count();
+    for (name, _) in given {
+        let Some(param) = params.iter().find(|p| p.name == *name) else {
+            let name = name.escape_debug();
+            return Err(format!("`{tool}` has no parameter `{name}`"));
+        };
+        match param.source {
+            Source::Caller => {}
+            Source::Target => return Err(format!("`{tool}` takes `{name}` only as its target")),
+            Source::Permit(_) => {
+                return Err(format!(
+                    "`{tool}` takes `{name}` only from what was permitted"
+                ))
+            }
+        }
+        if !param.repeatable && times(name) > 1 {
+            return Err(format!("`{tool}` takes `{name}` once"));
+        }
+        let other = params
+            .iter()
+            .find(|p| p.excludes(param) && times(p.name) > 0);
+        if let Some(other) = other {
+            let other = other.name;
+            return Err(format!("`{tool}` takes `{name}` or `{other}`, not both"));
+        }
+    }
+    Ok(())
+}
+
+/// The JSON Schema of some parameters. What only a permit fills is `readOnly` and never required of a
+/// caller.
+pub(crate) fn schema(params: &[&Param]) -> Value {
+    let mut properties = Map::new();
+    for param in params {
+        let unit = param.unit.map(|unit| format!(" ({unit})"));
+        let about = format!("{}{}", param.help.en, unit.unwrap_or_default());
+        let number = param.kind == Kind::Int;
+        let mut one = json!({ "type": if number { "integer" } else { "string" } });
+        if !number {
+            one["format"] = json!(param.kind);
+        }
+        for (key, bound) in [("minimum", param.min), ("maximum", param.max)] {
+            if let Some(bound) = bound {
+                one[key] = json!(bound);
+            }
+        }
+        if param.repeatable {
+            one = json!({ "type": "array", "items": one });
+        }
+        if let Some(default) = param.default {
+            let default = match default.parse::<u64>() {
+                Ok(default) if number => json!(default),
+                _ => json!(default),
+            };
+            one["default"] = if param.repeatable {
+                json!([default])
+            } else {
+                default
+            };
+        }
+        if let Source::Permit(_) = param.source {
+            one["readOnly"] = json!(true);
+        }
+        one["description"] = json!(about);
+        properties.insert(param.name.into(), one);
+    }
+    let asked =
+        |p: &&&Param| p.required && p.default.is_none() && !matches!(p.source, Source::Permit(_));
+    let required: Vec<_> = params.iter().filter(asked).map(|p| p.name).collect();
+    let mut schema = json!({
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "additionalProperties": false,
+    });
+    let both = |p: &&Param| -> Vec<Value> {
+        let pairs = p.conflicts.iter();
+        pairs
+            .map(|other| json!({ "not": { "required": [p.name, other] } }))
+            .collect()
+    };
+    let apart: Vec<_> = params.iter().flat_map(both).collect();
+    if !apart.is_empty() {
+        schema["allOf"] = json!(apart);
+    }
+    schema
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EVERY: [Kind; 7] = [
+        Kind::Host,
+        Kind::Networks,
+        Kind::Target,
+        Kind::Ports,
+        Kind::Url,
+        Kind::Int,
+        Kind::Text,
+    ];
+
+    #[test]
+    fn a_value_is_written_anew_as_its_kind() {
+        for (kind, text, wanted) in [
+            (Kind::Host, " Example.COM ", "example.com"),
+            (Kind::Networks, "192.0.2.0-192.0.2.255", "192.0.2.0/24"),
+            (Kind::Target, "Example.com", "example.com"),
+            (Kind::Target, "192.0.2.9,192.0.2.1", "192.0.2.9,192.0.2.1"),
+            (Kind::Ports, "080,443,8000-8099", "80,443,8000-8099"),
+            (
+                Kind::Url,
+                "HTTPS://example.com/a?b=-c",
+                "https://example.com/a?b=-c",
+            ),
+            (Kind::Int, "+007", "7"),
+            (Kind::Text, "a; rm $(b) | c", "a; rm $(b) | c"),
+        ] {
+            let read = kind.read(text).unwrap();
+            assert_eq!(read, wanted);
+            assert_eq!(kind.read(&read), Some(read), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_hostile_value_is_no_value_of_any_kind() {
+        for kind in EVERY {
+            for text in [
+                "",
+                " ",
+                "-oN",
+                " --script=x",
+                "a\nb",
+                "example.com\n",
+                "a\0b",
+                "\x1b[2J",
+            ] {
+                assert_eq!(kind.read(text), None, "{kind:?} {text:?}");
+            }
+        }
+        for (kind, texts) in [
+            (
+                Kind::Host,
+                &[
+                    "a..b",
+                    "../a",
+                    "192.0.2.1",
+                    "http://a.example/",
+                    "a b",
+                    "a,b",
+                ][..],
+            ),
+            (
+                Kind::Networks,
+                &["example.com", "192.0.2.0/33", "192.0.2.1,192.0.2.2"],
+            ),
+            (
+                Kind::Target,
+                &["http://u:p@a.example/", "a..b", "192.0.2.1,-oN"],
+            ),
+            (
+                Kind::Ports,
+                &["U:53", "65536", "9-1", "80,", "80 -A", "1-2-3"],
+            ),
+            (
+                Kind::Url,
+                &[
+                    "example.com",
+                    "file:///etc/hosts",
+                    "http://u:p@a.example/",
+                    "http://a.example/ -x",
+                    "http:///x",
+                ],
+            ),
+            (Kind::Int, &["1.5", "ten", "0x10", "18446744073709551616"]),
+        ] {
+            for text in texts {
+                assert_eq!(kind.read(text), None, "{kind:?} {text}");
+            }
+        }
+    }
+
+    /// A refusal says what was wanted and keeps what was given to itself.
+    #[test]
+    fn a_refusal_says_what_was_wanted_and_not_what_was_given() {
+        for kind in EVERY {
+            let param = Param {
+                name: "x",
+                kind,
+                source: Source::Caller,
+                spelling: Spelling::Positional,
+                unit: None,
+                min: None,
+                max: None,
+                default: None,
+                required: false,
+                repeatable: false,
+                conflicts: &[],
+                help: Words { en: "", cs: "" },
+            };
+            let why = param.read("t", "-secret").unwrap_err();
+            assert_eq!(why, format!("`t` takes {} as `x`", kind.words()));
+            assert!(!why.contains("secret"));
+        }
+    }
+}
