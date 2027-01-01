@@ -186,7 +186,7 @@ Section 7.1 of the [working paper](src:PAPER.md) maps weapon to ATT&CK. Its tabl
 
 The remaining five fall out for different reasons. The lab's remote access script [prints a sentence](src:demo/gen-lab.sh) and opens no connection, so remote services [@t1021] were simulated. The demonstration works from the command line, so there was no channel to control and nothing left over one. No processes were listed. The last row, execution by trusted tools, describes the same action as T1059 and would count it twice. T1218 covers signed system binaries of the kind the LOLBAS project collects [@lolbas], and `just` is not one.
 
-Counting the disputed technique as named only, ρ₁ is 2/8, ρ₂ is 1/2 and ρ₃ is 0/2. The zero reported a missing test, because that run had no step that evaluates a rule. The demonstration now has one, and we [measured](test:experiments/detection-rules) it over recorded runs of the lab: both of its rules report T1059, neither covers T1083, and ρ₃ becomes 1/2. One of the rules reads process starts recorded by the lab, which are not in weapon's log. Both rules also raise false alarms on ordinary work.
+Counting the disputed technique as named only, ρ₁ is 2/8, ρ₂ is 1/2 and ρ₃ is 0/2. The zero reported a missing test, because that run had no step that evaluates a rule. The demonstration now has one, and we [measured](test:experiments/detection-rules) it over recorded runs of the lab, [step by step](src:docs/experiments/detection-rules/README.md): both of its rules report T1059, neither covers T1083, and ρ₃ becomes 1/2. One of the rules reads process starts recorded by the lab, which are not in weapon's log. Both rules also raise false alarms on ordinary work.
 '''
 cs = '''
 Kapitola 7.1 [pracovního článku](src:PAPER.md) mapuje weapon na ATT&CK. Její tabulka má sedm řádků a jmenuje osm technik. Spustili jsme [ukázku](src:demo/e2e.sh) v této revizi a každou techniku zařadili do nejvyššího stavu, který její důkazy dovolují. Jako senzor tu počítáme jen auditní log weaponu.
@@ -195,7 +195,7 @@ Výsledek je v [tab:recount]. Čtení pracovního prostoru odpovídá zjišťov�
 
 Zbylých pět vypadlo z různých důvodů. Skript pro vzdálený přístup v laboratoři [vypíše větu](src:demo/gen-lab.sh) a žádné spojení neotevře, vzdálené služby [@t1021] byly tedy jen simulované. Ukázka pracuje z příkazové řádky, takže neexistoval řídicí kanál a nic jím neodešlo. Procesy nikdo nevypisoval. Poslední řádek, vykonávání důvěryhodnými nástroji, popisuje tutéž akci jako T1059 a počítal by ji dvakrát. T1218 se týká podepsaných systémových programů, jaké sbírá projekt LOLBAS [@lolbas], a `just` mezi ně nepatří.
 
-Počítáme-li spornou techniku jen jako pojmenovanou, je ρ₁ rovno 2/8, ρ₂ je 1/2 a ρ₃ je 0/2. Nula hlásila chybějící zkoušku, protože ten běh neměl krok, který by nějaké pravidlo vyhodnotil. Ukázka ho dnes má a jeho výsledek jsme nad zaznamenanými běhy laboratoře [změřili](test:experiments/detection-rules): obě její pravidla ohlásí T1059, žádné se netýká T1083 a ρ₃ je 1/2. Jedno z nich čte spuštění procesů, která zapsala laboratoř a která v logu weaponu nejsou. Obě vyvolají falešné poplachy i u běžné práce.
+Počítáme-li spornou techniku jen jako pojmenovanou, je ρ₁ rovno 2/8, ρ₂ je 1/2 a ρ₃ je 0/2. Nula hlásila chybějící zkoušku, protože ten běh neměl krok, který by nějaké pravidlo vyhodnotil. Ukázka ho dnes má a jeho výsledek jsme nad zaznamenanými běhy laboratoře [změřili](test:experiments/detection-rules), [krok za krokem](src:docs/experiments/detection-rules/README.md): obě její pravidla ohlásí T1059, žádné se netýká T1083 a ρ₃ je 1/2. Jedno z nich čte spuštění procesů, která zapsala laboratoř a která v logu weaponu nejsou. Obě vyvolají falešné poplachy i u běžné práce.
 '''
 [sections.table]
 caption = { en = "The eight techniques of the published map after one recorded run", cs = "Osm technik zveřejněné mapy po jednom zaznamenaném běhu" }
@@ -268,14 +268,14 @@ title = { en = "Discussion", cs = "Diskuse" }
 en = '''
 **A smaller map is easier to act on.** Our recount leaves two performed techniques and points at one concrete gap: discovery is performed and absent from the log. The original seven rows did not show it. The table in the working paper remains valid as a threat model, which is a statement about what could happen. It should not be read as the result of an exercise.
 
-**Named techniques keep a purpose.** They are the plan for the next exercise. Network service discovery [@t1046] is an example: weapon can start a [scoped scan](topic:scoped-recon) through a neighbouring scanner and [starts nothing whose intent is not in the log](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing), so that technique could reach the recorded state in a lab that includes a scanner.
+**Named techniques keep a purpose.** They are the plan for the next exercise. Network service discovery [@t1046] is an example: weapon can start a [scoped scan](topic:scoped-recon) through a neighbouring scanner and [starts nothing whose intent is not in the log](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing), so that technique could reach the recorded state in a lab that includes a scanner. The operation is [`scan`](op:scan). It compares the scanner's plan with the engagement, and in the model [every planned address then lies in a granted range](test:proofs/plan_stays_in_engagement).
 
 **Threats to validity.** We rated our own map, once, without a second person, so the recount breaks the second step of its own procedure. A reader can repeat it from [tab:recount] and may disagree about T1518. The log is only one sensor; host telemetry would probably record more of the run, and ρ₂ would rise. The technique level hides differences between procedures: recording four recipe calls says little about other ways of running a command. Lastly, ATT&CK changes between versions, so a report should name the version it used.
 '''
 cs = '''
 **S menší mapou se lépe pracuje.** Po přepočtu zbyly dvě provedené techniky a jedna konkrétní mezera: zjišťování se provede a v logu není. Z původních sedmi řádků to vidět nebylo. Tabulka v pracovním článku dál platí jako model hrozeb, tedy jako výrok o tom, co by se mohlo stát. Jako výsledek cvičení se číst nemá.
 
-**Pojmenované techniky mají svůj účel.** Jsou plánem dalšího cvičení. Příkladem je zjišťování síťových služeb [@t1046]: weapon umí přes sousední skener spustit [sken v rozsahu](topic:scoped-recon) a [nespustí nic, u čeho se záměr nepodařilo zapsat do logu](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing), takže v laboratoři se skenerem by technika mohla dosáhnout stavu zaznamenaná.
+**Pojmenované techniky mají svůj účel.** Jsou plánem dalšího cvičení. Příkladem je zjišťování síťových služeb [@t1046]: weapon umí přes sousední skener spustit [sken v rozsahu](topic:scoped-recon) a [nespustí nic, u čeho se záměr nepodařilo zapsat do logu](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing), takže v laboratoři se skenerem by technika mohla dosáhnout stavu zaznamenaná. Operace se jmenuje [`scan`](op:scan). Plán skeneru porovná se zakázkou a v modelu platí, že [každá naplánovaná adresa pak leží v povoleném rozsahu](test:proofs/plan_stays_in_engagement).
 
 **Co ohrožuje platnost.** Hodnotili jsme vlastní mapu, jednou a bez druhého člověka, takže přepočet porušuje druhý krok vlastního postupu. Čtenář ho může podle [tab:recount] zopakovat a u T1518 s námi nemusí souhlasit. Log je jen jeden senzor. Telemetrie stroje by z běhu nejspíš zaznamenala víc a ρ₂ by vzrostlo. Úroveň technik zakrývá rozdíly mezi způsoby provedení: záznam čtyř volání receptů vypovídá málo o jiných cestách, jak spustit příkaz. A konečně se ATT&CK mezi verzemi mění, takže zpráva má uvést, se kterou verzí pracovala.
 '''
@@ -303,3 +303,7 @@ Technika na mapě je tvrzení a běžně se používají čtyři různá. Když 
 
 Detekční pravidlo, které chybělo, je dnes součástí ukázky. Samotné hodnocení stojí na jednom člověku a druhý hodnotitel, který tento text nečetl, ho může podle [tab:recount] zopakovat.
 '''
+
+# What it leads nowhere for, and why.
+[without]
+benchmarks = { en = "The three ratios count techniques, and two people decide where each technique belongs. A faster or slower program would change no cell of the map.", cs = "Tři poměry počítají techniky a o zařazení každé z nich rozhodují dva lidé. Rychlejší ani pomalejší program by na mapě nezměnil jediné pole." }

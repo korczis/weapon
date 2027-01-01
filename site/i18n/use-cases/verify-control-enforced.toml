@@ -142,7 +142,7 @@ en = '''
 The review follows [fig:procedure] once for every control.
 
 1. **Restate the claim as a refusal.** "Exec is protected by a token" becomes "a call without the configured token does not reach the shell". A refusal can be violated, so it can be tested.
-2. **List the paths from the operation backwards.** Start at the function that performs the operation and collect its callers up to the entrances. Starting from the documentation finds only the documented entrances.
+2. **List the paths from the operation backwards.** Start at the function that performs the operation and collect its callers up to the entrances. Starting from the documentation finds only the documented entrances. In weapon [the operations are declared in one place](src:docs/ARCHITECTURE.md), so [`scan`](op:scan) ends in the same function whether it comes over HTTP, MCP, from a script or the command line. The routes and tools written by hand have to be followed one by one.
 3. **List the inputs of the rule.** Include absent, wrong and right values. A wrong value and an absent one are different inputs.
 4. **Assign the evidence.** For each theorem, test and structural argument, mark the pairs it covers. For a theorem, read the definition it is about and compare its variables with those of the claim.
 5. **Seed a violation.** In a scratch copy, weaken the rule on one path and run the evidence. Evidence that still passes did not cover that pair, and its mark is removed.
@@ -154,7 +154,7 @@ cs = '''
 Posouzení projde postup podle [fig:procedure] pro každé opatření jednou.
 
 1. **Přeformulovat tvrzení na odmítnutí.** Z věty „exec je chráněný tokenem“ se stane „volání, které nepředloží nastavený token, se k shellu nedostane“. Odmítnutí jde porušit, a proto ho lze testovat.
-2. **Vypsat cesty od operace zpět.** Začít u funkce, která operaci provádí, a sbírat její volající až ke vchodům. Kdo začne u dokumentace, najde jen vchody, které jsou v ní popsané.
+2. **Vypsat cesty od operace zpět.** Začít u funkce, která operaci provádí, a sbírat její volající až ke vchodům. Kdo začne u dokumentace, najde jen vchody, které jsou v ní popsané. Ve weaponu jsou [operace uvedené na jednom místě](src:docs/ARCHITECTURE.md), takže [`scan`](op:scan) skončí ve stejné funkci, ať přijde přes HTTP, MCP, ze skriptu nebo z příkazové řádky. Cesty a nástroje napsané ručně je potřeba projít jednu po druhé.
 3. **Vypsat vstupy pravidla.** Patří k nim hodnota chybějící, špatná i správná. Špatná a chybějící hodnota jsou různé vstupy.
 4. **Přiřadit doklady.** U každé věty, testu a argumentu ze stavby kódu vyznačit dvojice, které pokrývají. U věty přečíst definici, o které mluví, a porovnat její proměnné s proměnnými tvrzení.
 5. **Vložit porušení.** V pracovní kopii pravidlo na jedné cestě oslabit a doklady spustit. Doklad, který stále prochází, danou dvojici nepokrýval a jeho značka se maže.
@@ -236,7 +236,7 @@ role = "evaluation"
 title = { en = "Eight controls of weapon", cs = "Osm opatření weaponu" }
 [sections.text]
 en = '''
-[tab:controls] applies steps 1 to 4 to eight controls that weapon's documentation or configuration names. Step 5 was carried out only for the exec gate, where the version history supplies the violation. The other rows are therefore a reading of the evidence, not a test of it.
+[tab:controls] applies steps 1 to 4 to eight controls that weapon's documentation or configuration names. In this review step 5 was carried out only for the exec gate, where the version history supplies the violation. For the scope check the [companion paper](use-case:prove-scope-containment) [planted single faults in copies of the source](test:experiments/scope-gate) and names those that the unit tests missed. The other rows are therefore a reading of the evidence, not a test of it.
 
 The scope check has the strongest evidence. The [permit](src:crates/weapon-core/src/egress.rs) has a private field and one constructor, which performs the check, and a [Lean model](src:lean/Weapon/Egress.lean) proves that an excess of [addresses](test:proofs/out_of_scope_refused), [rate](test:proofs/rate_exceeded_refused), [duration](test:proofs/deadline_exceeded_refused) or [time](test:proofs/expired_refused) is refused; ports are [held by tests alone](test:weapon-core/engagement::tests::every_limit_is_asked). The rule for foreign web pages has [a proven model](test:proofs/foreign_page_refused) and a test that walks [every route of the OpenAPI document](test:weapon/http::tests::no_route_answers_a_foreign_page), so that a documented route added later is tested without a new test.
 
@@ -247,7 +247,7 @@ All three are enforced now. With the flag off, the [list, the description and a 
 The third control is narrower than its name. Native plugins and nmap in the arsenal are always marked `high`, a recipe or script when its text shows a listed sign or is not understood. The mark is read from the text, so a recipe without a sign may still do harm, and code that weapon does not read is named and stays `medium`.
 '''
 cs = '''
-[tab:controls] používá kroky 1 až 4 na osm opatření, která uvádí dokumentace nebo konfigurace weaponu. Pátý krok proběhl jen u brány exec, kde porušení dodala historie verzí. Ostatní řádky jsou tedy čtením dokladů, ne jejich zkouškou.
+[tab:controls] používá kroky 1 až 4 na osm opatření, která uvádí dokumentace nebo konfigurace weaponu. Pátý krok proběhl v tomto posouzení jen u brány exec, kde porušení dodala historie verzí. U kontroly rozsahu ho udělal [sesterský článek](use-case:prove-scope-containment): [do kopií zdrojového kódu zanesl po jedné chybě](test:experiments/scope-gate) a uvádí ty, které jednotkové testy minuly. Ostatní řádky jsou tedy čtením dokladů, ne jejich zkouškou.
 
 Nejsilnější doklady má kontrola rozsahu. [Povolení](src:crates/weapon-core/src/egress.rs) má soukromé pole a jediný konstruktor, který kontrolu provádí, a [model v Leanu](src:lean/Weapon/Egress.lean) dokazuje, že se odmítne překročení [adres](test:proofs/out_of_scope_refused), [rychlosti](test:proofs/rate_exceeded_refused), [délky běhu](test:proofs/deadline_exceeded_refused) i [platnosti](test:proofs/expired_refused). Porty [hlídají jen testy](test:weapon-core/engagement::tests::every_limit_is_asked). Pravidlo pro cizí webové stránky má [dokázaný model](test:proofs/foreign_page_refused) a test, který prochází [všechny cesty z dokumentu OpenAPI](test:weapon/http::tests::no_route_answers_a_foreign_page), takže i dokumentovaná cesta přidaná později se otestuje bez nového testu.
 
@@ -332,3 +332,7 @@ Opatření je vynucené, když mimo doklady nezbude žádná cesta ani vstup. Be
 
 Pro weapon z posouzení vyplynula konkrétní práce. Odmítnutí se dnes zapisují a označení nebezpečnosti i přepínač introspect se vynucují. Recepty se dnes označují podle znaků v textu. Jeden úkol zbývá: rozšířit model brány o poslaný token. Přepínač, který nic nedělá, je horší než žádný, protože se na něj provozovatel spolehne.
 '''
+
+# What it leads nowhere for, and why.
+[without]
+benchmarks = { en = "A control refuses on a path or it does not, and its speed is evidence of neither. The one question of time in this review, how long the comparison of a wrong token takes, was not measured, as the discussion says.", cs = "Opatření na dané cestě buď odmítne, nebo ne, a jeho rychlost nedokládá ani jedno. Jediná otázka času v tomto posouzení, totiž jak dlouho trvá porovnání špatného tokenu, se neměřila, jak uvádí diskuse." }

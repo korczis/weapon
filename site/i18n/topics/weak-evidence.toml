@@ -1,20 +1,201 @@
+# A topic is a paper, as a use case is: a question, contributions, evidence, five section roles, numbered
+# floats and cited work. The numbers of the example are calculated by
+# docs/experiments/topic-weak-evidence/run.mjs.
+
 lab = "correlate"
 sources = ["crates/weapon-core/src/correlation.rs", "crates/weapon-core/src/observation.rs", "crates/weapon-core/src/operations.rs", "docs/adr/0001-cross-layer-rf-network-federation.md", "lean/Weapon/Correlation.lean"]
+
 title = { en = "Weak evidence stays weak: radio joined to the network", cs = "Slabý důkaz zůstane slabý: spojení rádia a sítě" }
 about = { en = "How weapon judges whether a device heard on the radio and one seen on the network may be the same, and why that never counts as proof.", cs = "Jak weapon posuzuje, zda zařízení zachycené v rádiu a zařízení nalezené v síti může být totéž, a proč to nikdy neplatí za důkaz." }
+keywords = { en = "record linkage, coincidence in time, base rate, clock error, confidence score, cross-layer reconnaissance", cs = "propojování záznamů, časová shoda, základní četnost, chyba hodin, míra jistoty, průzkum napříč vrstvami" }
+
 [abstract]
 en = '''
-A door reader is heard on the radio. A few seconds later a scan sees a door controller of the same maker. Are they one installation? Perhaps. Many devices share a maker, and sensors transmit all day, so a match in time is cheap. weapon can join two such sightings, but the score has a low ceiling, distance in time only lowers it, and some pairs are refused outright. The page shows the rules, how to ask, and what the answer does not mean.
+A door reader is heard on the radio. A few seconds later a scan sees a door controller of the same maker. Are they one installation? Perhaps. Many devices share a maker, and sensors transmit all day, so a match in time is cheap. weapon can join two such sightings, but the score has a low ceiling, distance in time only lowers it, and some pairs are refused outright. Lean proves the ceiling. This paper asks what the number under the ceiling tells. In a constructed building the same pair with the same score is right in most cases or in hardly any, depending on how many strangers of that maker are in the air, and the score sees nothing of it. It even rises when one asks with a wider window, while the join becomes worth less. So a join is a question to follow, and no answer.
 '''
 cs = '''
-V rádiu se ozve čtečka u dveří. O pár vteřin později sken uvidí řídicí jednotku dveří od stejného výrobce. Patří k sobě? Možná. Jeden výrobce má spoustu zařízení a čidla vysílají celý den, takže shoda v čase nic nestojí. weapon umí dvě taková pozorování spojit, ale skóre má nízký strop, časový odstup ho jen snižuje a některé dvojice odmítne rovnou. Stránka ukazuje pravidla, jak se zeptat a co odpověď neznamená.
+V rádiu se ozve čtečka u dveří. O pár vteřin později sken uvidí řídicí jednotku dveří od stejného výrobce. Patří k sobě? Možná. Jeden výrobce má spoustu zařízení a čidla vysílají celý den, takže shoda v čase nic nestojí. weapon umí dvě taková pozorování spojit, ale skóre má nízký strop, časový odstup ho jen snižuje a některé dvojice odmítne rovnou. Strop dokazuje Lean. Článek se ptá, co říká číslo pod ním. V sestavené budově je tatáž dvojice se stejným skóre správná většinou, nebo skoro nikdy, podle toho, kolik cizích zařízení téhož výrobce je ve vzduchu, a skóre o tom nic neví. Když se zeptáte se širším oknem, dokonce vzroste, ačkoli spojení má menší cenu. Spojení je tedy otázka, za kterou se vyplatí jít, ne odpověď.
 '''
+
+[question]
+en = '''
+Does a higher score of a join mean that the two sightings more probably belong to one installation?
+'''
+cs = '''
+Znamená vyšší skóre spojení, že obě pozorování spíš patří k jedné instalaci?
+'''
+
+[[contributions]]
+en = "A rule for joining a radio and a network sighting, with the cases that it refuses instead of scoring ([eq:score], [fig:refused])."
+cs = "Pravidlo, jak spojit pozorování z rádia a ze sítě, i s případy, které odmítne, místo aby jim dalo body ([eq:score], [fig:refused])."
+
+[[contributions]]
+en = "A calculation of what one and the same score is worth in quiet and in crowded surroundings ([eq:chance], [tab:strangers])."
+cs = "Výpočet, jakou cenu má jedno a totéž skóre v tichém a v rušném okolí ([eq:chance], [tab:strangers])."
+
+[[contributions]]
+en = "The observation that a wider window raises the score and lowers the worth of a join, and what follows for whoever asks ([tab:window])."
+cs = "Zjištění, že širší okno skóre zvyšuje a cenu spojení snižuje, a co z toho plyne pro toho, kdo se ptá ([tab:window])."
+
+[evidence]
+en = '''
+What is said about weapon rests on its source code, tests and proofs at the revision that this page names. The building, its strangers and the odds are constructed. [A script calculates every number and compares it with this text](test:experiments/topic-weak-evidence); it checks its score against the cases that the lab above and the Rust tests share and does not run weapon. Nobody has recorded real pairs and counted how many were right. No device was received and no network was scanned for this paper.
+'''
+cs = '''
+Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a důkazech v revizi, kterou uvádí tato stránka. Budova, cizí zařízení i šance jsou sestavené. [Každé číslo počítá skript, který ho porovná s tímto textem](test:experiments/topic-weak-evidence). Své skóre ověřuje na případech, které má laboratoř výše společné s testy v Rustu, a weapon nespouští. Skutečné dvojice nikdo nenahrál a nespočítal, kolik jich bylo správně. Kvůli tomuto článku se nepřijímalo žádné zařízení ani neskenovala žádná síť.
+'''
+
+[situation]
+en = '''
+Somebody is asked to check how the doors of a building are secured. The building belongs to the client, and both layers are part of the agreement: what can be heard on the radio around it and what answers on its network. On the radio a reader shows up, with the name of its maker and a model. On the network there is a box whose greeting names the same maker.
+
+It is tempting to draw a line between the two on the plan. With that line the report tells a story: this badge opens that door through that controller. Without it there are two lists.
+
+The line may be right. It may also join the reader of this house with a controller of the company upstairs. A tool that draws such lines by itself makes them look equally firm. weapon therefore draws them faintly, by rule, and this paper asks how much the faintness helps.
+'''
+cs = '''
+Někdo má prověřit, jak jsou v budově zabezpečené dveře. Budova patří klientovi a dohoda zahrnuje obě vrstvy: co je kolem ní slyšet v rádiu a co odpovídá v její síti. V rádiu se objeví čtečka s názvem výrobce a modelem. V síti stojí krabička, která ve svém pozdravu uvádí téhož výrobce.
+
+Láká to nakreslit mezi nimi v plánu čáru. S ní zpráva vypráví příběh: tato karta otevírá ty dveře přes tu jednotku. Bez ní jsou to dva seznamy.
+
+Ta čára může být správně. Může také spojit čtečku tohoto domu s jednotkou firmy o patro výš. Nástroj, který takové čáry kreslí sám, dává všem stejně pevný vzhled. weapon je proto kreslí slabě, podle pravidla, a článek se ptá, nakolik ta slabost pomáhá.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Joining records.** Fellegi and Sunter gave the theory: agreement in a field counts for as much as it is more frequent among true pairs than among false ones, and between "link" and "no link" there is a middle that a person has to look at [@fellegi]. weapon knows neither of the two frequencies. That is why it has a ceiling and no threshold.
+
+**Agreements that hang together.** Two fields that agree are not two independent pieces of evidence when one follows from the other. Daggy and co-authors evaluate linkage that allows for such dependence [@linkage-dependence]. Maker and model are a pair of this kind. People also tend to count repeated information from one source as if it were new [@correlation-neglect].
+
+**Rare things and frequent alarms.** Axelsson showed for intrusion detection that the share of false alarms decides what an alarm is worth when the real event is rare [@axelsson]. A coincidence in time is such an alarm.
+
+**Clocks.** The order of events in different machines cannot simply be read from their clocks [@lamport]. Buchholz and Tjaden examined the clocks of hosts for their use in investigations [@host-clocks].
+
+**Names of makers.** A network address of a device can give away its maker. Many mobile devices use random ones instead, and Martin and co-authors found that practice differs between makers and models [@mac-random].
+
+**What a finding is about.** In forensic science a statement about a source is kept apart from one about an activity [@hierarchy]. "The same maker" is the lowest step, and "this reader belongs to that door" is several steps above it.
+'''
+cs = '''
+**Propojování záznamů.** Teorii dali Fellegi a Sunter: shoda v poli váží tolik, o kolik je u skutečných dvojic častější než u falešných, a mezi „patří k sobě“ a „nepatří“ leží střed, na který se musí podívat člověk [@fellegi]. weapon nezná ani jednu z těch četností. Proto má strop, a ne práh.
+
+**Shody, které spolu souvisejí.** Dvě shodná pole nejsou dva nezávislé důkazy, když jedno plyne z druhého. Daggyová a spoluautoři hodnotí propojování, které s takovou závislostí počítá [@linkage-dependence]. Výrobce a model jsou právě taková dvojice. Lidé navíc mají sklon počítat opakovanou informaci z jednoho zdroje, jako by byla nová [@correlation-neglect].
+
+**Vzácné věci a časté poplachy.** Axelsson u detekce průniků ukázal, že když je skutečná událost vzácná, rozhoduje o ceně poplachu podíl těch falešných [@axelsson]. Shoda v čase je takový poplach.
+
+**Hodiny.** Pořadí událostí na různých strojích se z jejich hodin jednoduše vyčíst nedá [@lamport]. Buchholz a Tjaden zkoumali hodiny počítačů kvůli jejich použití při vyšetřování [@host-clocks].
+
+**Jména výrobců.** Síťová adresa zařízení může prozradit výrobce. Mnoho mobilních zařízení místo ní používá náhodnou a Martin a spoluautoři zjistili, že se to mezi výrobci a modely liší [@mac-random].
+
+**O čem nález vypovídá.** Forenzní věda odlišuje výrok o zdroji od výroku o činnosti [@hierarchy]. „Stejný výrobce“ je nejnižší stupeň a „tato čtečka patří k oněm dveřím“ leží o několik stupňů výš.
+'''
+
+[[sections]]
+id = "score"
+role = "model"
+title = { en = "A score with a ceiling", cs = "Skóre se stropem" }
+formula = "score = b − ⌊d · b / W⌋ ≤ 25     for d ≤ W"
+[sections.text]
+en = '''
+[eq:score] is the whole rule, in whole numbers: *b* is 25 when the model agrees as well and 12 when only the maker does, *d* is the distance in time and *W* the window. The same maker within the window gives half of the ceiling. The same model as well gives all of it. Then the distance in time takes its part away, until nothing is left at the edge of the window. Such a pair still answers `joined: true`, with a confidence of 0, so read both fields. The ceiling is 25 of 100, so a join never reads as a probable match. The reasons stand in [the record of the decision](src:docs/adr/0001-cross-layer-rf-network-federation.md).
+
+Lean proves on a model that [the score never passes the ceiling](test:proofs/Correlation.score_capped) and that [a longer gap never raises it](test:proofs/Correlation.score_antitone_in_gap). The Rust code [answers the same cases](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model).
+
+The ceiling is a decision, not a measurement. Nobody has counted how often such a match is right, and the number says only that it must not be trusted alone.
+'''
+cs = '''
+Celé pravidlo je [eq:score], v celých číslech: *b* je 25, když se shoduje i model, a 12, když jen výrobce, *d* je časový odstup a *W* okno. Stejný výrobce uvnitř okna dá polovinu stropu. Stejný model k tomu dá celý. Časový odstup z toho pak ubírá, až na okraji okna nezbude nic. I taková dvojice odpoví `joined: true`, jen s `confidence` 0, čtěte proto obě pole. Strop je 25 ze 100, takže spojení nikdy nevypadá jako pravděpodobná shoda. Důvody uvádí [záznam o rozhodnutí](src:docs/adr/0001-cross-layer-rf-network-federation.md).
+
+Lean na modelu dokazuje, že [skóre strop nikdy nepřekročí](test:proofs/Correlation.score_capped) a že ho [delší odstup nikdy nezvýší](test:proofs/Correlation.score_antitone_in_gap). Kód v Rustu [odpovídá na tytéž případy](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model).
+
+Strop je rozhodnutí, ne měření. Nikdo nespočítal, jak často je taková shoda správná. Číslo říká jen tolik, že se na ni samotnou nedá spoléhat.
+'''
+
+[[sections]]
+id = "refused"
+role = "model"
+title = { en = "What is refused, not scored", cs = "Co se odmítne, místo aby dostalo body" }
+[sections.text]
+en = '''
+Some pairs get no score at all, because even a low one would mislead:
+
+- **A simulated sighting and a real one.** A rehearsal must not mix with the world.
+- **An unknown time.** A recording that is played again does not know when it happened.
+- **Clocks whose errors together are larger than the window.** That two events fall into it would then say nothing.
+
+[Each of these is an error with its reason](test:weapon-core/operations::tests::a_radio_and_a_network_sighting_are_joined_weakly_or_refused), so a script cannot take it for a low number. Different makers, or sightings too far apart, are not an error: the answer is simply that nothing joins them.
+
+[fig:refused] shows the order of the questions. Uncertainty of the clocks can only prevent a join. It never makes the window wider, because then the worse clock would find more.
+'''
+cs = '''
+Některé dvojice žádné skóre nedostanou, protože by klamalo i nízké:
+
+- **Simulované pozorování a skutečné.** Zkouška se nesmí smíchat s realitou.
+- **Neznámý čas.** Přehraná nahrávka neví, kdy k události došlo.
+- **Hodiny, jejichž možné chyby jsou dohromady větší než okno.** To, že se do něj dvě události vejdou, by pak nic neříkalo.
+
+[Každý takový případ je chyba i s důvodem](test:weapon-core/operations::tests::a_radio_and_a_network_sighting_are_joined_weakly_or_refused), takže ho skript nemůže zaměnit za nízké číslo. Různí výrobci nebo příliš vzdálená pozorování chyba nejsou: odpověď prostě zní, že je nic nespojuje.
+
+Pořadí otázek ukazuje [fig:refused]. Nejistota hodin může spojení jen zabránit. Okno nikdy nerozšíří, protože pak by horší hodiny našly víc.
+'''
+[sections.figure]
+caption = { en = "Two sightings on their way to a join. Everything that is not certain ends before the score", cs = "Cesta dvou pozorování ke spojení. Co není jisté, skončí před skóre" }
+nodes = [
+  { id = "radio", kind = "surface", label = { en = "Sighting on the radio", cs = "Pozorování v rádiu" } },
+  { id = "net", kind = "surface", label = { en = "Sighting on the network", cs = "Pozorování v síti" } },
+  { id = "real", kind = "defense", label = { en = "Both real or both simulated?", cs = "Obě skutečná, nebo obě simulovaná?" } },
+  { id = "time", kind = "defense", label = { en = "Both times known?", cs = "Jsou oba časy známé?" } },
+  { id = "clock", kind = "defense", label = { en = "Clocks better than the window?", cs = "Jsou hodiny přesnější než okno?" } },
+  { id = "same", kind = "defense", label = { en = "Within the window, same maker?", cs = "V okně a od stejného výrobce?" } },
+  { id = "join", kind = "core", label = { en = "Join with a score", cs = "Spojení se skóre" } },
+  { id = "error", kind = "core", label = { en = "Error with its reason", cs = "Chyba s důvodem" } },
+  { id = "none", kind = "core", label = { en = "Nothing joins them", cs = "Nic je nespojuje" } },
+]
+edges = [
+  ["radio", "real", "default"],
+  ["net", "real", "default"],
+  ["real", "time", "default"],
+  ["time", "clock", "default"],
+  ["clock", "same", "default"],
+  ["same", "join", "default"],
+  ["real", "error", "defense"],
+  ["time", "error", "defense"],
+  ["clock", "error", "defense"],
+  ["same", "none", "defense"],
+]
+legend.defense = { en = "no", cs = "ne" }
+
+[[sections]]
+id = "chance"
+role = "model"
+title = { en = "What a join is worth", cs = "Jakou cenu má spojení" }
+formula = "c = 1 − exp( −2 · W · n / 3600 )"
+[sections.text]
+en = '''
+The score says how close the two sightings are. What one wants to know is how often such a pair belongs together. For that we need the strangers: devices of the same maker that have nothing to do with the controller. Let them be heard *n* times an hour together, at random moments. [eq:chance] gives the chance *c* that one of them falls within the window on either side of the scan.
+
+To get from there to the worth of a join, two more assumptions are needed. Say that a reader and a controller of one maker in this area belong together in 10 % of the cases before anybody looks at the time. And say that when they do, the reader is heard within the window in 90 % of them. Bayes' rule then gives the share of joins that are right.
+
+Neither assumption comes from a measurement. They only make visible that such numbers are needed, and that the score contains none of them.
+'''
+cs = '''
+Skóre říká, jak blízko jsou si obě pozorování. Člověk ale chce vědět, jak často taková dvojice patří k sobě. K tomu potřebujeme cizí zařízení: ta od stejného výrobce, která s řídicí jednotkou nemají nic společného. Ať se dohromady ozvou *n*krát za hodinu v náhodných chvílích. [eq:chance] udává pravděpodobnost *c*, že některé z nich padne do okna na jedné či druhé straně skenu.
+
+K ceně spojení chybějí ještě dva předpoklady. Řekněme, že čtečka a řídicí jednotka jednoho výrobce v této oblasti patří k sobě v 10 % případů, dřív než se někdo podívá na čas. A že když k sobě patří, ozve se čtečka uvnitř okna v 90 % z nich. Bayesovo pravidlo pak dá podíl spojení, která jsou správná.
+
+Ani jeden předpoklad nepochází z měření. Jen zviditelňují, že jsou taková čísla potřeba a že skóre žádné z nich neobsahuje.
+'''
+
 [[sections]]
 id = "ask"
+role = "method"
 title = { en = "How to ask", cs = "Jak se zeptat" }
 [sections.text]
 en = '''
-You give two sightings and the most seconds that may lie between them:
+The operation is called [`correlate`](op:correlate). You give two sightings and the most seconds that may lie between them:
 
 ```sh
 weapon correlate \
@@ -26,9 +207,11 @@ weapon correlate \
 The same question goes to `POST /correlate` [over HTTP](topic:http-openapi), to `weapon_correlate` [over MCP](topic:mcp-server) and to `operate("correlate", …)` [in a script](topic:rhai-pipelines). [Every way gives the same answer](test:weapon/surfaces::a_pair_of_sightings_is_judged_alike_on_every_surface): `joined`, `confidence`, the ceiling as `most`, and `basis`, the list of what the join rests on.
 
 Each sighting must say whether it is simulated and by how much its clock may be wrong. weapon does not guess either.
+
+To ask well, decide the window before you look at the times. A window that is chosen so that the pair fits proves that one can choose a window. A later section shows what else speaks for a narrow one. Write down as well what else of that maker is in the building; weapon does not ask for it, and without it the answer cannot be read.
 '''
 cs = '''
-Zadáte dvě pozorování a kolik vteřin mezi nimi smí nejvýš být:
+Operace se jmenuje [`correlate`](op:correlate). Zadáte dvě pozorování a kolik vteřin mezi nimi smí nejvýš být:
 
 ```sh
 weapon correlate \
@@ -40,56 +223,124 @@ weapon correlate \
 Totéž se dá poslat na `POST /correlate` [přes HTTP](topic:http-openapi), nástroji `weapon_correlate` [přes MCP](topic:mcp-server) a funkci `operate("correlate", …)` [ve skriptu](topic:rhai-pipelines). [Všechny cesty odpovídají stejně](test:weapon/surfaces::a_pair_of_sightings_is_judged_alike_on_every_surface): `joined`, `confidence`, strop jako `most` a `basis`, seznam toho, o co se spojení opírá.
 
 U každého pozorování musí být uvedeno, zda je simulované a o kolik se jeho hodiny mohou mýlit. weapon ani jedno neodhaduje.
+
+Kdo se chce zeptat dobře, určí okno dřív, než se podívá na časy. Okno zvolené tak, aby se do něj dvojice vešla, dokazuje jen to, že se dá zvolit okno. Co dalšího mluví pro úzké, ukazuje jeden z dalších oddílů. Zapište si také, co dalšího od toho výrobce v budově je. weapon se na to neptá a bez toho se odpověď nedá číst.
 '''
+
 [[sections]]
-id = "score"
-title = { en = "A score with a ceiling", cs = "Skóre se stropem" }
+id = "strangers"
+role = "evaluation"
+title = { en = "Constructed example: quiet and crowded air", cs = "Sestavený příklad: tichý a rušný éter" }
 [sections.text]
 en = '''
-The same maker within the window gives half of the ceiling. The same model as well gives all of it. Then the distance in time takes its part away, until nothing is left at the edge of the window. Such a pair still answers `joined: true`, with a confidence of 0, so read both fields. The ceiling is 25 of 100, so a join never reads as a probable match.
+Take the pair from the command above: same maker, same model, six seconds apart, a window of 30. It scores 20 of 25. [tab:strangers] puts that pair into four buildings that differ in nothing but the strangers.
 
-Lean proves on a model that [the score never passes the ceiling](test:proofs/Correlation.score_capped) and that [a longer gap never raises it](test:proofs/Correlation.score_antitone_in_gap). The Rust code [answers the same cases](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model).
+In a house where a stranger is heard once an hour, the join is right in most cases, and a ceiling of 25 is too modest. In an office block with sixty transmissions an hour it is right in about one case of seven. With six hundred the time says nothing any more, and what remains is the assumption we began with. The score is 20 in every row.
 
-The ceiling is a decision, not a measurement. Nobody has counted how often such a match is right, and the number says only that it must not be trusted alone.
+So the number does not mean "20 percent probable", and not "a little less than the best" either. It means: the same model, close in time, and **nothing known about the surroundings**. What is missing is the one thing that decides.
 '''
 cs = '''
-Stejný výrobce uvnitř okna dá polovinu stropu. Stejný model k tomu dá celý. Časový odstup z toho pak ubírá, až na okraji okna nezbude nic. I taková dvojice odpoví `joined: true`, jen s `confidence` 0, čtěte proto obě pole. Strop je 25 ze 100, takže spojení nikdy nevypadá jako pravděpodobná shoda.
+Vezměme dvojici z příkazu výše: stejný výrobce, stejný model, odstup šest vteřin, okno 30. Dostane 20 z 25. [tab:strangers] tu dvojici umístí do čtyř budov, které se neliší ničím než cizími zařízeními.
 
-Lean na modelu dokazuje, že [skóre strop nikdy nepřekročí](test:proofs/Correlation.score_capped) a že ho [delší odstup nikdy nezvýší](test:proofs/Correlation.score_antitone_in_gap). Kód v Rustu [odpovídá na tytéž případy](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model).
+V domě, kde se cizí zařízení ozve jednou za hodinu, je spojení většinou správné a strop 25 je až příliš skromný. V kancelářské budově se šedesáti vysíláními za hodinu je správné asi v jednom případě ze sedmi. Při šesti stech už čas neříká nic a zbývá předpoklad, se kterým jsme začali. Skóre je v každém řádku 20.
 
-Strop je rozhodnutí, ne měření. Nikdo nespočítal, jak často je taková shoda správná. Číslo říká jen tolik, že se na ni samotnou nedá spoléhat.
+To číslo tedy neznamená „na 20 procent pravděpodobné“ ani „o něco méně než nejlepší“. Znamená: stejný model, blízko v čase a **o okolí se neví nic**. Chybí právě to, co rozhoduje.
 '''
+[sections.table]
+caption = { en = "The same pair in four surroundings, window of 30 seconds", cs = "Tatáž dvojice ve čtyřech okolích, okno 30 sekund" }
+[sections.table.body]
+en = '''
+| Strangers of the maker are heard | One falls into the window by chance | Joins that are right | Score |
+|---|---:|---:|---:|
+| once an hour | 1.7 % | 85.8 % | 20 |
+| 10 times an hour | 15.4 % | 39.8 % | 20 |
+| 60 times an hour | 63.2 % | 14.5 % | 20 |
+| 600 times an hour | 100.0 % | 10.0 % | 20 |
+'''
+cs = '''
+| Cizí zařízení výrobce se ozve | Některé padne do okna náhodou | Správných spojení | Skóre |
+|---|---:|---:|---:|
+| jednou za hodinu | 1,7 % | 85,8 % | 20 |
+| 10krát za hodinu | 15,4 % | 39,8 % | 20 |
+| 60krát za hodinu | 63,2 % | 14,5 % | 20 |
+| 600krát za hodinu | 100,0 % | 10,0 % | 20 |
+'''
+
 [[sections]]
-id = "refused"
-title = { en = "What is refused, not scored", cs = "Co se odmítne, místo aby dostalo body" }
+id = "window"
+role = "evaluation"
+title = { en = "A wider window flatters", cs = "Širší okno lichotí" }
 [sections.text]
 en = '''
-Some pairs get no score at all, because even a low one would mislead:
+Now keep the building with ten strangers an hour and the same pair, six seconds apart, and change only the question. [tab:window] has the answers.
 
-- **A simulated sighting and a real one.** A rehearsal must not mix with the world.
-- **An unknown time.** A recording that is played again does not know when it happened.
-- **Clocks whose errors together are larger than the window.** That two events fall into it would then say nothing.
+The two columns run against each other. With a window of ten seconds the pair gets 10 points and is right in about two cases of three. With ten minutes it gets the full 25 and is right in one of ten. The rule takes points away in proportion to the distance **within the window**, so a wide one makes every distance look small. That a score never rises with the distance is proven. Nobody has claimed that it does not rise with the window, and it does.
 
-[Each of these is an error with its reason](test:weapon-core/operations::tests::a_radio_and_a_network_sighting_are_joined_weakly_or_refused), so a script cannot take it for a low number. Different makers, or sightings too far apart, are not an error: the answer is simply that nothing joins them.
+Two things follow. Scores that were asked with different windows cannot be compared. And whoever wants a high number gets one by asking loosely, which is the wrong way round. The ceiling is what keeps this from doing harm: even the most flattering question cannot get past a quarter.
 '''
 cs = '''
-Některé dvojice žádné skóre nedostanou, protože by klamalo i nízké:
+Teď ponechme budovu s deseti cizími vysíláními za hodinu i tutéž dvojici s odstupem šesti vteřin a změňme jen otázku. Odpovědi uvádí [tab:window].
 
-- **Simulované pozorování a skutečné.** Zkouška se nesmí smíchat s realitou.
-- **Neznámý čas.** Přehraná nahrávka neví, kdy k události došlo.
-- **Hodiny, jejichž možné chyby jsou dohromady větší než okno.** To, že se do něj dvě události vejdou, by pak nic neříkalo.
+Oba sloupce jdou proti sobě. S oknem deseti vteřin dostane dvojice 10 bodů a je správná asi ve dvou případech ze tří. S deseti minutami dostane plných 25 a správná je v jednom z deseti. Pravidlo ubírá body v poměru k odstupu **uvnitř okna**, takže v širokém vypadá každý odstup malý. Že skóre s odstupem nikdy neroste, je dokázané. Že neroste s oknem, nikdo netvrdil, a ono roste.
 
-[Každý takový případ je chyba i s důvodem](test:weapon-core/operations::tests::a_radio_and_a_network_sighting_are_joined_weakly_or_refused), takže ho skript nemůže zaměnit za nízké číslo. Různí výrobci nebo příliš vzdálená pozorování chyba nejsou: odpověď prostě zní, že je nic nespojuje.
+Plynou z toho dvě věci. Skóre získaná s různými okny se nedají srovnávat. A kdo chce vysoké číslo, dostane ho tím, že se zeptá volněji, což je přesně naopak, než by mělo být. Ve škodu se to nezmění jen díky stropu: ani nejlichotivější otázka se nedostane přes čtvrtinu.
 '''
+[sections.table]
+caption = { en = "The same pair, six seconds apart, asked with five windows; ten strangers an hour", cs = "Tatáž dvojice s odstupem šesti vteřin, pět různých oken, deset cizích vysílání za hodinu" }
+[sections.table.body]
+en = '''
+| Window | Score | A stranger by chance | Joins that are right |
+|---:|---:|---:|---:|
+| 6 s | 0 | 3.3 % | 75.4 % |
+| 10 s | 10 | 5.4 % | 65.1 % |
+| 30 s | 20 | 15.4 % | 39.8 % |
+| 120 s | 24 | 48.7 % | 17.8 % |
+| 600 s | 25 | 96.4 % | 10.3 % |
+'''
+cs = '''
+| Okno | Skóre | Cizí zařízení náhodou | Správných spojení |
+|---:|---:|---:|---:|
+| 6 s | 0 | 3,3 % | 75,4 % |
+| 10 s | 10 | 5,4 % | 65,1 % |
+| 30 s | 20 | 15,4 % | 39,8 % |
+| 120 s | 24 | 48,7 % | 17,8 % |
+| 600 s | 25 | 96,4 % | 10,3 % |
+'''
+
 [[sections]]
-id = "limits"
-title = { en = "What it does not do", cs = "Co to nedělá" }
+id = "worth"
+role = "discussion"
+title = { en = "What a join is good for", cs = "K čemu spojení je" }
 [sections.text]
+en = '''
+**The answer.** No. Of two pairs asked with the same window and standing in the same surroundings, the closer one scores higher, and that is all the score orders. Across windows or buildings it orders nothing.
+
+**The best objection.** If the number says so little, a plain "maybe" would be more honest. There is much to be said for that. We keep the number because it is never alone: the answer holds the list of what the join rests on and the ceiling beside it. The danger is a reader who sorts a list by it, and this paper is written for that reader.
+
+**What would make a join stronger.** Something that only the right pair can have: a serial number on both sides, or an event that we cause ourselves. Present a test badge at the door at moments chosen beforehand, and see whether the controller answers each time. That is an experiment in the client's building, and weapon neither does it nor counts it. Ten coincidences that come from the same chatty sensor are, on the other hand, one piece of evidence and not ten.
+
+**What would refute this paper.** A score above the ceiling, a pair from a rehearsal and from the world that is joined, or a case in which a wider window lowers the score of the same pair.
+'''
+cs = '''
+**Odpověď.** Ne. Ze dvou dvojic, na které se ptáte se stejným oknem a ve stejném okolí, dostane víc ta bližší, a nic jiného skóre neřadí. Mezi různými okny nebo budovami neřadí nic.
+
+**Nejlepší námitka.** Když číslo říká tak málo, bylo by poctivější prosté „možná“. Na tom je hodně pravdy. Číslo necháváme, protože nikdy nestojí samo: odpověď obsahuje seznam toho, o co se spojení opírá, a vedle něj strop. Nebezpečný je čtenář, který podle něj seznam seřadí, a právě pro něj je tento článek.
+
+**Co by spojení posílilo.** Něco, co může mít jen správná dvojice: sériové číslo na obou stranách, nebo událost, kterou vyvoláme sami. Přiložte u dveří zkušební kartu v předem zvolených chvílích a sledujte, zda řídicí jednotka pokaždé odpoví. To je pokus v klientově budově a weapon ho neprovádí ani nepočítá. Deset shod, které pocházejí od téhož upovídaného čidla, je naopak jeden důkaz, a ne deset.
+
+**Co by tento článek vyvrátilo.** Skóre nad stropem, spojená dvojice, v níž je jedno pozorování ze zkoušky a druhé ze skutečnosti, nebo případ, kdy širší okno téže dvojici skóre sníží.
+'''
+
+[boundary]
 en = '''
 - weapon does not receive or decode radio. You or a script write the sighting, for example from what a [joined server](topic:mcp-federation) such as waveglass told you. Nothing passes one in by itself.
 - It does not check what you say. The maker and the time are taken as given, and a wrong one gives a wrong join.
 - A join starts nothing. It is no permit: a scan still has to be asked for and has to lie inside the [engagement](topic:scoped-recon).
 - A join is written to the [audit log](topic:audit-log) with both sightings. A pair that does not join is not.
+- It does not ask how many devices of that maker there are, and the answer does not say that this is unknown.
+- A maker is compared as text. Two spellings of one name do not join, and a name that both sides took from the same wrong list does.
+- The example keeps the 90 % for every window. A very narrow one would also miss more of the right pairs.
+- The strangers of the example transmit at random moments. Real sensors often send at regular intervals, and then a pair may meet again and again or never.
 - A join concerns devices. It is not meant to follow people.
 '''
 cs = '''
@@ -97,5 +348,24 @@ cs = '''
 - Co zadáte, to neověřuje. Výrobce a čas bere tak, jak jsou, a z chybného údaje vyjde chybné spojení.
 - Spojení nic nespouští. Není to povolení: o sken musí pořád někdo požádat a musí ležet v rozsahu [zakázky](topic:scoped-recon).
 - Spojení se zapíše do [auditního logu](topic:audit-log) i s oběma pozorováními. Dvojice, kterou nic nespojuje, se nezapíše.
+- Neptá se, kolik zařízení toho výrobce v okolí je, a odpověď neříká, že se to neví.
+- Výrobce se porovnává jako text. Dva zápisy téhož jména se nespojí, a jméno, které obě strany převzaly z téhož chybného seznamu, ano.
+- Příklad počítá s 90 % pro každé okno. Velmi úzké by přitom minulo i víc správných dvojic.
+- Cizí zařízení z příkladu vysílají v náhodných chvílích. Skutečná čidla se často ozývají pravidelně a pak se dvojice může potkávat pořád, nebo nikdy.
 - Spojení se týká zařízení. Není určené ke sledování lidí.
 '''
+
+[outcome]
+en = '''
+weapon keeps weak evidence weak. The ceiling is proven, refusals have reasons, and no join starts a scan. Within that frame the score is a small help for sorting pairs that were asked alike, and no measure of truth. What it lacks is the number of strangers, and that is the first thing to find out.
+
+Read a join as a note to yourself: look here. Then look, by a way that a coincidence cannot imitate. Until that has happened, the plan keeps two dots, and the line between them stays out of the report.
+'''
+cs = '''
+weapon nechává slabý důkaz slabým. Strop je dokázaný, odmítnutí mají důvody a žádné spojení nespustí sken. V tomto rámci skóre trochu pomůže seřadit dvojice, na které jste se ptali stejně, ale pravdivost neměří. Chybí mu počet cizích zařízení, a ten je potřeba zjistit jako první.
+
+Čtěte spojení jako poznámku sobě: tady se podívat. Pak se podívejte, a to způsobem, který náhoda nenapodobí. Dokud se to nestane, zůstanou v plánu dva body a čára mezi nimi do zprávy nepatří.
+'''
+
+[without]
+benchmarks = { en = "A join compares two short records once and sits beside a scan that takes minutes, so nobody has timed it.", cs = "Spojení jednou porovná dva krátké záznamy vedle skenu, který trvá minuty, takže jeho čas nikdo neměřil." }

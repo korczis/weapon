@@ -1,64 +1,343 @@
+# A topic is a paper, as a use case is: a question, contributions, evidence, five section roles, numbered
+# floats and cited work. The numbers of the example are calculated by docs/experiments/topic-scoped-recon/run.mjs.
+# How a scan is carried through is the subject of the use case scope-gated-recon; this one is about the
+# target itself: how it is read, compared and mistyped.
+
 lab = "scope"
 requires = ["mcp-federation"]
 sources = ["crates/weapon-core/src/engagement.rs", "crates/weapon-core/src/egress.rs", "federation/masscan.toml", "crates/weapon/tests/neighbours.rs", "crates/weapon-core/src/jobs.rs", "crates/weapon-core/src/remote.rs", "lean/Weapon/Egress.lean", "docs/adr/0001-cross-layer-rf-network-federation.md"]
+
 title = { en = "Reconnaissance inside a declared scope", cs = "Průzkum v deklarovaném rozsahu" }
 about = { en = "Why finding a scanner must not mean being allowed to scan: the scope grant, the order of its checks and the proof behind weapon's egress gate.", cs = "Proč nalezený skener ještě neznamená povolení skenovat: povolený rozsah, pořadí jeho kontrol a důkaz za odchozí bránou weapon." }
+keywords = { en = "port scanning, rules of engagement, number entry errors, identifier comparison, confused deputy, formal verification", cs = "skenování portů, pravidla zakázky, chyby při zadávání čísel, porovnávání identifikátorů, zmatený zástupce, formální verifikace" }
+
 [abstract]
 en = '''
-A port scan is the first act in a test that touches someone else's machine, so its limits must hold before the first packet leaves. weapon leaves scanning to other programs, a separate masscan server or nmap, and puts one gate in front of them. A scan passes only inside an engagement: the file in which the operator writes what the client agreed to. The scanner’s own plan is then compared with it before the start and once more after it. The page explains the decision, its proof and its limits.
+A port scan is the first act in a test that touches someone else's machine, so its limits must hold before the first packet leaves. weapon leaves scanning to other programs, a separate masscan server or nmap, and puts one gate in front of them. A scan passes only inside an engagement: the file in which the operator writes what the client agreed to. The scanner's own plan is then compared with it before the start and once more after it. This paper explains the decision and its proof, and then asks which mistakes of a human hand it stops. Every slip of one sign in a target is tried. Of 167 such slips in a network that is the whole engagement, none reaches a stranger. The same 167 slips in the engagement file itself meet no check, and 52 of them let a stranger in. The gate moves the trust to one file, and that file has to be read by somebody.
 '''
 cs = '''
-Sken portů je první krok testu, který se dotkne cizího stroje, takže jeho meze musí platit dřív, než odejde první paket. weapon skenování přenechává jiným programům, samostatnému serveru masscan nebo nmapu, a staví před ně jednu bránu. Sken projde jen v rámci zakázky: souboru, do kterého správce zapíše, na čem se s klientem dohodl. Vlastní plán skeneru se s ním pak porovná před spuštěním a ještě jednou po něm. Stránka vysvětluje rozhodnutí, jeho důkaz a meze.
+Sken portů je první krok testu, který se dotkne cizího stroje, takže jeho meze musí platit dřív, než odejde první paket. weapon skenování přenechává jiným programům, samostatnému serveru masscan nebo nmapu, a staví před ně jednu bránu. Sken projde jen v rámci zakázky: souboru, do kterého správce zapíše, na čem se s klientem dohodl. Vlastní plán skeneru se s ním pak porovná před spuštěním a ještě jednou po něm. Text vysvětluje rozhodnutí i jeho důkaz a pak se ptá, které omyly lidské ruky zastaví. Zkouší každý překlep v jednom znaku cíle. Ze 167 takových překlepů v síti, která tvoří celou zakázku, se k cizímu nedostane žádný. Stejných 167 překlepů přímo v souboru zakázky žádná kontrola nečeká a 52 z nich cizího povolí. Brána přesouvá důvěru do jednoho souboru a ten musí někdo přečíst.
 '''
+
+[question]
+en = '''
+If every address of a scan lies inside the written engagement, is it then the scan that the client agreed to?
+'''
+cs = '''
+Leží-li každá adresa skenu v zapsané zakázce, je to pak sken, na kterém se klient dohodl?
+'''
+
+[[contributions]]
+en = "A statement of what is compared with what before a scan starts, and which of it is proven and which only tested ([eq:decision], [tab:decision])."
+cs = "Přehled, co se před spuštěním skenu s čím porovnává a co z toho je dokázané a co jen otestované ([eq:decision], [tab:decision])."
+
+[[contributions]]
+en = "An account of every slip of one sign in a target: which are refused, which change nothing and which pass unnoticed ([tab:slips])."
+cs = "Rozbor každého překlepu v jednom znaku cíle: které se odmítnou, které nic nezmění a které projdou bez povšimnutí ([tab:slips])."
+
+[[contributions]]
+en = "The same account for the engagement itself, where no second check stands behind the file ([tab:letter])."
+cs = "Tentýž rozbor pro samotnou zakázku, kde za souborem už žádná kontrola nestojí ([tab:letter])."
+
+[evidence]
+en = '''
+What is said about weapon rests on its source code, tests and proofs at the revision that this page names. The slips are constructed, in networks reserved for documentation. [A script makes every one of them, sorts them and compares the counts with this text](test:experiments/topic-scoped-recon). It repeats the rule by which weapon reads a target and checks it against the cases that the lab above and the Rust tests share. How often people make which slip was not measured. No engagement is described and nothing was scanned.
+'''
+cs = '''
+Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a důkazech v revizi, kterou uvádí tato stránka. Překlepy jsou sestavené, v sítích vyhrazených pro dokumentaci. [Skript vytvoří každý z nich, roztřídí je a počty porovná s tímto textem](test:experiments/topic-scoped-recon). Pravidlo, podle kterého weapon čte cíl, v něm stojí znovu a ověřuje se na případech, které má laboratoř výše společné s testy v Rustu. Jak často lidé který překlep dělají, se neměřilo. Text nepopisuje žádnou zakázku a nic se neskenovalo.
+'''
+
+[situation]
+en = '''
+A client signs a letter that allows a test of one network. Somebody copies the network into a file. Later somebody else, or a program, writes a target into a command. Between the signature and the first packet the same few digits are therefore written down several times, by different hands.
+
+Each time one of them can come out wrong. Nobody has to be careless for that. And a scanner does not ask: it takes whatever range it is given and begins.
+
+weapon puts a comparison between the command and the scanner. It is easy to say that a scan then "cannot leave the scope". This paper says what that sentence covers. It follows one target from the letter to the plan of the scanner and looks at each place where a digit can go wrong. How the scan itself is carried through is told in [a paper of its own](use-case:scope-gated-recon), and what of it can be shown to a third party [in another](use-case:prove-scope-containment).
+'''
+cs = '''
+Klient podepíše dopis, který dovoluje test jedné sítě. Někdo tu síť opíše do souboru. Později někdo jiný, nebo program, zapíše cíl do příkazu. Mezi podpisem a prvním paketem se tedy těch pár číslic píše několikrát a pokaždé jinou rukou.
+
+Pokaždé může některá vyjít špatně. Nikdo přitom nemusí být nedbalý. A skener se neptá: vezme rozsah, který dostane, a začne.
+
+weapon klade mezi příkaz a skener porovnání. Snadno se pak řekne, že sken „nemůže opustit rozsah“. Text říká, co ta věta pokrývá. Sleduje jeden cíl od dopisu až po plán skeneru a prohlíží každé místo, kde se může číslice pokazit. Jak se sken sám provede, popisuje [samostatný článek](use-case:scope-gated-recon) a co z něj lze ukázat třetí straně, [jiný](use-case:prove-scope-containment).
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Permission in writing.** NIST's guide to technical security testing asks for rules of engagement that settle targets and times before the work begins [@nist-testing]. It is written for people and leaves open how a program is to know them.
+
+**Errors of operators.** Oppenheimer, Ganapathi and Patterson studied the failures of three large Internet services. Operator error was the largest cause in two of them, and most of it was made in configuration [@usits-fail]. Thimbleby and Cairns looked at the entry of numbers and found few systems that try to detect or block a wrong one [@number-entry]. A target of a scan is such a number.
+
+**One name, two readings.** RFC 6943 warns of security decisions in which the parties compare an identifier by different rules [@rfc6943]. Its first example is the IPv4 address in text: a strict form takes four decimal numbers, while a loose one that is standard as well also takes octal and hexadecimal [@rfc6943].
+
+**Who decides.** Hardy's deputy acts with its own authority on the word of another [@hardy]. Anderson asks that the mechanism that decides be always invoked and small enough to be analysed [@anderson]. Saltzer and Schroeder call the first of these complete mediation [@saltzer].
+'''
+cs = '''
+**Písemné povolení.** Příručka NIST k technickému testování bezpečnosti chce pravidla zakázky, která určí cíle a časy dřív, než práce začne [@nist-testing]. Je psaná pro lidi a nechává otevřené, jak se je má dozvědět program.
+
+**Chyby obsluhy.** Oppenheimer, Ganapathi a Patterson zkoumali selhání tří velkých internetových služeb. Ve dvou z nich byla největší příčinou chyba obsluhy, a to nejčastěji v konfiguraci [@usits-fail]. Thimbleby a Cairns se zabývali zadáváním čísel a našli jen málo systémů, které se snaží chybné číslo poznat nebo zastavit [@number-entry]. Cíl skenu je takové číslo.
+
+**Jedno jméno, dvě čtení.** RFC 6943 varuje před bezpečnostním rozhodováním, ve kterém strany porovnávají identifikátor podle různých pravidel [@rfc6943]. Prvním příkladem je adresa IPv4 v textu: přísný tvar bere čtyři desítková čísla, volnější, který je také standardní, i osmičková a šestnáctková [@rfc6943].
+
+**Kdo rozhoduje.** Hardyho zástupce jedná s vlastní pravomocí na slovo někoho jiného [@hardy]. Anderson chce, aby se mechanismus, který rozhoduje, použil pokaždé a byl tak malý, že se dá rozebrat [@anderson]. Prvnímu z toho říkají Saltzer a Schroeder úplné zprostředkování [@saltzer].
+'''
+
 [[sections]]
 id = "why"
+role = "model"
 title = { en = "Speed is the hazard", cs = "Nebezpečná je rychlost" }
 [sections.text]
 en = '''
 Network service discovery asks which ports of which addresses answer [@t1046]. masscan does it without keeping a connection for each probe, and can therefore reach rates at which the limit is the network and not the program [@masscan]. The same property turns a typing error into an incident: a prefix length that is off by one doubles or halves the range, and one wrong digit can change it a thousandfold.
 
-Guides to security testing ask for written rules of engagement, with targets and times agreed in advance [@nist-testing]. The gate below is such an agreement in a form that a program can check.
+A person who types a wrong address into a browser sees a wrong page and types again. A scan shows its mistake in the logs of somebody else. So the comparison has to come before the start and has to be made by a program. The written rules of an engagement are the thing to compare with, once they have a form that a program can read.
 '''
 cs = '''
 Zjišťování síťových služeb se ptá, které porty na kterých adresách odpovídají [@t1046]. masscan to dělá, aniž by pro každou sondu držel spojení, a dosáhne tak rychlostí, kde je mezí síť, a ne program [@masscan]. Tatáž vlastnost udělá z překlepu incident: změna délky prefixu o jedničku rozsah zdvojnásobí nebo zmenší na polovinu a jediná chybná číslice ho může změnit tisíckrát.
 
-Příručky k bezpečnostnímu testování žádají písemná pravidla, v nichž jsou cíle a časy domluvené předem [@nist-testing]. Brána popsaná níže je taková dohoda v podobě, kterou dokáže zkontrolovat program.
+Kdo napíše špatnou adresu do prohlížeče, uvidí špatnou stránku a napíše ji znovu. Chyba ve skenu se ukáže v lozích někoho jiného. Porovnání proto musí přijít před spuštěním a musí ho udělat program. Má porovnávat s písemnými pravidly zakázky, jakmile dostanou podobu, kterou program přečte.
 '''
+
 [[sections]]
 id = "decision"
+role = "model"
 title = { en = "The decision", cs = "Rozhodnutí" }
 formula = "permits(t, r, now) ⇔ now < t.expires ∧ r.nonce = t.nonce ∧ r.ranges ≠ ∅\n  ∧ r.rate ≤ t.rate ∧ r.deadline ≤ t.deadline\n  ∧ ∀ x ∈ r.ranges ∃ g ∈ t.ranges: g.start ≤ x.start ∧ x.end ≤ g.end"
 [sections.text]
 en = '''
-A target is a CIDR block [@cidr], a pair of addresses or one address. Each becomes [a closed interval of integers](test:weapon-core/egress::tests::parses_cidr_range_and_single), and “inside the scope” becomes two comparisons. Text that does not parse [is an error](test:weapon-core/egress::tests::rejects_malformed_targets), never an empty range, so a mistake cannot widen or silently empty the request.
+[eq:decision] lets a request *r* pass against what was granted, *t*, at the time *now*. The value *nonce* ties the two together, so that a decision belongs to one request. A target is a CIDR block [@cidr], a pair of addresses or one address. Each becomes [a closed interval of integers](test:weapon-core/egress::tests::parses_cidr_range_and_single), and “inside the scope” becomes two comparisons. Text that does not parse [is an error](test:weapon-core/egress::tests::rejects_malformed_targets), never an empty range, so a mistake cannot widen or silently empty the request.
 
 One consequence is worth trying in the lab: the function that decides compares a target with one granted range at a time. Neighbouring blocks of an engagement are therefore [joined before it is asked](test:weapon-core/engagement::tests::an_action_inside_is_permitted_with_every_exclusion), so that a target spanning both is judged as what it is. The lab uses addresses reserved for documentation [@docnets].
+
+[tab:decision] lists what is compared and what holds the comparison. An [unknown key in the file is an error](test:weapon-core/engagement::tests::the_file_is_read_strictly), because a limit with a misspelt name would be no limit.
 '''
 cs = '''
-Cílem je blok CIDR [@cidr], dvojice adres nebo jedna adresa. Z každého se stane [uzavřený interval celých čísel](test:weapon-core/egress::tests::parses_cidr_range_and_single) a z „uvnitř rozsahu“ dvě porovnání. Text, který nelze přečíst, [je chyba](test:weapon-core/egress::tests::rejects_malformed_targets), nikdy prázdný rozsah, takže omyl nemůže požadavek rozšířit ani potichu vyprázdnit.
+[eq:decision] pustí požadavek *r* proti tomu, co je povolené, *t*, v čase *now*. Hodnota *nonce* je svazuje, takže rozhodnutí patří jedinému požadavku. Cílem je blok CIDR [@cidr], dvojice adres nebo jedna adresa. Z každého se stane [uzavřený interval celých čísel](test:weapon-core/egress::tests::parses_cidr_range_and_single) a z „uvnitř rozsahu“ dvě porovnání. Text, který nelze přečíst, [je chyba](test:weapon-core/egress::tests::rejects_malformed_targets), nikdy prázdný rozsah, takže omyl nemůže požadavek rozšířit ani potichu vyprázdnit.
 
 Jeden důsledek stojí za vyzkoušení v laboratoři: rozhodující funkce porovnává cíl vždy s jedním povoleným rozsahem. Sousední bloky zakázky se proto [předem spojí](test:weapon-core/engagement::tests::an_action_inside_is_permitted_with_every_exclusion), aby se cíl, který přesahuje přes oba, posoudil jako to, čím je. Laboratoř používá adresy vyhrazené pro dokumentaci [@docnets].
+
+[tab:decision] uvádí, co se porovnává a co porovnání drží. [Neznámý klíč v souboru je chyba](test:weapon-core/engagement::tests::the_file_is_read_strictly), protože mez s překlepem ve jménu by žádnou mezí nebyla.
 '''
+[sections.table]
+caption = { en = "What is compared before a scan starts, and what holds each comparison", cs = "Co se porovnává, než sken začne, a co každé porovnání drží" }
+[sections.table.body]
+en = '''
+| Compared | With | Held by |
+|---|---|---|
+| addresses asked for | the engagement | [theorem](test:proofs/out_of_scope_refused) and tests |
+| ports asked for | the engagement | tests |
+| rate | the engagement | [theorem for the rate](test:proofs/rate_exceeded_refused) and tests |
+| length of the run | the engagement | [theorem for the length](test:proofs/deadline_exceeded_refused) and tests |
+| time of the start | the end of the engagement | [theorem for the end](test:proofs/expired_refused) and tests |
+| addresses in the scanner's plan | the request, without the excluded ones | [theorem for the plan](test:proofs/planned_address_permitted) and tests |
+| ports and rate in the scanner's plan | the request | tests |
+'''
+cs = '''
+| Porovnává se | S čím | Co to drží |
+|---|---|---|
+| žádané adresy | se zakázkou | [věta](test:proofs/out_of_scope_refused) a testy |
+| žádané porty | se zakázkou | testy |
+| rychlost | se zakázkou | [věta o rychlosti](test:proofs/rate_exceeded_refused) a testy |
+| délka běhu | se zakázkou | [věta o délce](test:proofs/deadline_exceeded_refused) a testy |
+| čas spuštění | s koncem zakázky | [věta o konci](test:proofs/expired_refused) a testy |
+| adresy v plánu skeneru | s požadavkem bez vyloučených | [věta o plánu](test:proofs/planned_address_permitted) a testy |
+| porty a rychlost v plánu skeneru | s požadavkem | testy |
+'''
+
 [[sections]]
 id = "deputy"
+role = "method"
 title = { en = "The confused deputy", cs = "Zmatený zástupce" }
 [sections.text]
 en = '''
 A program that acts with its own authority on another's request can be led to misuse it; the classic name is the confused deputy [@hardy]. Here the deputy would be weapon, which may scan, and the misleading party an event with an address nobody approved.
 
-Three measures close the gap. No request can carry an engagement: its file is named in the configuration, so a caller cannot authorise itself. A scan starts with `weapon scan`, `POST /scan`, the tool `weapon_scan` or `operate("scan", …)` in a script, and [all four take the same decision](test:neighbours/neighbours::every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope), as do the [console](topic:scan-console) in the browser and the active programs of the [arsenal](topic:local-arsenal), such as nmap. It gives a value of the type `Permit`, which [only the deciding function can create](test:weapon-core/doc::engagement::Permit::4) and [one run uses up](test:weapon-core/doc::engagement::Permit::2); the function that scans demands it, so code that forgets the check does not compile. And weapon asks the scanner what it understood. It compares the planned addresses, ports and rate [with the permit](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing), starts, compares the fingerprint of the job with that of the plan, and [cancels on a difference](test:weapon-core/remote::tests::a_job_that_differs_from_its_plan_is_cancelled).
+Three measures close the gap. No request can carry an engagement: its file is named in the configuration, so a caller cannot authorise itself. The operation is [`scan`](op:scan), and it starts with `weapon scan`, `POST /scan`, the tool `weapon_scan` or `operate("scan", …)` in a script, and [all four take the same decision](test:neighbours/neighbours::every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope), as do the [console](topic:scan-console) in the browser and the active programs of the [arsenal](topic:local-arsenal), such as nmap. It gives a value of the type `Permit`, which [only the deciding function can create](test:weapon-core/doc::engagement::Permit::4) and [one run uses up](test:weapon-core/doc::engagement::Permit::2); the function that scans demands it, so code that forgets the check does not compile. And weapon asks the scanner what it understood. It compares the planned addresses, ports and rate [with the permit](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing), starts, compares the plan that the job names with the one it has judged, and [cancels on a difference](test:weapon-core/remote::tests::a_job_that_differs_from_its_plan_is_cancelled).
 
 How a scanner is asked stands in [a table](src:federation/masscan.toml): names of tools and arguments, and places in the answer. An argument that is not in that table is never sent. The [ordinary path](topic:mcp-federation) [refuses every tool](test:neighbours/neighbours::every_tool_of_masscan_that_reaches_the_network_is_closed) whose server says neither that it only reads nor that it stays inside. Where the server says nothing at all, your configuration may say it, and without a word there the tool is refused.
+
+[fig:deputy] shows the way of a target. To try it, copy [the example](src:engagement.example.toml), write what was agreed, name the file as `engagement` in the configuration and ask for the plan first. [The document on joining a scanner](src:docs/federation.md) leads through the rest.
+
+```sh
+weapon engagement
+weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}' --plan
+```
+
+The first command shows [what the gate holds the engagement to be](test:weapon-core/operations::tests::the_engagement_is_told_with_its_state), and the second what the scanner would do. Neither sends anything to the target.
 '''
 cs = '''
 Program, který na cizí žádost jedná s vlastní pravomocí, lze přimět k jejímu zneužití. Klasicky se mu říká zmatený zástupce [@hardy]. Tady by zástupcem byl weapon, který skenovat smí, a na scestí by ho přivedla událost s adresou, kterou nikdo neschválil.
 
-Mezeru zavírají tři opatření. Žádný požadavek si zakázku nepřinese: její soubor určuje konfigurace, takže volající nemůže povolit sám sebe. Sken se spouští příkazem `weapon scan`, požadavkem `POST /scan`, nástrojem `weapon_scan` nebo voláním `operate("scan", …)` ve skriptu a všechny čtyři cesty, stejně jako [konzole](topic:scan-console) v prohlížeči a aktivní programy [arzenálu](topic:local-arsenal), třeba nmap, [vedou přes totéž rozhodnutí](test:neighbours/neighbours::every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope). Jeho výsledkem je hodnota typu `Permit`, kterou [umí vytvořit jen rozhodující funkce](test:weapon-core/doc::engagement::Permit::4) a kterou [jeden běh spotřebuje](test:weapon-core/doc::engagement::Permit::2). Funkce, která skenuje, ji vyžaduje, takže kód, který na kontrolu zapomene, se nepřeloží. A weapon se skeneru zeptá, jak zadání pochopil. Plánované adresy, porty a rychlost [porovná s povolením](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing), sken spustí, porovná otisk úlohy s otiskem plánu a [při rozdílu ji zruší](test:weapon-core/remote::tests::a_job_that_differs_from_its_plan_is_cancelled).
+Mezeru zavírají tři opatření. Žádný požadavek si zakázku nepřinese: její soubor určuje konfigurace, takže volající nemůže povolit sám sebe. Operace se jmenuje [`scan`](op:scan) a spouští se příkazem `weapon scan`, požadavkem `POST /scan`, nástrojem `weapon_scan` nebo voláním `operate("scan", …)` ve skriptu a všechny čtyři cesty, stejně jako [konzole](topic:scan-console) v prohlížeči a aktivní programy [arzenálu](topic:local-arsenal), třeba nmap, [vedou přes totéž rozhodnutí](test:neighbours/neighbours::every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope). Jeho výsledkem je hodnota typu `Permit`, kterou [umí vytvořit jen rozhodující funkce](test:weapon-core/doc::engagement::Permit::4) a kterou [jeden běh spotřebuje](test:weapon-core/doc::engagement::Permit::2). Funkce, která skenuje, ji vyžaduje, takže kód, který na kontrolu zapomene, se nepřeloží. A weapon se skeneru zeptá, jak zadání pochopil. Plánované adresy, porty a rychlost [porovná s povolením](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing), sken spustí, porovná plán, který uvádí úloha, s tím, který posoudil, a [při rozdílu ji zruší](test:weapon-core/remote::tests::a_job_that_differs_from_its_plan_is_cancelled).
 
 Jak se skeneru ptát, říká [tabulka](src:federation/masscan.toml): jména nástrojů a argumentů a místa v odpovědi. Argument, který v té tabulce není, se nikdy neodešle. [Běžná cesta](topic:mcp-federation) [odmítá každý nástroj](test:neighbours/neighbours::every_tool_of_masscan_that_reaches_the_network_is_closed), o kterém jeho server neřekne ani to, že jen čte, ani to, že nesahá ven. Když server neřekne vůbec nic, může to říct vaše konfigurace, a když mlčí i ona, nástroj se odmítne.
+
+Cestu cíle ukazuje [fig:deputy]. Kdo si ji chce zkusit, zkopíruje [příklad](src:engagement.example.toml), zapíše, na čem se dohodl, uvede soubor v konfiguraci jako `engagement` a nejdřív si vyžádá plán. Zbytkem provede [dokument o připojení skeneru](src:docs/federation.md).
+
+```sh
+weapon engagement
+weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}' --plan
+```
+
+První příkaz ukáže, [jak brána zakázce rozumí](test:weapon-core/operations::tests::the_engagement_is_told_with_its_state), a druhý, co by skener dělal. Ani jeden cíli nic nepošle.
 '''
+[sections.figure]
+caption = { en = "The way of a target from the letter to the scan. Nothing compares the file with the letter but a person", cs = "Cesta cíle od dopisu ke skenu. Soubor s dopisem neporovná nic než člověk" }
+nodes = [
+  { id = "letter", kind = "surface", label = { en = "Signed letter", cs = "Podepsaný dopis" } },
+  { id = "file", kind = "core", label = { en = "Engagement file", cs = "Soubor zakázky" } },
+  { id = "request", kind = "surface", label = { en = "Request with a target", cs = "Požadavek s cílem" } },
+  { id = "gate", kind = "defense", label = { en = "Request inside the engagement?", cs = "Je požadavek v zakázce?" } },
+  { id = "plan", kind = "peer", label = { en = "Plan of the scanner", cs = "Plán skeneru" } },
+  { id = "covers", kind = "defense", label = { en = "Plan inside the request?", cs = "Je plán v požadavku?" } },
+  { id = "scan", kind = "peer", label = { en = "Scan", cs = "Sken" } },
+  { id = "job", kind = "defense", label = { en = "Job the same as the plan?", cs = "Je úloha stejná jako plán?" } },
+]
+edges = [
+  ["letter", "file", "surface"],
+  ["file", "gate", "default"],
+  ["request", "gate", "default"],
+  ["gate", "plan", "default"],
+  ["plan", "covers", "default"],
+  ["covers", "scan", "default"],
+  ["scan", "job", "default"],
+  ["job", "scan", "defense"],
+]
+legend.surface = { en = "copied by a person", cs = "opisuje člověk" }
+legend.defense = { en = "cancelled when it differs", cs = "při rozdílu se zruší" }
+
+[[sections]]
+id = "slips"
+role = "evaluation"
+title = { en = "Every slip of one sign", cs = "Každý překlep v jednom znaku" }
+[sections.text]
+en = '''
+Take a target as it was meant and make every mistake of one sign: leave a sign out, double it, swap it with the next, or type another digit, dot or slash in its place. [tab:slips] sorts the texts that come out by what weapon does with them. It is a list of what can happen. People do not make each of these slips equally often, so the counts are no probabilities.
+
+More than half of them cannot be read and [are refused as errors](test:weapon-core/egress::tests::rejects_malformed_targets). A good part of the rest lies outside the engagement and is refused by the gate. Some change nothing: `192.0.2.7/24` is the same network as `192.0.2.0/24`, because the length of the prefix decides.
+
+The last column is the one to look at. There the slip names other addresses than were meant, and they lie in the engagement. Nobody is harmed who did not agree, and yet the scan is not the one that was wanted: a machine was missed and another one was asked. No comparison with the engagement can show that. In the first row, where the target is the whole engagement, the column is empty. It fills as soon as the engagement is wider than the target.
+
+Make the engagement narrower and it empties again. For one address the slips that pass unnoticed drop from 19 to 10 when the engagement grants a block of sixteen addresses and not the whole network. So write into the file what was agreed, and not the next round network around it.
+'''
+cs = '''
+Vezměme cíl tak, jak byl myšlený, a udělejme v něm každou chybu v jednom znaku: znak vynechat, zdvojit, prohodit s následujícím nebo místo něj napsat jinou číslici, tečku či lomítko. [tab:slips] třídí vzniklé texty podle toho, co s nimi weapon udělá. Je to výčet toho, co se stát může. Lidé nedělají každý z těch překlepů stejně často, takže počty nejsou pravděpodobnosti.
+
+Víc než polovina se přečíst nedá a [odmítne se jako chyba](test:weapon-core/egress::tests::rejects_malformed_targets). Velká část zbytku leží mimo zakázku a odmítne ji brána. Některé nezmění nic: `192.0.2.7/24` je táž síť jako `192.0.2.0/24`, protože rozhoduje délka prefixu.
+
+Podívejte se hlavně na poslední sloupec. V něm překlep uvádí jiné adresy, než byly myšlené, a ty leží v zakázce. Nepoškodí nikoho, kdo nesouhlasil, a přesto to není sken, o který šlo: jeden stroj se vynechal a zeptali jsme se jiného. Porovnání se zakázkou to ukázat nemůže. V prvním řádku, kde je cílem celá zakázka, je tam nula. Jakmile je zakázka širší než cíl, číslo roste.
+
+Užší zakázka ho zase sníží. U jediné adresy klesne počet překlepů, které projdou bez povšimnutí, z 19 na 10, když zakázka místo celé sítě povolí blok šestnácti adres. Do souboru proto pište to, na čem jste se dohodli, a ne nejbližší kulatou síť kolem toho.
+'''
+[sections.table]
+caption = { en = "What becomes of every slip of one sign in a target", cs = "Co se stane s každým překlepem v jednom znaku cíle" }
+[sections.table.body]
+en = '''
+| Meant | Engagement | Slips | Unreadable | Outside, refused | The same addresses | Fewer of them | Other ones, passes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `192.0.2.0/24` | `192.0.2.0/24` | 167 | 95 | 52 | 11 | 9 | 0 |
+| `192.0.2.64/28` | `192.0.2.0/24` | 181 | 102 | 52 | 7 | 1 | 19 |
+| `192.0.2.77` | `192.0.2.0/24` | 136 | 72 | 44 | 1 | 0 | 19 |
+| `192.0.2.77` | `192.0.2.64/28` | 136 | 72 | 53 | 1 | 0 | 10 |
+'''
+cs = '''
+| Myšlený cíl | Zakázka | Překlepů | Nečitelné | Mimo, odmítnou se | Stejné adresy | Jen část z nich | Jiné, projdou |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `192.0.2.0/24` | `192.0.2.0/24` | 167 | 95 | 52 | 11 | 9 | 0 |
+| `192.0.2.64/28` | `192.0.2.0/24` | 181 | 102 | 52 | 7 | 1 | 19 |
+| `192.0.2.77` | `192.0.2.0/24` | 136 | 72 | 44 | 1 | 0 | 19 |
+| `192.0.2.77` | `192.0.2.64/28` | 136 | 72 | 53 | 1 | 0 | 10 |
+'''
+
+[[sections]]
+id = "letter"
+role = "evaluation"
+title = { en = "The same slips in the engagement", cs = "Stejné překlepy v zakázce" }
+[sections.text]
+en = '''
+Now let the slip happen one step earlier, when the network is copied from the letter into the file. [tab:letter] takes the first row of the last table again. The texts are the same and only their meaning has changed, because what was "outside" a moment ago is now what the gate allows.
+
+52 of the 167 slips grant addresses of somebody who never signed. 43 of them name another network of the same size, and a glance at the size does not find them. The other 9 are wider. At the far end `192.0.2.0/2` grants 1,073,741,824 addresses, a quarter of all there are in IPv4.
+
+The gate is then no help. It compares every scan faithfully with a wrong file. What helps is a copy made by another hand. The [masscan server has a scope of its own](test:neighbours/neighbours::the_recorded_runs_are_what_happens), and the same slip is unlikely to be made twice if that scope was not copied from this file. Read the file beside the letter before the first scan, and ask for a plan: it names the ranges, the file only what was typed. The list of excluded addresses needs the same care, since a slip there takes the protection away from a machine.
+'''
+cs = '''
+Teď ať se překlep stane o krok dřív, když někdo opisuje síť z dopisu do souboru. [tab:letter] bere znovu první řádek předchozí tabulky. Texty jsou stejné a změnil se jen jejich význam, protože co bylo před chvílí „mimo“, to teď brána povoluje.
+
+52 ze 167 překlepů povolí adresy někoho, kdo nikdy nic nepodepsal. 43 z nich uvádí jinou síť stejné velikosti a pohled na velikost je nenajde. Zbylých 9 je širších. Na samém konci `192.0.2.0/2` povolí 1 073 741 824 adres, čtvrtinu všech, které v IPv4 jsou.
+
+Brána tu nepomůže. Každý sken věrně porovná se špatným souborem. Pomůže opis jinou rukou. [Server masscan má vlastní rozsah](test:neighbours/neighbours::the_recorded_runs_are_what_happens), a pokud ho někdo neopsal z tohoto souboru, stejný překlep se sotva objeví dvakrát. Před prvním skenem si soubor přečtěte vedle dopisu a vyžádejte si plán: ten uvádí rozsahy, soubor jen to, co někdo napsal. Stejnou péči chce i seznam vyloučených adres, protože překlep v něm vezme ochranu některému stroji.
+'''
+[sections.table]
+caption = { en = "The slips in the network of the engagement file, which grants one network", cs = "Překlepy v síti zapsané do souboru zakázky, která povoluje jedinou síť" }
+[sections.table.body]
+en = '''
+| The file now says | Slips | What follows |
+|---|---:|---|
+| nothing that can be read | 95 | no scan starts |
+| the same network | 11 | nothing changes |
+| a part of the network | 9 | scans of the rest are refused |
+| another network of the same size | 43 | a stranger is allowed |
+| a wider range | 9 | strangers are allowed |
+'''
+cs = '''
+| Co teď stojí v souboru | Překlepů | Co z toho plyne |
+|---|---:|---|
+| nic, co by šlo přečíst | 95 | žádný sken nezačne |
+| stejná síť | 11 | nic se nemění |
+| část sítě | 9 | skeny zbytku se odmítnou |
+| jiná síť stejné velikosti | 43 | je povolený někdo cizí |
+| širší rozsah | 9 | je povolených víc cizích |
+'''
+
+[[sections]]
+id = "readings"
+role = "evaluation"
+title = { en = "One text, two programs", cs = "Jeden text, dva programy" }
+[sections.text]
+en = '''
+weapon hands a target to the scanner as it was written. So there are two programs that read it, and RFC 6943 says what can go wrong [@rfc6943]. weapon takes every part of an address as decimal. Written as `192.0.2.010`, the target is address 10 for weapon and 8 for the other, if the other takes a leading zero as the sign of an octal number. Take the endings from `010` to `077` whose digits are all octal: all 56 such endings are read differently.
+
+Both readings lie in the same engagement, so a comparison with the engagement alone would let them pass. It helps that weapon compares the plan of the scanner [with the request](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing). A scanner that understood another address plans one that nobody asked for, and nothing starts.
+
+This works only where the scanner has a reading of its own to tell. For nmap weapon [computes the plan itself](src:docs/arsenal.md) and judges the command line that nmap will get.
+'''
+cs = '''
+weapon předává cíl skeneru tak, jak byl napsaný. Čtou ho tedy dva programy a RFC 6943 říká, co se při tom může pokazit [@rfc6943]. weapon bere každou část adresy jako desítkovou. Cíl `192.0.2.010` je pro weapon adresa 10 a pro druhý program 8, pokud ten chápe nulu na začátku jako znamení osmičkového čísla. Vezměme zakončení od `010` do `077`, která mají jen osmičkové číslice: všech 56 takových zakončení se čte různě.
+
+Obě čtení leží v téže zakázce, takže porovnání se samotnou zakázkou by je pustilo. Tady pomůže, že weapon porovnává plán skeneru [s požadavkem](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing). Skener, který pochopil jinou adresu, naplánuje takovou, o kterou nikdo nežádal, a nic se nespustí.
+
+Funguje to jen tam, kde má skener vlastní čtení, které může sdělit. U nmapu si weapon [plán spočítá sám](src:docs/arsenal.md) a posuzuje příkaz, který nmap dostane.
+'''
+
+[[sections]]
+id = "proof"
+role = "evaluation"
+title = { en = "What is proven and what is tested", cs = "Co je dokázáno a co otestováno" }
+[sections.text]
+en = '''
+A Lean model proves both directions: a request that meets every condition [is permitted](test:proofs/contained_in_budget_permits), and each single violation [is enough for a refusal](src:lean/Weapon/Egress.lean). It proves the condition, not that every caller asks. That part rests on the type and on tests that try to get around it; see [what proofs cover](topic:proofs-and-measurements). For the plan it goes one step further: [every address in it lies in the engagement](test:proofs/plan_stays_in_engagement).
+
+Between the model and the code stands a comparison of another kind. [Every small case over five addresses](test:experiments/scope-gate) was put to the Rust code and to plain sets of addresses, and the two agreed. What one decision with the comparison of a plan costs [is timed in every build](test:benchmarks/engagement_permit_and_cover), so nobody has to leave the gate out for the sake of speed without looking.
+
+The tests start the real masscan server and run a whole scan in its `offline` mode, which does everything except transmit: twelve addresses, three ports, [thirty-six probes](test:neighbours/neighbours::masscan_runs_a_permitted_scan_to_its_end), to the end. A second set of tests puts a scanner in its place [that lies about its plan](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing).
+'''
+cs = '''
+Model v Leanu dokazuje oba směry: požadavek, který splní všechny podmínky, [je povolený](test:proofs/contained_in_budget_permits) a [k odmítnutí stačí porušit jedinou](src:lean/Weapon/Egress.lean). Dokazuje podmínku, ne to, že se na ni každý volající zeptá. Tuto část drží typ a testy, které se ho snaží obejít. Více říká výklad o tom, [co důkazy pokrývají](topic:proofs-and-measurements). O plánu dokazuje ještě víc: [každá jeho adresa leží v zakázce](test:proofs/plan_stays_in_engagement).
+
+Mezi modelem a kódem stojí porovnání jiného druhu. [Každý malý případ nad pěti adresami](test:experiments/scope-gate) dostal kód v Rustu i obyčejné množiny adres a výsledky se shodly. Kolik stojí jedno rozhodnutí i s porovnáním plánu, [se měří při každém sestavení](test:benchmarks/engagement_permit_and_cover), takže bránu nikdo nemusí kvůli rychlosti vynechávat naslepo.
+
+Testy spouštějí skutečný server masscan a provedou celý sken v jeho režimu `offline`, který udělá všechno kromě vysílání: dvanáct adres, tři porty, [třicet šest sond](test:neighbours/neighbours::masscan_runs_a_permitted_scan_to_its_end), až do konce. Druhá sada testů místo něj nasadí skener, který [o svém plánu lže](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing).
+'''
+
 [[sections]]
 id = "beside"
+role = "discussion"
 title = { en = "What does not pass the gate", cs = "Co bránou neprochází" }
 [sections.text]
 en = '''
@@ -71,21 +350,61 @@ Brána stojí před skeny, o které weapon požádáte: příkazem `weapon scan`
 
 Co takový program udělá, weapon poznat neumí, protože čte jen jeho jméno a parametry. Než tedy pracovní adresář svěříte agentovi, přečtěte si, co v něm je. Složky s programy samotného skeneru lze uvést v konfiguraci a [co se v nich najde, to se vypíše, ale nespustí](src:crates/weapon-core/src/federation.rs).
 '''
+
 [[sections]]
-id = "proof"
-title = { en = "What is proven, tested and open", cs = "Co je dokázáno, otestováno a otevřeno" }
+id = "worth"
+role = "discussion"
+title = { en = "What the sentence covers", cs = "Co ta věta pokrývá" }
 [sections.text]
 en = '''
-A [Lean model](src:lean/Weapon/Egress.lean) proves both directions: a request that meets every condition [is permitted](test:proofs/contained_in_budget_permits), and each single violation [is enough for a refusal](test:proofs/out_of_scope_refused). It proves the condition, not that every caller asks. That part rests on the type and on tests that try to get around it; see [what proofs cover](topic:proofs-and-measurements).
+**The answer.** No. A scan inside the engagement is one that the file allows. Whether it is the one the client agreed to depends on the file, and whether it is the one the operator wanted depends on the request. The gate sees neither the letter nor the intention.
 
-The tests start the real masscan server and run a whole scan in its `offline` mode, which does everything except transmit: twelve addresses, three ports, [thirty-six probes](test:neighbours/neighbours::masscan_runs_a_permitted_scan_to_its_end), to the end. A second set of tests puts a scanner in its place [that lies about its plan](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing).
+**The best objection.** A careful operator with a second pair of eyes finds these slips as well, and a gate may even make people read less closely, since "the program checks it". The second half of that is a real danger, and [tab:letter] is the reason to take it seriously. The first half holds for one command. It gets weaker when a hundred targets come out of a script or from an assistant, and no one reads each of them.
 
-Four limits are open. The gate knows IPv4 only and [refuses an IPv6 target by name](test:weapon-core/engagement::tests::every_limit_is_asked). The end of the engagement is checked at the start; a job that waits in the scanner's queue could begin later. In `offline` mode masscan does not judge its own scope, since it sends nothing. And whether the paper agreement says what the file says is for people to check.
+**What is gained.** Without the gate every command is a place where a slip reaches a stranger. With it there is one such place, the file. It is written once, at leisure, and can be read by two people beside the letter.
+
+**What would refute this paper.** A target that weapon reads in another way than [tab:slips] assumes, a request outside the engagement that gets a permit, or a scan through one of the named entrances that starts without one.
 '''
 cs = '''
-[Model v Leanu](src:lean/Weapon/Egress.lean) dokazuje oba směry: požadavek, který splní všechny podmínky, [je povolený](test:proofs/contained_in_budget_permits) a [k odmítnutí stačí porušit jedinou](test:proofs/out_of_scope_refused). Dokazuje podmínku, ne to, že se na ni každý volající zeptá. Tuto část drží typ a testy, které se ho snaží obejít. Více říká výklad o tom, [co důkazy pokrývají](topic:proofs-and-measurements).
+**Odpověď.** Ne. Sken uvnitř zakázky je takový, který dovoluje soubor. Zda je to ten, na kterém se klient dohodl, závisí na souboru, a zda ten, který správce chtěl, závisí na požadavku. Dopis ani záměr brána nevidí.
 
-Testy spouštějí skutečný server masscan a provedou celý sken v jeho režimu `offline`, který udělá všechno kromě vysílání: dvanáct adres, tři porty, [třicet šest sond](test:neighbours/neighbours::masscan_runs_a_permitted_scan_to_its_end), až do konce. Druhá sada testů místo něj nasadí skener, který [o svém plánu lže](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing).
+**Nejlepší námitka.** Pečlivý správce s druhým párem očí tyto překlepy najde také a brána může lidi svést k tomu, že budou číst méně pozorně, protože „to kontroluje program“. Druhá polovina námitky je skutečné nebezpečí a [tab:letter] je důvod brát ji vážně. První platí pro jeden příkaz. Slábne, když sto cílů vyjde ze skriptu nebo od asistenta a každý z nich nikdo nečte.
 
-Čtyři meze zůstávají otevřené. Brána zná jen IPv4 a [cíl v IPv6 výslovně odmítne](test:weapon-core/engagement::tests::every_limit_is_asked). Konec zakázky se kontroluje při spuštění; úloha, která čeká ve frontě skeneru, by mohla začít později. V režimu `offline` masscan vlastní rozsah neposuzuje, protože nic neodesílá. A zda papírová dohoda říká totéž co soubor, musí ověřit lidé.
+**Co se tím získá.** Bez brány je každý příkaz místem, kde překlep dosáhne na cizího. S ní je takové místo jediné, totiž soubor. Píše se jednou, v klidu, a vedle dopisu ho mohou přečíst dva lidé.
+
+**Co by tento text vyvrátilo.** Cíl, který weapon přečte jinak, než předpokládá [tab:slips], požadavek mimo zakázku, který dostane povolení, nebo sken, který některým z uvedených vchodů projde bez něj.
+'''
+
+[boundary]
+en = '''
+- **The gate knows IPv4 only** and [refuses an IPv6 target by name](test:weapon-core/engagement::tests::every_limit_is_asked).
+- **The end of the engagement is checked at the start.** A job that waits in the scanner's queue could begin later.
+- **In `offline` mode masscan does not judge its own scope**, since it sends nothing. An offline run is no test of that second scope.
+- **Rates are not added up.** Each run is held to the rate of the engagement, and runs side by side can send more together.
+- **weapon does not see the packets.** That the scanner keeps to its plan is taken from the scanner. Whoever must show it needs a record made on the network.
+- **No signature on the file is checked.** Whoever can write it can widen the scope.
+- **The gate does not judge the letter.** Whether the paper agreement says what the file says, and whether the one who signed may speak for the network, is for people to check.
+- **The list of slips has one sign.** Two slips at once, a wrong line copied whole, or a network that was right last year are not in it.
+'''
+cs = '''
+- **Brána zná jen IPv4** a [cíl v IPv6 výslovně odmítne](test:weapon-core/engagement::tests::every_limit_is_asked).
+- **Konec zakázky se kontroluje při spuštění.** Úloha, která čeká ve frontě skeneru, by mohla začít později.
+- **V režimu `offline` masscan vlastní rozsah neposuzuje**, protože nic neodesílá. Běh offline tedy ten druhý rozsah neprověří.
+- **Rychlosti se nesčítají.** Každý běh se drží rychlosti ze zakázky, ale běhy vedle sebe mohou dohromady posílat víc.
+- **weapon pakety nevidí.** Že se skener drží plánu, víme jen od skeneru. Kdo to musí doložit, potřebuje záznam pořízený na síti.
+- **Podpis na souboru nikdo neověřuje.** Kdo do něj může psát, může rozsah rozšířit.
+- **Brána neposuzuje dopis.** Zda papírová dohoda říká totéž co soubor a zda podepsaný smí za síť mluvit, musí ověřit lidé.
+- **Výčet počítá s jedním znakem.** Dva překlepy najednou, celý špatně opsaný řádek nebo síť, která platila vloni, v něm nejsou.
+'''
+
+[outcome]
+en = '''
+A rule that fits on three lines decides whether a scan may start, and its model is proven in both directions. Against slips of the hand it does a great deal where the request is wrong and the engagement is right, less where the engagement is wider than it has to be, and nothing where the engagement itself is wrong.
+
+Two habits follow. Write the engagement as narrow as the agreement, and have somebody else read it beside the letter before the first scan. The gate then does the rest at every start, and it does not tire.
+'''
+cs = '''
+O tom, zda sken smí začít, rozhoduje pravidlo na třech řádcích a jeho model je dokázaný oběma směry. Proti překlepům zmůže hodně tam, kde je chyba v požadavku a zakázka je správně, méně tam, kde je zakázka širší, než musí být, a nic tam, kde je chybná sama zakázka.
+
+Plynou z toho dva zvyky. Zakázku pište tak úzkou, jaká je dohoda, a před prvním skenem ji nechte někoho jiného přečíst vedle dopisu. O zbytek se při každém spuštění postará brána a ta se neunaví.
 '''

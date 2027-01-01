@@ -1497,3 +1497,93 @@ by = "OpenSSH, 2020"
 work = "PROTOCOL.sshsig: a lightweight SSH signature format"
 venue = "OpenBSD, OpenSSH"
 href = "https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig"
+[sp800-63b]
+by = "D. Temoshok, J. L. Fenton, Y.-Y. Choong, N. Lefkovitz, A. Regenscheid, R. Galluzzo, J. P. Richer, 2025"
+work = "SP 800-63B-4: Digital Identity Guidelines: Authentication and Authenticator Management"
+venue = "NIST"
+href = "https://doi.org/10.6028/NIST.SP.800-63B-4"
+[remote-timing]
+by = "S. A. Crosby, D. S. Wallach, R. H. Riedi, 2009"
+work = "Opportunities and Limits of Remote Timing Attacks"
+venue = "ACM Transactions on Information and System Security"
+href = "https://doi.org/10.1145/1455526.1455530"
+[rfc6943]
+by = "D. Thaler, 2013"
+work = "RFC 6943: Issues in Identifier Comparison for Security Purposes"
+venue = "IAB, Informational"
+href = "https://www.rfc-editor.org/rfc/rfc6943"
+[usits-fail]
+by = "D. Oppenheimer, A. Ganapathi, D. A. Patterson, 2003"
+work = "Why Do Internet Services Fail, and What Can Be Done About It?"
+venue = "USENIX Symposium on Internet Technologies and Systems"
+href = "https://www.usenix.org/conference/usits-03/why-do-internet-services-fail-and-what-can-be-done-about-it"
+[number-entry]
+by = "H. Thimbleby, P. Cairns, 2010"
+work = "Reducing number entry errors: solving a widespread, serious problem"
+venue = "Journal of the Royal Society Interface"
+href = "https://doi.org/10.1098/rsif.2010.0112"
+[active-rules]
+by = "A. Aiken, J. M. Hellerstein, J. Widom, 1995"
+work = "Static analysis techniques for predicting the behavior of active database rules"
+venue = "ACM Transactions on Database Systems"
+href = "https://doi.org/10.1145/202106.202107"
+[ifttt]
+by = "M. Surbatovich, J. Aljuraidan, L. Bauer, A. Das, L. Jia, 2017"
+work = "Some Recipes Can Do More Than Spoil Your Appetite: Analyzing the Security and Privacy Risks of IFTTT Recipes"
+venue = "International Conference on World Wide Web"
+href = "https://doi.org/10.1145/3038912.3052709"
+[metastable]
+by = "L. Huang, M. Magnusson, A. B. Muralikrishna, S. Estyak, R. Isaacs, A. Aghayev, T. Zhu, A. Charapko, 2022"
+work = "Metastable Failures in the Wild"
+venue = "USENIX Symposium on Operating Systems Design and Implementation"
+href = "https://www.usenix.org/conference/osdi22/presentation/huang-lexiang"
+[mac-random]
+by = "J. Martin, T. Mayberry, C. Donahue, L. Foppe, L. Brown, C. Riggins, E. C. Rye, D. Brown, 2017"
+work = "A Study of MAC Address Randomization in Mobile Devices and When it Fails"
+venue = "Proceedings on Privacy Enhancing Technologies"
+href = "https://doi.org/10.1515/popets-2017-0054"
+[pubsub]
+by = "P. T. Eugster, P. A. Felber, R. Guerraoui, A.-M. Kermarrec, 2003"
+work = "The many faces of publish/subscribe"
+venue = "ACM Computing Surveys"
+href = "https://doi.org/10.1145/857076.857078"
+[end-to-end]
+by = "J. H. Saltzer, D. P. Reed, D. D. Clark, 1984"
+work = "End-to-end arguments in system design"
+venue = "ACM Transactions on Computer Systems"
+href = "https://doi.org/10.1145/357401.357402"
+[idempotence]
+by = "P. Helland, 2012"
+work = "Idempotence is not a medical condition"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/2160718.2160734"
+[click-duplicates]
+by = "A. Metwally, D. Agrawal, A. El Abbadi, 2005"
+work = "Duplicate detection in click streams"
+venue = "International Conference on World Wide Web"
+href = "https://doi.org/10.1145/1060745.1060753"
+[johnson]
+by = "S. M. Johnson, 1954"
+work = "Optimal two- and three-stage production schedules with setup times included"
+venue = "Naval Research Logistics Quarterly"
+href = "https://doi.org/10.1002/nav.3800010110"
+[lzr]
+by = "L. Izhikevich, R. Teixeira, Z. Durumeric, 2021"
+work = "LZR: Identifying Unexpected Internet Services"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity21/presentation/izhikevich"
+[csp]
+by = "M. West, A. Sartori, 2026"
+work = "Content Security Policy Level 3, working draft of 8 December 2026"
+venue = "W3C"
+href = "https://www.w3.org/TR/CSP3/"
+[csp-dead]
+by = "L. Weichselbaum, M. Spagnuolo, S. Lekies, A. Janc, 2016"
+work = "CSP Is Dead, Long Live CSP! On the Insecurity of Whitelists and the Future of Content Security Policy"
+venue = "ACM Conference on Computer and Communications Security"
+href = "https://doi.org/10.1145/2976749.2978363"
+[trojan-source]
+by = "N. Boucher, R. Anderson, 2023"
+work = "Trojan Source: Invisible Vulnerabilities"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity23/presentation/boucher"

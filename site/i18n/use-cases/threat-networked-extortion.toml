@@ -266,12 +266,12 @@ cs = '''
 en = '''
 The paper describes extortion at the level of stages and costs. It gives no instructions for selecting, contacting or pressing anyone and none for moving money. The parameters are invented, and no real group, victim or case is described. The model covers offenders who seek money from many people. It does not cover coercion by a partner or acquaintance, where the offender does not count costs in this way and the first concern is the victim's safety.
 
-The status is *research*. weapon contains no part of this model and does not measure a person's exposure, trace payments or preserve evidence. What it can contribute to defensive work of this kind is limited to [repeatable scripts](topic:rhai-pipelines) for calculations such as the one above and a [record of the calls](topic:audit-log) made through it. That record is a [plain file of appended lines](src:crates/weapon-core/src/audit.rs) and not evidence in the legal sense.
+The status is *research*. weapon contains no part of this model and does not measure a person's exposure or trace payments. What it can contribute to defensive work of this kind is limited to [repeatable scripts](topic:rhai-pipelines) for calculations such as the one above, a [case](src:docs/cases.md) for what a victim hands over and a [record of the calls](topic:audit-log) made through it. In a case [`add_evidence`](op:add_evidence) keeps each file under its SHA-256, and [a statement that cites a place which is not there is refused](test:weapon-cases/cite::tests::a_place_that_is_not_there_is_refused). The record of the calls is a [plain file of appended lines](src:crates/weapon-core/src/audit.rs) and not evidence in the legal sense.
 '''
 cs = '''
 Text popisuje vydírání na úrovni fází a nákladů. Neobsahuje návod, jak někoho vybrat, oslovit nebo na něj tlačit, ani jak přesouvat peníze. Parametry jsou vymyšlené a nepopisuje se žádná skutečná skupina, oběť ani případ. Model se týká pachatelů, kteří chtějí peníze od mnoha lidí. Netýká se nátlaku ze strany partnera nebo známého, kde pachatel náklady takto nepočítá a kde jde především o bezpečí oběti.
 
-Stav je *výzkum*. weapon žádnou část tohoto modelu neobsahuje, neměří expozici člověka, nesleduje platby a nezajišťuje důkazy. K obranné práci tohoto druhu může přispět jen [opakovatelnými skripty](topic:rhai-pipelines) pro výpočty, jako je ten výše, a [záznamem volání](topic:audit-log), která přes něj prošla. Tento záznam je [obyčejný soubor s připisovanými řádky](src:crates/weapon-core/src/audit.rs), ne důkaz v právním smyslu.
+Stav je *výzkum*. weapon žádnou část tohoto modelu neobsahuje, neměří expozici člověka a nesleduje platby. K obranné práci tohoto druhu může přispět jen [opakovatelnými skripty](topic:rhai-pipelines) pro výpočty, jako je ten výše, [případem](src:docs/cases.md), do kterého se uloží, co oběť předala, a [záznamem volání](topic:audit-log), která přes něj prošla. V případu operace [`add_evidence`](op:add_evidence) uchová každý soubor pod jeho SHA-256 a [tvrzení, které cituje neexistující místo, se odmítne](test:weapon-cases/cite::tests::a_place_that_is_not_there_is_refused). Záznam volání je [obyčejný soubor s připisovanými řádky](src:crates/weapon-core/src/audit.rs), ne důkaz v právním smyslu.
 '''
 
 [outcome]
@@ -285,3 +285,9 @@ V řetězci, jehož podíly se násobí, je pro snížení příjmu každá fáz
 
 Závěr platí, jen dokud rozhovor a tlak stojí práci. Trvalejší je jeho strukturní část: výběr peněz závisí na účtech, které patří jiným, a oběť, která má oporu, je na vyděračově slibu závislá méně. Na těchto dvou místech bychom zásah vyzkoušeli nejdřív a výsledky svědčící proti modelu bychom podle [tab:tests] dohodli předem.
 '''
+
+# What it leads nowhere for, and why.
+[without]
+theorems = { en = "The break-even points follow from a few lines of algebra that a reader can check. What is open is whether the rates are independent and the costs right, and a proof settles neither.", cs = "Body zvratu plynou z několika řádků algebry, které si čtenář ověří sám. Otevřené je, zda jsou míry nezávislé a náklady správné, a to důkaz nerozhodne." }
+benchmarks = { en = "The model counts the labour and the income of an operation. No program runs in it, so there is nothing whose speed could be measured.", cs = "Model počítá práci a příjmy jedné operace. Žádný program v něm neběží, takže není nic, čemu by se dala měřit rychlost." }
+experiments = { en = "The rates and costs are invented. Measuring them would mean watching extortion of real victims, so the paper instead names the observations that would refute it.", cs = "Míry a náklady jsou vymyšlené. Změřit je by znamenalo přihlížet vydírání skutečných obětí, a proto text raději uvádí, která pozorování by ho vyvrátila." }

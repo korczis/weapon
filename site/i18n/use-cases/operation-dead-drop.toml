@@ -137,7 +137,7 @@ The stages of [fig:stages] go from data to people. Each has its own approval, an
 
 Two people carry out stages four and five together, one searching and one recording. Whatever was collected about people who turn out to be uninvolved is deleted on a date fixed in the mandate.
 
-weapon has a narrow part in this. On a workstation that the organisation owns and that is in the mandate, [discovery](topic:read-only-discovery) can [list recipes, Cargo programs and scripts](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) in the usual folders [without running them](test:experiments/quiet-reading). A person has to read which of them could move data out. A hit shows a ready-made way; its absence shows nothing, since scripts in other languages and folders are not read. If weapon itself was used on the machine, its [audit log](topic:audit-log) shows started calls with their time.
+weapon has a narrow part in this. On a workstation that the organisation owns and that is in the mandate, [discovery](topic:read-only-discovery) can [list recipes, Cargo programs and scripts](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) in the usual folders [without running them](test:experiments/quiet-reading). A person has to read which of them could move data out. A hit shows a ready-made way; its absence shows nothing, since scripts in other languages and folders are not read. If weapon itself was used on the machine, its [audit log](topic:audit-log) shows started calls with their time. The copies of stage two can be kept in a [case](src:docs/cases.md): [`add_evidence`](op:add_evidence) stores each file under its SHA-256 and notes where it came from. When a finding is reviewed, weapon speaks of two people only if both showed who they are, and in the model [it never says so of one person alone](test:proofs/Evidence.two_were_verified).
 '''
 cs = '''
 Stupně na [fig:stages] postupují od dat k lidem. Každý má vlastní souhlas a každý může vyšetřování ukončit.
@@ -151,7 +151,7 @@ Stupně na [fig:stages] postupují od dat k lidem. Každý má vlastní souhlas 
 
 Čtvrtý a pátý stupeň provádějí dva lidé společně, jeden hledá a druhý zapisuje. Co se nasbíralo o lidech, kteří s věcí nemají nic společného, se smaže k datu určenému v mandátu.
 
-weapon tu má úzkou úlohu. Na pracovní stanici, která patří firmě a je v mandátu, umí [discovery](topic:read-only-discovery) [vypsat recepty, programy Cargo a skripty](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) v obvyklých složkách, [aniž by je spustila](test:experiments/quiet-reading). Které z nich mohly přenést data ven, musí posoudit člověk. Nález ukazuje hotovou cestu, prázdný výsledek nedokládá nic, protože skripty v jiných jazycích a složkách discovery nečte. Pokud se na stroji používal samotný weapon, jeho [auditní log](topic:audit-log) ukazuje spuštěná volání s časem.
+weapon tu má úzkou úlohu. Na pracovní stanici, která patří firmě a je v mandátu, umí [discovery](topic:read-only-discovery) [vypsat recepty, programy Cargo a skripty](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) v obvyklých složkách, [aniž by je spustila](test:experiments/quiet-reading). Které z nich mohly přenést data ven, musí posoudit člověk. Nález ukazuje hotovou cestu, prázdný výsledek nedokládá nic, protože skripty v jiných jazycích a složkách discovery nečte. Pokud se na stroji používal samotný weapon, jeho [auditní log](topic:audit-log) ukazuje spuštěná volání s časem. Kopie z druhého stupně se dají uložit do [případu](src:docs/cases.md): operace [`add_evidence`](op:add_evidence) uloží každý soubor pod jeho SHA-256 a poznamená, odkud přišel. Když někdo posuzuje zjištění, weapon mluví o dvou lidech, jen pokud oba prokázali, kdo jsou, a v modelu platí, že [to nikdy neřekne o jediném člověku](test:proofs/Evidence.two_were_verified).
 '''
 [sections.figure]
 caption = { en = "Stages of the investigation; each arrow to a wider view needs its own approval", cs = "Stupně vyšetřování; každá šipka k širšímu pohledu potřebuje vlastní souhlas" }
@@ -318,3 +318,7 @@ Vyšetřování úniku zevnitř může být úzké, a přesto průkazné. Vychá
 
 Výpočet nejvíc potřebuje poctivě zjištěný podíl planých poplachů. Firma ho může změřit předem, na vlastních souhrnných záznamech a s označenými zkušebními přenosy, dřív než nějaký případ nastane a bez zkoumání jednotlivců.
 '''
+
+# What it leads nowhere for, and why.
+[without]
+benchmarks = { en = "The investigation is judged by how many people it examines and how often a flag is wrong. weapon lists the programs of one workstation once, and its speed changes neither number.", cs = "Vyšetřování se posuzuje podle toho, kolik lidí prověří a jak často je označení mylné. weapon jednou vypíše programy jedné stanice a jeho rychlost žádné z těch čísel nezmění." }
