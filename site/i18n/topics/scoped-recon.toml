@@ -301,16 +301,16 @@ role = "evaluation"
 title = { en = "One text, two programs", cs = "Jeden text, dva programy" }
 [sections.text]
 en = '''
-weapon hands a target to the scanner as it was written. So there are two programs that read it, and RFC 6943 says what can go wrong [@rfc6943]. weapon takes every part of an address as decimal. Written as `192.0.2.010`, the target is address 10 for weapon and 8 for the other, if the other takes a leading zero as the sign of an octal number. Of the endings with a zero and two octal digits, all 56 such endings are read differently.
+weapon hands a target to the scanner as it was written. So there are two programs that read it, and RFC 6943 says what can go wrong [@rfc6943]. weapon takes every part of an address as decimal. Written as `192.0.2.010`, the target is address 10 for weapon and 8 for the other, if the other takes a leading zero as the sign of an octal number. Take the endings from `010` to `077` whose digits are all octal: all 56 such endings are read differently.
 
-Both readings lie in the same engagement, so a comparison with the engagement alone would let them pass. This is why weapon compares the plan of the scanner [with the request](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing). A scanner that understood another address plans one that nobody asked for, and nothing starts.
+Both readings lie in the same engagement, so a comparison with the engagement alone would let them pass. It helps that weapon compares the plan of the scanner [with the request](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing). A scanner that understood another address plans one that nobody asked for, and nothing starts.
 
 This works only where the scanner has a reading of its own to tell. For nmap weapon [computes the plan itself](src:docs/arsenal.md) and judges the command line that nmap will get.
 '''
 cs = '''
-weapon předává cíl skeneru tak, jak byl napsaný. Čtou ho tedy dva programy a RFC 6943 říká, co se při tom může pokazit [@rfc6943]. weapon bere každou část adresy jako desítkovou. Cíl `192.0.2.010` je pro weapon adresa 10 a pro druhý program 8, pokud ten chápe nulu na začátku jako znamení osmičkového čísla. Ze zakončení s nulou a dvěma osmičkovými číslicemi se všech 56 takových zakončení čte různě.
+weapon předává cíl skeneru tak, jak byl napsaný. Čtou ho tedy dva programy a RFC 6943 říká, co se při tom může pokazit [@rfc6943]. weapon bere každou část adresy jako desítkovou. Cíl `192.0.2.010` je pro weapon adresa 10 a pro druhý program 8, pokud ten chápe nulu na začátku jako znamení osmičkového čísla. Vezměme zakončení od `010` do `077`, která mají jen osmičkové číslice: všech 56 takových zakončení se čte různě.
 
-Obě čtení leží v téže zakázce, takže porovnání se samotnou zakázkou by je pustilo. Proto weapon porovnává plán skeneru [s požadavkem](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing). Skener, který pochopil jinou adresu, naplánuje takovou, o kterou nikdo nežádal, a nic se nespustí.
+Obě čtení leží v téže zakázce, takže porovnání se samotnou zakázkou by je pustilo. Tady pomůže, že weapon porovnává plán skeneru [s požadavkem](test:weapon-core/remote::tests::a_plan_that_is_not_what_was_permitted_starts_nothing). Skener, který pochopil jinou adresu, naplánuje takovou, o kterou nikdo nežádal, a nic se nespustí.
 
 Funguje to jen tam, kde má skener vlastní čtení, které může sdělit. U nmapu si weapon [plán spočítá sám](src:docs/arsenal.md) a posuzuje příkaz, který nmap dostane.
 '''
