@@ -10,6 +10,7 @@ use weapon_cases::item::State;
 use weapon_cases::journal::{hash, Journal};
 use weapon_cases::pack::{self, End, PACKS};
 use weapon_cases::report::Language;
+use weapon_cases::who::{By, Kind, Who};
 use weapon_cases::{store, Artifact, Case, Cases, Item, Made, Opened, Outcome, Review, Run};
 
 struct Shelf {
@@ -555,12 +556,12 @@ fn what_was_changed_behind_weapon_shows() {
         ),
         (2, other.as_str(), true, true)
     );
-    std::fs::write(&journal, text.replacen("\"version\":1", "\"version\":2", 1)).unwrap();
+    std::fs::write(&journal, text.replacen("\"version\":2", "\"version\":3", 1)).unwrap();
     assert!(shelf
         .cases
         .read(&id)
         .unwrap_err()
-        .contains("knows forms up to 1"));
+        .contains("knows forms up to 2"));
     for wrong in ["nothing\n", "{\"version\":1}\n"] {
         std::fs::write(&journal, wrong).unwrap();
         assert!(shelf.cases.read(&id).unwrap_err().contains("line 1: "));
@@ -842,4 +843,57 @@ fn a_journal_that_is_gone_is_an_error() {
     assert!(shelf.say(&id, "question", "Who?", &[], &[]).is_err());
     assert!(!shelf.journal(&id).exists());
     assert!(shelf.cases.all().unwrap()[0].1.is_err());
+}
+
+/// The report says whether two verified persons looked, one did twice, or nobody can tell.
+#[test]
+fn a_report_tells_whose_eyes_saw_a_finding() {
+    let shelf = shelf("eyes");
+    let id = shelf.open("compliance-evidence");
+    shelf.put(&id, "letter.txt", LETTER);
+    let person = |id: &str| Who {
+        id: id.into(),
+        kind: Kind::Person,
+        acts_for: None,
+    };
+    let (ann, ben) = (person("ann"), person("ben"));
+    let by = |who| By { door: "cli", who };
+    for reviewer in [Some(&ben), Some(&ann), None] {
+        let new = item("finding", "It ends in June", &[], &["a1#L2"]);
+        let one = shelf.cases.say(&id, new, by(Some(&ann))).unwrap();
+        let read = review(&one, State::Confirmed, &[]);
+        shelf.cases.review(&id, read, by(reviewer)).unwrap();
+    }
+    let told = |language| {
+        let report = shelf.cases.report(&shelf.read(&id), language).unwrap();
+        serde_json::to_string(&report).unwrap()
+    };
+    let (en, cs) = (told(Language::En), told(Language::Cs));
+    assert!(en.contains("verified as another person than the author"));
+    assert!(en.contains("verified as the author"));
+    assert!(en.contains("the name is not verified"));
+    assert!(cs.contains("ověřeno jako jiná osoba než autor"));
+}
+
+/// An export that was cut off is begun again, and one of another past is not written.
+#[test]
+fn an_export_is_whole_or_is_not_there() {
+    let shelf = shelf("export");
+    let id = shelf.open("compliance-evidence");
+    shelf.put(&id, "letter.txt", LETTER);
+    let mut case = shelf.read(&id);
+    let name = format!("{}-{}", case.lines, &case.head[..12]);
+    let exports = shelf.root.join(&id).join("exports");
+    let cut = exports.join(format!(".{name}"));
+    std::fs::create_dir_all(&cut).unwrap();
+    std::fs::write(cut.join("half"), "a").unwrap();
+    let made = shelf.cases.export(&case, &BTreeMap::new()).unwrap();
+    assert_eq!(made, exports.join(name));
+    assert!(!cut.exists() && !made.join("half").exists());
+    case.head = hash(b"another past");
+    let why = shelf.cases.export(&case, &BTreeMap::new()).unwrap_err();
+    assert!(why.contains("not the one that was read"), "{why}");
+    std::fs::remove_file(shelf.journal(&id)).unwrap();
+    let why = shelf.cases.export(&case, &BTreeMap::new()).unwrap_err();
+    assert!(why.starts_with("the journal: "), "{why}");
 }

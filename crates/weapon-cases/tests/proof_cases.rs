@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde_json::{json, Value};
 use weapon_cases::case::{Dated, Judged};
 use weapon_cases::item::{Course, State};
+use weapon_cases::who::Eyes;
 use weapon_cases::{outcome, pack, Case, Item, Outcome, Review};
 
 /// Put every case of one question to `answer`.
@@ -80,9 +81,12 @@ fn said(kind: &str, id: &str, facts: &[(&str, &str)], state: State) -> Judged {
     Judged {
         item,
         at: String::new(),
+        who: None,
         state,
         reviews: vec![Dated {
             at: String::new(),
+            who: None,
+            eyes: Eyes::Unknown,
             review,
         }],
         replaced_by: None,
@@ -134,5 +138,25 @@ fn a_case_ends_as_its_model_says() {
             of.items.push(said("question", "u1", &[], State::Draft));
         }
         json!(pack::progress(&of).end)
+    });
+}
+
+#[test]
+fn whose_eyes_a_review_had_is_what_the_model_says() {
+    use weapon_cases::who::{eyes, Kind, Who};
+    let who = |word: &Value| {
+        let (kind, n) = word.as_str().unwrap().split_once(' ')?;
+        let (kind, id, acts_for) = match kind {
+            "person" => (Kind::Person, n.into(), None),
+            "agent" => (Kind::Agent, "3".into(), Some(n.into())),
+            _ => (Kind::Service, n.into(), None),
+        };
+        Some(Who { id, kind, acts_for })
+    };
+    asked("eyes", |case| {
+        json!(eyes(
+            who(&case["wrote"]).as_ref(),
+            who(&case["reviewed"]).as_ref()
+        ))
     });
 }

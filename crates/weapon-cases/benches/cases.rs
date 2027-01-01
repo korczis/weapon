@@ -44,6 +44,10 @@ fn bench(c: &mut Criterion) {
     c.bench_function("case_report_200", |b| {
         b.iter(|| cases.report(&case, Language::En).unwrap())
     });
+    let folder = cases.export(&case, &Default::default()).unwrap();
+    c.bench_function("export_verify_200", |b| {
+        b.iter(|| weapon_verify::verify(&folder, &weapon_verify::Reference::default()))
+    });
     let _ = std::fs::remove_dir_all(root);
 }
 

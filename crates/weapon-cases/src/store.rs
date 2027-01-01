@@ -11,7 +11,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 
 use crate::case::{Artifact, Case, Entry, Item, Opened, Review, Run};
 use crate::cite::Cite;
+use crate::custody::{Act, Handling};
 use crate::journal::{hash, Journal};
+use crate::who::By;
 
 /// The most bytes of one artifact.
 pub const MOST_BYTES: u64 = 64 << 20;
@@ -42,7 +44,7 @@ fn is_id(text: &str) -> bool {
 }
 
 /// Write a file that is there whole or not at all.
-fn put(folder: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn put(folder: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     static PUT: AtomicU64 = AtomicU64::new(0);
     let n = PUT.fetch_add(1, Ordering::Relaxed);
     let unnamed = folder.join(format!(".{}-{n}", std::process::id()));
@@ -62,7 +64,7 @@ impl Cases {
         Self(root.into())
     }
 
-    pub fn open(&self, opened: Opened, caller: &str) -> Result<Case, String> {
+    pub fn open<'a>(&self, opened: Opened, caller: impl Into<By<'a>>) -> Result<Case, String> {
         for (name, text) in [
             ("title", &opened.title),
             ("question", &opened.question),
@@ -98,13 +100,13 @@ impl Cases {
 
     /// The folder of a case. The id may come from anybody, so only the form that weapon gives is looked
     /// for, and a link in its place is not followed.
-    fn folder(&self, id: &str) -> Result<PathBuf, String> {
+    pub(crate) fn folder(&self, id: &str) -> Result<PathBuf, String> {
         let folder = self.0.join(id);
         let there = is_id(id) && std::fs::symlink_metadata(&folder).is_ok_and(|f| f.is_dir());
         there.then_some(folder).ok_or_else(|| "no such case".into())
     }
 
-    fn journal(&self, id: &str) -> Result<Journal, String> {
+    pub(crate) fn journal(&self, id: &str) -> Result<Journal, String> {
         Journal::open(&self.folder(id)?.join("journal.jsonl"))
     }
 
@@ -134,12 +136,12 @@ impl Cases {
     }
 
     /// Put bytes into a case. The bytes are on the disk before the line that names them.
-    pub fn add(
+    pub fn add<'a>(
         &self,
         id: &str,
         mut new: Artifact,
         bytes: &[u8],
-        caller: &str,
+        caller: impl Into<By<'a>>,
     ) -> Result<Added, String> {
         if bytes.is_empty() || bytes.len() as u64 > MOST_BYTES {
             return Err(format!(
@@ -198,7 +200,12 @@ impl Cases {
             .try_for_each(|cite| self.excerpt(case, cite).map(drop))
     }
 
-    pub fn say(&self, id: &str, new: Item, caller: &str) -> Result<String, String> {
+    pub fn say<'a>(
+        &self,
+        id: &str,
+        new: Item,
+        caller: impl Into<By<'a>>,
+    ) -> Result<String, String> {
         let mut journal = self.journal(id)?;
         let case = Case::of(id, &journal.lines, &journal.head);
         let new = case.item_to_add(new)?;
@@ -208,7 +215,12 @@ impl Cases {
         Ok(id)
     }
 
-    pub fn review(&self, id: &str, new: Review, caller: &str) -> Result<(), String> {
+    pub fn review<'a>(
+        &self,
+        id: &str,
+        new: Review,
+        caller: impl Into<By<'a>>,
+    ) -> Result<(), String> {
         let mut journal = self.journal(id)?;
         let case = Case::of(id, &journal.lines, &journal.head);
         let new = case.review_to_add(new)?;
@@ -216,11 +228,33 @@ impl Cases {
         journal.append(now(), caller, Entry::Review(new))
     }
 
-    pub fn ran(&self, id: &str, new: Run, caller: &str) -> Result<String, String> {
+    pub fn ran<'a>(&self, id: &str, new: Run, caller: impl Into<By<'a>>) -> Result<String, String> {
         let mut journal = self.journal(id)?;
         let new = Case::of(id, &journal.lines, &journal.head).run_to_add(new)?;
         let id = new.id.clone();
         journal.append(now(), caller, Entry::Run(new))?;
+        Ok(id)
+    }
+
+    /// Enter what happened to the material. weapon reads the bytes again before it says that they were verified.
+    pub fn handle<'a>(
+        &self,
+        id: &str,
+        new: Handling,
+        caller: impl Into<By<'a>>,
+    ) -> Result<String, String> {
+        let mut journal = self.journal(id)?;
+        let case = Case::of(id, &journal.lines, &journal.head);
+        let new = case.handling_to_add(new)?;
+        if new.act == Act::Verified {
+            let all = case.artifacts.iter();
+            let named = all.filter(|a| new.artifacts.is_empty() || new.artifacts.contains(&a.id));
+            for artifact in named {
+                self.bytes(&case, &artifact.id)?;
+            }
+        }
+        let id = new.id.clone();
+        journal.append(now(), caller, Entry::Handling(new))?;
         Ok(id)
     }
 

@@ -315,6 +315,36 @@ def questions : List Question := [
         cannotDecide := ← field Bool case "cannot_decide", asks := ← field Bool case "asks" }
       return toJson (match Cases.ending stands with
         | .open => "open" | .answered => "answered" | .cannotDecide => "cannot_decide") },
+  { name := "verdict"
+    cases := [true, false].flatMap fun broken => [true, false].flatMap fun out => [1, 4].flatMap fun lines =>
+      [0, 1, 3, 4].map fun confirmed =>
+        json% { "broken": $(broken), "left_out": $(out), "lines": $(lines), "confirmed": $(Nat.min confirmed lines) }
+    answer := fun case => do
+      let seen : Evidence.Seen := {
+        broken := ← field Bool case "broken", leftOut := ← field Bool case "left_out",
+        lines := ← field Nat case "lines", confirmed := ← field Nat case "confirmed" }
+      return toJson (match Evidence.verdict seen with
+        | .holds => "holds" | .unknown => "cannot tell" | .broken => "BROKEN") },
+  { name := "signs"
+    cases := [[], [(4, 4)], [(4, 4), (6, 6)]].flatMap fun (past : Ranges) => [3, 4, 5, 6, 7].flatMap fun lines =>
+      [4, 6].map fun head => json% { "past": $(pairs past), "lines": $(lines), "head": $(head) }
+    answer := fun case => do
+      let past := (← ranges case "past").foldl Evidence.asked []
+      return toJson (Evidence.signs past (← field Nat case "lines") (← field Nat case "head")) },
+  { name := "eyes"
+    cases :=
+      let all := ["", "person 1", "person 2", "agent 1", "agent 2", "service 1"]
+      all.flatMap fun wrote => all.map fun reviewed => json% { "wrote": $(wrote), "reviewed": $(reviewed) }
+    answer := fun case => do
+      let who := fun (word : String) => match word with
+        | "person 1" => some (⟨.person, 1, 0⟩ : Evidence.Who)
+        | "person 2" => some ⟨.person, 2, 0⟩
+        | "agent 1" => some ⟨.agent, 3, 1⟩
+        | "agent 2" => some ⟨.agent, 3, 2⟩
+        | "service 1" => some ⟨.service, 1, 0⟩
+        | _ => none
+      return toJson (match Evidence.eyes (who (← field String case "wrote")) (who (← field String case "reviewed")) with
+        | .two => "two" | .same => "same" | .unknown => "unknown") },
   { name := "guard"
     cases := [0, 1, 2].flatMap fun limit => [0, 5, 10].flatMap fun window =>
       [0, 4, 5, 6].map fun every =>

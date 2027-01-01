@@ -19,6 +19,7 @@ use crate::outcome::Outcome;
 use crate::pack::{self, End, LACKS};
 use crate::redact::redact;
 use crate::store::Cases;
+use crate::who::Eyes;
 
 /// The form of the manifest.
 pub const VERSION: u32 = 1;
@@ -63,6 +64,8 @@ struct Named {
     kind: BTreeMap<String, pack::Text>,
     fact: BTreeMap<String, pack::Text>,
     value: BTreeMap<String, pack::Text>,
+    /// What happened to the material, for the page alone.
+    step: BTreeMap<String, pack::Text>,
 }
 
 static NAMED: LazyLock<Named> =
@@ -174,6 +177,7 @@ pub fn words(language: Language) -> Value {
         "facts": of(&NAMED.fact),
         "values": of(&NAMED.value),
         "states": states.map(|s| (s.word().to_string(), json!(say.of(s.told())))).collect::<serde_json::Map<_, _>>(),
+        "steps": of(&NAMED.step),
         "outcomes": outcomes.collect::<serde_json::Map<_, _>>(),
         "ends": serde_json::Map::from_iter(ends),
         "lacks": LACKS.map(|both| (both[0].to_string(), json!(say.of(both)))).into_iter().collect::<serde_json::Map<_, _>>(),
@@ -248,7 +252,15 @@ impl Writer<'_> {
         if let Some(last) = one.reviews.last() {
             let (by, why) = (plain(&last.review.by), plain(&last.review.why));
             let word = self.say.of(["reviewed by", "revidoval(a)"]);
-            self.line(&format!("  - {word} {by}: {why}"));
+            let eyes = self.say.of(match last.eyes {
+                Eyes::Two => [
+                    "verified as another person than the author",
+                    "ověřeno jako jiná osoba než autor",
+                ],
+                Eyes::Same => ["verified as the author", "ověřeno jako autor"],
+                Eyes::Unknown => ["the name is not verified", "jméno není ověřené"],
+            });
+            self.line(&format!("  - {word} {by} ({eyes}): {why}"));
             self.places(["shown by", "prokazuje"], &last.review.supports)?;
         }
         Ok(())
@@ -476,6 +488,7 @@ pub fn clear(value: &mut Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::custody::Act;
     use std::collections::BTreeSet;
 
     #[test]
@@ -523,6 +536,11 @@ mod tests {
             let mut kinds: BTreeSet<_> = kinds.filter_map(Value::as_str).collect();
             assert!(kinds.insert("event"));
             assert_eq!(kinds.len(), KINDS.len());
+            let steps = words["steps"].as_object().unwrap();
+            let entered = Act::ENTERED.iter().map(|a| a.word());
+            for one in entered.chain(["exported", "received", "made", "processed"]) {
+                assert!(steps.contains_key(one), "{one}");
+            }
             assert_eq!(words["ends"].as_object().unwrap().len(), 3);
             assert_eq!(words["lacks"].as_object().unwrap().len(), LACKS.len());
         }

@@ -155,6 +155,12 @@ change, so to fill a very long list entry by entry takes long.
 | `modes.orchestrate` | `true` |
 | `modules_dir` | `"external"` |
 | `plugins_dir` | none |
+| `principal` | none |
+| `principal.for` | none |
+| `principal.id` | has to be there |
+| `principal.kind` | has to be there |
+| `principal.token_env` | none |
+| `principal.until` | none |
 | `rhai_dir` | `".weapon/scripts"` |
 | `root` | `"~/dev"` |
 | `script.items` | `100000` |
@@ -164,4 +170,8 @@ change, so to fill a very long list entry by entry takes long.
 | `script.seconds` | `3600` |
 | `script.text_bytes` | `1048576` |
 | `script.variables` | `64` |
+| `witness` | none |
+| `witness.command` | none |
+| `witness.key` | has to be there |
+| `witness.name` | has to be there |
 <!-- /settings -->

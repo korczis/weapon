@@ -282,7 +282,7 @@ fn arsenal(
     guarded: bool,
     kept: Option<&Keeping>,
 ) -> anyhow::Result<()> {
-    let audit = Audit::new(&cfg.audit_log);
+    let audit = log(cfg);
     let word = kept.filter(|_| !guarded).map(|_| Go::awaited(&audit));
     let word = word.transpose().map_err(anyhow::Error::msg)?;
     let caller = kept.map_or("cli", |k| &k.caller);
@@ -374,13 +374,18 @@ fn kept_manifest(file: &Path) -> anyhow::Result<serde_json::Value> {
     serde_json::from_slice(&bytes).map_err(|e| named(e.to_string()))
 }
 
+/// The audit log, with the name of the one who runs this process if they showed it.
+fn log(cfg: &Config) -> Audit {
+    Audit::new(&cfg.audit_log).by(cfg.me.clone())
+}
+
 /// Run an operation of weapon and print its answer.
 fn operate(
     cfg: &Config,
     name: &str,
     input: serde_json::Value,
 ) -> anyhow::Result<serde_json::Value> {
-    let (audit, caller) = (Audit::new(&cfg.audit_log), "cli");
+    let (audit, caller) = (log(cfg), "cli");
     // Whoever ends the command ends this process too.
     let gone = Default::default();
     let desk = Desk {
@@ -398,7 +403,7 @@ fn operate(
 
 /// Print each event as a line of JSON until the job is over; how it ended goes to stderr.
 fn follow(cfg: &Config, remote: &str, job: &str, after: u64) -> anyhow::Result<()> {
-    let mut hub = Hub::new(cfg, Audit::new(&cfg.audit_log), "cli");
+    let mut hub = Hub::new(cfg, log(cfg), "cli");
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
     let mut heard = jobs::Heard::after(after);
     let mut read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
@@ -434,7 +439,7 @@ fn react(
     job: Option<&str>,
     live: bool,
 ) -> anyhow::Result<()> {
-    let audit = Audit::new(&cfg.audit_log);
+    let audit = log(cfg);
     let hub = Rc::new(RefCell::new(Hub::new(cfg, audit.clone(), "cli")));
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
     let mut reactor = Reactor::load(script, hub.clone(), Limits::of(&cfg.script), live, audit)?;
@@ -542,6 +547,10 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let mut cfg = load_config(&cli)?;
+    // A server asks each caller; its own user is not the one who works there.
+    if !matches!(cli.command, Command::Serve) {
+        cfg.me = cfg.myself().map_err(anyhow::Error::msg)?;
+    }
     add_locals(&mut cfg, &cli)?;
     let programs = cfg.programs.clone();
     #[cfg(unix)]
@@ -599,7 +608,7 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
         _ => None,
     };
     if let Some(asked) = look {
-        let why = |why: String| Audit::new(&cfg.audit_log).refuse(asked, "cli", json!({}), why);
+        let why = |why: String| log(&cfg).refuse(asked, "cli", json!({}), why);
         cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
     }
 
@@ -609,7 +618,7 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
         _ => None,
     };
     if let Some((asked, detail)) = runs {
-        let why = |why: String| Audit::new(&cfg.audit_log).refuse(asked, "cli", detail, why);
+        let why = |why: String| log(&cfg).refuse(asked, "cli", detail, why);
         cfg.may_run().map_err(why).map_err(anyhow::Error::msg)?;
     }
 
@@ -669,7 +678,7 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
         }
         Command::Invoke { id, args, expect } => {
             let reg = Registry::discover(&cfg);
-            let (audit, asked) = (Audit::new(&cfg.audit_log), asked(&id, &args, &expect));
+            let (audit, asked) = (log(&cfg), asked(&id, &args, &expect));
             let detail = json!(asked);
             // Whoever types the command has a shell already; exec mode still has to be on.
             let (reg, shell) = (Arc::new(reg), cfg.operators_shell());
@@ -699,7 +708,7 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                 return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
             }
             let reg = Arc::new(Registry::discover(&cfg));
-            let audit = Audit::new(&cfg.audit_log);
+            let audit = log(&cfg);
             // What it prints goes to stderr while it runs, so that stdout holds the value alone.
             let show = |event| {
                 if let rhai_engine::Event::Print { text } = event {
@@ -736,7 +745,7 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                         weapon_flow::flow::guard(&cfg, keeping, std::io::stdin(), std::io::stdout())
                     }
                     false => {
-                        let audit = Audit::new(&cfg.audit_log);
+                        let audit = log(&cfg);
                         let word = Go::awaited(&audit)?;
                         weapon_flow::flow::keep(
                             &cfg,
