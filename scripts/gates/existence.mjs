@@ -167,7 +167,7 @@ export function judge(features, has, seen) {
 
 /** The cells of the matrix in a text: `scan.mcp` to `yes`, `gap` or `n/a`. */
 export function cellsOf(text) {
-  const lines = text.split(MARKS[0])[1]?.split('\n').filter((l) => l.startsWith('|')) ?? [];
+  const lines = text.split(MARKS[0])[1]?.split(MARKS[1])[0].split('\n').filter((l) => l.startsWith('|')) ?? [];
   const cells = (line) => line.split('|').slice(1, -1).map((c) => c.trim());
   const [, ...columns] = cells(lines[0] ?? '');
   return new Map(lines.slice(2).flatMap((line) => {

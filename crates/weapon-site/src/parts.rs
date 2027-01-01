@@ -86,10 +86,11 @@ const APPLICATION: [Part; 10] = [
     part!("references", "/topics/references", "refs"),
     part!("cite", "/paper/cite", "id"),
 ];
-const SERVICE: [Part; 13] = [
+const SERVICE: [Part; 14] = [
     part!("abstract", "/topics/abstract", "abstract"),
     part!("supplies", "/services/supplies", "supplies"),
     part!("deliverable", "/services/deliverable", "deliverable"),
+    part!("registers", "/services/registers/title", "registers"),
     part!("question", "/paper/question", "question"),
     part!("context", "/services/context", "context", true),
     Part::Sections(true),

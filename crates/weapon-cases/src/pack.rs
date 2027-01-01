@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::case::{Case, Method};
 use crate::item::State;
+use crate::outcome::{self, Outcome};
 
 /// A text in the languages of a report.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -37,6 +38,50 @@ pub struct Step {
     pub about: Text,
 }
 
+/// Who gets an answer from a register.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Access {
+    Anyone,
+    /// Only the person it is about, who hands the answer over.
+    Person,
+    /// The people of the case show it to each other, and no case keeps it.
+    Shown,
+}
+
+/// A register or another source that the service asks. weapon asks none of them by itself.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Register {
+    pub id: String,
+    pub name: Text,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub href: String,
+    pub access: Access,
+    /// What an answer needs: a name, a number, a signature.
+    pub asked_by: Text,
+    pub shows: Text,
+    pub hides: Text,
+    /// The registers whose answer says what to ask here.
+    #[serde(default)]
+    pub after: Vec<String>,
+    /// For how many people it has to be asked.
+    #[serde(default = "one")]
+    pub least: usize,
+    #[serde(default)]
+    pub optional: bool,
+}
+
+impl Register {
+    /// Whether a source that somebody wrote down is this one, by its id or its name in either language.
+    pub fn is(&self, source: &str) -> bool {
+        let said = source.trim().to_lowercase();
+        [&self.id, &self.name.en, &self.name.cs]
+            .iter()
+            .any(|name| name.to_lowercase() == said)
+    }
+}
+
 fn one() -> usize {
     1
 }
@@ -58,6 +103,9 @@ pub struct Pack {
     pub helps: Vec<String>,
     #[serde(rename = "step")]
     pub steps: Vec<Step>,
+    /// What is asked, and in which order.
+    #[serde(default, rename = "register", skip_serializing_if = "Vec::is_empty")]
+    pub registers: Vec<Register>,
 }
 
 macro_rules! packs {
@@ -74,6 +122,7 @@ const TEXTS: &[&str] = packs![
     "suspected-leak",
     "extortion",
     "recovery",
+    "before-marriage",
 ];
 
 pub static PACKS: LazyLock<Vec<Pack>> = LazyLock::new(|| {
@@ -113,6 +162,19 @@ pub struct Stood {
     pub least: usize,
 }
 
+/// How far a register of the service was asked. Silence counts as asked: its outcome says what it was.
+#[derive(Debug, Serialize)]
+pub struct Asked {
+    pub id: &'static str,
+    pub name: &'static Text,
+    pub access: Access,
+    pub done: bool,
+    pub optional: bool,
+    pub have: usize,
+    pub least: usize,
+    pub outcome: Option<Outcome>,
+}
+
 /// What a case can lack beside a step, as the program says it and in Czech.
 pub const LACKS: [[&str; 2]; 3] = [
     [
@@ -131,6 +193,7 @@ pub struct Progress {
     pub pack: Option<Method>,
     pub end: End,
     pub steps: Vec<Stood>,
+    pub registers: Vec<Asked>,
     /// Why it is not at its end, or what the end leaves open.
     pub lacks: Vec<String>,
 }
@@ -178,6 +241,30 @@ pub fn progress(case: &Case) -> Progress {
         };
         pack.steps.iter().map(stood).collect()
     });
+    let registers: Vec<_> = pack.map_or(Vec::new(), |pack| {
+        let sources = case.sources();
+        let asked = |register: &'static Register| {
+            let of = sources.iter().filter(|run| register.is(&run.tool));
+            let all: Vec<_> = of.map(|run| run.outcome).collect();
+            Asked {
+                id: &register.id,
+                name: &register.name,
+                access: register.access,
+                done: all.len() >= register.least,
+                optional: register.optional,
+                have: all.len(),
+                least: register.least,
+                // The same answer about everyone is told as it was: two silences are no partial answer.
+                outcome: all
+                    .first()
+                    .map(|first| match all.iter().all(|one| one == first) {
+                        true => *first,
+                        false => outcome::together(&all),
+                    }),
+            }
+        };
+        pack.registers.iter().map(asked).collect()
+    });
     let answer = |result: &str| {
         let is = |i: &&crate::case::Judged| i.item.facts.get("result").is_some_and(|r| r == result);
         case.of_kind("decision")
@@ -186,6 +273,8 @@ pub fn progress(case: &Case) -> Progress {
     };
     let open = steps.iter().filter(|s| !s.done && !s.optional);
     let mut lacks: Vec<_> = open.map(|s| format!("step `{}`", s.id)).collect();
+    let silent = registers.iter().filter(|r| !r.done && !r.optional);
+    lacks.extend(silent.map(|r| format!("register `{}`", r.id)));
     let end = match (answer("cannot_decide"), answer("decided")) {
         (true, true) => {
             lacks.push(LACKS[0][0].into());
@@ -207,6 +296,7 @@ pub fn progress(case: &Case) -> Progress {
         pack: case.opened.pack.clone(),
         end,
         steps,
+        registers,
         lacks,
     }
 }
