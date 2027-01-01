@@ -1,7 +1,7 @@
 # Sentences that state a number the repository knows. `crates/weapon/tests/claims.rs` fills each
 # `{fact}` in and looks for the sentence in the file, so a number that changes makes its text wrong
 # where a test sees it. A file of the site states each claim in both languages. `{fact:w}` is the
-# number in words.
+# number in words, and `{fact=403?refused|opened}` the first word when the fact is 403, the second otherwise.
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
@@ -61,6 +61,79 @@ cs = [
   "Nejméně {token/shortest} znaků. Prázdné",
   "kratší než {token/shortest} znaků, takže nic neotevře",
   "token o nejméně {token/shortest} znacích",
+]
+
+[[claim]]
+file = "site/i18n/topics/native-plugins.toml"
+en = [
+  "| The list | {refused-library/list/accepted=true?answers|refuses} | {refused-library/list/library=true?yes|no} | {refused-library/list/program=true?yes|no} |",
+  "| Call without elevated mode | {refused-library/closed/accepted=true?runs|refuses} | {refused-library/closed/library=true?yes|no} | {refused-library/closed/program=true?yes|no} |",
+  "| Call in elevated mode | {refused-library/same/accepted=true?runs|refuses} | {refused-library/same/library=true?yes|no} | {refused-library/same/program=true?yes|no} |",
+  "| The same, the file beside it says something else | {refused-library/another/accepted=true?runs|refuses} | {refused-library/another/library=true?yes|no} | {refused-library/another/program=true?yes|no} |",
+  "| The same, another interface version | {refused-library/version/accepted=true?runs|refuses} | {refused-library/version/library=true?yes|no} | {refused-library/version/program=true?yes|no} |",
+]
+cs = [
+  "| Seznam | {refused-library/list/accepted=true?odpoví|odmítne} | {refused-library/list/library=true?ano|ne} | {refused-library/list/program=true?ano|ne} |",
+  "| Volání bez režimu `elevated` | {refused-library/closed/accepted=true?spustí|odmítne} | {refused-library/closed/library=true?ano|ne} | {refused-library/closed/program=true?ano|ne} |",
+  "| Volání v režimu `elevated` | {refused-library/same/accepted=true?spustí|odmítne} | {refused-library/same/library=true?ano|ne} | {refused-library/same/program=true?ano|ne} |",
+  "| Totéž, vedle knihovny leží jiný popis | {refused-library/another/accepted=true?spustí|odmítne} | {refused-library/another/library=true?ano|ne} | {refused-library/another/program=true?ano|ne} |",
+  "| Totéž, jiná verze rozhraní | {refused-library/version/accepted=true?spustí|odmítne} | {refused-library/version/library=true?ano|ne} | {refused-library/version/program=true?ano|ne} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/rhai-editor.toml"
+en = [
+  "| The server's own page | its own | loopback | {socket-origins/own page=101?opened|refused} |",
+  "| A foreign page | foreign | loopback | {socket-origins/foreign page=101?opened|refused} |",
+  "| A foreign name that leads here | the same foreign name | foreign | {socket-origins/foreign name for this machine=101?opened|refused} |",
+  "| A listed page | listed | loopback | {socket-origins/listed page=101?opened|refused} |",
+  "| Another page of the listed host | listed | loopback | {socket-origins/another page of the listed host=101?opened|refused} |",
+  "| A program | none | loopback | {socket-origins/no origin=101?opened|refused} |",
+]
+cs = [
+  "| Vlastní stránka serveru | vlastní | loopback | {socket-origins/own page=101?otevřeno|odmítnuto} |",
+  "| Cizí stránka | cizí | loopback | {socket-origins/foreign page=101?otevřeno|odmítnuto} |",
+  "| Cizí jméno, které vede sem | totéž cizí jméno | cizí | {socket-origins/foreign name for this machine=101?otevřeno|odmítnuto} |",
+  "| Povolená stránka | povolená | loopback | {socket-origins/listed page=101?otevřeno|odmítnuto} |",
+  "| Jiná stránka povoleného hostitele | povolená | loopback | {socket-origins/another page of the listed host=101?otevřeno|odmítnuto} |",
+  "| Program | žádná | loopback | {socket-origins/no origin=101?otevřeno|odmítnuto} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/libraries.toml"
+en = [
+  "| honest | {contained-library/honest/sum=5?handed over the sum|failed}",
+  "| asks for `env.socket` | {contained-library/import=refused?did not load it|loaded it}",
+  "| another file under the same hash | {contained-library/exchanged=refused?did not load it|loaded it}",
+  "| never ends | {contained-library/endless=refused?stopped it|waited for it}",
+  "| wants more memory than it may hold | {contained-library/hungry=refused?did not load it|loaded it}",
+  "| answers a wrong sum | {contained-library/false/sum=6?handed over the wrong sum|refused it}",
+]
+cs = [
+  "| poctivý | {contained-library/honest/sum=5?předal součet|selhal}",
+  "| žádá o `env.socket` | {contained-library/import=refused?nenačetl ho|načetl ho}",
+  "| jiný soubor pod týmž hashem | {contained-library/exchanged=refused?nenačetl ho|načetl ho}",
+  "| nikdy neskončí | {contained-library/endless=refused?zastavil ho|čekal na něj}",
+  "| chce víc paměti, než smí mít | {contained-library/hungry=refused?nenačetl ho|načetl ho}",
+  "| odpoví špatným součtem | {contained-library/false/sum=6?předal špatný součet|odmítl ho}",
+]
+
+[[claim]]
+file = "site/i18n/topics/rust-architecture.toml"
+en = [
+  "and find {effect-places/files:w} files that",
+]
+cs = [
+  "a nacházíme {effect-places/files:w} souborů",
+]
+
+[[claim]]
+file = "site/i18n/topics/read-only-discovery.toml"
+en = [
+  "prints the names of its recipes, imported ones included, and weapon {imported-recipes/weapon=[\"local-root-just-own\"]?does not list|lists} the imported ones, although it {imported-recipes/notices=true?notices|does not notice}",
+]
+cs = [
+  "a ty weapon v seznamu {imported-recipes/weapon=[\"local-root-just-own\"]?nemá|má}, i když si {imported-recipes/notices=true?všimne|nevšimne}",
 ]
 
 [[claim]]

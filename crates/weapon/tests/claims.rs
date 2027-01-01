@@ -118,6 +118,8 @@ fn facts() -> Value {
     all["limits"] = json!({ "depth": limits.depth, "per_minute": limits.per_minute, "burst": burst,
         "cascade": limits.cascade,
         "calls": limits.calls, "steps": limits.script.operations, "seconds": limits.script.time.as_secs() });
+    let starts = all["effect-places"]["process"].as_array().unwrap().len();
+    all["effect-places"]["files"] = json!(starts);
     let findings = read("crates/weapon-core/src/findings.rs");
     for name in ["MOST_PORTS", "MOST_RECORDS", "MOST_PAGES", "MOST_RANGES"] {
         all["findings"][name] = constant(&findings, name).into();
@@ -234,13 +236,26 @@ fn filled(sentence: &str, facts: &Value, czech: bool, used: &mut BTreeSet<String
     let mut out = parts.next().unwrap().to_string();
     for part in parts {
         let (place, rest) = part.split_once('}').expect("a fact ends with }");
+        // `{fact=403?refused|opened}`: what a text says in words of a result.
+        let (place, choice) = place
+            .split_once('=')
+            .map_or((place, None), |(p, c)| (p, Some(c)));
         let (place, words) = place
             .strip_suffix(":w")
             .map_or((place, false), |p| (p, true));
         let fact = facts.pointer(&format!("/{place}"));
         let fact = fact.unwrap_or_else(|| panic!("there is no fact `{place}`"));
         used.insert(place.split('/').next().unwrap().to_string());
-        out += &(told(fact, words, czech) + rest);
+        out += &match choice {
+            Some(choice) => {
+                let (wanted, said) = choice.split_once('?').expect("a value, then ?");
+                let (yes, no) = said.split_once('|').expect("two sayings with | between");
+                let is = told(fact, false, false) == wanted;
+                if is { yes } else { no }.to_string()
+            }
+            None => told(fact, words, czech),
+        };
+        out += rest;
     }
     out
 }
