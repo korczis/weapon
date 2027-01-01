@@ -1507,3 +1507,18 @@ by = "S. A. Crosby, D. S. Wallach, R. H. Riedi, 2009"
 work = "Opportunities and Limits of Remote Timing Attacks"
 venue = "ACM Transactions on Information and System Security"
 href = "https://doi.org/10.1145/1455526.1455530"
+[rfc6943]
+by = "D. Thaler, 2013"
+work = "RFC 6943: Issues in Identifier Comparison for Security Purposes"
+venue = "IAB, Informational"
+href = "https://www.rfc-editor.org/rfc/rfc6943"
+[usits-fail]
+by = "D. Oppenheimer, A. Ganapathi, D. A. Patterson, 2003"
+work = "Why Do Internet Services Fail, and What Can Be Done About It?"
+venue = "USENIX Symposium on Internet Technologies and Systems"
+href = "https://www.usenix.org/conference/usits-03/why-do-internet-services-fail-and-what-can-be-done-about-it"
+[number-entry]
+by = "H. Thimbleby, P. Cairns, 2010"
+work = "Reducing number entry errors: solving a widespread, serious problem"
+venue = "Journal of the Royal Society Interface"
+href = "https://doi.org/10.1098/rsif.2010.0112"
