@@ -221,6 +221,10 @@ enum Command {
         /// Go on until the job is over.
         #[arg(long)]
         follow: bool,
+        /// How many records you hold from before the cursor, as the command told it when it broke off. Without
+        /// it a loss before the cursor may stay unseen, and the end says so.
+        #[arg(long, requires = "follow")]
+        held: Option<u64>,
     },
     /// What opened, closed or gave no answer between two scans, and which hosts of the later answered alike
     /// (their texts are untrusted).
@@ -455,12 +459,12 @@ fn operate(
 }
 
 /// Print each event as a line of JSON until the job is over; how it ended goes to stderr.
-fn follow(cfg: &Config, remote: &str, job: &str, after: u64) -> anyhow::Result<()> {
+fn follow(cfg: &Config, remote: &str, job: &str, from: jobs::Heard) -> anyhow::Result<()> {
     let mut hub = Hub::new(cfg, log(cfg), "cli");
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
-    let mut heard = jobs::Heard::after(after);
+    let mut heard = from;
     let mut read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
-    let mut tell = |events: Vec<Event>, _| {
+    let mut tell = |events: Vec<Event>, _: &jobs::Heard| {
         let mut out = std::io::stdout().lock();
         events
             .iter()
@@ -468,8 +472,11 @@ fn follow(cfg: &Config, remote: &str, job: &str, after: u64) -> anyhow::Result<(
     };
     let told = jobs::follow_from(&mut heard, &mut read, &mut tell);
     let told = told.and_then(|()| jobs::end(&mut hub, cfg, remote, job, &heard));
-    let after = heard.cursor;
-    let end = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
+    let mut on = format!("--after {}", heard.cursor);
+    if let Some(held) = heard.held() {
+        on += &format!(" --held {held}");
+    }
+    let end = told.map_err(|why| anyhow::anyhow!("{why}; go on with {on}"))?;
     if heard.whole {
         say_end(remote, job, &end);
     }
@@ -481,6 +488,8 @@ fn say_end(remote: &str, job: &str, end: &jobs::End) {
     eprint!("{}", weapon_flow::line(&json!(end).to_string()));
     if end.lost || end.missed > 0 {
         eprintln!("events were lost; `weapon records {remote} {job}` has what the job found");
+    } else if end.unsure {
+        eprintln!("whether events were lost cannot be known here; `weapon records {remote} {job}` has what the job found");
     }
 }
 
@@ -884,7 +893,11 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             job,
             after,
             follow: true,
-        } => tokio::task::block_in_place(|| follow(&cfg, &remote, &job, after))?,
+            held,
+        } => {
+            let from = jobs::Heard::holding(after, held);
+            tokio::task::block_in_place(|| follow(&cfg, &remote, &job, from))?
+        }
         Command::Events {
             remote, job, after, ..
         } => {

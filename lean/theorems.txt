@@ -94,6 +94,10 @@ Weapon.Findings.told_all: Classical.choice, Quot.sound, propext
     Weapon.Findings.told_all {Port : Type} (before after silentBefore silentAfter : Port → Prop) (p : Port) : Findings.opened before after p ∨ Findings.closed before after p ↔ Findings.toldOpened before after silentBefore p ∨ Findings.toldClosed before after silentAfter p ∨ Findings.unanswered before after silentBefore silentAfter p
 Weapon.Findings.told_once: none
     Weapon.Findings.told_once {Port : Type} (before after silentBefore silentAfter : Port → Prop) (p : Port) : ¬((Findings.toldOpened before after silentBefore p ∨ Findings.toldClosed before after silentAfter p) ∧ Findings.unanswered before after silentBefore silentAfter p)
+Weapon.Follow.a_cursor_alone_hides_a_loss: none
+    Weapon.Follow.a_cursor_alone_hides_a_loss : 0 < Follow.records (List.take 1 [true]) ∧ Follow.toldLost [false] [true] 1 1 = false
+Weapon.Follow.a_loss_is_told: Classical.choice, Quot.sound, propext
+    Weapon.Follow.a_loss_is_told (old new : List Bool) (start : Nat) : Follow.toldLost old new start (Follow.records (List.take start old)) = true ↔ 0 < Follow.records (List.take old.length new) ∨ new.length < old.length
 Weapon.Follow.kept_is_the_stretch: Classical.choice, Quot.sound, propext
     Weapon.Follow.kept_is_the_stretch {Event : Type} (log : List Event) (pages : List Nat) (cursor : Nat) : List.take cursor log ++ (Follow.follow log cursor pages).fst = List.take (Follow.follow log cursor pages).snd log
 Weapon.Follow.resumed_is_whole: Classical.choice, Quot.sound, propext

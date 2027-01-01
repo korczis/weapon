@@ -1,4 +1,4 @@
-<!-- of: 2c2ec088 -->
+<!-- of: 2afcc0f7 -->
 # weapon
 
 *[English](README.md)*
@@ -389,7 +389,8 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   nezvýší. `Evidence.lean` dokazuje, že export obstojí jen s údajem
   zvenčí, že svědek nikdy nepodepíše dvě různé minulosti jednoho případu a že agent není druhý posuzující. `Cases.lean` dokazuje, že žádné opatření v případu není ověřené, aniž ho někdo autorizoval
   a provedl, a že jediný neúplný běh dělá z celé odpovědi jen část. `Guard.lean` omezuje, jak hluboko a jak často se reakce spouštějí a ke kolika spuštěním vede jedna událost. `Follow.lean` dokazuje, že sledování, které
-  pokračuje od svého kurzoru, uslyší každou událost jednou, dokud si log skeneru zachová svá čísla. `Tools.lean` dokazuje,
+  pokračuje od svého kurzoru, uslyší každou událost jednou, dokud si log skeneru zachová svá čísla, a když ne, dozví se o každé ztrátě ten, kdo
+  s kurzorem vrátí i svůj počet záznamů. `Tools.lean` dokazuje,
   že žádný příznak neotevře nástroj, který o sobě říká, že sahá mimo svůj server, `Log.lean`, co řetěz auditního logu
   ukáže a co nemůže, `Danger.lean`, jak se z nalezených podezřelých příkazů určí nebezpečí schopnosti a že se změněná definice
   zase zavře, `Arsenal.lean`, že dotaz nikdy nespustí program, který něco vysílá, `Who.lean`, že oprávnění agenta končí

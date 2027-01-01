@@ -35,8 +35,8 @@ en = "A rule for going on after a cut, with a proof that nothing is missing and 
 cs = "Pravidlo, jak po přerušení navázat, s důkazem, že nic nechybí a nic nepřijde dvakrát ([eq:model], [fig:model])."
 
 [[contributions]]
-en = "A search through all short histories for a loss that is not told, and the one kind it finds ([tab:loss])."
-cs = "Hledání ztráty, kterou nikdo neohlásí, ve všech krátkých průbězích a jediný druh, který našlo ([tab:loss])."
+en = "A search through all short histories for a loss that is not told, the one kind it found, and the number that closes it ([tab:loss])."
+cs = "Hledání ztráty, kterou nikdo neohlásí, ve všech krátkých průbězích jediný druh, který našlo, a číslo, které mezeru zavírá ([tab:loss])."
 
 [evidence]
 en = '''
@@ -273,18 +273,22 @@ en = '''
 
 **A scanner that is started again.** Now the job goes on in a new list that begins at nought. Whatever is numbered below the reader's cursor is never asked for. At the end weapon compares how many records it was told with how many the job has, and [asks whether the list still reaches the cursor](test:weapon/follow::tests::a_follow_says_when_a_restart_took_its_events). [tab:loss] counts the short histories in which a finding was missed.
 
-Who followed from the beginning is always told. Who came back with a cursor is not always. The reason stands in the code as a comment: of the events before the cursor weapon does not know how many were findings, so it has to assume that all were. If many of them only told the progress, the sum looks right although findings are missing. It needs a new list that is at least as long as the old one. A shorter one is always noticed.
+Who followed from the beginning is always told. Who came back with the cursor alone is not always. Of the events before the cursor nobody then knows how many were findings, so weapon has to assume that all were. If many of them only told the progress, the sum looks right although findings are missing. It needs a new list that is at least as long as the old one. A shorter one is always noticed.
 
-The share in the table means nothing for practice, as the histories are short and all weigh the same. What counts is that the last number is not nought. With masscan we do not expect the case: after a restart it [calls the job over and begins a short list](src:docs/adr/0007-a-scan-is-followed-over-one-socket.md). Another scanner may behave differently.
+So the page sends a second number with its cursor: how many records it holds. With it the last row of the table is nought, and Lean [proves that for every length](test:proofs/Follow.a_loss_is_told): a loss is told exactly when a finding was passed over or the new list ends before the cursor. A program that sends the cursor alone is [told that a loss cannot be ruled out](test:weapon/follow::tests::a_follow_that_brings_its_count_hears_of_a_loss_that_a_cursor_hides). The rule rests on one assumption, that the job goes on counting the records of both lists. A scanner that forgot them as well would hide the loss.
+
+The shares in the table mean nothing for practice, as the histories are short and all weigh the same. What counts is which numbers are nought. With masscan we do not expect the case: after a restart it [calls the job over and begins a short list](src:docs/adr/0007-a-scan-is-followed-over-one-socket.md). Another scanner may behave differently.
 '''
 cs = '''
 **Ztracené spojení a skener, který zapomíná.** Ať seznam mezi dvěma dotazy přibere nula až čtyři události, skener si drží jen poslední tři a přerušit se může kterákoli stránka. To dává 1 000 000 průběhů o šesti dotazech. V každém je každá událost slyšet právě jednou, nebo se započítá mezi zapomenuté. Žádná nechybí potichu a žádná nepřijde dvakrát.
 
 **Skener, který někdo spustí znovu.** Teď úloha pokračuje v novém seznamu, který začíná od nuly. Na nic, co má nižší číslo než čtenářův kurzor, se už nikdo nezeptá. Na konci weapon porovná, kolik záznamů slyšel a kolik jich úloha má, a [zeptá se, zda seznam ještě sahá ke kurzoru](test:weapon/follow::tests::a_follow_says_when_a_restart_took_its_events). [tab:loss] počítá krátké průběhy, ve kterých některý nález chyběl.
 
-Kdo sledoval od začátku, dozví se to vždy. Kdo se vrátil s kurzorem, ne vždy. Důvod stojí v kódu v komentáři: weapon neví, kolik z událostí před kurzorem byly nálezy, a tak musí předpokládat, že všechny. Když mnohé z nich hlásily jen průběh, součet vypadá správně, i když nálezy chybějí. Potřebuje to nový seznam, který je aspoň tak dlouhý jako starý. Kratší se pozná vždy.
+Kdo sledoval od začátku, dozví se to vždy. Kdo se vrátil se samotným kurzorem, ne vždy. Nikdo pak neví, kolik z událostí před kurzorem byly nálezy, a weapon tak musí předpokládat, že všechny. Když mnohé z nich hlásily jen průběh, součet vypadá správně, i když nálezy chybějí. Potřebuje to nový seznam, který je aspoň tak dlouhý jako starý. Kratší se pozná vždy.
 
-Podíl v tabulce pro praxi nic neznamená, protože průběhy jsou krátké a všechny váží stejně. Důležité je, že poslední číslo není nula. U masscanu ten případ nečekáme: po novém spuštění [prohlásí úlohu za ukončenou a začne krátký seznam](src:docs/adr/0007-a-scan-is-followed-over-one-socket.md). Jiný skener se může chovat jinak.
+Stránka proto s kurzorem posílá druhé číslo: kolik záznamů už má. S ním je v posledním řádku tabulky nula a Lean to [dokazuje pro každou délku](test:proofs/Follow.a_loss_is_told): ztráta se ohlásí právě tehdy, když se některý nález přeskočil, nebo když nový seznam končí před kurzorem. Program, který pošle jen kurzor, se [dozví, že ztrátu nelze vyloučit](test:weapon/follow::tests::a_follow_that_brings_its_count_hears_of_a_loss_that_a_cursor_hides). Pravidlo stojí na jediném předpokladu, že úloha počítá dál záznamy z obou seznamů. Skener, který by zapomněl i je, by ztrátu skryl.
+
+Podíly v tabulce pro praxi nic neznamenají, protože průběhy jsou krátké a všechny váží stejně. Důležité je, která čísla jsou nula. U masscanu ten případ nečekáme: po novém spuštění [prohlásí úlohu za ukončenou a začne krátký seznam](src:docs/adr/0007-a-scan-is-followed-over-one-socket.md). Jiný skener se může chovat jinak.
 '''
 [sections.table]
 caption = { en = "A scanner started again in the middle of a job: every history with up to four old and five new events", cs = "Skener spuštěný znovu uprostřed úlohy: všechny průběhy s nejvýš čtyřmi starými a pěti novými událostmi" }
@@ -293,13 +297,15 @@ en = '''
 | The reader | Histories that miss a finding | Of them not told |
 |---|---:|---:|
 | followed from the beginning | 1,566 | 0 |
-| came back with a cursor | 5,286 | 1,775 |
+| came back with the cursor alone | 5,286 | 1,775 |
+| came back with the cursor and its count | 5,286 | 0 |
 '''
 cs = '''
 | Čtenář | Průběhů, kde chybí nález | Z toho bez ohlášení |
 |---|---:|---:|
 | sledoval od začátku | 1 566 | 0 |
-| vrátil se s kurzorem | 5 286 | 1 775 |
+| vrátil se se samotným kurzorem | 5 286 | 1 775 |
+| vrátil se s kurzorem a svým počtem | 5 286 | 0 |
 '''
 
 [[sections]]
@@ -365,20 +371,20 @@ role = "discussion"
 title = { en = "What watching is worth", cs = "Co vydá sledování" }
 [sections.text]
 en = '''
-**The answer.** Yes, in one narrow case. For everything else that we tried, a loss is told as a number or as a sentence, and the table is filled from the records.
+**The answer.** Until this paper was written, yes, in one narrow case. Now no, as long as the scanner goes on counting the records of a job: a loss is told as a number or as a sentence, and the table is filled from the records.
 
 **The best objection.** The worst losses happen earlier. A packet that got lost, a host behind a filter, a port nobody asked for: the scanner never knew of them, and no page can tell. Absence of evidence is not evidence of absence [@absence]. That is right, and it is why the page repeats at the end what the scan covered. Our question was only whether the way from the scanner to the eye adds a loss of its own.
 
-**What would close the gap?** The reader knows how many of the events that it kept were findings. If it told that number with the cursor, weapon would not have to assume. It would be a small change, and nobody has made it. Until then there is a simple way around it: open the job again when it is over. The page then reads the records, and [`records`](op:records) gives the same in a terminal.
+**What closed the gap?** Writing this paper did. The calculation found the silent loss, and the reader knew all along how many of the events that it kept were findings. Now it says so. What stays open is a scanner that forgets its count, and a program that sends the cursor alone. For both there is a simple way: read the records when the job is over. The page does it by itself when a loss was told or cannot be ruled out, and [`records`](op:records) gives the same in a terminal.
 
 **What would refute this paper.** A lost connection after which the table lacks an event or holds one twice, a start without the plan that was shown, or a banner that appears on the page as anything but letters.
 '''
 cs = '''
-**Odpověď.** Ano, v jednom úzkém případě. Ve všem ostatním, co jsme zkusili, se ztráta ohlásí číslem nebo větou a tabulka se naplní ze záznamů.
+**Odpověď.** Než tento článek vznikl, ano, v jednom úzkém případě. Teď ne, pokud skener dál počítá záznamy úlohy: ztráta se ohlásí číslem nebo větou a tabulka se naplní ze záznamů.
 
 **Nejlepší námitka.** K nejhorším ztrátám dochází dřív. Paket, který se ztratil, stroj za filtrem, port, na který se nikdo nezeptal: o nich skener nikdy nevěděl a žádná stránka to neřekne. Chybějící důkaz není důkazem nepřítomnosti [@absence]. To je pravda, a proto stránka na konci opakuje, co sken pokryl. Ptali jsme se jen na to, zda vlastní ztrátu nepřidá cesta od skeneru k oku.
 
-**Co by mezeru zavřelo?** Čtenář ví, kolik z událostí, které si nechal, byly nálezy. Kdyby to číslo řekl zároveň s kurzorem, weapon by nemusel předpokládat. Byla by to malá změna a nikdo ji zatím neudělal. Do té doby pomůže jednoduchá věc: otevřít úlohu znovu, až skončí. Stránka pak čte záznamy a totéž dá v terminálu [`records`](op:records).
+**Co mezeru zavřelo?** Psaní tohoto článku. Tichou ztrátu našel výpočet a čtenář přitom celou dobu věděl, kolik z událostí, které si nechal, byly nálezy. Teď to řekne. Otevřený zůstává skener, který zapomene svůj počet, a program, který pošle jen kurzor. V obou případech pomůže jednoduchá věc: přečíst záznamy, až úloha skončí. Stránka to udělá sama, když se ztráta ohlásila nebo ji nelze vyloučit, a totéž dá v terminálu [`records`](op:records).
 
 **Co by tento článek vyvrátilo.** Ztracené spojení, po kterém v tabulce událost chybí nebo je dvakrát, start bez zobrazeného plánu nebo banner, který se na stránce objeví jako cokoli jiného než písmena.
 '''
@@ -411,10 +417,10 @@ Laboratoř nahoře má vlastní meze. Pouští skript samotné konzole nad [odpo
 en = '''
 The page is safe to look away from. It goes on where it stopped, and it says when it could not. Use it to see early whether a scan does what you meant, and to stop it when it does not.
 
-Write the report from the records of the finished job, and not from what went past on the screen. That also covers the one case in which the page does not know better.
+Write the report from the records of the finished job, and not from what went past on the screen. That also covers a scanner that lost its own count, which no page can notice.
 '''
 cs = '''
 Od této stránky se dá odejít. Pokračuje tam, kde skončila, a když to nejde, řekne to. Používejte ji, abyste brzy viděli, zda sken dělá, co jste mysleli, a zastavili ho, když ne.
 
-Zprávu pište ze záznamů dokončené úlohy, ne z toho, co proběhlo po obrazovce. Pokryjete tím i jediný případ, kdy to stránka neví lépe.
+Zprávu pište ze záznamů dokončené úlohy, ne z toho, co proběhlo po obrazovce. Pokryjete tím i skener, který ztratil vlastní počet, což žádná stránka nepozná.
 '''

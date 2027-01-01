@@ -658,6 +658,15 @@ def questions : List Question := [
       let log := List.range (← field Nat case "log")
       let (kept, cursor) := Follow.follow log (← field Nat case "cursor") (← field (List Nat) case "pages")
       return json% { "kept": $(kept), "cursor": $(cursor) } },
+  { name := "loss"
+    cases :=
+      let logs : List (List Bool) := [[], [false], [true], [false, true], [true, false, true]]
+      logs.flatMap fun old => (logs ++ [[true, true, false, false]]).flatMap fun new =>
+        (List.range (old.length + 1)).flatMap fun start =>
+          (List.range (start + 1)).map fun held =>
+            json% { "old": $(old), "new": $(new), "start": $(start), "held": $(held) }
+    answer := fun case => return toJson (Follow.toldLost (← field (List Bool) case "old")
+      (← field (List Bool) case "new") (← field Nat case "start") (← field Nat case "held")) },
   { name := "joined"
     cases := ([[], [(5, 9)], [(1, 2), (3, 4)], [(1, 2), (4, 5)], [(1, 9), (2, 3), (11, 12)],
         [(1, 4), (1, 6), (7, 7)], [(0, most32), (3, 4)], [(0, most32 - 1), (most32, most32)],

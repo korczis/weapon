@@ -406,7 +406,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   run that was not whole makes the whole answer a part. `Evidence.lean` proves that an export holds only by a reference from
   outside, that a witness never signs two pasts of one case, and that an agent is no second reviewer. `Guard.lean` bounds how deep and
   how often reactions fire and how many firings one event leads to, `Follow.lean` proves that a follow gone on from its cursor hears every
-  event once while the scanner's log keeps its numbers, `Tools.lean` that no hint
+  event once while the scanner's log keeps its numbers, and that one which brings back its count of records is
+  told of every loss when it does not, `Tools.lean` that no hint
   opens a tool which says it reaches outside its server, `Log.lean` what the chain of the audit log
   shows and what it cannot, `Danger.lean` how the danger of a capability is settled once its signs are given
   and that a changed definition closes again, `Arsenal.lean` that a lookup never starts a program that sends, `Who.lean` that an agent's
