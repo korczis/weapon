@@ -8,6 +8,8 @@ use std::fmt;
 
 use serde::Deserialize;
 
+use weapon_cases::Who;
+
 use crate::config::Config;
 
 /// A token weapon keeps. It is empty until somebody sets it, and then it opens nothing.
@@ -85,13 +87,20 @@ impl From<&str> for Shown {
     }
 }
 
-/// That a caller showed the local token of the server. Only [`Config::knows`] makes one:
+/// That a caller showed the local token of the server or their own. Only [`Config::knows`] makes one:
 ///
 /// ```compile_fail,E0451
-/// let known = weapon_core::secret::Known { _seen: () };
+/// let known = weapon_core::secret::Known { who: None };
 /// ```
 pub struct Known {
-    _seen: (),
+    who: Option<Who>,
+}
+
+impl Known {
+    /// Whose token it was. The local token is nobody's.
+    pub fn who(&self) -> Option<Who> {
+        self.who.clone()
+    }
 }
 
 /// The right to run commands in a shell. Only [`Config::shell`] and [`Config::operators_shell`] make
@@ -112,7 +121,12 @@ pub struct Shell {
 
 impl Config {
     pub fn knows(&self, shown: &Shown) -> Option<Known> {
-        self.local_token.opens(shown).then_some(Known { _seen: () })
+        let own = self.local_token.opens(shown);
+        let who = self.principals.iter().filter(|p| p.token.opens(shown));
+        // Every token is compared, so the time does not tell which one is near.
+        let who = who.fold(None, |found, p| found.or(Some(p.who())));
+        let who = who.filter(|who| self.in_force(Some(who)).is_ok());
+        (own || who.is_some()).then_some(Known { who })
     }
 
     /// The shell for a caller of a server, who has to show the exec token.

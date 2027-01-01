@@ -155,6 +155,12 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `modes.orchestrate` | `true` |
 | `modules_dir` | `"external"` |
 | `plugins_dir` | nic |
+| `principal` | nic |
+| `principal.for` | nic |
+| `principal.id` | musí být uvedené |
+| `principal.kind` | musí být uvedené |
+| `principal.token_env` | nic |
+| `principal.until` | nic |
 | `rhai_dir` | `".weapon/scripts"` |
 | `root` | `"~/dev"` |
 | `script.items` | `100000` |
@@ -164,4 +170,8 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `script.seconds` | `3600` |
 | `script.text_bytes` | `1048576` |
 | `script.variables` | `64` |
+| `witness` | nic |
+| `witness.command` | nic |
+| `witness.key` | musí být uvedené |
+| `witness.name` | musí být uvedené |
 <!-- /settings -->

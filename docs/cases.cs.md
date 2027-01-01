@@ -1,11 +1,12 @@
-<!-- of: f3a01017 -->
+<!-- of: 345ffc1c -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
 
 Případ drží, co klient předal, co se o tom tvrdí, kdo to posoudil a co se pořád neví. Na jeho konci je zpráva,
 která u každého výroku uvádí zdroj. Proč je postavený právě takhle, vysvětluje
-[ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md).
+[ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md), a jak ho doložit někomu dalšímu,
+[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md).
 
 ```sh
 weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic
@@ -20,7 +21,7 @@ weapon case report CASE --language cs --keep --to out
 ```
 
 `CASE` zastupuje id, které vypíše první příkaz. Totéž jde přes HTTP, MCP i Rhai: kromě poslední volby je každý řádek
-jedna z operací ve [`federation.md`](federation.cs.md). `weapon case export` zapíše případ i s originály do nové složky.
+jedna z operací ve [`federation.md`](federation.cs.md).
 
 ## Co případ obsahuje
 
@@ -55,6 +56,59 @@ lidé. Opatření jde od revize přes autorizaci k provedení a ověření a pos
 **Běh** říká, co čtečka udělala a jak skončila. Během je i zdroj, kterého se někdo ptal, třeba rejstřík: `weapon case source` uloží, kdo
 se ho ptal a na co a jak odpověděl, i když neodpověděl. weapon se tu nikoho neptá a odpověď neviděl, takže úplný výsledek
 potřebuje podklad, který ji obsahuje.
+
+**Odpověď programu nebo připojeného serveru** se do případu uloží celá. `weapon case gather` spustí `call` nebo `lookup` a odpověď
+uloží jako podklad i s během, vstupem a kontraktem serveru, který tehdy platil. weapon neumí říct, jestli je odpověď
+úplná, takže je takový běh `partial`. Když běh selže, uloží se jako běh bez odpovědi.
+
+## Kdo to udělal
+
+Jména za `--by` někdo jen napsal. `[[principal]]` v konfiguraci má vlastní token. Co s ním přijde, zapíše se do auditního logu i do případu
+pod jeho `id`, ať je napsané jméno jakékoli: přes HTTP jako bearer token, v příkazové řádce a pro `weapon mcp` v proměnné
+`WEAPON_TOKEN`. U každé revize stojí, jak se má k autorovi výroku:
+
+| `eyes` | Co znamená |
+| --- | --- |
+| `two` | dva lidé a oba prokázali, kdo jsou |
+| `same` | obojí udělal jeden člověk, nebo jednu část jeho agent |
+| `unknown` | aspoň jeden z nich neprokázal, kdo je |
+
+`until` říká, kdy oprávnění končí. Od té chvíle token nic neotevře a relace, která s ním začala, už nic nespustí. Oprávnění agenta končí
+s oprávněním jeho člověka.
+
+Token říká, kdo ho drží. Jiná práva než lokální token nikomu nedává.
+
+## Od případu k někomu dalšímu
+
+```sh
+weapon case gather CASE lookup '{"tool":"whois","target":"example.com"}'
+weapon case handle CASE verified --by "an analyst" --why "Before the export"
+weapon case export CASE --by "an analyst" --why "The client asked for the evidence"
+weapon case handle CASE handed_over --by "an analyst" --to "Example Ltd" --why "By hand"
+weapon case witness CASE --signed receipt.txt      # podpis leží v receipt.txt.sig
+weapon case handle CASE receipt_confirmed --by "an analyst" --of k3 --why "The receipt is signed"
+weapon case show CASE custody                      # celá cesta podkladů a u každého kroku, kdo ho zapsal
+```
+
+**Export** je složka uvnitř případu a odpověď uvádí její cestu. Obsahuje journal, originály, prohlášení svědků a návod, jak ji ověřit. Odpověď
+drží zvlášť tři věci: že se export zapsal, co řekl který svědek a jak dopadla kontrola složky. Co vynechá `--leave-out a1=reason`, je v exportu
+uvedené i s důvodem a takový export se nikdy neoznačí za úplný.
+
+**Svědek** má klíč, který weapon nemá, nejlépe na stroji, který provozovatel weaponu neovládá. Dozví se id případu, počet řádků a hash
+posledního z nich, a nic z obsahu. Takovým svědkem je `weapon-verify witness`: pamatuje si, co podepsal, a odmítne případ, který se zkrátil nebo má jiný poslední řádek.
+`weapon case show` říká, po který řádek někdo případ potvrzuje. Když svědek neodpoví, dozvíte se to a export se přesto zapíše.
+
+**Příjemce** potřebuje údaj, který k němu přišel jinou cestou než složka: hash posledního řádku, nebo veřejné klíče svědků.
+
+```sh
+cargo install --locked --path crates/weapon-verify
+weapon-verify FOLDER --head HASH --signers FILE
+```
+
+Program skončí kódem 0, když vše sedí a je to potvrzené zvenčí, kódem 10, když je něco porušené, a kódem 12, když to nejde poznat.
+Bez údaje zvenčí to poznat nejde, protože k sobě sedí i části složky, kterou někdo celou vyrobil znovu. Je to samostatný crate, který nepřebírá žádný kód od
+toho, co exporty zapisuje, a `README.txt` ve složce popisuje totéž jen se `shasum` a `ssh-keygen`. `weapon-verify statement FOLDER --by NAME` vypíše
+text, jehož podpisem příjemce potvrdí převzetí.
 
 ## Jak běh končí
 
@@ -151,14 +205,14 @@ weapon providers                                   # které z programů jsou tu 
 Složka se jmenuje po auditním logu a má za jménem `.cases`, bez nastavení tedy `.weapon/audit.jsonl.cases`. Vstoupit do ní smí jen váš účet.
 Každý případ v ní má vlastní složku s journalem a originály. Každý řádek journalu obsahuje hash toho předchozího.
 
-- weapon nezná uživatele. Jméno toho, kdo posuzuje, je to, co volající napsal.
+- Kdo nemá `[[principal]]`, zůstává bezejmenný: jméno toho, kdo posuzoval, je pak jen to, co volající napsal.
 - Kdo má lokální token nebo váš účet, přečte každý případ. Klienti, kteří se nesmějí potkat, dostanou každý vlastní
   konfiguraci s vlastním auditním logem.
 - weapon soubory nešifruje.
 - Auditní log obsahuje id případu, hashe toho, co přibylo, a údaj, který program četl který podklad, a žádný
   text klienta.
 - Známé podoby tajných údajů, jako jsou klíče, tokeny a heslo za svým názvem, se v každé odpovědi i zprávě nahradí. V originálu zůstanou, a tedy i v
-  `weapon case export`. Podoba, kterou weapon nezná, projde, proto zprávu před předáním přečtěte.
+  exportu, který obsahuje journal a originály beze změny. Podoba, kterou weapon nezná, projde, proto zprávu před předáním přečtěte.
 - `keep_days` říká, kdy chce klient případ smazat. weapon ukáže, že nastal čas, a sám nic nesmaže.
   `weapon case forget` smaže složku; v záloze může zůstat.
 
@@ -174,6 +228,9 @@ Pohled **Případy** na stránce `/console` pracuje s případy serveru, ze kter
 - **Podklady**: co klient předal a co z toho vzniklo. Vyberete soubor, nebo napíšete text; jeden požadavek unese jen malý soubor a
   větší soubor předáte přes `weapon case add`. Citace se otevře na svém řádku a u každého řádku je vidět, která tvrzení ho citují.
 - **Běhy a zdroje**: jak každý skončil a co říkají všechny zdroje dohromady.
+- **Předávání a export**: co se s podklady stalo, kdo to zapsal a kdo se prokázal tokenem, a po který řádek případ potvrdil někdo
+  zvenku. Odtud se zapíše předání, požádá svědek, vloží se, co podepsal příjemce, a případ se exportuje. Odpověď rozlišuje svědky,
+  export a jeho ověření.
 - **Zpráva**: jak zní teď, ke stažení s manifestem nebo k uložení do případu.
 
 Adresa jmenuje případ, část i místo, takže odkaz vede na tentýž řádek. Na každou změnu se stránka zeptá dvakrát.
@@ -182,4 +239,5 @@ Je to klient operací uvedených výše a nic, co odmítnou, neumí. Veřejný w
 ## Co neposuzuje
 
 Neříká, zda je dokument pravý, výrok pravdivý nebo revize pečlivá. Řetěz journalu prozradí změnu jen tomu, kdo si jeho poslední
-hash poznamenal jinde, třeba ze zprávy.
+hash poznamenal jinde, třeba ze zprávy, nebo kdo má klíč svědka. Co se stalo před prvním řádkem a co nikdo nezapsal, neví ani svědek.
+Token a klíč říkají, kdo je drží. Ukradený mluví za svého majitele.

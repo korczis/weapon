@@ -113,6 +113,12 @@ pub(crate) fn caller(headers: &HeaderMap) -> &'static str {
     }
 }
 
+/// The server as the one who sent this request sees it: what it does is noted for them.
+pub(crate) fn of(state: &AppState, headers: &HeaderMap) -> AppState {
+    let known = state.cfg.knows(&bearer(headers));
+    state.by(known.and_then(|known| known.who()))
+}
+
 /// The token a request shows, or nothing.
 fn bearer(headers: &HeaderMap) -> Shown {
     let shown = headers.get(header::AUTHORIZATION);

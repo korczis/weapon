@@ -523,6 +523,10 @@ four pass the same checks.
 | Add a statement to a case: a claim, an event, an entity, a relation, a finding, an open question, a decision or an action. A place it cites has to exist | `weapon case state` | `POST /state` | `weapon_state` | `operate("state", #{…})` | introspect, orchestrate |
 | Judge a statement or move an action on. What was judged stays; carried out and verified need a place that shows it | `weapon case review` | `POST /review` | `weapon_review` | `operate("review", #{…})` | introspect, orchestrate |
 | Write the report of a case with the source of every statement, what contradicts it, what nobody reviewed and what is missing | `weapon case report` | `POST /report` | `weapon_report` | `operate("report", #{…})` | introspect, orchestrate |
+| Run a call or a lookup for a case and keep its whole answer there, with the run, the contract and what is not known of it. The answer is untrusted | `weapon case gather` | `POST /gather` | `weapon_gather` | `operate("gather", #{…})` | introspect, orchestrate |
+| Enter what happened to the material of a case: verified again, copied, handed over, received, kept longer, or a copy destroyed | `weapon case handle` | `POST /handle` | `weapon_handle` | `operate("handle", #{…})` | introspect, orchestrate |
+| Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds | `weapon case witness` | `POST /witness` | `weapon_witness` | `operate("witness", #{…})` | introspect, orchestrate |
+| Write a case to a folder that a recipient verifies without weapon. It holds the originals as they are, with every name and secret in them; each witness is asked first | `weapon case export` | `POST /export_case` | `weapon_export_case` | `operate("export_case", #{…})` | introspect, orchestrate |
 | Delete a case with all it holds, for good. The title has to be repeated | `weapon case forget` | `POST /forget_case` | `weapon_forget_case` | `operate("forget_case", #{…})` | introspect, orchestrate |
 <!-- /derived -->
 

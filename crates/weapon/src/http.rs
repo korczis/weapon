@@ -80,6 +80,7 @@ pub(crate) async fn operate(
     headers: HeaderMap,
     input: Value,
 ) -> Answer {
+    let state = door::of(&state, &headers);
     match state.operate(name, input, door::caller(&headers)).await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => refused(&state, e),
@@ -173,6 +174,7 @@ pub(crate) async fn invoke(
     headers: HeaderMap,
     Body(body): Body,
 ) -> Answer {
+    let state = door::of(&state, &headers);
     match state.invoke(&body, &token(&headers), "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => failed(StatusCode::BAD_REQUEST, e),
@@ -202,6 +204,7 @@ pub(crate) async fn rhai(
         Ok(asked) => asked,
         Err(e) => return failed(StatusCode::BAD_REQUEST, e),
     };
+    let state = door::of(&state, &headers);
     match state.rhai(asked.script, &token(&headers), "http").await {
         Ok(said) => (StatusCode::OK, Json(json!(said))),
         Err(e) => failed(StatusCode::BAD_REQUEST, e),
@@ -225,6 +228,7 @@ pub(crate) async fn exec(
         Ok(asked) => asked,
         Err(e) => return failed(StatusCode::BAD_REQUEST, e),
     };
+    let state = door::of(&state, &headers);
     match state.exec(asked.command, &token(&headers), "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => failed(StatusCode::FORBIDDEN, e),

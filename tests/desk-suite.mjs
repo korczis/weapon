@@ -3,7 +3,9 @@
 // says when something is missing, refused or broken.
 
 import assert from 'node:assert/strict';
-import { appendFileSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { accessible, overflow, WAIT } from './site-suite.mjs';
 import { weapon } from './weapon-server.mjs';
@@ -19,8 +21,8 @@ function hands(r, server) {
   const idle = () => page.locator('[data-opened]:not([aria-busy]) [data-said=case][data-kind=done]').waitFor({ timeout: WAIT, state: 'attached' });
   return {
     idle,
-    async op(name, input) {
-      const answer = await page.request.post(`${server.url}${name}`, { data: input, headers: { authorization: `Bearer ${r.token}` } });
+    async op(name, input, token = r.token) {
+      const answer = await page.request.post(`${server.url}${name}`, { data: input, headers: { authorization: `Bearer ${token}` } });
       const told = await answer.json();
       assert.ok(answer.ok(), `${name}: ${told.error}`);
       return told;
@@ -227,10 +229,137 @@ export async function desk(r, l, { server }) {
   assert.equal(new URL(page.url()).searchParams.get('case'), null);
 }
 
+/** The way of the material: handed over, signed by a witness and by the recipient, and exported, by an agent for a person. */
+export async function deskHanded(r, l) {
+  const { page, it } = r;
+  const [ann, bot] = ['ann_'.repeat(9), 'bot_'.repeat(9)];
+  Object.assign(process.env, { WEAPON_E2E_ANN: ann, WEAPON_E2E_BOT: bot });
+  // Another machine, as far as a test has one: weapon starts nothing that lies in the tree it examines.
+  const far = mkdtempSync(join(tmpdir(), 'weapon-far-'));
+  const server = await weapon({ local: r.token, config: () => {
+    const [key, client] = ['key', 'client'].map((name) => {
+      execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', '', '-f', join(far, name)]);
+      return readFileSync(join(far, `${name}.pub`), 'utf8').trim();
+    });
+    // It stands for a program that reaches another machine: that one signs, and may refuse.
+    writeFileSync(join(far, 'witness'), `#!/bin/sh
+cd '${far}' || exit 1
+cat > asked
+[ -e away ] && { echo 'nobody is there' >&2; exit 1; }
+rm -f asked.sig
+ssh-keygen -q -Y sign -n weapon-checkpoint -f key asked 2>/dev/null
+cat asked asked.sig
+`);
+    chmodSync(join(far, 'witness'), 0o755);
+    return `[[principal]]
+id = 'ann'
+kind = 'person'
+token_env = 'WEAPON_E2E_ANN'
+[[principal]]
+id = 'assistant'
+kind = 'agent'
+for = 'ann'
+token_env = 'WEAPON_E2E_BOT'
+[[witness]]
+name = 'far-away'
+key = '${key}'
+command = ['${join(far, 'witness')}']
+[[witness]]
+name = 'the-client'
+key = '${client}'
+`;
+  } });
+  try {
+    const { idle, fold, send, op } = hands(r, server);
+    const { case: id } = await op('open_case', { title: TITLE, question: 'What stops?', client: 'Example Ltd' });
+    const all = await r.go(server, `&view=cases&case=${id}&part=custody`, bot);
+    const [w, { steps }] = [all.desk, all.case];
+    await idle();
+    assert.equal(await it('confirmed').textContent(), w.confirmed_none);
+    assert.equal(await page.locator('[data-body] [data-none]').textContent(), w.way_none);
+    await op('add_evidence', { case: id, name: 'contract.txt', media: 'text/plain', source: 'the client', text: CONTRACT });
+    await op('add_evidence', { case: id, name: 'rows.csv', media: 'text/csv', source: 'the client', text: 'id\n1\n' });
+    await op('read_evidence', { case: id, artifact: 'a2', reader: 'table' });
+    await it('act', 'refresh').last().click();
+    await idle();
+    const way = () => page.locator('[data-way]').evaluateAll((li) => li.map((one) => `${one.dataset.way} ${one.dataset.what}`));
+    assert.deepEqual((await way()).slice(0, 2), ['a1 received', 'a2 received']);
+    assert.ok((await way()).includes('x1 processed'));
+
+    // Nothing was handed over, so there is no receipt to choose; then there is one.
+    let form = await fold('handle');
+    assert.equal(await form.locator('[data-field=of]').count(), 0);
+    assert.equal(await form.locator('[data-field=act] option[value=handed_over]').textContent(), steps.handed_over);
+    await send(form, { act: 'handed_over', artifacts: 'a1', by: 'an analyst', to: 'the client', why: 'It was asked for' });
+    const handed = it('way', 'k1');
+    await handed.waitFor({ timeout: WAIT });
+    await idle();
+    const told = await handed.textContent();
+    for (const wanted of [steps.handed_over, `assistant, ${w.acts_for.replace('{name}', 'ann')}`, 'an analyst', 'the client', 'It was asked for']) assert.ok(told.includes(wanted), `${wanted}: ${told}`);
+    assert.equal(await handed.locator('[data-to=a1]').count(), 1);
+    form = await fold('handle');
+    assert.equal(await form.locator('[data-field=of] option[value=k1]').textContent(), 'k1 the client');
+    await send(form, { act: 'receipt_confirmed', of: 'k1', by: 'the client', why: 'It arrived' });
+    await it('way', 'k2').waitFor({ timeout: WAIT });
+    await idle();
+    // A person acts for nobody else.
+    await op('handle', { case: id, act: 'retention_changed', by: 'an analyst', why: 'The client wrote', keep_days: 30 }, ann);
+    await it('act', 'refresh').last().click();
+    await idle();
+    const [who, days] = [w.shown_by, w.keep_days].map((name) => it('way', 'k3').locator('dt', { hasText: name }).locator('+ dd').textContent());
+    assert.deepEqual([await who, await days], ['ann', '30']);
+
+    // The witness signs, and the page says up to which line.
+    await send(await fold('witness'), {});
+    await it('sealed').waitFor({ timeout: WAIT });
+    await idle();
+    assert.ok((await it('witness', 'far-away').textContent()).startsWith(w.signed), await it('witness', 'far-away').textContent());
+    const { lines } = (await op('case', { case: id })).shown;
+    assert.ok((await it('confirmed').textContent()).startsWith('far-away'), await it('confirmed').textContent());
+    assert.equal(await it('unconfirmed').count(), 0);
+
+    // It is away: the export is written all the same, names what was left out, and says what nobody confirmed.
+    writeFileSync(join(far, 'away'), '');
+    await send(await fold('export'), { by: 'an analyst', why: 'The client asked for it', leave_out: '[{"artifact": "a2", "why": "privileged"}]' });
+    await it('verdict', 'unknown').waitFor({ timeout: WAIT });
+    await idle();
+    assert.ok((await it('witness', 'far-away').textContent()).includes('nobody is there'), await it('witness', 'far-away').textContent());
+    assert.ok((await it('checks').textContent()).includes('privileged'), await it('checks').textContent());
+    assert.equal(await it('unconfirmed').textContent(), w.unconfirmed.replace('{n}', '1'));
+    assert.ok(existsSync(await it('sealed').locator('code').first().textContent()));
+
+    // Its recipient signs what the last statement says, in their own name and with their own key.
+    const signed = readFileSync(join(far, 'asked'), 'utf8').replace(/^by .*$/m, 'by the-client');
+    writeFileSync(join(far, 'receipt'), signed);
+    execFileSync('ssh-keygen', ['-q', '-Y', 'sign', '-n', 'weapon-checkpoint', '-f', join(far, 'client'), join(far, 'receipt')], { stdio: 'ignore' });
+    form = await fold('bring');
+    await send(form, { statement: signed.replace('the-client', 'nobody'), signature: 'x' });
+    await form.locator('[data-said=answer][data-kind=error]').waitFor({ timeout: WAIT });
+    await send(form, { statement: signed, signature: readFileSync(join(far, 'receipt.sig'), 'utf8') });
+    await it('witness', 'the-client').waitFor({ timeout: WAIT });
+    await idle();
+    assert.ok((await it('confirmed').textContent()).startsWith('the-client'), await it('confirmed').textContent());
+    assert.ok(!(await it('confirmed').textContent()).includes('undefined'));
+
+    // With everybody there, a whole export holds. The page fits a phone and a reader without a mouse.
+    rmSync(join(far, 'away'));
+    await send(await fold('export'), { by: 'an analyst', why: 'Now the whole of it' });
+    await it('verdict', 'holds').waitFor({ timeout: WAIT });
+    await idle();
+    assert.ok((await op('case', { case: id })).shown.lines > lines);
+    assert.ok(await overflow(page) <= 0, 'custody is wider than a phone');
+    await accessible(page, `${l.lang} /console, the custody of a case`);
+    await r.shot('case-custody');
+  } finally {
+    server.end();
+    rmSync(far, { recursive: true });
+  }
+}
+
 /** What a long case, a broken one and a server that refuses look like. */
 export async function deskStrange(r, l, { server }) {
   const { page, it, said, until } = r;
-  const { idle, part, op, to } = hands(r, server);
+  const { idle, part, fold, send, op, to } = hands(r, server);
   const { case: id } = await op('open_case', { title: TITLE, question: 'What stops?', client: 'Example Ltd', scope: 'the contract' });
   const long = `${'x'.repeat(2100)}\n${Array.from({ length: 450 }, (_, i) => `line ${i + 2}`).join('\n')}\n`;
   await op('add_evidence', { case: id, name: 'long.txt', media: 'text/plain', source: 'the client', text: long });
@@ -364,6 +493,12 @@ export async function deskStrange(r, l, { server }) {
   await op('review', { case: id, item: 'd1', to: 'confirmed', by: 'a reviewer', why: 'The contract says so' });
   await it('act', 'refresh').last().click();
   await idle();
+  // Without a witness in the configuration an export is written too, and says that nobody was asked.
+  await part('custody');
+  await send(await fold('export'), { by: 'an analyst', why: 'The client asked for it' });
+  await it('unasked').waitFor({ timeout: WAIT });
+  await idle();
+  assert.equal(await it('sealed').locator('[data-verdict]').getAttribute('data-verdict'), 'unknown');
   await part('overview');
   assert.equal(await page.locator('[data-opened] [data-end]').textContent(), (await r.words()).case.ends.answered);
   assert.equal(await it('lacks').count(), 0);

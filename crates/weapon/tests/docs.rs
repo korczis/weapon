@@ -529,6 +529,10 @@ fn typed(operation: &str) -> &str {
         "state" => "case state",
         "review" => "case review",
         "report" => "case report",
+        "gather" => "case gather",
+        "handle" => "case handle",
+        "witness" => "case witness",
+        "export_case" => "case export",
         "forget_case" => "case forget",
         other => other,
     }

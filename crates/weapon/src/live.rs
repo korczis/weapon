@@ -142,6 +142,7 @@ impl<T: DeserializeOwned> Locked<T> {
     async fn open(self, session: &mut Session, kind: &str) -> Result<(Known, T), String> {
         let known = session.state.knows(&self.shown, kind, "live").await?;
         session.known = true;
+        session.state = session.state.by(known.who());
         let asked = serde_json::from_value(self.asked.into());
         Ok((known, asked.map_err(|e| e.to_string())?))
     }
