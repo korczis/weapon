@@ -1,4 +1,4 @@
-<!-- of: eb95a8f1 -->
+<!-- of: 16ffd1fa -->
 # Vývojářské prostředí jako zbraň: fáze po průniku řízená agentem jako vzor living off the land
 
 *[English](PAPER.md)*
@@ -591,7 +591,8 @@ našla, `weapon stop` požádá skener o zrušení úlohy, `weapon compare` řek
 a nechá algoglyph seskupit stroje, `weapon library` se zeptá modulu WebAssembly, `weapon lookup` se zeptá
 pasivního programu, jako je whois, `weapon correlate` posoudí,
 zda může rádiové a síťové pozorování patřit jednomu zařízení, `weapon audit` zkontroluje řetěz logu a vypíše,
-co nemá konec, `weapon manifest` vypíše každou schopnost s jejím nebezpečím a s otiskem toho, co ji určuje,
+co nemá konec, `weapon providers` řekne stav každého programu, knihovny a serveru za weaponem, aniž by se ho
+ptal, `weapon manifest` vypíše každou schopnost s jejím nebezpečím a s otiskem toho, co ji určuje,
 `weapon drift` řekne, co se od takového výpisu změnilo, a `weapon react` sleduje úlohy masscanu a spouští na ně omezené obsluhy v Rhai se záznamem
 v auditu, které nástroje volají (meze hloubky rekurze a četnosti jsou dokázané v `lean/Weapon/Guard.lean`).
 `weapon case` vede případ klienta: `open_case`, `cases` a `case` ho založí, vypíšou a ukážou, `add_evidence`, `evidence` a

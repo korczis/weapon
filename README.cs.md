@@ -1,4 +1,4 @@
-<!-- of: 05517174 -->
+<!-- of: 9ae0da3a -->
 # weapon
 
 *[English](README.md)*
@@ -35,6 +35,10 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   a s otiskem SHA-256 toho, co ji určuje, a řekne, co nepokrývá. `weapon drift before.json` řekne, co od té doby
   přibylo, zmizelo nebo se změnilo a která část se změnila. `weapon invoke --expect <sha256> <id>` nespustí nic,
   když je definice jiná ([ADR 0013](docs/adr/0013-danger-follows-the-text.md)).
+- **Co stojí za weaponem, vám řekne, aniž by se kohokoli ptal.** `weapon providers` vypíše programy, knihovny
+  a připojené servery. Zvlášť řekne, zda je každý nainstalovaný, nastavený, připnutý na jeden obsah a povolený
+  a kdy podle auditního logu naposledy odpověděl nebo selhal
+  ([ADR 0019](docs/adr/0019-the-state-of-a-provider-is-not-one-word.md)).
 - **Recept nedostane víc argumentů, než kolik jich bere.** Slovo navíc by `just` spustil jako druhý recept; weapon
   ho odmítne.
 - **Argumenty receptu jsou prostá slova.** `just` je vpisuje do textu pro shell. weapon propustí jen písmena ASCII,
@@ -105,7 +109,8 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   vlastní povolení: [`docs/flows.md`](docs/flows.cs.md).
 - **Případ od podkladů ke zprávě.** `weapon case` ukládá, co klient předal, pod SHA-256 a každý výrok o tom cituje
   místo, které existuje. Říká, kdo co posoudil, odlišuje zdroj, který neodpověděl, od zdroje bez záznamu a napíše zprávu
-  i s tím, co zůstává otevřené. Předlohou je devět služeb buňky. Kdo se prokáže vlastním tokenem, je uvedený vedle napsaného jména.
+  i s tím, co zůstává otevřené. Předlohou je devět služeb buňky. PDF, dokument Wordu, webovou stránku nebo obrázek pro něj přečte ExifTool, pdftotext,
+  Tesseract nebo Pandoc. Program dostane jen obsah, ne cestu k souboru ([ADR 0021](docs/adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md)). Kdo se prokáže vlastním tokenem, je uvedený vedle napsaného jména.
   `weapon case export` zapíše složku, kterou příjemce ověří bez weaponu, programem `weapon-verify` nebo jen se `ssh-keygen`:
   [`docs/cases.md`](docs/cases.cs.md).
 - **waveglass a jeho knihovna.** weapon se ptá rádiového serveru waveglass, co je v éteru, a průzkumnou knihovnu
@@ -194,11 +199,11 @@ Odpověď je 200, když program běžel; jeho vlastní výsledek je v `exit`.
 <!-- derived:surfaces-cs -->
 | Rozhraní | Jak | Vstupní body |
 | --- | --- | --- |
-| Příkazová řádka | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
-| HTTP a Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/export_case`, `/forget_case`, `/gather`, `/handle`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`, `/witness`; stránka je `/swagger` a dokument vypíše `weapon openapi` |
+| Příkazová řádka | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `providers`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
+| HTTP a Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/export_case`, `/forget_case`, `/gather`, `/handle`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/providers`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`, `/witness`; stránka je `/swagger` a dokument vypíše `weapon openapi` |
 | Prohlížeč | `weapon serve` | `/console` (Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů, případy s důkazy a zprávou; stránka nad operacemi a /live); `/editor` (Editor Rhai, stránka, která mluví s /live) |
-| WebMCP | `/console` v prohlížeči, který ho má | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
+| WebMCP | `/console` v prohlížeči, který ho má | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
 <!-- /derived -->
 
 ## Konzole
@@ -251,7 +256,7 @@ Skript dostane tyto funkce a žádné jiné:
 | `count() -> int` | Počet schopností; jen v režimu introspect |
 | `invoke(id, args = [], expect = none) -> string` | Spustí schopnost; výsledek vrátí jako text JSON. S `expect`, tedy s otiskem sha256, který o ní řekl manifest, se jiná definice nespustí |
 | `sh(command) -> string` | Spustí příkaz v shellu; jen v režimu exec |
-| `operate(name, input) -> value` | Provede operaci weaponu: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, manifest, drift, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, gather, handle, witness, export_case, forget_case |
+| `operate(name, input) -> value` | Provede operaci weaponu: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, providers, manifest, drift, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, gather, handle, witness, export_case, forget_case |
 | `log(value)` | Zapíše řádek do auditního logu |
 | `print(value)` | Ukáže hodnotu ve výstupu |
 <!-- /derived -->
@@ -292,7 +297,7 @@ témata.
 Případ užití je **článek**: otázka, přínosy, související práce, model, metoda, vyhodnocení, meze a ověřená literatura,
 s obrázky, tabulkami a rovnicemi, které čísluje sestavení, a s tlačítkem, které ho vytiskne jako PDF.
 `crates/weapon-site/src/paper.rs` odmítne článek, kterému některá část chybí (pravidlo
-`project.use-case-is-a-paper`). Totéž platí pro každou službu a postupně pro každé použití i téma (pravidlo
+`project.use-case-is-a-paper`). Totéž platí pro každou službu a každé použití a postupně i pro každé téma (pravidlo
 `project.every-article-is-a-paper`): všechny kreslí jedna šablona, `site/templates/paper.html`, a článek vede
 k dokumentům, testům, větám, benchmarkům, experimentům a operacím API, o které se opírá, nebo řekne, proč některé z nich
 být nemůže. Ostatní odmítne `node scripts/gates/papers.mjs`; starší články, které na to zatím nedosáhnou, drží seznam,

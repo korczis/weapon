@@ -613,6 +613,24 @@
     ]
    },
    {
+    "about": "Who does the work: the programs, libraries and joined servers, whether each is installed, configured, pinned and allowed, and when it last answered or failed; nobody is asked",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {}
+     ],
+     "properties": {},
+     "required": [],
+     "type": "object"
+    },
+    "name": "providers",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
     "about": "Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing",
     "effect": "read",
     "input": {
@@ -924,7 +942,7 @@
     ]
    },
    {
-    "about": "Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked",
+    "about": "Read a mail, a table, the audit export of a service, a document or a picture into new artifacts of the case; the original stays as it was, and no service is asked",
     "effect": "change",
     "input": {
      "additionalProperties": false,
@@ -950,7 +968,7 @@
        "type": "integer"
       },
       "reader": {
-       "description": "How to read it: a mail, a table with a line of names, or the audit export of a service",
+       "description": "How to read it. weapon itself reads a mail, a table with a line of names and the audit export of a service; programs on this machine read what a file says of itself (metadata), a PDF, a Word document, an OpenDocument text, a saved web page and the text in a picture (ocr)",
        "enum": [
         "mail",
         "table",
@@ -961,7 +979,14 @@
         "github",
         "cloudtrail",
         "azure-activity",
-        "google-cloud"
+        "google-cloud",
+        "metadata",
+        "pdf",
+        "ocr",
+        "ocr_czech",
+        "docx",
+        "odt",
+        "html"
        ],
        "type": "string"
       }
@@ -1829,8 +1854,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798760891034,
-      "id": "20261231234811-a40c957e4cba",
+      "created": 1798776490648,
+      "id": "20270101040810-6e334435c2e4",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -1848,7 +1873,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231234811-a40c957e4cba",
+    "job": "20270101040810-6e334435c2e4",
     "offset": 0
    },
    "status": 200,
@@ -1864,8 +1889,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234811-a40c957e4cba",
-    "after": "20261231234811-a40c957e4cba"
+    "before": "20270101040810-6e334435c2e4",
+    "after": "20270101040810-6e334435c2e4"
    },
    "status": 400,
    "told": {
@@ -1892,11 +1917,11 @@
    "told": {
     "artifacts": [],
     "caller": "mcp",
-    "created": 1798760903681,
+    "created": 1798776503841,
     "events": 1,
     "finished": null,
-    "id": "20261231234823-f45c29437b0b",
-    "label": "weapon-042c3070ced232c25385da9241e32a7a",
+    "id": "20270101040823-d7d90c53364b",
+    "label": "weapon-4572fc3257391b87588e524ad7c86de1",
     "operation": "scan.start",
     "partial": false,
     "plan": {
@@ -1934,7 +1959,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231234823-f45c29437b0b",
+    "job": "20270101040823-d7d90c53364b",
     "offset": 0
    },
    "status": 200,
@@ -1951,8 +1976,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234811-a40c957e4cba",
-    "after": "20261231234823-f45c29437b0b"
+    "before": "20270101040810-6e334435c2e4",
+    "after": "20270101040823-d7d90c53364b"
    },
    "status": 200,
    "told": {
@@ -1996,8 +2021,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234823-f45c29437b0b",
-    "after": "20261231234811-a40c957e4cba"
+    "before": "20270101040823-d7d90c53364b",
+    "after": "20270101040810-6e334435c2e4"
    },
    "status": 200,
    "told": {
@@ -2046,8 +2071,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234823-f45c29437b0b",
-    "after": "20261231234823-f45c29437b0b"
+    "before": "20270101040823-d7d90c53364b",
+    "after": "20270101040823-d7d90c53364b"
    },
    "status": 400,
    "told": {
@@ -2064,8 +2089,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798760903681,
-      "id": "20261231234823-f45c29437b0b",
+      "created": 1798776503841,
+      "id": "20270101040823-d7d90c53364b",
       "open": true,
       "ports": "80,443",
       "ranges": [
@@ -2076,8 +2101,8 @@
       "transmits": false
      },
      {
-      "created": 1798760891034,
-      "id": "20261231234811-a40c957e4cba",
+      "created": 1798776490648,
+      "id": "20270101040810-6e334435c2e4",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2096,7 +2121,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231234823-f45c29437b0b",
+    "job": "20270101040823-d7d90c53364b",
     "offset": 0
    },
    "status": 200,
@@ -2113,8 +2138,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234811-a40c957e4cba",
-    "after": "20261231234823-f45c29437b0b"
+    "before": "20270101040810-6e334435c2e4",
+    "after": "20270101040823-d7d90c53364b"
    },
    "status": 200,
    "told": {
@@ -2151,8 +2176,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234823-f45c29437b0b",
-    "after": "20261231234811-a40c957e4cba"
+    "before": "20270101040823-d7d90c53364b",
+    "after": "20270101040810-6e334435c2e4"
    },
    "status": 200,
    "told": {
@@ -2194,8 +2219,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234823-f45c29437b0b",
-    "after": "20261231234823-f45c29437b0b"
+    "before": "20270101040823-d7d90c53364b",
+    "after": "20270101040823-d7d90c53364b"
    },
    "status": 400,
    "told": {
@@ -2212,8 +2237,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798760903681,
-      "id": "20261231234823-f45c29437b0b",
+      "created": 1798776503841,
+      "id": "20270101040823-d7d90c53364b",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -2224,8 +2249,8 @@
       "transmits": false
      },
      {
-      "created": 1798760891034,
-      "id": "20261231234811-a40c957e4cba",
+      "created": 1798776490648,
+      "id": "20270101040810-6e334435c2e4",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2244,11 +2269,11 @@
    "name": "stop",
    "input": {
     "remote": "masscan",
-    "job": "20261231234823-f45c29437b0b"
+    "job": "20270101040823-d7d90c53364b"
    },
    "status": 200,
    "told": {
-    "job": "20261231234823-f45c29437b0b",
+    "job": "20270101040823-d7d90c53364b",
     "state": "cancelled"
    }
   },
@@ -2257,7 +2282,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231234823-f45c29437b0b",
+    "job": "20270101040823-d7d90c53364b",
     "offset": 0
    },
    "status": 200,
@@ -2274,8 +2299,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234811-a40c957e4cba",
-    "after": "20261231234823-f45c29437b0b"
+    "before": "20270101040810-6e334435c2e4",
+    "after": "20270101040823-d7d90c53364b"
    },
    "status": 200,
    "told": {
@@ -2319,8 +2344,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234823-f45c29437b0b",
-    "after": "20261231234811-a40c957e4cba"
+    "before": "20270101040823-d7d90c53364b",
+    "after": "20270101040810-6e334435c2e4"
    },
    "status": 200,
    "told": {
@@ -2369,8 +2394,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231234823-f45c29437b0b",
-    "after": "20261231234823-f45c29437b0b"
+    "before": "20270101040823-d7d90c53364b",
+    "after": "20270101040823-d7d90c53364b"
    },
    "status": 400,
    "told": {
@@ -2387,8 +2412,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798760903681,
-      "id": "20261231234823-f45c29437b0b",
+      "created": 1798776503841,
+      "id": "20270101040823-d7d90c53364b",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -2399,8 +2424,8 @@
       "transmits": false
      },
      {
-      "created": 1798760891034,
-      "id": "20261231234811-a40c957e4cba",
+      "created": 1798776490648,
+      "id": "20270101040810-6e334435c2e4",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2417,12 +2442,12 @@
  ],
  "run": [
   {
-   "ms": 36,
+   "ms": 21,
    "cursor": 2,
    "frames": [
     {
      "data": {
-      "job": "20261231234823-f45c29437b0b",
+      "job": "20270101040823-d7d90c53364b",
       "partial": false,
       "reason": null,
       "state": "queued"
@@ -2432,7 +2457,7 @@
     },
     {
      "data": {
-      "job": "20261231234823-f45c29437b0b",
+      "job": "20270101040823-d7d90c53364b",
       "partial": false,
       "reason": null,
       "state": "running"
@@ -2447,20 +2472,20 @@
    ]
   },
   {
-   "ms": 292,
+   "ms": 294,
    "cursor": 6,
    "frames": [
     {
      "data": {
-      "job": "20261231234823-f45c29437b0b",
-      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-31 23:48:23 GMT"
+      "job": "20270101040823-d7d90c53364b",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2027-01-01 04:08:23 GMT"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
      "data": {
-      "job": "20261231234823-f45c29437b0b",
+      "job": "20270101040823-d7d90c53364b",
       "line": "Initiating SYN Stealth Scan"
      },
      "name": "masscan.log",
@@ -2468,7 +2493,7 @@
     },
     {
      "data": {
-      "job": "20261231234823-f45c29437b0b",
+      "job": "20270101040823-d7d90c53364b",
       "line": "Scanning 16 hosts [2 ports/host]"
      },
      "name": "masscan.log",
@@ -2477,7 +2502,7 @@
     {
      "data": {
       "found": 0,
-      "job": "20261231234823-f45c29437b0b",
+      "job": "20270101040823-d7d90c53364b",
       "percent": 0,
       "phase": "running",
       "pps": 0,
@@ -2494,13 +2519,13 @@
    ]
   },
   {
-   "ms": 1802,
+   "ms": 1805,
    "cursor": 7,
    "frames": [
     {
      "data": {
       "found": 0,
-      "job": "20261231234823-f45c29437b0b",
+      "job": "20270101040823-d7d90c53364b",
       "percent": 100,
       "phase": "listening",
       "pps": 0,
@@ -2517,12 +2542,12 @@
    ]
   },
   {
-   "ms": 13032,
+   "ms": 12778,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261231234823-f45c29437b0b",
+      "job": "20270101040823-d7d90c53364b",
       "partial": false,
       "reason": null,
       "state": "succeeded"
@@ -2537,12 +2562,12 @@
    ]
   },
   {
-   "ms": 13033,
+   "ms": 12779,
    "cursor": 8,
    "frames": [
     {
      "cursor": 8,
-     "job": "20261231234823-f45c29437b0b",
+     "job": "20270101040823-d7d90c53364b",
      "lost": false,
      "missed": 0,
      "partial": false,
@@ -2556,7 +2581,7 @@
  ],
  "unfollowed": {
   "cursor": 7,
-  "job": "20261231234823-f45c29437b0b",
+  "job": "20270101040823-d7d90c53364b",
   "lost": false,
   "missed": 0,
   "partial": false,
@@ -2572,7 +2597,7 @@
    "frames": [
     {
      "data": {
-      "job": "20261231234823-f45c29437b0b",
+      "job": "20270101040823-d7d90c53364b",
       "line": "waiting several seconds to exit..."
      },
      "name": "masscan.log",
@@ -2585,12 +2610,12 @@
    ]
   },
   {
-   "ms": 1646,
+   "ms": 1640,
    "cursor": 9,
    "frames": [
     {
      "data": {
-      "job": "20261231234823-f45c29437b0b",
+      "job": "20270101040823-d7d90c53364b",
       "partial": true,
       "reason": "cancelled",
       "state": "cancelled"
@@ -2605,12 +2630,12 @@
    ]
   },
   {
-   "ms": 1647,
+   "ms": 1642,
    "cursor": 9,
    "frames": [
     {
      "cursor": 9,
-     "job": "20261231234823-f45c29437b0b",
+     "job": "20270101040823-d7d90c53364b",
      "lost": false,
      "missed": 0,
      "partial": true,

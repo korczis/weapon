@@ -650,7 +650,8 @@ engagement and read it, `weapon engagement` tells what is granted, `weapon jobs`
 jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
 the hosts, `weapon library` asks a WebAssembly module, `weapon lookup` asks a
 passive program such as whois, `weapon correlate` judges whether a radio sighting and a
-network one may be of one device, `weapon audit` checks the chain of the log and lists what has no end, `weapon manifest` lists
+network one may be of one device, `weapon audit` checks the chain of the log and lists what has no end, `weapon providers` tells
+the state of each program, library and server behind weapon without asking it, `weapon manifest` lists
 every capability with its danger and the hash of what defines it, `weapon drift` says what changed since such a list, and
 `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate

@@ -69,13 +69,22 @@ const USE_CASE: [Part; 9] = [
     part!("references", "/topics/references", "refs"),
     part!("cite", "/paper/cite", "id"),
 ];
-const APPLICATION: [Part; 6] = [
+const APPLICATION: [Part; 10] = [
     part!("abstract", "/topics/abstract", "abstract"),
-    part!("context", "/applications/context", "context"),
-    part!("fits", "/applications/fits", "fits"),
+    part!("question", "/paper/question", "question"),
+    part!("context", "/applications/context", "context", true),
+    part!("fits", "/applications/fits", "fits", true),
     Part::Sections(true),
-    part!("does-not-fit", "/applications/does_not_fit", "does_not_fit"),
+    part!(
+        "does-not-fit",
+        "/applications/does_not_fit",
+        "does_not_fit",
+        true
+    ),
+    part!("outcome", "/paper/conclusion", "outcome", true),
+    part!("connections", "/paper/connections", "connections"),
     part!("references", "/topics/references", "refs"),
+    part!("cite", "/paper/cite", "id"),
 ];
 const SERVICE: [Part; 13] = [
     part!("abstract", "/topics/abstract", "abstract"),
@@ -221,7 +230,15 @@ mod tests {
         assert_eq!(told(Family::Topic).len(), 6);
         let said = contents(Family::Topic, &json!({ "examples": [1] }), &words).unwrap_err();
         assert_eq!(said, "i18n/site.toml: no /labs/editor/examples");
-        assert_eq!(told(Family::Application).len(), 3);
+        assert_eq!(
+            told(Family::Application),
+            [
+                "abstract: Abstract",
+                "one: 1. One +",
+                "two: 2. Two",
+                "cite: Cite"
+            ]
+        );
     }
 
     #[test]

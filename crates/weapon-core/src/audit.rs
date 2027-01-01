@@ -21,6 +21,7 @@ use weapon_cases::Who;
 
 use crate::capability::InvokeResult;
 use crate::chain::{self, Last, Line, MOST_LINE};
+use crate::providers::AllSeen;
 pub use crate::running::GO;
 use crate::running::{Running, Writing};
 
@@ -749,10 +750,27 @@ impl Audit {
         noted: Option<&str>,
         waited: &dyn Fn() -> bool,
     ) -> std::io::Result<chain::Told> {
+        self.read(waited, |file| chain::check(file, noted, waited))
+    }
+
+    /// The last ends of what was asked, by who was asked.
+    pub fn seen(&self, waited: &dyn Fn() -> bool) -> io::Result<AllSeen> {
+        if !self.device && !self.place.exists() {
+            return Ok(AllSeen::new());
+        }
+        self.read(waited, |file| crate::providers::seen(file, waited))
+    }
+
+    /// Reads the log as far as it goes now, without a line that is only half written.
+    fn read<T>(
+        &self,
+        waited: &dyn Fn() -> bool,
+        with: impl FnOnce(io::Take<File>) -> io::Result<T>,
+    ) -> io::Result<T> {
         let no = |why: &str| Err(std::io::Error::other(why));
         // Reading a long log is work, and whoever may look could ask for it many times at once.
         let Ok(_one) = self.checks.try_lock() else {
-            return no("another check of it is running; ask again when that is over");
+            return no("another reading of it is running; ask again when that is over");
         };
         if self.device {
             return no("it is a device or a pipe, which keeps no line");
@@ -772,7 +790,7 @@ impl Audit {
         )?;
         let (long, file) = (held.0.metadata()?.len(), held.0.try_clone()?);
         drop(held);
-        chain::check(file.take(long), noted, waited)
+        with(file.take(long))
     }
 
     /// Refuses a link on the way to the log. There was none when it was named.
@@ -1705,7 +1723,7 @@ mod tests {
             true
         };
         assert_eq!(audit.check(None, &asks).unwrap().lines, 1);
-        assert!(why.get().unwrap().contains("another check"), "{why:?}");
+        assert!(why.get().unwrap().contains("another reading"), "{why:?}");
         assert!(audit.check(None, &|| true).is_ok(), "it is over now");
         std::fs::remove_file(&path).unwrap();
     }

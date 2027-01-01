@@ -1214,6 +1214,244 @@ by = "Česká republika, 2009"
 work = "Zákon č. 40/2009 Sb., trestní zákoník"
 href = "https://e-sbirka.gov.cz/sb/2009/40"
 
+[no-evidence]
+by = "D. G. Altman, J. M. Bland, 1995"
+work = "Absence of evidence is not evidence of absence"
+venue = "BMJ"
+href = "https://doi.org/10.1136/bmj.311.7003.485"
+
+[imperfect-test]
+by = "R. M. Cannon, 2001"
+work = "Sense and sensitivity: designing surveys based on an imperfect test"
+venue = "Preventive Veterinary Medicine"
+href = "https://doi.org/10.1016/S0167-5877(01)00184-2"
+
+[disease-freedom]
+by = "P. A. J. Martin, A. R. Cameron, M. Greiner, 2007"
+work = "Demonstrating freedom from disease using multiple complex data sources 1: A new methodology based on scenario trees"
+venue = "Preventive Veterinary Medicine"
+href = "https://doi.org/10.1016/j.prevetmed.2006.09.008"
+
+[zero-day]
+by = "L. Bilge, T. Dumitraş, 2012"
+work = "Before We Knew It: An Empirical Study of Zero-Day Attacks in the Real World"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/2382196.2382284"
+
+[dora]
+by = "European Union, 2022"
+work = "Regulation (EU) 2022/2554 on digital operational resilience for the financial sector (DORA)"
+href = "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+
+[rfc7011]
+by = "B. Claise, B. Trammell, P. Aitken (eds.), 2013"
+work = "RFC 7011: Specification of the IP Flow Information Export (IPFIX) Protocol for the Exchange of Flow Information"
+href = "https://www.rfc-editor.org/rfc/rfc7011"
+
+[rfc5475]
+by = "T. Zseby, M. Molina, N. Duffield, S. Niccolini, F. Raspall, 2009"
+work = "RFC 5475: Sampling and Filtering Techniques for IP Packet Selection"
+href = "https://www.rfc-editor.org/rfc/rfc5475"
+
+[rfc6298]
+by = "V. Paxson, M. Allman, J. Chu, M. Sargent, 2011"
+work = "RFC 6298: Computing TCP's Retransmission Timer"
+href = "https://www.rfc-editor.org/rfc/rfc6298"
+
+[sampled-flows]
+by = "N. Duffield, C. Lund, M. Thorup, 2005"
+work = "Estimating Flow Distributions from Sampled Flow Statistics"
+venue = "IEEE/ACM Transactions on Networking"
+href = "https://doi.org/10.1109/TNET.2005.852874"
+
+[as2315]
+by = "Public Company Accounting Oversight Board"
+work = "AS 2315: Audit Sampling"
+href = "https://pcaobus.org/oversight/standards/auditing-standards/details/AS2315"
+
+[as2201]
+by = "Public Company Accounting Oversight Board"
+work = "AS 2201: An Audit of Internal Control Over Financial Reporting That Is Integrated with An Audit of Financial Statements"
+href = "https://pcaobus.org/oversight/standards/auditing-standards/details/AS2201"
+
+[audit-sampling-research]
+by = "R. J. Elder, A. D. Akresh, S. M. Glover, J. L. Higgs, J. Liljegren, 2013"
+work = "Audit Sampling Research: A Synthesis and Implications for Future Research"
+venue = "Auditing: A Journal of Practice & Theory"
+href = "https://doi.org/10.2308/ajpt-50394"
+
+[clopper]
+by = "C. J. Clopper, E. S. Pearson, 1934"
+work = "The Use of Confidence or Fiducial Limits Illustrated in the Case of the Binomial"
+venue = "Biometrika"
+href = "https://doi.org/10.1093/biomet/26.4.404"
+
+[cochran-systematic]
+by = "W. G. Cochran, 1946"
+work = "Relative Accuracy of Systematic and Stratified Random Samples for a Certain Class of Populations"
+venue = "The Annals of Mathematical Statistics"
+href = "https://doi.org/10.1214/aoms/1177730978"
+
+[sp137]
+by = "K. Dempsey, N. Chawla, A. Johnson, R. Johnston, A. Jones, A. Orebaugh, M. Scholl, K. Stine, 2011"
+work = "SP 800-137: Information Security Continuous Monitoring (ISCM) for Federal Information Systems and Organizations"
+venue = "NIST"
+href = "https://doi.org/10.6028/NIST.SP.800-137"
+
+[ids-decision]
+by = "J. W. Ulvila, J. E. Gaffney, 2004"
+work = "A Decision Analysis Method for Evaluating Computer Intrusion Detection Systems"
+venue = "Decision Analysis"
+href = "https://doi.org/10.1287/deca.1030.0001"
+
+[mchugh]
+by = "J. McHugh, 2000"
+work = "Testing Intrusion Detection Systems: A Critique of the 1998 and 1999 DARPA Intrusion Detection System Evaluations as Performed by Lincoln Laboratory"
+venue = "ACM Transactions on Information and System Security"
+href = "https://doi.org/10.1145/382912.382923"
+
+[outside-closed-world]
+by = "R. Sommer, V. Paxson, 2010"
+work = "Outside the Closed World: On Using Machine Learning for Network Intrusion Detection"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SP.2010.25"
+
+[tesseract]
+by = "F. Pendlebury, F. Pierazzi, R. Jordaney, J. Kinder, L. Cavallaro, 2019"
+work = "TESSERACT: Eliminating Experimental Bias in Malware Classification across Space and Time"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity19/presentation/pendlebury"
+
+[ml-pitfalls]
+by = "D. Arp, E. Quiring, F. Pendlebury, A. Warnecke, F. Pierazzi, C. Wressnegger, L. Cavallaro, K. Rieck, 2022"
+work = "Dos and Don'ts of Machine Learning in Computer Security"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity22/presentation/arp"
+
+[cluster]
+by = "N. Klar, A. Donner, 2005"
+work = "Cluster Randomization"
+venue = "Encyclopedia of Biostatistics"
+href = "https://doi.org/10.1002/0470011815.b2a01010"
+
+[birthdate]
+by = "M. P. McDonald, J. Levitt, 2008"
+work = "Seeing Double Voting: An Extension of the Birthday Problem"
+venue = "Election Law Journal: Rules, Politics, and Policy"
+href = "https://doi.org/10.1089/elj.2008.7202"
+
+[double-vote]
+by = "S. Goel, M. Meredith, M. Morse, D. Rothschild, H. Shirani-Mehr, 2020"
+work = "One Person, One Vote: Estimating the Prevalence of Double Voting in U.S. Presidential Elections"
+venue = "American Political Science Review"
+href = "https://doi.org/10.1017/S000305541900087X"
+
+[linkage-dependence]
+by = "J. Daggy, H. Xu, S. Hui, S. Grannis, 2014"
+work = "Evaluating latent class models with conditional dependence in record linkage"
+venue = "Statistics in Medicine"
+href = "https://doi.org/10.1002/sim.6230"
+
+[linkage-missing]
+by = "T. C. Ong, M. V. Mannino, L. M. Schilling, M. G. Kahn, 2014"
+work = "Improving record linkage performance in the presence of missing linkage data"
+venue = "Journal of Biomedical Informatics"
+href = "https://doi.org/10.1016/j.jbi.2014.01.016"
+
+[manni]
+by = "Court of Justice of the European Union, Second Chamber, 2017"
+work = "Camera di Commercio, Industria, Artigianato e Agricoltura di Lecce v Salvatore Manni, case C-398/15"
+href = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62015CJ0398"
+
+[attack-evaluation]
+by = "X. Shen, Z. Li, G. Burleigh, L. Wang, Y. Chen, 2024"
+work = "Decoding the MITRE Engenuity ATT&CK Enterprise Evaluation: An Analysis of EDR Performance in Real-World Environments"
+venue = "ACM Asia Conference on Computer and Communications Security"
+href = "https://doi.org/10.1145/3634737.3645012"
+
+[kaplan-meier]
+by = "E. L. Kaplan, P. Meier, 1958"
+work = "Nonparametric Estimation from Incomplete Observations"
+venue = "Journal of the American Statistical Association"
+href = "https://doi.org/10.1080/01621459.1958.10501452"
+
+[mcnemar]
+by = "Q. McNemar, 1947"
+work = "Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages"
+venue = "Psychometrika"
+href = "https://doi.org/10.1007/BF02295996"
+
+[hurlbert]
+by = "S. H. Hurlbert, 1984"
+work = "Pseudoreplication and the Design of Ecological Field Experiments"
+venue = "Ecological Monographs"
+href = "https://doi.org/10.2307/1942661"
+
+[wilson]
+by = "E. B. Wilson, 1927"
+work = "Probable Inference, the Law of Succession, and Statistical Inference"
+venue = "Journal of the American Statistical Association"
+href = "https://doi.org/10.1080/01621459.1927.10502953"
+
+[tlpt-standards]
+by = "European Commission, 2025"
+work = "Commission Delegated Regulation (EU) 2025/1190 supplementing Regulation (EU) 2022/2554 with regard to regulatory technical standards on threat-led penetration testing"
+href = "https://eur-lex.europa.eu/eli/reg_del/2025/1190/oj"
+
+[teaching-hack]
+by = "P. Y. Logan, A. Clarkson, 2005"
+work = "Teaching Students to Hack: Curriculum Issues in Information Security"
+venue = "ACM SIGCSE Bulletin"
+href = "https://doi.org/10.1145/1047124.1047405"
+
+[education-review]
+by = "V. Švábenský, J. Vykopal, P. Čeleda, 2020"
+work = "What Are Cybersecurity Education Papers About? A Systematic Literature Review of SIGCSE and ITiCSE Conferences"
+venue = "SIGCSE"
+href = "https://doi.org/10.1145/3328778.3366816"
+
+[problem-generation]
+by = "J. Burket, P. Chapman, T. Becker, C. Ganas, D. Brumley, 2015"
+work = "Automatic Problem Generation for Capture-the-Flag Competitions"
+venue = "USENIX Summit on Gaming, Games, and Gamification in Security Education"
+href = "https://www.usenix.org/conference/3gse15/summit-program/presentation/burket"
+
+[secgen]
+by = "Z. C. Schreuders, T. Shaw, M. Shan-A-Khuda, G. Ravichandran, J. Keighley, M. Ordean, 2017"
+work = "Security Scenario Generator (SecGen): A Framework for Generating Randomly Vulnerable Rich-scenario VMs for Learning Computer Security and Hosting CTF Events"
+venue = "USENIX Workshop on Advances in Security Education"
+href = "https://www.usenix.org/conference/ase17/workshop-program/presentation/schreuders"
+
+[exam-pools]
+by = "B. Chen, M. West, C. Zilles, 2018"
+work = "How much randomization is needed to deter collaborative cheating on asynchronous exams?"
+venue = "ACM Conference on Learning at Scale"
+href = "https://doi.org/10.1145/3231644.3231664"
+
+[kane]
+by = "M. T. Kane, 2013"
+work = "Validating the Interpretations and Uses of Test Scores"
+venue = "Journal of Educational Measurement"
+href = "https://doi.org/10.1111/jedm.12000"
+
+[ctf-exam]
+by = "T. Chothia, C. Novakovic, 2015"
+work = "An Offline Capture The Flag-Style Virtual Machine and an Assessment of Its Value for Cybersecurity Education"
+venue = "USENIX Summit on Gaming, Games, and Gamification in Security Education"
+href = "https://www.usenix.org/conference/3gse15/summit-program/presentation/chothia"
+
+[command-history]
+by = "R. Weiss, M. E. Locasto, J. Mache, 2016"
+work = "A Reflective Approach to Assessing Student Performance in Cybersecurity Exercises"
+venue = "SIGCSE"
+href = "https://doi.org/10.1145/2839509.2844646"
+
+[student-mutants]
+by = "K. Aaltonen, P. Ihantola, O. Seppälä, 2010"
+work = "Mutation analysis vs. code coverage in automated assessment of students' testing skills"
+venue = "OOPSLA Companion"
+href = "https://doi.org/10.1145/1869542.1869567"
+
 [prov]
 by = "L. Moreau, P. Missier, W3C, 2013"
 work = "PROV-DM: The PROV Data Model"

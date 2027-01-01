@@ -798,6 +798,30 @@ mod tests {
         assert_eq!(b["changed"][0]["id"], "local-say-sh");
     }
 
+    /// The state of a joined server is told without a question to it, so the log has no line of one.
+    #[tokio::test]
+    async fn the_providers_are_told_and_none_is_asked() {
+        let s = test_state();
+        let mut cfg = s.cfg.as_ref().clone();
+        cfg.federation = vec![weapon_core::config::RemoteMcp {
+            name: "far".into(),
+            url: "http://127.0.0.1:9/mcp".into(),
+            ..Default::default()
+        }];
+        let s = AppState::new(cfg);
+        let (st, told) = post(s.clone(), "/providers", json!({}), None).await;
+        assert_eq!(st, StatusCode::OK, "{told}");
+        let far = &told["providers"][0];
+        assert_eq!(
+            (&far["name"], &far["kind"]),
+            (&json!("far"), &json!("server"))
+        );
+        assert_eq!(far["installed"]["is"], Value::Null);
+        assert_eq!(far["allowed"]["is"], true);
+        let log = std::fs::read_to_string(&s.cfg.audit_log).unwrap_or_default();
+        assert!(!log.contains("remote.tools"), "{log}");
+    }
+
     #[tokio::test]
     async fn a_script_over_http_runs_no_other_file() {
         let state = test_state();

@@ -15,6 +15,7 @@
 //! In both, reading and writing have threads of their own. A full pipe or a slow parser holds up
 //! the output and never the end.
 
+pub mod document;
 pub mod flow;
 mod front;
 mod guard;

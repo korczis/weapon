@@ -1,4 +1,4 @@
-<!-- of: 8fb8577e -->
+<!-- of: 390f30ba -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -39,7 +39,8 @@ provozovatele ([`risk.rs`](../crates/weapon-core/src/risk.rs)). Před voláním 
 připojené servery a knihovny, nebo posuzují, co dostanou: `tools`, `call`, `scan`,
 `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` a
 `audit`; nebo vedou případ: `cases`, `open_case`, `case`, `add_evidence`, `evidence`, `read_evidence`, `source`, `state`, `review`,
-`report`, `gather`, `handle`, `witness`, `export_case` a `forget_case`. Dvě čtou pracovní prostor: `manifest` a `drift`
+`report`, `gather`, `handle`, `witness`, `export_case` a `forget_case`. `providers` řekne stav programů, knihoven a připojených serverů a žádného z nich se neptá
+([`providers.rs`](../crates/weapon-core/src/providers.rs)). Dvě čtou pracovní prostor: `manifest` a `drift`
 ([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Každá má jméno, jednu anglickou větu, účinek (`read`, `change` nebo `emit`), JSON Schema svého vstupu
 s příkladem a funkci, která ji provede. Operace odpoví jednou; události skenu se čtou po stránkách pomocí
 `events` a socket `/live` [je hlásí, jak přicházejí](federation.cs.md#sledování-skenu)

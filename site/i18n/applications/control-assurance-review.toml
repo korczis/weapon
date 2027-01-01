@@ -1,62 +1,447 @@
-# Application content. Grammar matches topics and use-cases.
+# An application is a paper too: the bar of project.use-case-is-a-paper holds, and its example is
+# calculated by docs/experiments/application-control-assurance-review.
 # does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
 # use_cases lists the use-cases this application composes (bidirectional).
 
+modelled = true
 use_cases = ["verify-control-enforced", "prove-scope-containment", "operation-second-opinion"]
 
-title = { en = "Control-assurance review: enforced versus prose", cs = "Prověrka kontrol: vynucené, nebo jen popsané" }
-about = { en = "A security architect or auditor separates a control that executes on the path from one that lives in a config default, a README or an operator's discipline. weapon is built around that distinction and answers it about itself, including the limits of its own controls.", cs = "Bezpečnostní architekt nebo auditor rozlišuje kontrolu, která se při práci opravdu provede, a kontrolu, která je jen ve výchozím nastavení, v README nebo ve zvyku obsluhy. weapon je na tomto rozdílu postavený a odpovídá na tu otázku i sám o sobě, včetně mezí vlastních kontrol." }
+title = { en = "Control-assurance review: did the control work all year?", cs = "Prověrka kontrol: fungovala kontrola celý rok?" }
+about = { en = "A reviewer has to say whether a control is enforced or only described, and whether it worked through a whole period. What a sample of records can support, what no sample can show, and what weapon's own controls rest on.", cs = "Posuzovatel má říct, zda je kontrola vynucená, nebo jen popsaná, a zda fungovala po celé období. Co lze doložit vzorkem záznamů, co žádný vzorek neukáže a o co se opírají kontroly samotného weaponu." }
+keywords = { en = "control assurance, operating effectiveness, attribute sampling, completeness of records, audit log, formal proof", cs = "prověrka kontrol, provozní účinnost, výběr vzorku, úplnost záznamů, auditní log, formální důkaz" }
+
+[abstract]
+en = '''
+A control can be well designed, tested and even proven, and still not have worked in the second week of July. This paper treats the two questions of a control-assurance review separately: whether the control is enforced, and whether it worked through a period. For the first it orders the evidence from a sentence in a README to a proof. For the second it asks what a sample of records allows a reviewer to say. In a constructed year of 400 releases, a random sample of 60 recorded ones contains no deviation, and the usual reading is that fewer than 5 % deviated. The true share is 13.0 %, because 40 releases left no record and could not be drawn. The paper shows how a second count finds them, why no way of selecting is best against every fault, and what two equal snapshots leave open. weapon supplies a log, its check and a comparison of definitions. The selection, the count and the opinion are the reviewer's.
+'''
+cs = '''
+Kontrola může být dobře navržená, otestovaná, dokonce i dokázaná, a přesto ve druhém červencovém týdnu nefungovat. Tento text odděluje dvě otázky, na které prověrka kontrol odpovídá: zda je kontrola vynucená a zda fungovala po celé období. U první řadí doklady od věty v README až po důkaz. U druhé se ptá, co posuzovateli dovoluje říct vzorek záznamů. V sestaveném roce se 400 vydáními neobsahuje náhodný vzorek 60 zapsaných vydání žádnou odchylku a obvykle se z toho vyvodí, že odchylek bylo méně než 5 %. Skutečný podíl je 13,0 %, protože 40 vydání nezanechalo záznam, a do vzorku se tedy dostat nemohlo. Ukazujeme, jak je odhalí druhý, nezávislý počet, proč žádný způsob výběru není nejlepší proti každé poruše a co nechávají otevřené dva shodné snímky. weapon dodává log, jeho kontrolu a porovnání definic. Výběr, počítání a výrok jsou na posuzovateli.
+'''
+
+[question]
+en = '''
+Given a control, the evidence offered for it and the records of a period, what may a reviewer say about whether the control is enforced and whether it worked each time it was needed, and which part of that statement rests on records nobody has checked for completeness?
+'''
+cs = '''
+Máme kontrolu, doklady, které se k ní předkládají, a záznamy za určité období. Co smí posuzovatel říct o tom, zda je kontrola vynucená a zda zafungovala pokaždé, když měla? A která část takového výroku stojí na záznamech, u nichž nikdo neověřil, že jsou úplné?
+'''
+
+[[contributions]]
+en = "An order of the evidence for a control by what it says about inputs, paths and time ([tab:enforced-tested-proven-or-prose])."
+cs = "Uspořádání dokladů o kontrole podle toho, co říkají o vstupech, cestách a čase ([tab:enforced-tested-proven-or-prose])."
+[[contributions]]
+en = "A bound on the share of deviations that keeps the events without a record in the sum instead of dropping them ([eq:population])."
+cs = "Horní mez podílu odchylek, ve které zůstávají i události bez záznamu a nevypadnou z počtu ([eq:population])."
+[[contributions]]
+en = "A constructed year in which a correct sample supports a wrong sentence ([tab:year])."
+cs = "Sestavený rok, ve kterém správně vybraný vzorek podpírá nesprávnou větu ([tab:year])."
+[[contributions]]
+en = "A comparison of four ways of selecting against two faults, in which each fault has a selection that is likely to miss it ([tab:designs])."
+cs = "Porovnání čtyř způsobů výběru proti dvěma poruchám: na každou se najde výběr, který ji nejspíš mine ([tab:designs])."
+
+[evidence]
+en = '''
+The argument rests on published standards, laws and studies, on the source, tests and proofs of weapon at the revision named above, and on one constructed example whose arithmetic is calculated by a script. No audit, client or measured control is described.
+'''
+cs = '''
+Text se opírá o publikované standardy, zákony a studie, o zdrojový kód, testy a důkazy weaponu v revizi uvedené výše a o jeden sestavený příklad, který počítá skript. Nepopisujeme žádný audit, klienta ani změřenou kontrolu.
+'''
 
 [context]
 en = '''
-A security architect or an auditor is asked the same question about every control: is it enforced, and how do you know. The answer that matters separates a control that runs on the execution path from one that lives only in a configuration default, a README sentence or an operator's habit, because the second kind decays silently the moment someone changes a flag or forgets a step. The reviewer's exposure is signing off on a control that was prose all along, so the evidence — proof, test, or a named gap — is the object of the review, not the feature list.
+A security architect or an auditor is asked the same question about every control: is it enforced, and how do you know. The answer that matters separates a control that runs whenever something is started from one that lives in a configuration default, a sentence in a README or an operator's habit. The second kind stops working silently when someone changes a flag or forgets a step.
+
+A second question follows, and it is often answered with the evidence for the first. Did the control work in March, in July and on the night before the holiday? A test run today says nothing about July. For that a reviewer needs records from July, and usually reads only some of them.
+
+The reviewer's exposure is signing off on a control that was prose all along, or on one that was off for two weeks. The object of the review is therefore the evidence, a proof, a test, a record or a named gap, and not the list of features.
+
+European law asks for more than a control on paper. Under Article 21(2)(f) of the NIS2 directive, the measures that member states require of essential and important entities include policies and procedures to assess whether cybersecurity risk-management measures are effective [@nis2]. Article 32(1)(d) of the GDPR names, where appropriate, a process for regularly testing, assessing and evaluating the effectiveness of the measures that secure processing [@gdpr]. Neither provision prescribes a sample or its size.
 '''
 cs = '''
-Bezpečnostní architekt nebo auditor slyší o každé kontrole tutéž otázku: je vynucená, a jak to víte? Podstatné je, zda se kontrola provede pokaždé, když se něco spouští, nebo zda existuje jen ve výchozím nastavení, ve větě v README nebo ve zvyku obsluhy. Ta druhá potichu přestane platit, jakmile někdo změní přepínač nebo zapomene na krok. Posuzovatel riskuje, že schválí kontrolu, která byla celou dobu jen na papíře. Předmětem posouzení proto není seznam funkcí, ale doklad: důkaz, test, nebo pojmenovaná mezera.
+Bezpečnostní architekt nebo auditor slyší o každé kontrole tutéž otázku: je vynucená, a jak to víte? Podstatné je, zda se kontrola provede pokaždé, když se něco spouští, nebo zda existuje jen ve výchozím nastavení, ve větě v README nebo ve zvyku obsluhy. Ta druhá potichu přestane platit, jakmile někdo změní přepínač nebo zapomene na krok.
+
+Hned za ní stojí druhá otázka a často se na ni odpovídá doklady k té první. Fungovala kontrola v březnu, v červenci a v noci před svátkem? Test spuštěný dnes o červenci neříká nic. K tomu jsou potřeba záznamy z července a posuzovatel obvykle přečte jen některé.
+
+Posuzovatel riskuje, že schválí kontrolu, která byla celou dobu jen na papíře, nebo takovou, která byla dva týdny vypnutá. Předmětem posouzení proto není seznam funkcí, ale doklad: důkaz, test, záznam, nebo pojmenovaná mezera.
+
+Evropskému právu kontrola na papíře nestačí. Podle čl. 21 odst. 2 písm. f) směrnice NIS2 patří k opatřením, která členské státy ukládají základním a důležitým subjektům, i politiky a postupy pro posouzení, zda jsou opatření k řízení kybernetických rizik účinná [@nis2]. Čl. 32 odst. 1 písm. d) GDPR uvádí pro případy, kdy je to vhodné, proces pravidelného testování, posuzování a hodnocení účinnosti opatření, která zabezpečují zpracování [@gdpr]. Vzorek ani jeho velikost žádné z těchto ustanovení nepředepisuje.
 '''
 
 [fits]
 en = '''
-It fits when you want to classify each control as enforced on the path, tested, formally proven, or merely described — and to see the evidence for whichever it is. weapon's [scope gate](topic:scoped-recon) rests on a theorem about a model of its decision [@lean4]: [the rule admits no request outside the scope](test:proofs/out_of_scope_refused), and you can reproduce that proof. That [the code follows the rule](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model) is tested, not proven, and so is the comparison of the scanner's plan with the permission. What the scanner then sends is assumed: weapon does not see the packets. weapon publishes the findings about itself rather than hiding them, which is what a reviewer needs from the thing under review. It fits an assurance process that reads the [proofs and measurements](topic:proofs-and-measurements) and the [capability contract](topic:capability-contract) as primary evidence.
+It fits when you want each control classified as enforced on the path, tested, formally proven or merely described, with the evidence for whichever it is, and when you must then say something about a period. It fits controls that act on countable events: a release, a change of rights, a scan, a call.
+
+weapon can be both the example and a source of records. Its [scope gate](topic:scoped-recon) rests on a theorem about a model of its decision [@lean4], a proof you can repeat. A process that takes [proofs and measurements](topic:proofs-and-measurements) and the [capability contract](topic:capability-contract) as primary evidence can start there. Where the control is a duty in a contract or a rule, the service [evidence for compliance](service:compliance-evidence) covers how a verdict on each requirement is reached.
 '''
 cs = '''
-Hodí se, když chcete u každé kontroly určit, zda je opravdu vynucená, otestovaná, formálně dokázaná, nebo jen popsaná, a vidět, čím je to doložené. [Brána rozsahu](topic:scoped-recon) ve weaponu se opírá o větu o modelu svého rozhodování [@lean4]: [pravidlo nepustí žádnou žádost mimo rozsah](test:proofs/out_of_scope_refused) a tento důkaz si můžete zopakovat. Že se [pravidlem řídí i kód](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model), je otestované, ne dokázané, a stejně je na tom porovnání plánu skeneru s povolením. Co skener potom opravdu pošle, je předpoklad: weapon pakety nevidí. Nálezy o sobě weapon zveřejňuje a neskrývá je, a to posuzovatel od posuzovaného potřebuje. Hodí se k prověrce, která jako prvotní podklad čte [důkazy a měření](topic:proofs-and-measurements) a [kontrakt schopností](topic:capability-contract).
+Hodí se, když chcete u každé kontroly určit, zda je opravdu vynucená, otestovaná, formálně dokázaná, nebo jen popsaná, vidět, čím je to doložené, a pak ještě něco říct o celém období. Hodí se na kontroly, které zasahují u událostí, jež se dají spočítat: u vydání, změny oprávnění, skenu nebo volání.
+
+weapon tu může být příkladem i zdrojem záznamů. Jeho [brána rozsahu](topic:scoped-recon) se opírá o větu o modelu svého rozhodování [@lean4] a důkaz si můžete zopakovat. Prověrka, která jako prvotní podklad čte [důkazy a měření](topic:proofs-and-measurements) a [kontrakt schopností](topic:capability-contract), může začít tam. Je-li kontrola povinností ze smlouvy nebo z předpisu, popisuje služba [důkazy pro compliance](service:compliance-evidence), jak se dojde k verdiktu u každého požadavku.
 '''
 
-[does_not_fit]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-It does not fit when you need a certified compliance attestation or a signed audit opinion — weapon supplies evidence (proofs, tests, named gaps); the attestation is the reviewer's to issue. It does not fit as a tool whose controls have no limits: the `danger` marking is read from the text of a recipe or script, can miss a harmful one, and only names the code that weapon does not read ([exec gate](topic:exec-gate), finding F4). The [HTTP routes](topic:http-openapi) [refuse a request that names a foreign page](test:weapon/http::tests::no_route_answers_a_foreign_page) [@fetch] and [ask for a local token for anything but a read](test:weapon/http::tests::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged), a token that any process of the same user can read (finding F1). Finding F2, a path to the shell that did not ask whether the caller knew the `exec` token, is closed: a server now [compares its value](test:weapon/app::tests::exec_disabled_and_bad_token_and_success), which is tested, not proven in Lean. It is for authorized systems only, and it is not a forensic tool: it reports on the controls of a system, it does not acquire, contain or remediate it.
-'''
-cs = '''
-Nehodí se, když potřebujete certifikát o shodě nebo podepsaný výrok auditora. weapon dodává podklady, tedy důkazy, testy a pojmenované mezery; osvědčení vydává posuzovatel. Nehodí se jako nástroj, jehož kontroly nemají meze: označení `danger` vychází z textu receptu nebo skriptu, škodlivý může minout a kód, který weapon nečte, jen uvede ([exec brána](topic:exec-gate), nález F4). [HTTP cesty](topic:http-openapi) [odmítnou požadavek, který uvádí cizí stránku](test:weapon/http::tests::no_route_answers_a_foreign_page) [@fetch], a [na všechno kromě čtení chtějí místní token](test:weapon/http::tests::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged), který si může přečíst každý proces téhož uživatele (nález F1). Nález F2, cesta k shellu, která se neptala, zda volající zná token `exec`, je uzavřený: server dnes [porovnává jeho hodnotu](test:weapon/app::tests::exec_disabled_and_bad_token_and_success), což je otestované, ne dokázané v Leanu. weapon je jen pro autorizované systémy a není to forenzní nástroj: podává zprávu o kontrolách systému, ale nezajišťuje z něj data, neizoluje ho ani nenapravuje.
-'''
+**Sampling in audits.** The PCAOB standard for audits of companies under United States securities law describes tests of controls by sampling. If the auditor tolerates a rate of 5 % and a sample of 60 items shows no deviation, the auditor may conclude that the risk of a higher true rate is acceptably low [@as2315]. The same standard says that a population must suit the objective, and that an auditor cannot find omitted items by sampling the recorded ones [@as2315]. Our example joins these two passages.
 
-[abstract]
-en = '''
-The gap this application closes is the one between a control that is on the path and a control that only reads as if it were. weapon is an artifact where that line is drawn explicitly: the decisions of a few controls, the shell and [the scope of a scan](test:proofs/out_of_scope_refused) among them, are proven in Lean 4 on a model, and tests hold the code to it; others are only tested; and five weak ones were published as findings, F1 through F5, named rather than implied — since closed, each with the limit that remains. A reviewer gets, per control, the kind of evidence it rests on, which is the material an honest assurance opinion is built from — and a demonstration that the strongest and the weakest controls can live in one honest system.
+**What auditors do.** Elder et al. review the research and report that auditors sometimes fail to project the errors of a sample to the whole, and that decision biases affect the evaluation of samples chosen without statistics [@audit-sampling-research].
+
+**The limits of a proportion.** Clopper and Pearson derived limits for a proportion by asking which true values would make the observed result too rare [@clopper]. We ask the same question of a finite list.
+
+**Which items to take.** Cochran compared random, stratified and systematic samples for populations whose neighbouring elements resemble each other. A stratified sample is on average at least as accurate as a random one there, and for a systematic sample no general result holds [@cochran-systematic].
+
+**Security assessment.** NIST grades the coverage of an assessment by the number and type of objects examined, and reserves the statement that controls work on an ongoing and consistent basis for the widest coverage [@assess]. Its guide to continuous monitoring warns that a sample may fail to capture the variation of the full population [@sp137].
+
+**Logs with holes.** Basin et al. give a policy language a third truth value, so that a monitor can say that an incomplete log does not decide the question [@incomplete-logs]. We need the same third answer.
 '''
 cs = '''
-Stránka se zabývá rozdílem mezi kontrolou, která se opravdu provede, a kontrolou, která tak jen vypadá. weapon tu hranici kreslí výslovně. Rozhodování několika kontrol, mezi nimi přístupu k shellu a [rozsahu skenu](test:proofs/out_of_scope_refused), je dokázané v Lean 4 na modelu a testy hlídají, že se jím řídí i kód. Jiné kontroly jsou jen otestované. Pět slabých jsme zveřejnili jako nálezy F1 až F5, výslovně, ne v náznaku. Od té doby jsou uzavřené a u každého je napsaná mez, která zbývá. Posuzovatel se u každé kontroly dozví, čím je doložená, a z toho se poctivý výrok skládá. A vidí, že nejsilnější i nejslabší kontroly mohou být v jednom poctivě popsaném systému.
+**Vzorky v auditu.** Standard PCAOB pro audity společností, na které dopadá právo cenných papírů Spojených států, popisuje testy kontrol na vzorku. Připouští-li auditor 5 % odchylek a ve vzorku 60 položek žádnou nenajde, může usoudit, že riziko vyšší skutečné míry je přijatelně nízké [@as2315]. Týž standard říká, že soubor musí odpovídat cíli a že vynechané položky auditor nenajde, když vybírá ze zapsaných [@as2315]. Náš příklad obě pasáže spojuje.
+
+**Jak auditoři postupují.** Elder a kol. shrnuli výzkum a uvádějí, že auditoři někdy chyby ze vzorku nepřepočtou na celek a že hodnocení vzorků vybraných bez statistiky ovlivňují zkreslení v úsudku [@audit-sampling-research].
+
+**Meze podílu.** Clopper a Pearson odvodili meze podílu z otázky, při kterých skutečných hodnotách by byl pozorovaný výsledek příliš vzácný [@clopper]. My se stejně ptáme u konečného seznamu.
+
+**Které položky vzít.** Cochran porovnal náhodný, vrstvený a systematický výběr v souborech, kde se sousední prvky podobají. Vrstvený výběr je tam v průměru aspoň tak přesný jako náhodný, pro systematický žádný obecný výsledek neplatí [@cochran-systematic].
+
+**Posuzování bezpečnosti.** NIST odstupňovává pokrytí posouzení podle počtu a druhu zkoumaných objektů. Větu, že kontroly fungují trvale a důsledně, spojuje až s nejširším pokrytím [@assess]. Jeho příručka k průběžnému sledování upozorňuje, že vzorek nemusí zachytit rozdíly, které jsou v celém souboru [@sp137].
+
+**Děravé logy.** Basin a kol. dávají jazyku pravidel třetí pravdivostní hodnotu, aby dohled mohl říct, že neúplný log o otázce nerozhoduje [@incomplete-logs]. Stejnou třetí odpověď potřebujeme i my.
 '''
 
 [[sections]]
 id = "enforced-tested-proven-or-prose"
+role = "model"
 title = { en = "Enforced, tested, proven, or prose", cs = "Vynucené, otestované, dokázané, nebo jen popsané" }
 [sections.text]
 en = '''
-These are four different strengths of claim, and the review must not let one borrow another's authority. Prose is a sentence in a README; a default is a flag that a caller can change; a test shows the control held on the inputs the test chose, which says nothing about the inputs it did not choose [@ewd249]; a proof shows that the rule holds on every input the theorem ranges over, for the model it speaks of. weapon's line-coverage gate runs every line a test can reach, outside two documented exemptions — the `main.rs` bootstrap and the `dlopen` FFI boundary [@dlopen] — so "tested" here means a running test, not an inspection. The control over scans adds the compiler to that: the [right to scan](topic:scoped-recon) is a value that only the check hands out, and [code that makes one by hand does not compile](test:weapon-core/doc::engagement::Permit::4). A caller therefore cannot bring a permission of its own making, which is one answer to the confused deputy [@hardy].
+The review must not let one kind of claim borrow the authority of another. [tab:enforced-tested-proven-or-prose] adds a column that is easily forgotten: time.
+
+Prose is a sentence, and a default is a flag that a caller can change. A test shows that the control held on the inputs the test chose. It does not speak for the others [@ewd249]. A proof covers every input its theorem ranges over, for the model it speaks of. In weapon [the rule admits no request outside the scope](test:proofs/out_of_scope_refused). That [the code follows the rule](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model) is tested, not proven. What the scanner then sends is assumed, because weapon does not see the packets.
+
+A compiler can enforce part of a rule as well. The right to scan is a value that only the check hands out, and [code that makes one by hand does not compile](test:weapon-core/doc::engagement::Permit::4). A caller therefore cannot bring a permission of its own making, which is one answer to the confused deputy [@hardy].
+
+None of these says that this program, in this configuration, was the one that ran in July. Only a record from July can, and a record says it of the events it holds.
 '''
 cs = '''
-Jsou to čtyři různě silná tvrzení a při posouzení se nesmí jedno vydávat za druhé. Popis je věta v README. Výchozí nastavení je přepínač, který může volající změnit. Test ukazuje, že kontrola obstála na vstupech, které si vybral, a o ostatních neříká nic [@ewd249]. Důkaz ukazuje, že pravidlo platí pro každý vstup, o kterém věta mluví, ovšem u modelu, který popisuje. Kontrola pokrytí ve weaponu vyžaduje, aby testy prošly každý řádek, na který dosáhnou. Má dvě popsané výjimky: spouštěcí soubor `main.rs` a hranici, za kterou `dlopen` načítá cizí knihovny [@dlopen]. „Otestované“ tu tedy znamená, že test opravdu běží, ne že si kód někdo prohlédl. U skenů k tomu přistupuje překladač: [právo skenovat](topic:scoped-recon) je hodnota, kterou vydává jen kontrola, a [kód, který si ji vyrobí sám, se nepřeloží](test:weapon-core/doc::engagement::Permit::4). Volající si tedy nemůže přinést vlastní povolení, a to je jedna z odpovědí na problém zmateného zástupce [@hardy].
+Jeden druh tvrzení se při posouzení nesmí vydávat za jiný. [tab:enforced-tested-proven-or-prose] přidává sloupec, na který se snadno zapomene: čas.
+
+Popis je věta a výchozí nastavení je přepínač, který může volající změnit. Test ukazuje, že kontrola obstála na vstupech, které si vybral. Za ostatní nemluví [@ewd249]. Důkaz platí pro každý vstup, o kterém věta mluví, ovšem u modelu, který popisuje. Ve weaponu [pravidlo nepustí žádnou žádost mimo rozsah](test:proofs/out_of_scope_refused). Že se [pravidlem řídí i kód](test:weapon-core/proof_cases::the_scope_gate_answers_as_its_model), je otestované, ne dokázané. Co potom skener opravdu pošle, je předpoklad, protože weapon pakety nevidí.
+
+Část pravidla může vynutit i překladač. Právo skenovat je hodnota, kterou vydává jen kontrola, a [kód, který si ji vyrobí sám, se nepřeloží](test:weapon-core/doc::engagement::Permit::4). Volající si tedy nemůže přinést vlastní povolení, a to je jedna z odpovědí na problém zmateného zástupce [@hardy].
+
+Nic z toho neříká, že v červenci běžel právě tento program v tomto nastavení. To může říct jen záznam z července, a to jen o událostech, které v něm jsou.
+'''
+[sections.table]
+caption = { en = "Kinds of evidence for a control, and how far each reaches", cs = "Druhy dokladů o kontrole a kam až který sahá" }
+[sections.table.body]
+en = '''
+| Evidence | Inputs and paths | Time |
+|---|---|---|
+| Sentence or habit | none | none |
+| Default setting | those of a caller who does not change it | until somebody changes it |
+| Automated test | those the test tries | the moment and version of the test |
+| Refusal by the compiler | every caller inside the program | every build of that source |
+| Proof | every input of the model | as long as model and code agree |
+| Records of a period | the events that left a record | the period |
+| Records and an independent count | the recorded events, and the number of the others | the period |
+'''
+cs = '''
+| Doklad | Vstupy a cesty | Čas |
+|---|---|---|
+| Věta nebo zvyk | žádné | žádný |
+| Výchozí nastavení | vstupy volajícího, který ho nezmění | dokud ho někdo nezmění |
+| Automatický test | ty, které test zkouší | chvíle a verze, ve které test běžel |
+| Odmítnutí překladačem | každý volající uvnitř programu | každé sestavení téhož zdroje |
+| Důkaz | každý vstup modelu | dokud se model a kód shodují |
+| Záznamy za období | události, které zanechaly záznam | dané období |
+| Záznamy a nezávislý počet | zapsané události a počet ostatních | dané období |
+'''
+
+[[sections]]
+id = "population"
+role = "model"
+title = { en = "What a sample may say", cs = "Co smí říct vzorek" }
+formula = "U = max { D : Σᵢ₌₀ᵏ C(D, i) · C(N − D, n − i) / C(N, n) ≥ α } ,     u = (U + M) / (N + M)"
+[sections.text]
+en = '''
+Let *N* events be recorded, and let the reviewer draw *n* of them at random and find *k* deviations. The first part of [eq:population] gives *U*, the largest number of deviations in the list under which a result as good as this one, or better, would still have a probability of at least α. We use one in twenty, which corresponds to a confidence of 95 %. The statement is about the method: used again and again, it understates the truth in at most one case of twenty.
+
+The second part adds the *M* events that left no record. The reviewer has not seen them, so each is counted as a deviation until something else speaks for it. This treats a missing record as the PCAOB standard ordinarily treats a selected item that cannot be examined [@as2315].
+
+If *M* is not known, *u* has no value. A larger sample does not help, because *n* appears only in the first part. What helps is a count from a source that does not depend on the control: versions found in production, invoices, tickets, network flows.
+
+Three conditions stand behind *U*. The items were drawn at random. The reviewer recognises a deviation when one is in front of them. And the record says what happened, which is a question about who can write it.
+'''
+cs = '''
+Ať je zapsaných *N* událostí a posuzovatel z nich náhodně vybere *n* a najde *k* odchylek. První část [eq:population] dává *U*, největší počet odchylek v seznamu, při kterém by takto dobrý nebo lepší výsledek měl pořád pravděpodobnost aspoň α. Volíme jednu dvacetinu, což odpovídá spolehlivosti 95 %. Výrok je o metodě: při opakovaném použití skutečnost podcení nejvýš v jednom případě z dvaceti.
+
+Druhá část přidává *M* událostí, které nezanechaly záznam. Posuzovatel je neviděl, a tak se každá počítá jako odchylka, dokud pro ni nemluví něco jiného. S chybějícím záznamem tak zacházíme jako standard PCAOB obvykle s vybranou položkou, kterou nejde prověřit [@as2315].
+
+Není-li *M* známé, nemá *u* žádnou hodnotu. Větší vzorek nepomůže, protože *n* vystupuje jen v první části. Pomůže počet ze zdroje, který na kontrole nezávisí: verze nalezené v produkci, faktury, požadavky, síťové toky.
+
+Za *U* stojí tři podmínky. Položky byly vybrány náhodně. Posuzovatel odchylku pozná, když ji má před sebou. A záznam říká, co se stalo, což je otázka, kdo do něj může zapisovat.
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "The review, step by step", cs = "Prověrka krok za krokem" }
+[sections.text]
+en = '''
+[fig:procedure] shows the order. The first half is about the control, the second about the period.
+
+1. **State the control as a refusal** and list the paths to what it protects. [Verify a control is enforced](use-case:verify-control-enforced) describes this step in full, including the violation planted to test the evidence.
+2. **Name the event.** One release, one grant, one scan. If two people would count differently, settle that first.
+3. **Count twice.** Take the number of events from the records of the control and from a source that the control does not feed. Explain each difference.
+4. **Fix the tolerable rate, the sample and the selection** before anybody looks at an item. A rate chosen afterwards fits any result.
+5. **Examine and follow up.** For every deviation ask for the cause and the days it covers. One switched-off setting explains twelve deviations better than a rate does.
+6. **State the result with its remainder:** the bound for the recorded events, the number without a record, and what the reviewer could not decide.
+
+When all recorded events can be checked by a program, the sample is unnecessary and the second count becomes the whole difficulty. A program that reads the full log is as blind to an unrecorded event as a person who reads sixty lines of it.
+'''
+cs = '''
+Pořadí ukazuje [fig:procedure]. První polovina se týká kontroly, druhá období.
+
+1. **Zapište kontrolu jako odmítnutí** a vypište cesty k tomu, co chrání. Celý krok, i s porušením, které se nastraží k vyzkoušení dokladů, popisuje [ověření, že je kontrola vynucená](use-case:verify-control-enforced).
+2. **Pojmenujte událost.** Jedno vydání, jedno přidělení práv, jeden sken. Kdyby dva lidé počítali různě, vyjasněte to dřív než cokoli jiného.
+3. **Spočítejte je dvakrát.** Počet událostí vezměte ze záznamů kontroly a ze zdroje, který kontrola neplní. Každý rozdíl vysvětlete.
+4. **Určete přípustnou míru, vzorek a způsob výběru** dřív, než se kdokoli podívá na první položku. Míra zvolená až potom vyhoví každému výsledku.
+5. **Prověřte položky a jděte po příčině.** U každé odchylky se ptejte, proč vznikla a kterých dní se týká. Jedno vypnuté nastavení vysvětlí dvanáct odchylek lépe než procento.
+6. **Uveďte výsledek i se zbytkem:** mez pro zapsané události, počet těch bez záznamu a to, co posuzovatel rozhodnout nemohl.
+
+Když všechny zapsané události dokáže zkontrolovat program, vzorek není potřeba a celá obtíž se přesune do druhého počtu. Program, který přečte celý log, nezapsanou událost nevidí stejně jako člověk, který z něj přečte šedesát řádků.
+'''
+[sections.figure]
+caption = { en = "Two counts meet before anything is sampled; what has no record goes into the result and not out of it", cs = "Dva počty se setkají dřív, než se začne vybírat; co nemá záznam, do výsledku patří a nevypadává z něj" }
+nodes = [
+  { id = "refusal", kind = "defense", label = { en = "Control as a refusal", cs = "Kontrola jako odmítnutí" } },
+  { id = "event", kind = "defense", label = { en = "Event defined", cs = "Vymezená událost" } },
+  { id = "records", kind = "surface", label = { en = "Records of the control", cs = "Záznamy kontroly" } },
+  { id = "count", kind = "surface", label = { en = "Independent count", cs = "Nezávislý počet" } },
+  { id = "compare", kind = "core", label = { en = "Two counts compared", cs = "Porovnané počty" } },
+  { id = "sample", kind = "core", label = { en = "Sample examined", cs = "Prověřený vzorek" } },
+  { id = "cause", kind = "core", label = { en = "Causes and days", cs = "Příčiny a dny" } },
+  { id = "missing", kind = "surface", label = { en = "Events without a record", cs = "Události bez záznamu" } },
+  { id = "result", kind = "defense", label = { en = "Bound and remainder", cs = "Mez a zbytek" } },
+]
+edges = [
+  ["refusal", "event", "defense"],
+  ["event", "records", "default"],
+  ["event", "count", "default"],
+  ["records", "compare", "default"],
+  ["count", "compare", "default"],
+  ["compare", "sample", "default"],
+  ["compare", "missing", "surface"],
+  ["sample", "cause", "default"],
+  ["cause", "result", "default"],
+  ["missing", "result", "surface"],
+]
+
+[[sections]]
+id = "log"
+role = "method"
+title = { en = "weapon's log as the list of events", cs = "Log weaponu jako seznam událostí" }
+[sections.text]
+en = '''
+When the control under review is one of weapon's, its [audit log](topic:audit-log) can serve as the list *N*. Three properties matter to a sampler.
+
+**An event is recorded before it happens.** A [program that starts finds its own line in the log](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), and [what cannot be logged does not start](test:weapon/log_first::what_cannot_be_logged_does_not_start). The price is one write for every call. A benchmark times [that single line](test:benchmarks/audit_line), because a record that slows the work invites people to go around it, and work done around it is *M*.
+
+**A lost line can be noticed.** The operation [`audit`](op:audit) [tells whether the chain is whole and whether a line noted earlier is still there](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). On a model it is proven that [a line removed before a noted one is found](test:proofs/Log.a_removed_line_is_found), if no two lines share a hash. The noted hash must have been kept where the writer of the log cannot reach it. Without one, a cut end or a rewritten file does not show. The [description of the log](src:docs/ARCHITECTURE.md) lists what else stays invisible.
+
+**Some requests leave nothing.** [Successful reading and most malformed requests have no line](test:experiments/invocation-log-requests). A scan started past weapon has none either. No property of a log can reveal that, so the second count stays the reviewer's work.
+
+For a control that is a setting or a script, the period needs a different record. [`engagement`](op:engagement) tells what is granted now, not what was granted in July. [`manifest`](op:manifest) writes down the recipes and scripts of a workspace with a hash of each definition, and [`drift`](op:drift) [names what was added, removed or changed since](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed). The PCAOB standard allows a similar argument for automated application controls: with effective general controls and proof that the control has not changed since it was last tested, the auditor may conclude that it is still effective without repeating last year's specific tests [@as2201]. A manifest covers the workspace. It does not cover the programs its scripts call or the settings of a release tool.
+'''
+cs = '''
+Je-li posuzovaná kontrola součástí weaponu, může jako seznam *N* posloužit jeho [auditní log](topic:audit-log). Pro výběr vzorku jsou důležité tři vlastnosti.
+
+**Událost se zapíše dřív, než nastane.** [Program, který se spustí, najde v logu svůj vlastní řádek](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log) a [co nejde zapsat, to se nespustí](test:weapon/log_first::what_cannot_be_logged_does_not_start). Stojí to jeden zápis na každé volání. Benchmark měří [právě tento jeden řádek](test:benchmarks/audit_line), protože záznam, který práci zdržuje, svádí k obcházení, a co proběhlo oklikou, patří do *M*.
+
+**Ztracený řádek se dá poznat.** Operace [`audit`](op:audit) [řekne, zda je řetěz celý a zda v něm pořád je dříve poznamenaný řádek](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). Na modelu je dokázáno, že se [řádek odstraněný před poznamenaným najde](test:proofs/Log.a_removed_line_is_found), pokud žádné dva řádky nemají stejný otisk. Poznamenaný otisk musel ležet tam, kam ten, kdo do logu zapisuje, nedosáhne. Bez něj se useknutý konec ani přepsaný soubor nepozná. Co dalšího zůstane skryté, vyjmenovává [popis logu](src:docs/ARCHITECTURE.md).
+
+**Některé žádosti nezanechají nic.** [Úspěšné čtení a většina chybně zadaných žádostí řádek nemají](test:experiments/invocation-log-requests). Nemá ho ani sken spuštěný mimo weapon. To žádná vlastnost logu neprozradí, a druhý počet tak zůstává prací posuzovatele.
+
+Kontrola, která je nastavením nebo skriptem, potřebuje za období jiný záznam. [`engagement`](op:engagement) řekne, co je povoleno teď, ne co bylo povoleno v červenci. [`manifest`](op:manifest) zapíše recepty a skripty pracovního adresáře s otiskem každé definice a [`drift`](op:drift) [vyjmenuje, co od té doby přibylo, zmizelo nebo se změnilo](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed). Podobnou úvahu dovoluje standard PCAOB u automatických aplikačních kontrol: jsou-li účinné obecné kontroly a je-li doloženo, že se kontrola od posledního testu nezměnila, smí auditor usoudit, že je dál účinná, a loňské testy jejího fungování neopakovat [@as2201]. Manifest pokrývá pracovní adresář. Nepokrývá programy, které skripty volají, ani nastavení nástroje pro vydávání.
+'''
+
+[[sections]]
+id = "year"
+role = "evaluation"
+title = { en = "Constructed example: a clean sample of an unclean year", cs = "Sestavený příklad: čistý vzorek z nečistého roku" }
+[sections.text]
+en = '''
+The control reads: no release reaches production without the approval of a second person. The constructed year has 400 releases, of which 360 are in the log of the release tool, thirty in each month. Twelve of those had no approval, all in two weeks of July, when a change of settings had turned the check off. The other 40 went out by an emergency script that asks nobody and writes nothing. [A script calculates every number of this section and the next](test:experiments/application-control-assurance-review).
+
+The reviewer draws 60 of the recorded releases at random and finds an approval for each. By [eq:population] at most 16 of the 360 can have been without one, which is below the tolerable rate of 5 %. That sentence is true. The list holds twelve.
+
+The report, however, tends to say that releases are approved. Counting all of them, 52 of 400, or 13.0 %, were not. [tab:year] shows both columns. No sample of the log brings the last column below the share of the unrecorded releases, and reading every line of the log does not either.
+
+The second count needs no statistics: list the versions that ran in production and look for each in the log. It finds forty without a line. This is the most important result of the review, and it comes from a comparison of two lists, before the first approval is read.
+
+**A lucky sample.** Twelve deviations among the recorded releases stay out in 10.8 % of such samples. The reviewer who found none made no mistake and still learned nothing about July.
+'''
+cs = '''
+Kontrola zní: žádné vydání se nedostane do produkce, aniž ho schválí druhý člověk. Sestavený rok má 400 vydání a 360 z nich je v logu nástroje pro vydávání, třicet v každém měsíci. Dvanácti z nich schválení chybí, všem ve dvou červencových týdnech, kdy změna nastavení kontrolu vypnula. Zbylých 40 vyšlo nouzovým skriptem, který se nikoho neptá a nic nezapisuje. [Každé číslo této a další části počítá skript](test:experiments/application-control-assurance-review).
+
+Posuzovatel náhodně vybere 60 zapsaných vydání a u každého najde schválení. Podle [eq:population] jich mohlo být bez schválení nejvýš 16 z 360, což je pod přípustnou mírou 5 %. Ta věta je pravdivá. V seznamu jich je dvanáct.
+
+Ve zprávě ale obvykle stojí, že se vydání schvalují. Když se počítají všechna, nebylo schváleno 52 ze 400, tedy 13,0 %. [tab:year] ukazuje oba sloupce. Žádný vzorek z logu nedostane poslední sloupec pod podíl nezapsaných vydání a nedokáže to ani přečtení všech řádků.
+
+Druhý počet žádnou statistiku nepotřebuje: vypsat verze, které běžely v produkci, a každou hledat v logu. Čtyřicet jich tam řádek nemá. Je to nejdůležitější výsledek prověrky a plyne z porovnání dvou seznamů, dřív než se přečte první schválení.
+
+**Vzorek, který měl štěstí.** Dvanáct odchylek mezi zapsanými vydáními se neobjeví v 10,8 % takových vzorků. Posuzovatel, který žádnou nenašel, neudělal chybu, a přesto se o červenci nic nedozvěděl.
+'''
+[sections.table]
+caption = { en = "The highest share of releases without approval that fits what was found, at 95 % confidence for the samples; the true shares are 3.3 % of the recorded and 13.0 % of all", cs = "Nejvyšší podíl neschválených vydání, který odpovídá nálezu, u vzorků se spolehlivostí 95 %; skutečný podíl je 3,3 % zapsaných a 13,0 % všech" }
+[sections.table.body]
+en = '''
+| Evidence | Examined | Without approval | Highest share of the recorded | Highest share of all |
+|---|---:|---:|---:|---:|
+| Random sample | 25 | 0 | 10.8 % | 19.8 % |
+| Random sample, the one drawn | 60 | 0 | 4.4 % | 14.0 % |
+| Random sample | 60 | 1 | 6.9 % | 16.3 % |
+| Every recorded release | 360 | 12 | 3.3 % | 13.0 % |
+'''
+cs = '''
+| Podklad | Prověřeno | Bez schválení | Nejvyšší podíl ze zapsaných | Nejvyšší podíl ze všech |
+|---|---:|---:|---:|---:|
+| Náhodný vzorek | 25 | 0 | 10,8 % | 19,8 % |
+| Náhodný vzorek, ten vylosovaný | 60 | 0 | 4,4 % | 14,0 % |
+| Náhodný vzorek | 60 | 1 | 6,9 % | 16,3 % |
+| Všechna zapsaná vydání | 360 | 12 | 3,3 % | 13,0 % |
+'''
+
+[[sections]]
+id = "designs"
+role = "evaluation"
+title = { en = "Changing the fault and the selection", cs = "Jiná porucha a jiný výběr" }
+[sections.text]
+en = '''
+The twelve deviations need not lie together. Suppose instead that the last release of each month skips the approval, because somebody hurries to close the month. The number is the same and so is the size of the sample. [tab:designs] gives the chance that the sample contains at least one deviation.
+
+A random sample does not care how the deviations lie. Taking five from each month is better against the block and slightly worse against the month ends. Every sixth release always meets a block of twelve and usually misses the month ends, because their distance is a multiple of the step. The newest sixty, which are the easiest to get, meet every December problem and no July one.
+
+The choice therefore rests on a guess about the fault. Without one, a random selection is the safe choice, and its seed belongs in the report, so that somebody else can draw the same items.
+
+**Snapshots.** Some reviewers compare the settings at the start and at the end of the year. The check was off for two weeks and then on again, so the two are equal. A fault of 14 days is missed by yearly snapshots in 96 % of its possible positions, by quarterly ones in 85 % and by monthly ones in 53 %. Weekly ones miss none. [`drift`](op:drift) has the same limit: two equal manifests say that both moments agree, and nothing about the days between them.
+'''
+cs = '''
+Dvanáct odchylek nemusí ležet pohromadě. Řekněme, že místo toho obejde schválení poslední vydání každého měsíce, protože někdo spěchá s uzávěrkou. Počet odchylek i velikost vzorku zůstávají. [tab:designs] uvádí pravděpodobnost, že vzorek obsahuje aspoň jednu odchylku.
+
+Náhodnému vzorku je jedno, jak odchylky leží. Pět vydání z každého měsíce je proti souvislému úseku lepší a proti koncům měsíce o něco horší. Každé šesté vydání úsek dvanácti zasáhne vždy a konce měsíce většinou mine, protože jejich vzdálenost je násobkem kroku. Posledních šedesát, ke kterým je nejsnazší se dostat, zachytí každou prosincovou poruchu a žádnou červencovou.
+
+Volba tedy stojí na odhadu, jaká porucha hrozí. Kdo ho nemá, udělá nejlépe s náhodným výběrem. Do zprávy pak patří i počáteční hodnota generátoru, aby tytéž položky mohl vylosovat někdo jiný.
+
+**Snímky.** Někdy se porovnává nastavení na začátku a na konci roku. Kontrola byla dva týdny vypnutá a pak zase zapnutá, takže jsou obě stejná. Poruchu dlouhou 14 dní minou roční snímky v 96 % možných poloh, čtvrtletní v 85 % a měsíční v 53 %. Týdenní neminou žádnou. Stejnou mez má i [`drift`](op:drift): dva shodné manifesty říkají, že se shodují oba okamžiky, a o dnech mezi nimi nic.
+'''
+[sections.table]
+caption = { en = "Chance that a selection of sixty recorded releases contains at least one of twelve deviations", cs = "Pravděpodobnost, že výběr šedesáti zapsaných vydání obsahuje aspoň jednu z dvanácti odchylek" }
+[sections.table.body]
+en = '''
+| Selection | Twelve in a row in July | The last release of each month |
+|---|---:|---:|
+| Random from the whole list | 89.2 % | 89.2 % |
+| Five at random from each month | 94.0 % | 88.8 % |
+| Every sixth, from a random start | 100.0 % | 16.7 % |
+| The last sixty | 0.0 % | 100.0 % |
+'''
+cs = '''
+| Výběr | Dvanáct za sebou v červenci | Poslední vydání každého měsíce |
+|---|---:|---:|
+| Náhodně z celého seznamu | 89,2 % | 89,2 % |
+| Pět náhodně z každého měsíce | 94,0 % | 88,8 % |
+| Každé šesté od náhodného začátku | 100,0 % | 16,7 % |
+| Posledních šedesát | 0,0 % | 100,0 % |
 '''
 
 [[sections]]
 id = "weapon-shows-the-seams"
+role = "discussion"
 title = { en = "weapon audits itself, and shows the seams", cs = "weapon prověřuje sám sebe a přiznává slabiny" }
 [sections.text]
 en = '''
-The most useful thing weapon offers a reviewer is that it names its own weakest controls. The `exec` gate ships off and needs a token. Finding F2 was that `sh()` in a script asked only whether a token was set, not whether the caller knew it. It is closed: a server now [asks for the token itself](test:weapon/app::tests::the_audit_and_doors_labs_agree), which is tested, not proven in Lean. The [comparison](src:crates/weapon-core/src/secret.rs) looks at every byte, so that its duration does not tell where a guess goes wrong [@cwe208]. We have not measured that duration, and the length of the token could still show in it. The `danger` classification was advisory; a capability marked high is now refused unless elevated mode is on, and a recipe or script gets that mark from the signs in its text; a harmful one can still be missed (finding F4). The [HTTP and OpenAPI](topic:http-openapi) surface now [asks for a local token for anything but a read](test:weapon/http::tests::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged), and the token does not say which person sent the request (finding F1). The [audit log](topic:audit-log) now records refused requests, but [most malformed ones leave no line](test:experiments/invocation-log-requests), though an `invoke` with an unknown name does. It says [how each call ended](topic:audit-log), and its chain of hashes shows a rewritten file only against a hash that was kept elsewhere (finding F5). Together with the proof about scans these show a reviewer what kind of evidence stands behind each control: a few decisions proven on a model, the rest tested, and the limits that remain written down beside the findings they come from. An assurance opinion should rest on that evidence, not conceal it.
+A reviewer needs from the thing under review that it names its weak controls. weapon published five about itself, the findings F1 to F5. All are closed, each with a limit that remains.
+
+- **F1, the open door.** The [HTTP interface](topic:http-openapi) now [asks for a local token for anything but a read](test:weapon/http::tests::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged) and [refuses a request that names a foreign page](test:weapon/http::tests::no_route_answers_a_foreign_page) [@fetch]. Any process of the same user can read that token, and it does not say which person sent the request.
+- **F2, the shell.** The [`exec` gate](topic:exec-gate) ships off. `sh()` in a script used to ask only whether a token was set. A server now [asks for the token itself](test:weapon/app::tests::the_audit_and_doors_labs_agree), and [a wrong one is refused](test:weapon/app::tests::exec_disabled_and_bad_token_and_success). This is tested, not proven in Lean. The [comparison](src:crates/weapon-core/src/secret.rs) looks at every byte, so that its duration does not tell where a guess goes wrong [@cwe208]. We have not measured that duration, and the length of the token could still show in it.
+- **F3, discovery.** It was said to read only, and it opened native libraries that lay in the examined tree. Now a [library is described by the file beside it and is not opened](test:weapon-core/plugin::tests::a_library_is_described_by_the_file_beside_it_and_is_not_opened). A call opens it, in elevated mode. weapon does not examine what the library does then.
+- **F4, the danger marking.** It was advisory. A capability marked high is now [refused unless elevated mode is on](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode). The mark follows signs in the text of a recipe or script, so a harmful one can still be missed, and code that weapon does not read is only named.
+- **F5, the record.** Refused requests now [leave a line with the reason](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why), apart from most malformed ones, and a second line says how a call ended. The chain shows a rewritten file only against a hash that was kept elsewhere.
+
+"Tested" has a stated meaning here as well. The gate on line coverage runs every line that a test can reach, outside two documented exemptions, the start file `main.rs` and the boundary behind which `dlopen` loads foreign libraries [@dlopen]. A line that ran is still no proof that a violation was tried.
+
+All this answers the first question of the review. Whether these controls worked on your machine through your year is the second, and only your logs can answer it.
 '''
 cs = '''
-Posuzovateli je nejužitečnější, že weapon sám pojmenuje své nejslabší kontroly. Brána `exec` se dodává vypnutá a chce token. Nález F2 spočíval v tom, že se `sh()` ve skriptu ptalo jen, zda je nějaký token nastavený, ne zda ho volající zná. Je uzavřený: server dnes [chce samotný token](test:weapon/app::tests::the_audit_and_doors_labs_agree), což je otestované, ne dokázané v Leanu. [Porovnání](src:crates/weapon-core/src/secret.rs) projde všechny bajty, aby jeho trvání neprozradilo, kde se odhad liší [@cwe208]. To trvání jsme neměřili a délka tokenu se v něm projevit může. Klasifikace `danger` byla jen poradní. Schopnost označená high se dnes bez režimu elevated odmítne a recept nebo skript toto označení dostane podle znaků v textu; škodlivý přesto může uniknout (nález F4). Rozhraní [HTTP a OpenAPI](topic:http-openapi) dnes [na všechno kromě čtení chce místní token](test:weapon/http::tests::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged) a ten neříká, který člověk žádost poslal (nález F1). [Auditní log](topic:audit-log) dnes zaznamenává odmítnuté žádosti, [většina chybně zadaných ale řádek nezanechá](test:experiments/invocation-log-requests); `invoke` s neznámým jménem ano. Říká i to, [jak každé volání skončilo](topic:audit-log), a jeho řetěz otisků prozradí přepsaný soubor, jen když je otisk uložený jinde (nález F5). Spolu s důkazem o skenech je z toho vidět, čím je která kontrola doložená: několik rozhodnutí je dokázaných na modelu, zbytek otestovaný a meze, které zbývají, jsou sepsané u nálezů, ze kterých plynou. O takové podklady se má výrok posuzovatele opírat, ne je zamlčet.
+Posuzovatel potřebuje, aby ten, koho posuzuje, své slabé kontroly sám pojmenoval. weapon o sobě zveřejnil pět takových, nálezy F1 až F5. Všechny jsou uzavřené a u každého zbývá mez.
+
+- **F1, otevřené dveře.** Rozhraní [HTTP](topic:http-openapi) dnes [na všechno kromě čtení chce místní token](test:weapon/http::tests::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged) a [odmítne požadavek, který uvádí cizí stránku](test:weapon/http::tests::no_route_answers_a_foreign_page) [@fetch]. Token si může přečíst každý proces téhož uživatele a neříká, který člověk žádost poslal.
+- **F2, shell.** [Brána `exec`](topic:exec-gate) se dodává vypnutá. `sh()` ve skriptu se dřív ptalo jen na to, zda je nějaký token nastavený. Server dnes [chce samotný token](test:weapon/app::tests::the_audit_and_doors_labs_agree) a [nesprávný odmítne](test:weapon/app::tests::exec_disabled_and_bad_token_and_success). Je to otestované, ne dokázané v Leanu. [Porovnání](src:crates/weapon-core/src/secret.rs) projde všechny bajty, aby jeho trvání neprozradilo, kde se odhad liší [@cwe208]. To trvání jsme neměřili a délka tokenu se v něm projevit může.
+- **F3, zjišťování.** Mělo jen číst, a přitom otevíralo nativní knihovny ležící v prohlíženém stromu. Dnes se [knihovna popíše podle souboru vedle ní a neotevře se](test:weapon-core/plugin::tests::a_library_is_described_by_the_file_beside_it_and_is_not_opened). Otevře ji až volání v režimu elevated. Co knihovna potom dělá, weapon nezkoumá.
+- **F4, označení nebezpečnosti.** Bylo jen poradní. Schopnost označená high se dnes [bez režimu elevated odmítne](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode). Označení se řídí znaky v textu receptu nebo skriptu, takže škodlivý může uniknout, a kód, který weapon nečte, jen uvede.
+- **F5, záznam.** Odmítnuté žádosti dnes [zanechají řádek s důvodem](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why), kromě většiny chybně zadaných, a druhý řádek říká, jak volání skončilo. Řetěz prozradí přepsaný soubor, jen když je otisk uložený jinde.
+
+Určitý význam má i slovo „otestované“. Kontrola pokrytí vyžaduje, aby testy prošly každý řádek, na který dosáhnou. Má dvě popsané výjimky: spouštěcí soubor `main.rs` a hranici, za kterou `dlopen` načítá cizí knihovny [@dlopen]. Ani řádek, který proběhl, ale nedokazuje, že někdo zkusil porušení.
+
+Tím vším je zodpovězená první otázka prověrky. Zda tyto kontroly fungovaly na vašem stroji po celý váš rok, je ta druhá a odpovědět na ni mohou jen vaše logy.
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**A deviation is a lead.** A rate treats deviations as alike. Twelve releases that share two weeks and one cause are one event, and the useful questions are what else depended on that setting and who noticed. The bound of [eq:population] decides whether to go on trusting the control. It does not explain anything.
+
+**Continuous checks move the problem.** A program that checks every recorded release at once would have reported the July fault on its first day. It would never have reported the emergency script. The effort saved on sampling belongs in the second count.
+
+**What threatens the result.** Two sources that are fed by one system are one source. If the list of versions in production comes from the release tool, both counts say 360 and the forty stay hidden. The example has clean categories; real approvals are given late, by the wrong person or for another version, and two reviewers may judge them differently. We assume that each deviation is recognised. A record that anyone may edit supports no bound at all.
+
+**Counting the unknown as deviations is strict.** Some of the unrecorded releases may have been approved by telephone. A reviewer who finds that out may move them, one by one, with the evidence. [A second opinion](use-case:operation-second-opinion) handles undecided steps the same way, by showing both ends of the range.
+'''
+cs = '''
+**Odchylka je stopa.** Podíl bere odchylky jako stejné. Dvanáct vydání, která spojují dva týdny a jedna příčina, je jedna událost a užitečné otázky znějí, co dalšího na tom nastavení záviselo a kdo si toho všiml. Mez z [eq:population] rozhoduje, zda kontrole dál věřit. Nic nevysvětluje.
+
+**Průběžné sledování problém přesouvá.** Program, který by zkontroloval každé zapsané vydání hned, by červencovou poruchu ohlásil první den. Nouzový skript by neohlásil nikdy. Práce ušetřená na vzorku patří do druhého počtu.
+
+**Co výsledek ohrožuje.** Dva zdroje, které plní jeden systém, jsou jeden zdroj. Pochází-li seznam verzí v produkci z nástroje pro vydávání, řeknou oba počty 360 a čtyřicet vydání zůstane skrytých. Příklad má čisté kategorie. Skutečná schválení přicházejí pozdě, od nesprávného člověka nebo k jiné verzi a dva posuzovatelé je mohou vyhodnotit různě. Předpokládáme, že se každá odchylka pozná. A záznam, který může upravit kdokoli, neunese mez žádnou.
+
+**Počítat neznámé jako odchylky je přísné.** Některá z nezapsaných vydání mohl někdo schválit po telefonu. Kdo to zjistí, smí je přeřadit, jedno po druhém a s dokladem. Stejně zachází s nerozhodnutými kroky [druhý názor](use-case:operation-second-opinion): ukazuje oba konce rozpětí.
+'''
+
+[does_not_fit]
+en = '''
+It does not fit when you need a certified attestation of compliance or a signed audit opinion. weapon supplies evidence, that is, proofs, tests, records and named gaps; the attestation is the reviewer's to issue. The page is no legal advice, and the PCAOB standards it cites bind auditors under United States law, not a security team that borrows their arithmetic.
+
+The sampling part does not fit a control that acts seldom. If a restore is rehearsed four times a year, look at all four. It does not fit a control without countable events, such as a duty to be careful, or a period from which no records remain.
+
+It does not fit as a promise that controls have no limits. The danger marking can miss a harmful script, a process of the same user can read the local token, and the log shows a change only against a hash kept elsewhere. weapon draws no sample, computes no bound, counts no releases and knows no release tool. A script that the operator wrote and that weapon starts [is not checked against the engagement](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement).
+
+weapon is for authorized systems only, and it is not a forensic tool. It reports on the controls of a system and does not acquire, contain or remediate it.
+'''
+cs = '''
+Nehodí se, když potřebujete certifikát o shodě nebo podepsaný výrok auditora. weapon dodává podklady, tedy důkazy, testy, záznamy a pojmenované mezery; osvědčení vydává posuzovatel. Stránka není právní rada a standardy PCAOB, které cituje, zavazují auditory podle práva Spojených států, ne bezpečnostní tým, který si od nich půjčí výpočet.
+
+Část o vzorcích se nehodí na kontrolu, která zasahuje zřídka. Zkouší-li se obnova čtyřikrát za rok, podívejte se na všechny čtyři zkoušky. Nehodí se ani na kontrolu bez událostí, které se dají spočítat, třeba na povinnost být opatrný, a na období, ze kterého žádné záznamy nezbyly.
+
+Nehodí se jako slib, že kontroly nemají meze. Označení nebezpečnosti může škodlivý skript minout, místní token si může přečíst proces téhož uživatele a log prozradí změnu jen proti otisku uloženému jinde. weapon nelosuje vzorek, nepočítá mez ani vydání a žádný nástroj pro vydávání nezná. Skript, který napsal provozovatel a weapon ho spustí, [se se zakázkou neporovnává](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement).
+
+weapon je jen pro autorizované systémy a není to forenzní nástroj. Podává zprávu o kontrolách systému, ale nezajišťuje z něj data, neizoluje ho ani nenapravuje.
+'''
+
+[outcome]
+en = '''
+Whether a control is enforced and whether it worked all year are two questions with two kinds of evidence. A proof or a test answers the first for the inputs it covers. Records answer the second for the events they hold. In the constructed year a correct random sample bounded the recorded deviations at 4.4 % while 13.0 % of all releases had no approval, and only an independent count could show it.
+
+An honest opinion therefore has three parts: a bound for what was recorded, a number for what was not, and the kind of evidence behind each control. The next step for a reader is short. Take the last control you signed off on, and ask where the number of its events came from.
+'''
+cs = '''
+Zda je kontrola vynucená a zda fungovala celý rok, jsou dvě otázky a každá chce jiný druh dokladu. Na první odpovídá důkaz nebo test, pro vstupy, které pokrývá. Na druhou odpovídají záznamy, pro události, které v nich jsou. V sestaveném roce omezil správný náhodný vzorek zapsané odchylky na 4,4 %, zatímco schválení chybělo 13,0 % všech vydání, a ukázat to mohl jen nezávislý počet.
+
+Poctivý výrok má proto tři části: mez pro to, co je zapsané, počet toho, co zapsané není, a druh dokladu, který za kterou kontrolou stojí. Další krok čtenáře je krátký. Vezměte poslední kontrolu, kterou jste schválili, a zeptejte se, odkud se vzal počet jejích událostí.
 '''

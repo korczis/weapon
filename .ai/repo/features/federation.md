@@ -23,6 +23,9 @@ tools passes the same gate as a call and is logged.
 A server is named by its address or by the command that starts it. One that is a program gets no variable but
 those its entry names, starts at the first question and ends with weapon.
 
+`providers` lists the joined servers with the programs and libraries, says of each whether it is installed,
+configured, pinned and allowed, and when it last answered or failed by the audit log. It asks none of them.
+
 ## What it does not do
 
 It does not call a tool that may reach the network. Only a scan inside the engagement does that. It does
@@ -30,8 +33,8 @@ not confine a program that it starts as a server: that one runs as the user.
 
 ## Made of
 
-- Commands: tools, call
-- Routes: /tools, /call
-- Tools: weapon_tools, weapon_call
+- Commands: tools, call, providers
+- Routes: /tools, /call, /providers
+- Tools: weapon_tools, weapon_call, weapon_providers
 - Functions: operate
 - Topic: mcp-federation
