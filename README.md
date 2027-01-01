@@ -163,6 +163,10 @@ weapon --root . serve                 # HTTP + Swagger UI at /swagger
 weapon --root . mcp                   # MCP over stdio
 ```
 
+An agent that works in this clone finds the same server through `.mcp.json`, which Claude Code reads and asks you to
+approve. It reads this folder only and leaves `exec` and `elevated` off, but it may start recipes and scripts that are not
+marked `high`. After a change of weapon, `just install` renews the program that it starts.
+
 The first scan, step by step: [`docs/federation.md`](docs/federation.md#the-first-scan-step-by-step).
 
 weapon needs a Unix system, such as Linux or macOS: the arsenal guards its programs by process groups and signals.

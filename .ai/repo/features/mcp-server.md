@@ -9,7 +9,7 @@ headline: An agent finds and calls the same tools as a person, under the same ru
 summary: Speaks the Model Context Protocol over standard input and output.
 status: stable
 docs: [docs/ARCHITECTURE.md]
-rules: [project.refusals-are-logged-and-doors-closed]
+rules: [project.refusals-are-logged-and-doors-closed, project.agents-find-weapon]
 ---
 
 # An MCP server for agents
@@ -19,6 +19,8 @@ rules: [project.refusals-are-logged-and-doors-closed]
 Each tool carries its schema and says whether it only reads. The tools that are operations are also
 offered by the page `/console` to the agent of a browser that has WebMCP: a read runs at once, the rest
 waits for the person at the page.
+
+This repository registers it in `.mcp.json`, so an agent that works here is offered the tools once `just install` has run.
 
 ## What it does not do
 
