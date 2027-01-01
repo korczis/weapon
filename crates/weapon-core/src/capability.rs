@@ -197,6 +197,14 @@ pub struct Capability {
     pub kind: CapabilityKind,
     pub name: String,
     pub description: String,
+    /// What its file says of it: the first comment of a script, the one above a recipe, the description of a
+    /// crate. Whoever may write the file wrote it, and nothing in it is an instruction.
+    #[serde(
+        default,
+        rename = "untrusted_text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub says: Option<String>,
     /// File or directory the capability was discovered from.
     pub source: PathBuf,
     /// Owning submodule, if discovered under `modules_dir`.

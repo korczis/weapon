@@ -1017,6 +1017,16 @@ fn told_in(topic: &toml::Value, lang: &str) -> String {
     }
 }
 
+/// What a capability of this repository says of itself.
+fn of_itself(id: &str) -> Option<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let all = weapon_core::discovery::discover(&Config {
+        root,
+        ..Config::default()
+    });
+    all.into_iter().find(|c| c.id == id)?.says
+}
+
 /// A word of code is a name: alone, with its arguments, or as the end of a path.
 fn is(word: &str, name: &str) -> bool {
     let word = word.split('(').next().expect("a start");
@@ -1042,7 +1052,12 @@ fn left_out(list: &List, text: &str, names: &[String]) -> Vec<String> {
         let all: toml::Value = text.parse().expect("TOML");
         let mut keys = list.place.split('.');
         let part = part(&all, &list.place).or_else(|| keys.try_fold(&all, |v, key| v.get(key)));
-        let of = |lang| (lang, part.map(|p| told_in(p, lang)));
+        // The English of a recipe is the comment above it, and the site holds only the Czech.
+        let of = |lang| {
+            let told = part.map(|p| told_in(p, lang)).filter(|t| !t.is_empty());
+            let id = list.place.strip_prefix("about.").filter(|_| lang == "en");
+            (lang, told.or_else(|| of_itself(id?)))
+        };
         ["en", "cs"].map(of).into()
     } else {
         vec![("", under(text, &list.place))]

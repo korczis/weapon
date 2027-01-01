@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Builds this website: reads the capabilities, renders both languages with Zola, compiles the styles
+# and checks the result.
+#
 # Build the site into site/public: the one build, run by `just site`, by CI on every change
 # and by the deploy. It fails when a word lacks a language or the result is not whole. In CI it also
 # demands the results of every test (evidence/); on a workstation without them the pages say so.

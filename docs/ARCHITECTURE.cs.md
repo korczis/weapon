@@ -1,4 +1,4 @@
-<!-- of: 520e0d13 -->
+<!-- of: 6eff22de -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -34,6 +34,10 @@ provozovatel určí mimo strom; knihovnu otevře jen volání
 ([`justfile.rs`](../crates/weapon-core/src/justfile.rs) rozebírá recepty), a nebezpečí s důvody: nejdřív znaky v textu,
 k nimž patří i to, co se nečte nebo čemu weapon nerozumí ([`signs.rs`](../crates/weapon-core/src/signs.rs)), pak slovo
 provozovatele ([`risk.rs`](../crates/weapon-core/src/risk.rs)). Před voláním se její soubory přečtou znovu.
+Co schopnost dělá, se čte z jejího vlastního souboru ([`says.rs`](../crates/weapon-core/src/says.rs)): z prvního komentáře
+skriptu nebo pipeline, z komentáře nad receptem a z pole `description` balíčku. Každé rozhraní to ukazuje jako
+`untrusted_text`, jediný krátký řádek bez řídicích znaků, protože to napsal ten, kdo smí soubor měnit. Není to
+pokyn a nebezpečí se podle toho neposuzuje.
 
 **Operace** jsou deklarované jednou, v [`operations.rs`](../crates/weapon-core/src/operations.rs). Sahají na
 připojené servery a knihovny, nebo posuzují, co dostanou: `tools`, `call`, `scan`,

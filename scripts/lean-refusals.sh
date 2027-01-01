@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Plants faults in a copy of the proofs, such as an unfinished one, and fails when the check lets
+# one through.
+#
 # What scripts/lean.sh must refuse, planted one at a time in a copy: `just lean` and CI run it after the
 # build. Each fault has to be refused for its own reason.
 set -euo pipefail

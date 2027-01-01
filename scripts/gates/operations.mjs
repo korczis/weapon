@@ -1,3 +1,6 @@
+// Lists the tests, the benchmark and the theorems of every operation, and refuses an empty place
+// without a written reason.
+//
 // What holds each operation: the tests that ask for it by command, HTTP, MCP and Rhai, its benchmark and its
 // theorems (rule project.every-operation-is-held). The operations and their commands are those that the
 // program writes into docs/federation.md, the tests are found in the sources, the benchmark by its name

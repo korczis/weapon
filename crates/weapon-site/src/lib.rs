@@ -76,7 +76,8 @@ fn data(
         serde_json::from_str(&read(Path::new(openapi))?).map_err(|e| format!("{openapi}: {e}"))?;
     let words = read(&site.join("i18n/site.toml"))?;
     let mut words = model::load(&model::with_routes(&words, &openapi)?)?;
-    let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
+    let about = read(&site.join("i18n/capabilities.toml"))?;
+    let about = model::load(&model::with_comments(&about, &caps)?)?;
     let root = site.join("..");
     let mut tests = suites::found(&root)?;
     let known = results::join(&mut tests, evidence, commit, demanded)?;

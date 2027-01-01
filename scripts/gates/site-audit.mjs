@@ -1,3 +1,6 @@
+// Runs the vendored site audit in a real browser, on the built site or on production, against a
+// shrinking baseline.
+//
 // The owner's site audit (scripts/vendor/site-audit) in a real browser, judged against a baseline
 // that only shrinks (rule fleet.public-surfaces-stay-modern).
 //

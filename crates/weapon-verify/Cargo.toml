@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Verifies an exported case of weapon without weapon, against a reference that came another way."
+description = "Verifies an exported case for its recipient, without weapon, and signs as a witness how far a case stood."
 
 # It shares no code with the program that wrote the export: a mistake there must not hide itself here.
 [dependencies]

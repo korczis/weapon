@@ -1,3 +1,6 @@
+// Renders the pictures that a shared link shows from their drawings, and refuses one that is stale
+// or described as something else.
+//
 // The share cards: site/static/assets/og.svg and og-cs.svg, rendered to the PNG that a link shows.
 // A PNG carries the hash of the SVG it was made from, so a card that no longer shows its source, or
 // whose description says something else, is refused.
