@@ -201,11 +201,11 @@ The `root` in that id is the folder you named, and the id stays the same whether
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `providers`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
-| HTTP + Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/export_case`, `/forget_case`, `/gather`, `/handle`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/providers`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`, `/witness`; the page is `/swagger`, and `weapon openapi` prints the document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `providers`, `drift`, `rhai`, `tools`, `find-tools`, `read-tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_find_tools`, `weapon_read_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
+| HTTP + Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/export_case`, `/find_tools`, `/forget_case`, `/gather`, `/handle`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/providers`, `/react`, `/read_evidence`, `/read_tools`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`, `/witness`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Browser | `weapon serve` | `/console` (Operations as forms, scans planned and followed, two scans compared, cases with their evidence and report; a page over the operations and /live); `/editor` (The Rhai editor, a page that talks to /live) |
-| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
+| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_find_tools`, `weapon_read_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
 <!-- /derived -->
 
 ## Console
@@ -262,7 +262,7 @@ A script gets these functions and no others:
 | `count() -> int` | The number of capabilities; introspect mode only |
 | `invoke(id, args = [], expect = none) -> string` | Run a capability; answers its result as JSON text. With `expect`, the sha256 that manifest told of it, another definition is not run |
 | `sh(command) -> string` | Run a shell command; exec mode only |
-| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, providers, manifest, drift, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, gather, handle, witness, export_case, forget_case |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, find_tools, read_tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, providers, manifest, drift, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, gather, handle, witness, export_case, forget_case |
 | `log(value)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->
@@ -384,7 +384,7 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the audit log, the engagement, the
-  reading, difference and grouping of scans, a case with its report and the verification of its export, and the arsenal). The benchmark of the library needs
+  reading, difference and grouping of scans, a case with its report and the verification of its export, the search in the tools of a joined server, and the arsenal). The benchmark of the library needs
   `WEAPON_WAVEGLASS_SURVEY` and says so when it is skipped, as in CI.
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
@@ -401,7 +401,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   outside, that a witness never signs two pasts of one case, and that an agent is no second reviewer. `Guard.lean` bounds how deep and
   how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
   event once while the scanner's log keeps its numbers, `Tools.lean` that no hint
-  opens a tool which says it reaches outside its server, `Log.lean` what the chain of the audit log
+  opens a tool which says it reaches outside its server, `Catalogue.lean` that no wider word opens a tool which its
+  server changed, `Log.lean` what the chain of the audit log
   shows and what it cannot, `Danger.lean` how the danger of a capability is settled once its signs are given, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`

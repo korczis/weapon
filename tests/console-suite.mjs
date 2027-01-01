@@ -1431,11 +1431,85 @@ async function operations(r, l, { scan, server }) {
   await answer('masscan_jobs_list', '"next"');
   await entry('masscan_scan_run').locator('summary').click();
   await entry('masscan_scan_run').locator('[data-closed]').waitFor();
+  // A search names what may be called, and its contract is read before there is a form.
+  await entry('find_tools').locator('summary').first().click();
+  await entry('find_tools').locator('[data-field=words]').fill('jobs list');
+  await send('find_tools');
+  const found = entry('masscan/masscan_jobs_list');
+  await found.locator('summary').click();
+  await found.locator('[data-act=contract]').click();
+  await found.locator('[data-field=limit]').fill('1');
+  await found.locator('form [type=submit]').click();
+  await found.locator('[data-answer]', { hasText: '"next"' }).waitFor();
   // The plan has every kind of field there is.
   await entry('masscan_scan_plan').locator('summary').click();
   await entry('masscan_scan_plan').locator('select').first().waitFor();
   await accessible(page, `${l.lang} /console, operations`);
   await r.shot('operations', false);
+}
+
+/** The tools of joined servers: what waits says so, a contract is read on demand, and a list goes on. */
+async function decided(r, l, { server }) {
+  const { page, it } = r;
+  const w = l.site.labs.console;
+  const entry = (name) => it('entry', name);
+  const tool = (remote, name, more) => ({ id: `${remote}/${name}`, remote, name, about: `About ${name}`, effect: 'read', decision: 'approved', permitted: true, ...more });
+  const closed = { permitted: false };
+  const pages = {
+    0: { tools: [tool('a', 'new', { ...closed, decision: 'waits' }), tool('a', 'other', { ...closed, decision: 'changed' }), tool('b', 'sends', { ...closed, effect: 'emit' })], found: 5, next: 3, unanswered: [{ remote: 'gone', why: 'no answer' }], left_out: 0 },
+    3: { tools: [tool('b', 'long'), tool('b', 'look')], found: 5, next: null, unanswered: [], left_out: 0 },
+  };
+  const asked = [];
+  let fails = 0;
+  const answers = (name, answer) => page.route(`**/${name}`, async (route) => {
+    const input = route.request().postDataJSON();
+    asked.push([name, input]);
+    if (fails > 0) { fails -= 1; await route.fulfill({ status: 400, json: { error: 'not now' } }); return; }
+    await route.fulfill({ json: answer(input) });
+  });
+  await answers('find_tools', ({ words, after = 0 }) => (words === 'none' ? { tools: [], found: 0, next: null, unanswered: [], left_out: 0 } : pages[after]));
+  await answers('read_tools', ({ tools: [id] }) => ({ tools: [id === 'b/long'
+    ? { remote: 'b', name: 'long', effect: 'read', decision: 'approved', permitted: true, too_long: 50000 }
+    : { ...tool('b', 'look'), description: 'Looks around', inputSchema: { type: 'object', properties: { far: { type: 'integer' } } } }] }));
+  await answers('call', (input) => ({ told: input.tool }));
+  await r.go(server);
+  await it('tab', 'operations').click();
+  await entry('find_tools').locator('summary').first().click();
+  const send = () => entry('find_tools').locator('form [type=submit]').first().click();
+  await entry('find_tools').locator('[data-field=words]').fill('none');
+  await send();
+  await entry('find_tools').locator('[data-none]', { hasText: w.labels.all }).waitFor();
+  await entry('find_tools').locator('[data-field=words]').fill('');
+  await send();
+  await entry('find_tools').locator('[data-unanswered]', { hasText: 'gone' }).waitFor();
+  for (const [id, text] of [['a/new', w.tool_waits], ['a/other', w.tool_changed], ['b/sends', w.not_permitted]]) {
+    await entry(id).locator('summary').click();
+    const said = await entry(id).locator('[data-closed]').textContent();
+    assert.equal(said, text.replaceAll('`', '').replace('{remote}', 'a'), id);
+  }
+  // A page that does not come is told, and the button asks once more.
+  fails = 1;
+  const more = entry('find_tools').locator('[data-act=more]');
+  await more.click();
+  await entry('find_tools').locator('[data-said=more][data-kind=error]', { hasText: 'not now' }).waitFor();
+  await more.click();
+  await entry('b/look').waitFor();
+  assert.equal(await more.count(), 0);
+  assert.equal(await entry('a/new').count(), 1, 'the first page stays');
+  await entry('b/long').locator('summary').click();
+  await entry('b/long').locator('[data-act=contract]').click();
+  await entry('b/long').locator('[data-closed]', { hasText: '50' }).waitFor();
+  await entry('b/look').locator('summary').click();
+  fails = 1;
+  await entry('b/look').locator('[data-act=contract]').click();
+  await entry('b/look').locator('[data-said=contract][data-kind=error]', { hasText: 'not now' }).waitFor();
+  await accessible(page, `${l.lang} /console, tools`);
+  await entry('b/look').locator('[data-act=contract]').click();
+  await entry('b/look').locator('[data-field=far]').fill('7');
+  await entry('b/look').locator('form [type=submit]').click();
+  await entry('b/look').locator('pre', { hasText: '"told"' }).waitFor();
+  assert.deepEqual(asked.at(-1), ['call', { remote: 'b', tool: 'look', args: { far: 7 } }]);
+  await r.shot('tools', false);
 }
 
 /** A link that says nothing is dead, and a job that fails again and again is left alone. */
@@ -2002,7 +2076,7 @@ async function unkept(r, l, { server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, modes, switched, compares, undrawn, heads, asked, scriptless, typed, written, uncoloured, operations, agents, unoffered, laboratory, manager, late, silence, strange, broken, unkept, phone, desk, deskStrange, deskHanded, closed].map((part) => {
+export const consoles = [scans, others, modes, switched, compares, undrawn, heads, asked, scriptless, typed, written, uncoloured, operations, decided, agents, unoffered, laboratory, manager, late, silence, strange, broken, unkept, phone, desk, deskStrange, deskHanded, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
     const place = [closed, laboratory, switched, modes, deskHanded].includes(part) ? null : await whole();

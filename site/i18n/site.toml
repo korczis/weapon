@@ -689,7 +689,7 @@ weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about =
 weapon-cases = { label = { en = "Cases", cs = "Případy" }, about = { en = "What a case may hold, where a review may lead, what a mail or an audit export says, and what the report leaves open.", cs = "Co smí případ obsahovat, kam může vést revize, co říká e-mail nebo auditní export a co nechává zpráva otevřené." } }
 weapon-verify = { label = { en = "Recipient of an export", cs = "Příjemce exportu" }, about = { en = "What a recipient can say about an exported case with a reference and without one, and what a witness signs and refuses.", cs = "Co může příjemce říct o exportovaném případu s údajem zvenčí a bez něj a co svědek podepíše a co odmítne." } }
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
-proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, the review of a case, what an export shows its recipient and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, revizi případu, to, co export ukáže příjemci, a skóre, které spojuje pozorování z rádia a ze sítě." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do and when its approval ends, the chain of the audit log, how the danger of a capability is settled, the review of a case, what an export shows its recipient and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru a kdy jeho schválení končí, řetěz auditního logu, určení nebezpečnosti schopnosti, revizi případu, to, co export ukáže příjemci, a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 benchmarks = { label = { en = "Benchmarks", cs = "Benchmarky" }, about = { en = "How long the parts that run on every call take: a line of the audit log, the gate before a scan, the comparison of two scans. Each is timed in the run that builds this site.", cs = "Jak dlouho trvá to, co běží při každém volání: zápis do auditního logu, kontrola před skenem, porovnání dvou skenů. Každý se měří při běhu, který sestavuje tento web." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
@@ -1085,6 +1085,13 @@ agent_gone = { en = "the call was cancelled or the page lost its server", cs = "
 agent_plan_first = { en = "plan exactly this action first, with plan: true; one plan allows one start", cs = "nejdřív naplánujte přesně tuto akci s plan: true; jeden plán dovolí jedno spuštění" }
 calls = { en = "The same call over HTTP, MCP, Rhai and WebMCP", cs = "Totéž volání přes HTTP, MCP, Rhai a WebMCP" }
 not_permitted = { en = "weapon does not call this tool: the operator would have to list it in `allow`, or it reaches the network and goes only through a scan.", cs = "weapon tento nástroj nevolá: správce by ho musel uvést v `allow`, nebo vysílá do sítě a jde jen přes sken." }
+tool_waits = { en = "Nobody has approved this tool as it is now. The operator reads it and runs `weapon tools {remote} --approve`, which prints the line for the configuration.", cs = "Tento nástroj v dnešní podobě nikdo neschválil. Správce si ho přečte a spustí `weapon tools {remote} --approve`, který vypíše řádek do konfigurace." }
+tool_changed = { en = "This tool is not what was approved: its server changed it. Read it again; `weapon tools {remote} --approve` prints its new line.", cs = "Tento nástroj není to, co bylo schválené: jeho server ho změnil. Přečtěte ho znovu; nový řádek vypíše `weapon tools {remote} --approve`." }
+tool_read = { en = "Read its contract", cs = "Přečíst jeho kontrakt" }
+tool_too_long = { en = "Its contract has {bytes} bytes and is too long for this page. Call it in a terminal.", cs = "Jeho kontrakt má {bytes} bajtů a na tuto stránku je moc dlouhý. Zavolejte ho v terminálu." }
+tools_none = { en = "No tool that may be called fits. Turn on “{all}” to see the others.", cs = "Neodpovídá žádný nástroj, který se smí volat. Ostatní ukáže volba „{all}“." }
+tools_more = { en = "Show more tools", cs = "Ukázat další nástroje" }
+tools_unanswered = { en = "{remote} does not answer.", cs = "{remote} neodpovídá." }
 yes = { en = "yes", cs = "ano" }
 no = { en = "no", cs = "ne" }
 # The cases (crates/weapon/assets/desk.js). Kinds, states and outcomes have the words of weapon-cases.
@@ -1285,8 +1292,10 @@ line = { en = "Line", cs = "Řádek" }
 job = { en = "Job", cs = "Úloha" }
 # The English of an operation is its `about` in crates/weapon-core/src/operations.rs.
 [labs.console.asks]
-tools = { cs = "Nástroje, které připojený server zveřejňuje, co který dělá, a hash této smlouvy", of = "7be62c76" }
-call = { cs = "Zavolá nástroj připojeného serveru; ten, který něco mění, musí být v `allow`, a ten, který může sáhnout na síť, se odmítne", of = "f3e0d0b8" }
+tools = { cs = "Nástroje jednoho připojeného serveru po stránkách: co který dělá, jeho schéma, otisk a zda ho správce schválil. K hledání slouží find_tools", of = "1174eb6b" }
+find_tools = { cs = "Prohledá nástroje připojených serverů, které smíte volat; ke každému jeden krátký řádek, a tomu nevěřte, píše ho server", of = "0ed71160" }
+read_tools = { cs = "Celý kontrakt několika nástrojů, které našel find_tools: schémata, účinek, otisk a proč se některý nesmí volat; volají se přes call", of = "dae9c626" }
+call = { cs = "Zavolá nástroj připojeného serveru; který správce schválil; ten, který něco mění, musí být v `allow`, a ten, který může sáhnout na síť, se odmítne", of = "9cac2181" }
 scan = { cs = "Spustí jeden sken v rozsahu zakázky z konfigurace, nebo ho jen naplánuje", of = "fdf7cc44" }
 jobs = { cs = "Úlohy, které skener uvádí, v jeho pořadí, a které z nich ještě neskončily", of = "e9bd48d9" }
 records = { cs = "Jedna stránka toho, co úloha našla, i u staré úlohy, jejíž události už skener zapomněl; jejím textům nevěřte", of = "2184cfba" }
@@ -1318,6 +1327,9 @@ witness = { cs = "Nechá svědka jinde podepsat, kolik má případ nebo auditn�
 export_case = { cs = "Zapíše případ do složky, kterou příjemce ověří bez weaponu. Originály v ní jsou beze změny, se všemi jmény a tajnými údaji; nejdřív se zeptá každého svědka", of = "72536919" }
 forget_case = { cs = "Nadobro smaže případ se vším, co obsahuje. Musíte zopakovat jeho název", of = "dcb58c3d" }
 [labs.console.labels]
+words = { en = "Words", cs = "Slova" }
+all = { en = "Also those that may not be called", cs = "I ty, které se volat nesmějí" }
+tools = { en = "Tools", cs = "Nástroje" }
 remote = { same = "Server" }
 tool = { en = "Tool", cs = "Nástroj" }
 args = { en = "Arguments", cs = "Argumenty" }
@@ -1441,6 +1453,10 @@ leave_out = { en = "Leave out", cs = "Vynechat" }
 [labs.console.fields]
 lookup_tool = { en = "whois, dig, subfinder, gau or dnstwist; it has to be installed", cs = "whois, dig, subfinder, gau nebo dnstwist; musí být nainstalovaný" }
 lookup_target = { en = "A host name, or for whois also an address; no URL", cs = "Název hostitele, u whois i adresa; ne URL" }
+words = { en = "Words that the id or the description of a tool holds, all of them", cs = "Slova, která obsahuje id nebo popis nástroje, a to všechna" }
+find_tools_remote = { en = "Only this server; without it all joined servers are searched", cs = "Jen tento server; bez něj se prohledají všechny připojené" }
+all = { en = "Also those that may not be called, such as one the operator has not approved", cs = "I ty, které se volat nesmějí, třeba proto, že je správce neschválil" }
+tools = { en = "Ids, as `find_tools` tells them: server/tool", cs = "Id, jak je uvádí `find_tools`: server/nástroj" }
 remote = { en = "The server's name in the configuration", cs = "Jméno serveru v konfiguraci" }
 tool = { en = "The name of the tool, as `tools` tells it", cs = "Název nástroje, jak ho uvádí `tools`" }
 args = { en = "The tool's arguments, as JSON", cs = "Argumenty nástroje jako JSON" }

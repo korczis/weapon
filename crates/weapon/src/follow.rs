@@ -228,6 +228,7 @@ mod tests {
             RemoteMcp {
                 name: "m".into(),
                 url,
+                new_tools: weapon_core::config::NewTools::Run,
                 scan,
                 ..RemoteMcp::default()
             },

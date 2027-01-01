@@ -1,6 +1,6 @@
 lab = "permission"
 requires = ["mcp-server"]
-sources = ["crates/weapon-core/src/remote.rs", "crates/weapon-core/src/federation.rs", "crates/weapon-core/src/program.rs", "crates/weapon-core/src/findings.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/follow.rs", "docs/federation.md", "docs/reactions.md", "weapon.example.toml"]
+sources = ["crates/weapon-core/src/remote.rs", "crates/weapon-core/src/catalogue.rs", "crates/weapon-core/src/federation.rs", "crates/weapon-core/src/program.rs", "crates/weapon-core/src/findings.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/follow.rs", "docs/federation.md", "docs/reactions.md", "weapon.example.toml"]
 title = { en = "Federation: calling another server's tools", cs = "Federace: volání nástrojů jiného serveru" }
 about = { en = "How weapon lists and calls the tools of neighbouring MCP servers, how it derives a tool's risk from its annotations, and why silence counts as danger.", cs = "Jak weapon uvádí a volá nástroje sousedních serverů MCP, jak z jejich anotací odvozuje riziko a proč mlčení znamená nebezpečí." }
 [abstract]
@@ -45,21 +45,58 @@ Mnoho serverů MCP adresu nemá: spouští je příkaz a mluví přes standardn�
 [[sections]]
 id = "rule"
 title = { en = "From annotation to permission", cs = "Od anotace k povolení" }
-formula = "effect(t) = emit,    if openWorldHint(t) = true\n          read,    else if readOnlyHint(t) = true\n          change,  else if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow) ∨ lookup(t)\nlookup(t) ⇔ t ∈ passive ∧ readOnlyHint(t) = true ∧ destructiveHint(t) ≠ true ∧ effects(t) ≤ read"
+formula = "effect(t) = emit,    if openWorldHint(t) = true\n          read,    else if readOnlyHint(t) = true\n          change,  else if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ decided(t) ∧ (effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow) ∨ lookup(t))\nlookup(t) ⇔ t ∈ passive ∧ readOnlyHint(t) = true ∧ destructiveHint(t) ≠ true ∧ effects(t) ≤ read"
 [sections.text]
 en = '''
 MCP lets a server annotate a tool with hints [@mcp-tools]. weapon derives two things from them. The **risk** is a word for the reader: read-only is `low`, explicitly not destructive is `medium`, everything else is `high`. The **effect** decides. An absent hint has the pessimistic meaning the specification gives it: the tool may write, may destroy and may act on the outside world. A tool about which its server says nothing therefore cannot be called, unless your entry in `effects` opens it. Nor can a tool of which its server says that it only reads and also that it reaches the outside world: [the reach decides](test:proofs/Tools.open_world_emits), and [no word of the operator lowers it](test:proofs/Tools.operator_never_lowers).
 
 One such reach has a way of its own. A question to a public register sends a third party the question and touches no target, so no engagement could cover it. Such a tool runs when you name it in `passive` and its server says that it only reads: [without your name it stays closed](test:proofs/Tools.unnamed_never_asks), and [your name does not open one that writes](test:proofs/Tools.writer_never_asks). [Every surface judges it alike](test:weapon/passive::every_door_asks_a_lookup_that_the_operator_named), its effect stays `emit`, and [a handler that reacts to a finding never calls it](test:weapon-core/reactor::tests::a_handler_never_asks_a_lookup).
 
-This is the principle of fail-safe defaults: access rests on permission, not on exclusion [@saltzer]. A new tool on the other side is refused until someone decides about it. The lab above shows every combination.
+This is the principle of fail-safe defaults: access rests on permission, not on exclusion [@saltzer]. The lab above shows what follows from the hints alone; the decision about each tool stands before it.
 '''
 cs = '''
 MCP dovoluje serveru opatřit nástroj nápovědami [@mcp-tools]. weapon z nich odvozuje dvě věci. **Riziko** je slovo pro čtenáře: pouze čtoucí nástroj má `low`, výslovně neničící `medium` a všechno ostatní `high`. **Účinek** rozhoduje. Chybějící nápověda má pesimistický význam, který jí dává specifikace: nástroj může zapisovat, ničit i působit na okolní svět. Nástroj, o kterém server mlčí, proto nejde zavolat, pokud ho neotevře váš záznam v `effects`. A nejde ani ten, o kterém server říká, že jen čte, a zároveň že sahá do okolního světa: [rozhoduje dosah](test:proofs/Tools.open_world_emits) a [správce ho nemůže zmírnit](test:proofs/Tools.operator_never_lowers).
 
 Jeden takový dosah má vlastní cestu. Otázka do veřejného rejstříku ji prozradí třetí straně, ale nedotkne se žádného cíle, takže by ji žádná zakázka nepokryla. Takový nástroj běží, když ho uvedete v `passive` a jeho server říká, že jen čte: [bez vašeho uvedení zůstane zavřený](test:proofs/Tools.unnamed_never_asks) a [vaše uvedení neotevře ten, který zapisuje](test:proofs/Tools.writer_never_asks). [Všechna rozhraní ho posuzují stejně](test:weapon/passive::every_door_asks_a_lookup_that_the_operator_named), účinek mu zůstává `emit` a [obsluha, která reaguje na nález, ho nikdy nevolá](test:weapon-core/reactor::tests::a_handler_never_asks_a_lookup).
 
-Jde o zásadu bezpečných výchozích hodnot: přístup stojí na povolení, ne na výjimkách ze zákazu [@saltzer]. Nový nástroj na druhé straně je odmítnutý, dokud o něm někdo nerozhodne. Laboratoř výše ukazuje všechny kombinace.
+Jde o zásadu bezpečných výchozích hodnot: přístup stojí na povolení, ne na výjimkách ze zákazu [@saltzer]. Laboratoř výše ukazuje, co plyne ze samotných nápověd; před nimi stojí rozhodnutí o každém nástroji.
+'''
+[[sections]]
+id = "decision"
+title = { en = "Each tool waits for a decision", cs = "Každý nástroj čeká na rozhodnutí" }
+formula = "hash(t) = SHA-256(address, server name, effect(t), t as its server tells it)\ndecided(t) ⇔ approved[t] = hash(t),  when approved names t\n             contract is pinned ∨ new_tools = run,  otherwise"
+[sections.text]
+en = '''
+A server can change its tools at any time, and a description is text that a model reads. A tool approved for one thing can tomorrow carry the same name and another text. So the operator does not approve a name. `weapon tools <server> --approve` prints a hash for each tool, and the line that the operator pastes into the entry approves the tool with that hash.
+
+A tool that stands nowhere waits, and [the next call after a change sees the change and is refused](test:weapon/remote_tools::a_tool_waits_until_it_is_approved_and_again_when_it_changes). The refusal names the line to write. No wider word helps a tool that is not what was approved: [that is proved for every entry](test:proofs/Catalogue.changed_is_closed). Two wider words exist for the rest. `contract` pins the whole list, and `new_tools = "run"` gives up the question. [A scan starts only when the tools it will need are approved](test:weapon-core/remote::tests::a_scan_starts_only_with_tools_that_were_approved_as_they_are), and [cancelling a job waits for nobody](test:weapon-core/remote::tests::a_job_is_stopped_also_by_a_tool_that_waits).
+
+Weapon writes no approval itself. An agent can read which line is missing and cannot add it, as long as it cannot write the configuration.
+'''
+cs = '''
+Server může své nástroje kdykoli změnit a popis je text, který čte model. Nástroj schválený k jedné věci může mít zítra stejné jméno a jiný text. Správce proto neschvaluje jméno. `weapon tools <server> --approve` vypíše ke každému nástroji otisk a řádek, který správce vloží do záznamu, schvaluje nástroj s tímto otiskem.
+
+Nástroj, který nikde uvedený není, čeká a [první volání po změně změnu uvidí a je odmítnuté](test:weapon/remote_tools::a_tool_waits_until_it_is_approved_and_again_when_it_changes). Odmítnutí jmenuje řádek, který chybí. Nástroji, který není tím, co bylo schválené, nepomůže žádné širší slovo: [pro každý záznam je to dokázané](test:proofs/Catalogue.changed_is_closed). Pro ostatní nástroje existují dvě širší slova. `contract` zafixuje celý seznam a `new_tools = "run"` se otázky vzdává. [Sken se spustí, jen když jsou schválené nástroje, které bude potřebovat](test:weapon-core/remote::tests::a_scan_starts_only_with_tools_that_were_approved_as_they_are), a [zrušení úlohy na nikoho nečeká](test:weapon-core/remote::tests::a_job_is_stopped_also_by_a_tool_that_waits).
+
+Weapon sám žádné schválení nezapisuje. Agent si přečte, který řádek chybí, ale nepřidá ho, dokud nemůže zapisovat do konfigurace.
+'''
+[[sections]]
+id = "context"
+title = { en = "What a model is shown", cs = "Co uvidí model" }
+[sections.text]
+en = '''
+A joined server may publish hundreds of tools. A model that receives all their schemas pays for them in every question, and each description is one more place where foreign text can try to steer it. Three operations stand before the catalogue. `find_tools` searches what the caller may use and answers with one short line per tool. `read_tools` gives the whole contract of at most five. `call` judges the tool once more and sends the call.
+
+[With 600 tools, each answer stays below 25 KiB](test:weapon/remote_tools::several_hundred_tools_keep_the_budget), and [the bound is proved for a list of any length](test:proofs/Catalogue.shown_fits). Whoever reads on gets to the end, because [every page shows at least one tool](test:proofs/Catalogue.page_moves_on). A tool whose contract alone is longer than the room comes without its texts and says how long it is.
+
+The id of a tool is `server/tool`, so [two servers with a tool of one name are told apart](test:weapon/remote_tools::two_servers_with_a_tool_of_one_name_are_told_apart). A server that does not answer is named, and the others are searched all the same.
+'''
+cs = '''
+Připojený server může zveřejnit stovky nástrojů. Model, který dostane všechna jejich schémata, za ně platí v každé otázce a každý popis je další místo, kde se ho může cizí text pokusit vést. Před katalogem proto stojí tři operace. `find_tools` prohledá to, co volající smí použít, a ke každému nástroji odpoví jedním krátkým řádkem. `read_tools` vrátí celý kontrakt nejvýš pěti nástrojů. `call` nástroj posoudí ještě jednou a volání odešle.
+
+[Při 600 nástrojích nepřesáhne žádná odpověď 25 KiB](test:weapon/remote_tools::several_hundred_tools_keep_the_budget) a [pro seznam jakékoli délky je ta mez dokázaná](test:proofs/Catalogue.shown_fits). Kdo čte dál, dojde na konec, protože [každá stránka ukáže aspoň jeden nástroj](test:proofs/Catalogue.page_moves_on). Nástroj, jehož samotný kontrakt je delší než vyhrazené místo, přijde bez svých textů a řekne, jak je dlouhý.
+
+Id nástroje je `server/nástroj`, takže [dva servery se stejně pojmenovaným nástrojem se nespletou](test:weapon/remote_tools::two_servers_with_a_tool_of_one_name_are_told_apart). Server, který neodpoví, je v odpovědi jmenovaný a ostatní se prohledají i tak.
 '''
 [[sections]]
 id = "trust"

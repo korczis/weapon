@@ -18,6 +18,8 @@ use serde_json::{json, Map, Value};
 
 use crate::audit::{After, Audit, Begun, Ending, Start};
 use crate::capability::Danger;
+pub use crate::catalogue::Tool;
+use crate::catalogue::{seal, Decision};
 use crate::config::{Config, JobList, RemoteMcp, ScanAnswer, ScanTools};
 use crate::engagement::{Permit, Planned};
 use crate::library::hash;
@@ -37,19 +39,6 @@ pub enum Effect {
     Change,
     /// It may act on the world outside its server, for example send packets.
     Emit,
-}
-
-/// A tool a remote server publishes.
-#[derive(Debug, Clone, Serialize)]
-pub struct Tool {
-    pub name: String,
-    pub description: String,
-    pub danger: Danger,
-    pub effect: Effect,
-    /// Whether weapon's configuration lets it run on the ordinary path.
-    pub permitted: bool,
-    #[serde(rename = "inputSchema")]
-    pub input_schema: Value,
 }
 
 /// Whoever can answer a tool call: the real servers, or a stand-in in a test.
@@ -128,6 +117,8 @@ struct Remote {
     way: Box<dyn Transport>,
     tools: BTreeMap<String, Tool>,
     contract: String,
+    /// What the server calls itself.
+    server: Value,
 }
 
 impl Remote {
@@ -142,6 +133,7 @@ impl Remote {
             cfg: cfg.clone(),
             tools: BTreeMap::new(),
             contract: String::new(),
+            server: Value::Null,
         };
         remote.handshake()?;
         remote.load_tools()?;
@@ -169,6 +161,7 @@ impl Remote {
                 "clientInfo": { "name": "weapon", "version": env!("CARGO_PKG_VERSION") }
             }),
         )?;
+        self.server = hello["serverInfo"]["name"].clone();
         let greeted = self.way.greeted(&hello);
         greeted.map_err(|e| format!("{}: {e}", self.cfg.name))
     }
@@ -185,16 +178,30 @@ impl Remote {
                 let effect = effect_of(tool, operator);
                 let allowed = self.cfg.allow.contains(&name);
                 let named = self.cfg.passive.contains(&name);
+                let says = ordered(tool);
+                let sha256 = seal(&self.cfg, &self.server, effect, &says);
+                let decision = Decision::of(&self.cfg, &name, &sha256);
                 let entry = Tool {
+                    id: format!("{}/{name}", self.cfg.name),
+                    remote: self.cfg.name.clone(),
                     description: tool["description"].as_str().unwrap_or_default().into(),
-                    permitted: runs(effect, allowed) || asks(tool, operator, named),
+                    declared: tool["annotations"].as_object().cloned().unwrap_or_default(),
+                    permitted: decision.open()
+                        && (runs(effect, allowed) || asks(tool, operator, named)),
+                    called: runs(effect, allowed) || asks(tool, operator, named),
                     input_schema: tool["inputSchema"].clone(),
+                    output_schema: tool["outputSchema"].clone(),
                     danger,
                     effect,
+                    decision,
+                    sha256,
                     name: name.clone(),
                 };
-                self.tools.insert(name, entry);
-                all.push(ordered(tool).to_string());
+                // Which of the two a call would reach, only the server knows.
+                if self.tools.insert(name.clone(), entry).is_some() {
+                    return Err(format!("{} names the tool `{name}` twice", self.cfg.name));
+                }
+                all.push(says.to_string());
             }
             match page["nextCursor"].as_str() {
                 Some(cursor) => params = json!({ "cursor": cursor }),
@@ -218,10 +225,14 @@ impl Remote {
         self.tools.get(tool).ok_or_else(missing)
     }
 
-    /// A tool the ordinary path may call, or why it may not.
-    fn permitted(&self, tool: &str) -> Result<&Tool, String> {
+    /// A tool the ordinary path may call, or why it may not. One that `stops` a job is not held up by
+    /// what nobody has looked at yet.
+    fn permitted(&self, tool: &str, stops: bool) -> Result<&Tool, String> {
         match self.tool(tool)? {
-            t if t.permitted => Ok(t),
+            t if t.called => match stops {
+                true => Ok(t),
+                false => t.decided().map(|()| t),
+            },
             t if t.effect == Effect::Emit => Err(format!(
                 "`{tool}` may reach the network; it runs only through the scope-gated path, `weapon scan`, or, when its server says that it only reads, as a lookup named in `passive` for {}",
                 self.cfg.name
@@ -459,6 +470,14 @@ impl Hub {
         Self { gone, ..self }
     }
 
+    /// The same, for a caller that waits at most so many seconds for one answer.
+    pub(crate) fn hurried(mut self, seconds: u64) -> Self {
+        for endpoint in &mut self.endpoints {
+            endpoint.hurry = Some(seconds.min(endpoint.timeout_seconds));
+        }
+        self
+    }
+
     /// The entry of a server in the configuration.
     fn known(&self, name: &str) -> Result<&RemoteMcp, String> {
         let endpoint = self.endpoints.iter().find(|e| e.name == name);
@@ -587,6 +606,9 @@ impl Hub {
             let why = format!("`{}` does more than plan", tools.plan);
             return Err(self.refuse(remote, &tools.plan, why));
         }
+        if let Err(why) = server.tool(&tools.plan)?.decided() {
+            return Err(self.refuse(remote, &tools.plan, why));
+        }
         let args = server.scan_arguments(&tools, &tools.plan, permit)?;
         let detail = json!({ "remote": remote, "tool": tools.plan, "args": args });
         let begun = self.log(Start::Call, detail)?;
@@ -645,6 +667,13 @@ impl Hub {
         server.tool(&tools.cancel)?;
         if let Err(why) = server.cancels(&tools) {
             return Err(self.refuse(remote, &tools.cancel, why));
+        }
+        // All that the scan will need, also to find its job again and to end it.
+        let list = job_list(&tools).map(|list| &list.tool);
+        for tool in [&tools.start, &tools.cancel].into_iter().chain(list) {
+            if let Err(why) = server.tool(tool)?.decided() {
+                return Err(self.refuse(remote, tool, why));
+            }
         }
         let args = server.scan_arguments(&tools, &tools.start, permit)?;
         // The plan is asked of another tool, so it cannot show what this one leaves out.
@@ -895,7 +924,8 @@ impl Hub {
         tool: &str,
         looks: Result<(), String>,
     ) -> Result<(Effect, Danger), String> {
-        let known = self.open_for_calls(remote)?.permitted(tool);
+        let stops = self.stops(remote, tool);
+        let known = self.open_for_calls(remote)?.permitted(tool, stops);
         let judged = known.map(|t| (t.effect, t.danger)).and_then(|t| match t.0 {
             Effect::Change => Ok(t),
             Effect::Read | Effect::Emit => looks.map(|()| t),
@@ -1099,6 +1129,7 @@ pub(crate) mod tests {
                 allow: allow.iter().map(|s| s.to_string()).collect(),
                 token_env: token_env.into(),
                 timeout_seconds: 5,
+                new_tools: crate::config::NewTools::Run,
                 ..RemoteMcp::default()
             }],
             ..Config::default()
@@ -1701,6 +1732,81 @@ pub(crate) mod tests {
         assert_eq!(seen.len(), 5);
         assert!(seen[4].contains("masscan_scan_start") && seen[4].contains("weapon-"));
         assert!(audit.contains("remote.emit") && audit.contains("letter"));
+    }
+
+    #[test]
+    fn a_scan_starts_only_with_tools_that_were_approved_as_they_are() {
+        let listed = usual(&ALL);
+        let names: Vec<_> = (0..4)
+            .map(|n| listed["tools"][n]["name"].as_str().unwrap().to_string())
+            .collect();
+        // None left out, and then each of the four: plan, start, cancel and the list of jobs.
+        for left_out in [None, Some(0), Some(1), Some(2), Some(3)] {
+            let answers = vec![
+                told(plan("192.0.2.0/25", "f")),
+                told(json!({ "id": "j", "plan": plan("192.0.2.0/25", "f") })),
+            ];
+            let (out, seen, audit) = scan(listed.clone(), answers, |hub| {
+                let entry = &mut hub.endpoints[0];
+                entry.new_tools = crate::config::NewTools::Wait;
+                let all = names.iter().enumerate();
+                let kept = all.filter(|(n, _)| Some(*n) != left_out);
+                let url = entry.url.clone();
+                entry.approved = kept
+                    .map(|(n, name)| {
+                        let says = ordered(&listed["tools"][n]);
+                        let operator = (name == "masscan_scan_start").then_some(Effect::Emit);
+                        let at = RemoteMcp {
+                            url: url.clone(),
+                            ..RemoteMcp::default()
+                        };
+                        (
+                            name.clone(),
+                            seal(&at, &Value::Null, effect_of(&says, operator), &says),
+                        )
+                    })
+                    .collect();
+            });
+            let Some(n) = left_out else {
+                assert_eq!(out.unwrap()["id"], "j");
+                continue;
+            };
+            let why = out.unwrap_err();
+            assert!(why.contains(&format!("`{}`", names[n])), "{why}");
+            assert!(why.contains("was not approved yet"), "{why}");
+            assert!(seen.len() <= 4, "nothing was started: {seen:?}");
+            assert!(!audit.contains("remote.emit"), "{audit}");
+            assert!(
+                audit.lines().last().unwrap().contains("\"refused\""),
+                "{audit}"
+            );
+        }
+    }
+
+    /// Nobody has looked at the tool, and a job must still come to its end.
+    #[test]
+    fn a_job_is_stopped_also_by_a_tool_that_waits() {
+        let (url, _) = server(talk(
+            usual(&ALL),
+            vec![told(json!({ "state": "cancelled" }))],
+        ));
+        let (mut hub, _) = hub(&url, &["masscan_jobs_cancel"], "");
+        hub.endpoints[0].new_tools = crate::config::NewTools::Wait;
+        hub.endpoints[0].scan = Some(tools_of_a_scanner());
+        let why = hub.call("m", "masscan_jobs_list", &json!({})).unwrap_err();
+        assert!(why.contains("was not approved yet"), "{why}");
+        let told = hub.call("m", "masscan_jobs_cancel", &json!({ "job": "j" }));
+        assert_eq!(told.unwrap()["state"], "cancelled");
+    }
+
+    #[test]
+    fn a_server_that_names_a_tool_twice_is_not_used() {
+        let mut replies = hello();
+        let twice = json!({ "tools": [{ "name": "t" }, { "name": "t", "description": "other" }] });
+        replies.push(reply(2, twice));
+        let (mut hub, _) = hub(&server(replies).0, &[], "");
+        let why = hub.tools("m").unwrap_err();
+        assert!(why.contains("names the tool `t` twice"), "{why}");
     }
 
     #[test]

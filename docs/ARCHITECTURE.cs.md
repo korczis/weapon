@@ -1,4 +1,4 @@
-<!-- of: 89cc9ab2 -->
+<!-- of: a5729905 -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -36,7 +36,7 @@ k nimž patří i to, co se nečte nebo čemu weapon nerozumí ([`signs.rs`](../
 provozovatele ([`risk.rs`](../crates/weapon-core/src/risk.rs)). Před voláním se její soubory přečtou znovu.
 
 **Operace** jsou deklarované jednou, v [`operations.rs`](../crates/weapon-core/src/operations.rs). Sahají na
-připojené servery a knihovny, nebo posuzují, co dostanou: `tools`, `call`, `scan`,
+připojené servery a knihovny, nebo posuzují, co dostanou: `tools`, `find_tools`, `read_tools`, `call`, `scan`,
 `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` a
 `audit`; nebo vedou případ: `cases`, `open_case`, `case`, `add_evidence`, `evidence`, `read_evidence`, `source`, `state`, `review`,
 `report`, `gather`, `handle`, `witness`, `export_case` a `forget_case`. `providers` řekne stav programů, knihoven a připojených serverů a žádného z nich se neptá
@@ -134,7 +134,7 @@ spustí jako každý jiný program, takže za to, kam dosáhne, odpovídáte vy.
 Lean dokazuje modely těchto rozhodnutí, v [`lean/Weapon/`](../lean/Weapon): režim exec
 (`Basic`), rozsah skenu (`Egress`), sítě, které program arzenálu dostane po odečtení vyloučených adres
 (`Exclusion`), stroje, které jeden skener předá dalšímu (`Flow`), meze reakcí (`Guard`), původ webových
-stránek (`Live`), účinek nástroje připojeného serveru a režimy, které operace potřebuje (`Tools`), strop skóre
+stránek (`Live`), účinek nástroje připojeného serveru a režimy, které operace potřebuje (`Tools`), schválení takového nástroje a délka stránky nástrojů (`Catalogue`), strop skóre
 korelace (`Correlation`), rozdíl dvou skenů (`Findings`), sledování, které pokračuje po přerušeném spojení
 (`Follow`), to, jak se z nalezených znaků určí nebezpečí schopnosti (`Danger`), řetěz auditního logu (`Log`) a revize případu s tím, co říká několik běhů dohromady (`Cases`), a to, co smí příjemce vyvodit z exportu (`Evidence`). Důkazy jsou o modelech. Případy v
 [`tests/proof-cases.json`](../tests/proof-cases.json) píší modely, každý z nich, a předkládají se jejich kódu

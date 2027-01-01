@@ -19,6 +19,6 @@ timeout_seconds = 60
 # weapon closes every tool until you name it. `weapon tools prismatic` lists them. Open one only after you
 # have read what it does: what the program asks over the network is neither seen nor limited by weapon.
 # Such a tool reaches a public source, which learns the question. Name it here when its server says that it
-# only reads.
+# only reads. Approve it as it is too: `weapon tools prismatic --approve` prints the lines.
 # passive = ["osint.czech-ares"]
 allow = []

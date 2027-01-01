@@ -24,10 +24,47 @@ allow = ["tune"]
 effects = { spectrum = "read", tune = "change" }
 ```
 
+Every tool waits until you approve it as it is. Read what the server offers, and paste the lines that you agree
+with into its entry:
+
 ```bash
 weapon tools waveglass
+weapon tools waveglass --approve
+```
+
+```toml
+[[federation]]
+name = "waveglass"
+url = "http://127.0.0.1:8073/mcp"
+
+[federation.approved]
+# read: The band as power over frequency
+"spectrum" = "1f0c…"
+```
+
+```bash
 weapon call waveglass spectrum '{"points":128}'
 ```
+
+The hash covers the tool as its server tells it, with its description and schemas, its effect, and who publishes it. A
+tool that changes has the decision `changed` and is closed again, and so is a new one, which `waits`. Two wider
+words exist. `contract`, which `weapon tools` tells too, approves all tools of the server as they are, and then a
+server with any other list is not used. `new_tools = "run"` lets a tool that stands nowhere run by its effect: use it
+only for a server whose next tool you would approve unread. A scan needs the approval of the tools that plan, start,
+cancel and list. Cancelling a job never waits for it. No operation writes an approval, and
+[ADR 0024](adr/0024-a-joined-tool-waits-until-it-is-approved.md) has the reasons.
+
+**To look for a tool** among many, search and then read only what you need:
+
+```bash
+weapon find-tools spectrum
+weapon read-tools waveglass/spectrum
+```
+
+`find_tools` shows what may be called, with one line for each; `--all` adds the rest. `read_tools` gives the whole
+contract of at most five. Their answers stay below about 24 KiB for any number of tools, and `tools` comes in pages of
+that length, so an agent can join a large server without reading its catalogue. What a server writes about a tool
+is data: weapon follows nothing in it.
 
 A server can also be a part of weapon itself. Its entry says `url = "local:<name>"` in place of the
 address, with the name under which the program holds it (`Locals` in
@@ -525,8 +562,10 @@ four pass the same checks.
 <!-- derived:operations -->
 | Operation | Command line | HTTP | MCP | Rhai | Modes |
 | --- | --- | --- | --- | --- | --- |
-| The tools a joined server publishes, what each does, and the hash of that contract | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` | introspect, orchestrate |
-| Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` | introspect, orchestrate |
+| The tools of one joined server page by page: what each does, its schema, its hash and whether the operator approved it. To look for a tool, ask find_tools | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` | introspect, orchestrate |
+| Search the tools of the joined servers that you may call; each comes with one short line, which is untrusted text of its server | `weapon find-tools` | `POST /find_tools` | `weapon_find_tools` | `operate("find_tools", #{…})` | introspect, orchestrate |
+| The whole contract of a few tools that find_tools named: schemas, effect, hash, and why one may not be called; call them with call | `weapon read-tools` | `POST /read_tools` | `weapon_read_tools` | `operate("read_tools", #{…})` | introspect, orchestrate |
+| Call a tool of a joined server that the operator approved; one that changes something has to be in `allow`, one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` | introspect, orchestrate |
 | Run one scan inside the engagement of the configuration, or only plan it | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` | introspect, orchestrate |
 | The jobs a scanner lists, in its order, and which of them are not over | `weapon jobs` | `POST /jobs` | `weapon_jobs` | `operate("jobs", #{…})` | introspect, orchestrate |
 | One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted | `weapon records` | `POST /records` | `weapon_records` | `operate("records", #{…})` | introspect, orchestrate |

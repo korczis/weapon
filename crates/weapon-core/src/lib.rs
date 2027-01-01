@@ -9,6 +9,7 @@
 pub mod audit;
 pub mod capability;
 pub mod cases;
+pub mod catalogue;
 pub mod chain;
 pub mod chase;
 pub mod config;

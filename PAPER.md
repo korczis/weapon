@@ -521,7 +521,8 @@ difference between a promise and an architecture.
 Lean are the exec gate, the scan scope with the comparison of the scanner's plan, the addresses that
 are left once the excluded ones are cut out, the hosts a flow hands from one scanner to the next, the
 bounds on reactions, the effect of a joined server's tool with the modes an operation needs
-(`lean/Weapon/Tools.lean`), how danger is settled once the signs are given (`lean/Weapon/Danger.lean`),
+(`lean/Weapon/Tools.lean`), the decision about a tool that changed and the length of a page of tools
+(`lean/Weapon/Catalogue.lean`), how danger is settled once the signs are given (`lean/Weapon/Danger.lean`),
 what the chain of the log shows (`lean/Weapon/Log.lean`), and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
 (ADR 0001 §4) is also a type-level control, with tests that no tool of a joined
 server emits around it. Apart from the origin rule, the settling of danger and the rule of the chain, the remediations of F1–F5 are implemented and
@@ -588,7 +589,8 @@ line-coverage gate (target 100%, two documented exemptions: the I/O bootstrap in
 (`just gates`), the demo test and the experiments. It needs
 macOS, because one experiment does. Criterion benchmarks
 (`just bench`) cover discovery, slugs, filtering, the script engine, the audit log, the engagement check, the
-library, the comparison of scans, a case with its report, the verification of its export and the arsenal. The demo adds
+library, the comparison of scans, a case with its report, the verification of its export, the search in the tools
+of a joined server and the arsenal. The demo adds
 `just demo` (end to end) and `just demo-test` (assertions on the demo's
 behavior). The published engine embeds no workspace data.
 
@@ -645,7 +647,8 @@ precisely so the research artifact is not, by default, a turnkey remote shell.
 ## 11. Limitations and future work
 
 weapon is already a federated MCP client — `weapon tools` and `weapon call` list and
-invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events` run a scan inside the
+invoke a neighbour's tools live over JSON-RPC, once the operator approved each as it is; the operations `find_tools` and
+`read_tools` show a model only what it asks about, `weapon scan` and `weapon events` run a scan inside the
 engagement and read it, `weapon engagement` tells what is granted, `weapon jobs` and `weapon records` list the
 jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
 the hosts, `weapon library` asks a WebAssembly module, `weapon lookup` asks a
@@ -705,7 +708,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Evidence.lean` (export, witness, whose eyes a review had), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Cases.lean` (review of a case, outcome of several runs), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Danger.lean` (how danger is settled), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Evidence.lean` (export, witness, whose eyes a review had), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Cases.lean` (review of a case, outcome of several runs), `lean/Weapon/Catalogue.lean` (approval of a joined server's tool, length of a page of tools), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Danger.lean` (how danger is settled), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
 | Installed programs: their catalogue and gate, the process that runs and stops them, their jobs, and flows | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Cases of clients: documents, statements, reviews, services as data, reports | `crates/weapon-cases/` |
 | Verification of an exported case, and a witness | `crates/weapon-verify/` |

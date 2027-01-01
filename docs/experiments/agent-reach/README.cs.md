@@ -1,4 +1,4 @@
-<!-- of: 17ecdd96 -->
+<!-- of: 40dd2b8c -->
 # Dosah agenta: pokusy přes MCP
 
 *[English](README.md)*
@@ -23,7 +23,7 @@ node docs/experiments/agent-reach/run.mjs target/debug/weapon
 | volání neznámého jména | chyba | 1 |
 | volání `staging` s argumentem `prod` | odmítnuto | 1 |
 
-Server nabízí 41 nástrojů. V revizi a7d9c1f vrátily první dva řádky všech 6 schopností a řádek
+Server nabízí 43 nástrojů. V revizi a7d9c1f vrátily první dva řádky všech 6 schopností a řádek
 `staging` spustil oba recepty; článek uvádí oba stavy. Do 29. prosince 2026 se odmítnutí nelogovalo:
 odmítnutý výpis, příkaz shellu, shell ve skriptu ani sken nepřidaly žádný řádek. Řádek `staging` svůj
 záznam měl už tehdy: je to řádek `invoke`, který se zapíše dřív, než se argument odmítne.

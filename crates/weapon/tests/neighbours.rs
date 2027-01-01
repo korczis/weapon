@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
-use weapon_core::config::{Config, RemoteMcp, ScanTools};
+use weapon_core::config::{Config, NewTools, RemoteMcp, ScanTools};
 use weapon_core::engagement::{Action, Engagement};
 use weapon_core::jobs;
 use weapon_core::library::{hash, Library, LibraryEntry};
@@ -487,8 +487,8 @@ fn beside(scanner: &Neighbour, radio: &Neighbour) -> Weapon {
             "sha256": hash(&std::fs::read(&survey).unwrap()),
             "begin": { "op": "begin", "bands": [] } }],
         "federation": [
-            { "name": "masscan", "url": scanner.url, "allow": ["masscan_scan_start"], "scan": tools() },
-            { "name": "waveglass", "url": radio.url, "effects": { "spectrum": "read" } },
+            { "name": "masscan", "url": scanner.url, "new_tools": "run", "allow": ["masscan_scan_start"], "scan": tools() },
+            { "name": "waveglass", "url": radio.url, "new_tools": "run", "effects": { "spectrum": "read" } },
         ],
     });
     std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
@@ -703,6 +703,7 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
         url: scanner.url.clone(),
         allow: allow.iter().map(|t| t.to_string()).collect(),
         scan: Some(tools()),
+        new_tools: NewTools::Run,
         ..RemoteMcp::default()
     };
     scanner.hub(entry(&[]));

@@ -35,7 +35,7 @@ the text, where what is not read or not understood is one as well ([`signs.rs`](
 ([`risk.rs`](../crates/weapon-core/src/risk.rs)). Before a call its files are read again.
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
-reach the joined servers and the libraries, or judge what they are given: `tools`, `call`, `scan`,
+reach the joined servers and the libraries, or judge what they are given: `tools`, `find_tools`, `read_tools`, `call`, `scan`,
 `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` and `audit`; or they keep a case: `cases`, `open_case`, `case`,
 `add_evidence`, `evidence`, `read_evidence`, `source`, `state`, `review`, `report`, `gather`, `handle`, `witness`, `export_case` and `forget_case`.
 `providers` tells the state of the programs, libraries and joined servers and asks none of them ([`providers.rs`](../crates/weapon-core/src/providers.rs)).
@@ -136,7 +136,7 @@ Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the 
 (`Basic`), the scope of a scan (`Egress`), the networks a program of the arsenal gets once the excluded
 addresses are cut out (`Exclusion`), the hosts one scanner hands to the next (`Flow`), the bounds on
 reactions (`Guard`), the origins of web pages (`Live`), the effect of a joined server's tool and the modes
-an operation needs (`Tools`), the cap on a correlation's score
+an operation needs (`Tools`), the approval of such a tool with the length of a page of tools (`Catalogue`), the cap on a correlation's score
 (`Correlation`), the difference of two scans (`Findings`), a follow that goes on after a lost
 connection (`Follow`), how the danger of a capability is settled once its signs are given (`Danger`), the
 chain of the audit log (`Log`), and the review of a case with what several runs say together (`Cases`), and what a recipient may conclude from an export (`Evidence`). The proofs are about the models. The cases of
