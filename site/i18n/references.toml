@@ -1542,3 +1542,18 @@ href = "https://doi.org/10.1145/168619.168635"
 by = "The Rust Reference"
 work = "Type layout"
 href = "https://doc.rust-lang.org/reference/type-layout.html"
+[parnas]
+by = "D. L. Parnas, 1972"
+work = "On the Criteria To Be Used in Decomposing Systems into Modules"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/361598.361623"
+[unsafe-rust]
+by = "V. Astrauskas, C. Matheja, F. Poli, P. Müller, A. J. Summers, 2020"
+work = "How Do Programmers Use Unsafe Rust?"
+venue = "Proceedings of the ACM on Programming Languages (OOPSLA)"
+href = "https://doi.org/10.1145/3428204"
+[linearizability]
+by = "M. P. Herlihy, J. M. Wing, 1990"
+work = "Linearizability: A Correctness Condition for Concurrent Objects"
+venue = "ACM Transactions on Programming Languages and Systems"
+href = "https://doi.org/10.1145/78969.78972"

@@ -1,16 +1,91 @@
 requires = ["capability-contract"]
-sources = ["Cargo.toml", "crates/weapon-core/src/lib.rs", "crates/weapon-core/src/capability.rs", "crates/weapon-core/src/program.rs", "crates/weapon/src/app.rs", "rust-toolchain.toml"]
+sources = ["Cargo.toml", "crates/weapon-core/src/lib.rs", "crates/weapon-core/src/capability.rs", "crates/weapon-core/src/registry.rs", "crates/weapon-core/src/program.rs", "crates/weapon-core/src/transport.rs", "crates/weapon/src/app.rs", "rust-toolchain.toml"]
+
 title = { en = "Architecture: a core that knows no surface", cs = "Architektura: jádro, které nezná rozhraní" }
 about = { en = "How weapon divides into a library and thin front ends, where a process may start, how a new scan replaces the old one, and what the type system enforces.", cs = "Jak se weapon dělí na knihovnu a tenká rozhraní, kde smí vzniknout proces, jak nové zjištění nahradí staré a co vynucuje typový systém." }
+keywords = { en = "modularity, information hiding, visibility, side effects, unsafe code, typestate, snapshot", cs = "modularita, skrývání informací, viditelnost, vedlejší účinky, kód unsafe, typestate, snímek" }
+
 [abstract]
 en = '''
-weapon is small, and its structure is meant to keep it so. The library holds everything worth testing and knows nothing of HTTP, MCP or a terminal. The page explains the division, the few places where effects happen, the handling of concurrent readers, and two gates where a type replaces a convention.
+Whoever reviews a security tool wants to know first where it acts. weapon is divided into a library that knows nothing of HTTP, MCP or a terminal, thin surfaces over it, and a few crates with one task each. This paper asks whether that division tells a reviewer where a process starts, where a connection opens and where unchecked code stands. It does not. Any crate may call the standard library, and no wall between crates stops it. We read the places from the source and find ten files that start a process, more than an earlier version of this page named. What does hold is narrower: a type that only a check can make, a function that other crates cannot name, and a count that is taken again with the other experiments. We say what each of the three refuses and what it lets through.
 '''
 cs = '''
-weapon je malý a jeho struktura ho má malým udržet. Knihovna obsahuje všechno, co stojí za testování, a neví nic o HTTP, MCP ani terminálu. Stránka vysvětluje toto rozdělení, několik míst, kde vznikají účinky, zacházení se souběžnými čtenáři a dvě brány, kde typ nahrazuje dohodu.
+Kdo kontroluje bezpečnostní nástroj, chce nejdřív vědět, kde nástroj jedná. weapon se dělí na knihovnu, která neví nic o HTTP, MCP ani terminálu, na tenká rozhraní nad ní a na pár částí, z nichž každá má jeden úkol. Text se ptá, jestli toto rozdělení kontrolujícímu řekne, kde vzniká proces, kde se otevírá spojení a kde stojí nekontrolovaný kód. Neřekne. Standardní knihovnu smí volat kterákoli část a žádná zeď mezi nimi tomu nebrání. Místa čteme ze zdrojového kódu a nacházíme deset souborů, které spouštějí proces, víc, než uváděla dřívější podoba této stránky. Co opravdu drží, je užší: typ, který umí vyrobit jen kontrola, funkce, kterou ostatní části nemohou pojmenovat, a soupis, který se pořizuje znovu s ostatními experimenty. Říkáme, co z toho co odmítne a co propustí.
 '''
+
+[question]
+en = '''
+Does the division into crates show a reviewer every place where weapon acts?
+'''
+cs = '''
+Ukáže rozdělení na části workspace kontrolujícímu každé místo, kde weapon jedná?
+'''
+
+[[contributions]]
+en = "The direction of the dependencies, and what it does and does not say ([fig:crates])."
+cs = "Směr závislostí a to, co z něj plyne a co ne ([fig:crates])."
+[[contributions]]
+en = "A list of every file that starts a process, read from the source, with what each one starts ([tab:effects])."
+cs = "Seznam všech souborů, které spouštějí proces, přečtený ze zdrojového kódu, i s tím, co který spouští ([tab:effects])."
+[[contributions]]
+en = "A comparison of the rules that the compiler keeps with those that only a test or a reader keeps ([tab:types])."
+cs = "Porovnání pravidel, která hlídá překladač, s těmi, která hlídá jen test nebo čtenář ([tab:types])."
+
+[evidence]
+en = '''
+The places where weapon acts were [read from the source by a script](test:experiments/effect-places), which names its own blind spots. What the compiler refuses is shown by documentation tests that must fail to compile. Nobody measured whether the division helps a reviewer: no review was timed, and no other architecture was tried for comparison.
+'''
+cs = '''
+Místa, kde weapon jedná, [vyčetl ze zdrojového kódu skript](test:experiments/effect-places), který sám uvádí, co nevidí. Co odmítne překladač, ukazují dokumentační testy, které se přeložit nesmějí. Jestli rozdělení kontrolujícímu pomáhá, nikdo neměřil: žádné čtení jsme nestopovali a jinou architekturu pro srovnání nezkoušeli.
+'''
+
+[situation]
+en = '''
+A company wants to let weapon onto its developers' machines, and somebody in its security team has an afternoon to look at the source. Nobody reads a whole program in an afternoon. So the reader looks for the places that matter: where a program starts, where something leaves for the network, where the language stops checking.
+
+A tidy directory looks like an answer. There is a core, there are surfaces, and a page such as this one says that the effects are in a few modules. The reader believes it and reads those modules.
+
+An earlier version of this page said that processes start in three places. It was true once. Then came the arsenal, the readers of documents and the signatures of a case, and nobody had to change the page for the program to compile.
+'''
+cs = '''
+Firma chce weapon pustit na stroje svých vývojářů a někdo z jejího bezpečnostního týmu má odpoledne na to, aby se podíval do zdrojového kódu. Celý program za odpoledne nikdo nepřečte. Čtenář proto hledá místa, na kterých záleží: kde se spouští program, kde něco odchází do sítě, kde jazyk přestává kontrolovat.
+
+Uklizená složka vypadá jako odpověď. Je tu jádro, jsou tu rozhraní a stránka, jako je tahle, říká, že účinky vznikají v pár modulech. Čtenář jí uvěří a přečte ty moduly.
+
+Dřívější podoba této stránky tvrdila, že procesy vznikají na třech místech. Kdysi to byla pravda. Pak přibyl arzenál, čtení dokumentů a podpisy případu a nikdo kvůli tomu stránku měnit nemusel, program se přeložil i tak.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**What a module is for.** Parnas asked by which criterion a system should be cut into modules, and compared a cut along the steps of the work with one in which each module hides a decision [@parnas]. weapon follows the second: the surfaces do not know how a capability is judged, and the core does not know who asked over which protocol.
+
+**Small enough to read.** Saltzer and Schroeder ask that a protection mechanism be as simple and small as possible, because faults that open an unwanted path are not noticed in normal use and can only be found by reading [@saltzer].
+
+**What a compiler can hold.** Strom and Yemini made the set of permitted operations depend on the state an object has reached, so that a compiler rejects an operation performed too early [@typestate]. In Rust a value that only a check hands out does a similar job. Jung and co-authors proved a realistic subset of Rust safe and stated what libraries with unsafe code must additionally satisfy [@rustbelt].
+
+**Unchecked code.** Astrauskas and co-authors name the assumption behind Rust: unsafe code is used sparingly, is easy to review and hides behind a safe interface, and they set out to check it on a large body of projects [@unsafe-rust].
+
+**Where proofs end.** Fonseca and co-authors found that faults of verified systems sat mostly where verified and unverified components meet [@verified-bugs]. A boundary drawn on a diagram is such a place.
+'''
+cs = '''
+**K čemu je modul.** Parnas se ptal, podle čeho systém na moduly řezat, a porovnal řez podle kroků práce s řezem, kde každý modul skrývá jedno rozhodnutí [@parnas]. weapon se drží druhého: rozhraní nevědí, jak se schopnost posuzuje, a jádro neví, kdo se ptal a kterým protokolem.
+
+**Dost malé na přečtení.** Saltzer a Schroeder chtějí, aby byl ochranný mechanismus co nejjednodušší a nejmenší, protože chyb, které otevírají nechtěnou cestu, si při běžném používání nikdo nevšimne a najde je jen čtení [@saltzer].
+
+**Co udrží překladač.** Strom a Yemini nechali množinu povolených operací záviset na stavu, do kterého objekt dospěl, takže překladač odmítne operaci provedenou příliš brzy [@typestate]. V Rustu dělá podobnou práci hodnota, kterou vydá jen kontrola. Jung a spoluautoři dokázali bezpečnost realistické podmnožiny Rustu a popsali, co musí navíc splnit knihovny s kódem unsafe [@rustbelt].
+
+**Nekontrolovaný kód.** Astrauskas a spoluautoři pojmenovávají předpoklad, na kterém Rust stojí: kódu unsafe je málo, snadno se kontroluje a schovává se za bezpečným rozhraním. Vydali se ho ověřit na velkém souboru projektů [@unsafe-rust].
+
+**Kde důkazy končí.** Fonseca a spoluautoři zjistili, že chyby ověřených systémů ležely většinou tam, kde se ověřené součásti stýkají s neověřenými [@verified-bugs]. Hranice nakreslená v diagramu je právě takové místo.
+'''
+
 [[sections]]
 id = "crates"
+role = "model"
 title = { en = "The division", cs = "Rozdělení" }
 [sections.text]
 en = '''
@@ -23,59 +98,217 @@ The repository is a Cargo workspace [@workspaces], so its crates share one lockf
 - `weapon-verify` reads [an exported case](topic:evidence-export) for its recipient and signs as a witness. It takes no code from the crate that writes the export, and of other programs it starts only `ssh-keygen`;
 - `weapon-site` derives this website, the lists and links of this page included.
 
-Dependencies point one way, from the surfaces to the core. A fourth surface would need no change in the library.
+[fig:crates] draws the dependencies. They point one way, from the surfaces to the core, and Cargo refuses a circle. Another surface would need no change in the library.
+
+An arrow says who may use whom. Who may act it leaves open: every crate reaches the standard library directly, and with it files, processes and the network.
 '''
 cs = '''
 Repozitář je workspace Cargo [@workspaces], takže jeho části sdílejí jeden lockfile a jednu sadu verzí:
 
 - `weapon-core` obsahuje zjišťování, [registr](topic:capability-contract), brány, auditní log, skriptování a klienta federace;
 - `weapon` obsahuje [příkazovou řádku](topic:command-line), [server MCP](topic:mcp-server) a [server HTTP](topic:http-openapi);
-- `weapon-arsenal` zná [programy tohoto stroje](topic:local-arsenal) a posuzuje jejich běh, `weapon-flow` ho provede, drží jeho úlohu a [vede flow](topic:scan-flows);
+- `weapon-arsenal` zná [programy tohoto stroje](topic:local-arsenal) a posuzuje jejich běh, `weapon-flow` ho provede, drží jeho úlohu a vede [flow](topic:scan-flows) od jednoho skeneru ke druhému;
 - `weapon-cases` ví, co je [případ](topic:cases) a co do něj smí přibýt. Na žádné jiné části weaponu nezávisí, nespouští programy a neotevírá spojení;
 - `weapon-verify` čte [exportovaný případ](topic:evidence-export) pro jeho příjemce a podepisuje jako svědek. Od části, která export zapisuje, nepřebírá žádný kód a z cizích programů spouští jen `ssh-keygen`;
 - `weapon-site` odvozuje tento web včetně seznamů a odkazů na této stránce.
 
-Závislosti míří jedním směrem, od rozhraní k jádru. Čtvrté rozhraní by v knihovně nevyžadovalo žádnou změnu.
+Závislosti kreslí [fig:crates]. Míří jedním směrem, od rozhraní k jádru, a kruh Cargo odmítne. Další rozhraní by v knihovně nevyžadovalo žádnou změnu.
+
+Šipka říká, kdo smí koho použít. Kdo smí jednat, nechává otevřené: každá část dosáhne přímo na standardní knihovnu a s ní na soubory, procesy a síť.
 '''
+[sections.figure]
+caption = { en = "Which crate takes which. Each could start a process without changing an arrow", cs = "Která část přebírá kterou. Spustit proces by mohla každá, aniž by se změnila jediná šipka" }
+nodes = [
+  { id = "weapon", kind = "surface", label = { same = "weapon" } },
+  { id = "flow", kind = "core", label = { same = "weapon-flow" } },
+  { id = "arsenal", kind = "core", label = { same = "weapon-arsenal" } },
+  { id = "site", kind = "surface", label = { same = "weapon-site" } },
+  { id = "core", kind = "defense", label = { same = "weapon-core" } },
+  { id = "cases", kind = "core", label = { same = "weapon-cases" } },
+  { id = "verify", kind = "peer", label = { same = "weapon-verify" } },
+]
+edges = [
+  ["weapon", "flow", "default"],
+  ["flow", "arsenal", "default"],
+  ["weapon", "core", "default"],
+  ["arsenal", "core", "default"],
+  ["site", "core", "default"],
+  ["core", "cases", "default"],
+  ["core", "verify", "default"],
+]
+
 [[sections]]
-id = "effects"
-title = { en = "Where effects happen", cs = "Kde vznikají účinky" }
+id = "snapshot"
+role = "method"
+title = { en = "Readers keep their snapshot", cs = "Čtenář si drží svůj snímek" }
 [sections.text]
 en = '''
-A review of a security tool begins with the question where it acts. Processes start in three places. The module `capability` has one function for a discovered capability and one for a [shell command](topic:exec-gate), and both start it through the module `running`; the crate `weapon-flow` starts and stops the programs of the [arsenal](topic:local-arsenal), with the processes of weapon that watch over them; the module `program` starts the program of a [joined server](topic:mcp-federation) that has a command in place of an address, and ends it. Network calls to joined servers are judged in `remote` and leave from `transport`. Foreign machine code is loaded in one file, which holds the only `unsafe` code of the [plugin loader](topic:native-plugins).
+One decision belongs to the core and shows on every surface. A new scan of the workspace does not change the registry. It builds another one and swaps a shared pointer. A request that began earlier finishes with the registry it started with, and nobody sees a half-built list. The lock is held only for the exchange, and [a list that is judged late replaces no later one](test:weapon/app::tests::a_list_that_is_judged_late_replaces_no_later_one).
+
+Herlihy and Wing call an object linearizable when each operation seems to take effect at one instant between its call and its answer [@linearizability]. Reading the pointer does so. A whole request does not: it holds its snapshot for as long as it runs.
+
+The cost is memory for two registries during the swap, and an identifier that a caller read a moment ago may be gone when it is used. The second is unavoidable, since files can disappear in any case, and it ends in an ordinary error. Before a call the files behind the capability are [read again](topic:capability-contract), so an old list does not start an old command. How long a new list takes is followed by [a benchmark over fifty crates](test:benchmarks/discover_50_crates).
 
 The core is synchronous. The servers run it on threads reserved for blocking work, so a long build does not stop the HTTP server from answering others.
 '''
 cs = '''
-Kontrola bezpečnostního nástroje začíná otázkou, kde nástroj jedná. Procesy vznikají na třech místech. Modul `capability` má jednu funkci pro nalezenou schopnost a druhou pro [příkaz shellu](topic:exec-gate), obě ho spouštějí přes modul `running`; balíček `weapon-flow` spouští a ukončuje programy [arzenálu](topic:local-arsenal) i procesy weaponu, které na ně dohlížejí, a modul `program` spouští a ukončuje program [připojeného serveru](topic:mcp-federation), který má místo adresy příkaz. Síťová volání na propojené servery posuzuje `remote` a odesílá `transport`. Cizí strojový kód se načítá v jediném souboru, kde je i jediný kód `unsafe` pro [načítání pluginů](topic:native-plugins).
+Jedno rozhodnutí patří jádru a je vidět na každém rozhraní. Nové zjišťování ve workspace registr nemění. Sestaví jiný a vymění sdílený ukazatel. Požadavek, který začal dřív, doběhne s registrem, se kterým začal, a nikdo nevidí napůl sestavený seznam. Zámek se drží jen po dobu výměny a [seznam posouzený pozdě nenahradí žádný novější](test:weapon/app::tests::a_list_that_is_judged_late_replaces_no_later_one).
+
+Herlihy a Wingová nazývají objekt linearizovatelným, když každá operace jako by nastala v jediném okamžiku mezi voláním a odpovědí [@linearizability]. Čtení ukazatele takové je. Celý požadavek ne: svůj snímek drží, dokud běží.
+
+Cenou je paměť na dva registry během výměny a to, že identifikátor přečtený před chvílí už při použití nemusí existovat. Tomu druhému se vyhnout nedá, protože soubory mohou zmizet tak jako tak, a skončí to běžnou chybou. Soubory, ze kterých schopnost vzešla, se před voláním [čtou znovu](topic:capability-contract), takže starý seznam nespustí starý příkaz. Jak dlouho nový seznam trvá, sleduje [benchmark nad padesáti projekty](test:benchmarks/discover_50_crates).
 
 Jádro je synchronní. Servery ho spouštějí na vláknech vyhrazených pro blokující práci, takže dlouhý překlad nebrání serveru HTTP odpovídat ostatním.
 '''
+
 [[sections]]
-id = "snapshot"
-title = { en = "Readers keep their snapshot", cs = "Čtenář si drží svůj snímek" }
+id = "effects"
+role = "evaluation"
+title = { en = "Where effects happen", cs = "Kde vznikají účinky" }
 [sections.text]
 en = '''
-A new scan does not change the registry; it builds another and swaps a shared pointer. A request that began earlier finishes with the registry it started with, and nobody sees a half-built list. The lock is held only for the exchange.
+To repeat the reading, run this in a checkout. It builds nothing:
 
-The cost is memory for two registries during the swap, and an identifier that a caller read a moment ago may be gone when it is used. The second is unavoidable, since files can disappear in any case, and it ends in an ordinary error.
+```sh
+node docs/experiments/effect-places/run.mjs
+```
+
+[tab:effects] lists the files it finds, with what each one starts. Ten files in four crates is a good deal more than "a few places". They fall into three groups. Two rows start what was found or asked for and therefore stand behind the gates. Three start weapon itself or a tool of the system. The others start one named helper for one task.
+
+Connections are fewer. Calls to joined servers, such as those of [`scan`](op:scan), are judged in `remote` and leave from `transport`, and the command line opens the address on which the server listens. The only `unsafe` block of the workspace [opens native plugins](topic:native-plugins).
+
+The list says where to read. It does not say that what is there is right, and a reader who wants to know [what stands between a request and its effect](src:docs/ARCHITECTURE.md) finds that in the description of the architecture.
 '''
 cs = '''
-Nové zjišťování registr nemění, sestaví jiný a vymění sdílený ukazatel. Požadavek, který začal dřív, doběhne s registrem, se kterým začal, a nikdo nevidí napůl sestavený seznam. Zámek se drží jen po dobu výměny.
+Kdo chce čtení zopakovat, spustí v pracovní kopii tohle. Nic se nepřekládá:
 
-Cenou je paměť na dva registry během výměny a to, že identifikátor přečtený před chvílí už při použití nemusí existovat. Tomu druhému se vyhnout nedá, protože soubory mohou zmizet tak jako tak, a skončí to běžnou chybou.
+```sh
+node docs/experiments/effect-places/run.mjs
+```
+
+[tab:effects] uvádí nalezené soubory i s tím, co který spouští. Deset souborů ve čtyřech částech je o dost víc než „pár míst“. Tvoří tři skupiny. Dva řádky spouštějí to, co se našlo nebo o co někdo požádal, a stojí proto za branami. Tři spouštějí sám weapon nebo nástroj systému. Ostatní spouštějí jednoho určeného pomocníka pro jeden úkol.
+
+Spojení je méně. Volání na připojené servery, například ta z operace [`scan`](op:scan), posuzuje `remote` a odesílá `transport` a adresu, na které server naslouchá, otevírá příkazová řádka. Jediný blok `unsafe` v celém workspace [otevírá nativní pluginy](topic:native-plugins).
+
+Seznam říká, kde číst. Neříká, že to, co tam stojí, je správně, a co leží [mezi požadavkem a jeho účinkem](src:docs/ARCHITECTURE.md), najde čtenář v popisu architektury.
 '''
+[sections.table]
+caption = { en = "Every file whose shipped code starts a process", cs = "Všechny soubory, jejichž vydávaný kód spouští proces" }
+[sections.table.body]
+en = '''
+| File | What it starts | Who lets it |
+|---|---|---|
+| `weapon-core/capability.rs` | a discovered capability; a [shell command](topic:exec-gate) | the registry; the exec gate |
+| `weapon-flow/guard.rs` | a program of the [arsenal](topic:local-arsenal) | the engagement or the gate of passive programs |
+| `weapon-core/program.rs` | the program of a [joined server](topic:mcp-federation), and a watcher that ends it | the configuration names it |
+| `weapon-core/evidence.rs` | a program that reaches a witness of a case | the configuration names it |
+| `weapon-flow/document.rs` | a reader of documents for a case | the limits of a lookup |
+| `weapon-verify/lib.rs`, `weapon-verify/witness.rs` | `ssh-keygen`, which checks and signs | a fixed name |
+| `weapon-flow/server.rs`, `weapon/main.rs` | weapon itself, as keeper or guard of a run | the same binary, which judges again |
+| `weapon-flow/turn.rs` | `/bin/ps`, which tells whose a process is | a fixed path |
+'''
+cs = '''
+| Soubor | Co spouští | Kdo to pouští |
+|---|---|---|
+| `weapon-core/capability.rs` | nalezenou schopnost; [příkaz shellu](topic:exec-gate) | registr; brána exec |
+| `weapon-flow/guard.rs` | program [arzenálu](topic:local-arsenal) | zakázka, nebo brána pasivních programů |
+| `weapon-core/program.rs` | program [připojeného serveru](topic:mcp-federation) a hlídače, který ho ukončí | jmenuje ho konfigurace |
+| `weapon-core/evidence.rs` | program, který se dovolá svědka případu | jmenuje ho konfigurace |
+| `weapon-flow/document.rs` | čtečku dokumentů pro případ | omezení dotazů |
+| `weapon-verify/lib.rs`, `weapon-verify/witness.rs` | `ssh-keygen`, který ověřuje a podepisuje | pevné jméno |
+| `weapon-flow/server.rs`, `weapon/main.rs` | sám weapon jako správce nebo hlídač běhu | tentýž program, který posuzuje znovu |
+| `weapon-flow/turn.rs` | `/bin/ps`, který řekne, čí je proces | pevná cesta |
+'''
+
 [[sections]]
 id = "types"
+role = "evaluation"
 title = { en = "A type in place of a rule", cs = "Typ místo pravidla" }
 [sections.text]
 en = '''
-“Check the scope before you scan” is a rule that someone will forget. The [scope gate](topic:scoped-recon) turns it into a type: the function that emits takes a permit, the permit has a private field, and [only the check creates one](test:weapon-core/doc::engagement::Permit::4). The compiler then does what a reviewer would have to.
+"Check the scope before you scan" is a rule that someone will forget. The [scope gate](topic:scoped-recon) turns it into a type: the function that emits takes a permit, the permit has private fields, and [only the check creates one](test:weapon-core/doc::engagement::Permit::4). The compiler then does what a reviewer would have to. The [exec gate](topic:exec-gate) works the same way with a value of the type `Shell`.
 
-The [exec gate](topic:exec-gate) works the same way now: the function that starts a shell demands a value of the type `Shell`, and only the check of the gate hands one out. Before that the check was a function that returned true or false, and a path that forgot to call it still compiled.
+For capabilities the function that starts one is hidden from every other crate, so a surface can only ask the registry. Until January 2027 it was public. No surface used it, and nothing but that restraint stood in the way.
+
+[tab:types] sets these rules beside others that no compiler knows. The type says that a check took place. Whether the check decides rightly is for tests and for a model, in which for instance [a permitted plan is proven to stay in the engagement](test:proofs/plan_stays_in_engagement).
 '''
 cs = '''
-„Před skenem zkontroluj rozsah“ je pravidlo, na které jednou někdo zapomene. [Brána rozsahu](topic:scoped-recon) z něj dělá typ: funkce, která vysílá, přijímá povolení, povolení má soukromé pole a [vytváří ho jen kontrola](test:weapon-core/doc::engagement::Permit::4). Překladač pak odvede práci, kterou by jinak musel recenzent.
+„Před skenem zkontroluj rozsah“ je pravidlo, na které jednou někdo zapomene. [Brána rozsahu](topic:scoped-recon) z něj dělá typ: funkce, která vysílá, přijímá povolení, povolení má soukromá pole a [vytváří ho jen kontrola](test:weapon-core/doc::engagement::Permit::4). Překladač pak odvede práci, kterou by jinak musel recenzent. [Brána exec](topic:exec-gate) funguje stejně s hodnotou typu `Shell`.
 
-[Brána exec](topic:exec-gate) dnes funguje stejně: funkce, která spouští shell, vyžaduje hodnotu typu `Shell` a tu vydá jen kontrola brány. Dřív byla kontrolou funkce, která vracela ano nebo ne, a cesta, která ji zapomněla zavolat, se přesto přeložila.
+U schopností je funkce, která je spouští, před všemi ostatními částmi skrytá, takže rozhraní může jen požádat registr. Do ledna 2027 byla veřejná. Žádné rozhraní ji nepoužívalo a nic jiného než tahle zdrženlivost tomu nebránilo.
+
+[tab:types] staví tato pravidla vedle jiných, o kterých překladač neví. Typ říká, že kontrola proběhla. Jestli rozhoduje správně, je věcí testů a modelu, ve kterém je například [dokázáno, že povolený plán zůstává v zakázce](test:proofs/plan_stays_in_engagement).
+'''
+[sections.table]
+caption = { en = "What keeps each rule of the architecture", cs = "Co drží jednotlivá pravidla architektury" }
+[sections.table.body]
+en = '''
+| Rule | Kept by | What gets past |
+|---|---|---|
+| No scan without a permit | a type with private fields | a wrong decision of the check |
+| No shell without the exec gate | a type with private fields | the same |
+| No capability beside the registry | a function that other crates cannot name | a process started with the standard library |
+| No circle between crates | Cargo | nothing |
+| `unsafe` code in one file | the experiment | a change before the experiment runs |
+| Processes start only in the ten files | the experiment | ways it does not look for |
+| The core knows no surface | its dependencies and a reader | a surface's idea written into the core |
+'''
+cs = '''
+| Pravidlo | Drží ho | Co projde |
+|---|---|---|
+| Žádný sken bez povolení | typ se soukromými poli | špatné rozhodnutí kontroly |
+| Žádný shell bez brány exec | typ se soukromými poli | totéž |
+| Žádná schopnost mimo registr | funkce, kterou ostatní části nemohou pojmenovat | proces spuštěný standardní knihovnou |
+| Žádný kruh mezi částmi | Cargo | nic |
+| Kód `unsafe` v jednom souboru | experiment | změna, než experiment proběhne |
+| Procesy vznikají jen v těch deseti souborech | experiment | způsoby, které nehledá |
+| Jádro nezná rozhraní | jeho závislosti a čtenář | představa rozhraní zapsaná do jádra |
+'''
+
+[[sections]]
+id = "objection"
+role = "discussion"
+title = { en = "The objection, and what would refute this", cs = "Námitka a co by text vyvrátilo" }
+[sections.text]
+en = '''
+**The best objection.** If a crate cannot be stopped from starting a process, the experiment that counts words is a poor substitute, and the honest step is a wall of the operating system: a process for the surfaces that may start nothing, and another for the core. That is stronger. It would also hold against a fault in a library from outside, which neither the types nor the count can see. weapon does this only for the runs of the arsenal and for joined programs, and there to end them in time. The surfaces run with all rights of the core.
+
+What speaks for the weaker means is its price and its reader. A type costs nothing at run time, and its error appears in front of the person who makes the mistake. The count is taken with the other experiments, and a new file in it is a question to the author of the change.
+
+**The second copy.** The crate that verifies an export shares no code with the crate that writes it, so that one fault does not sit on both sides. Independent writing helps less than one hopes: in the experiment of Knight and Leveson, versions written independently failed together more often than independence would allow [@knight-leveson]. Here the same people wrote both.
+
+**What would refute this paper.** A file outside [tab:effects] that starts a process. A surface that runs a capability past the registry and still compiles without starting a process of its own.
+'''
+cs = '''
+**Nejlepší námitka.** Když části nejde zabránit, aby spustila proces, je experiment, který počítá slova, chabá náhrada a poctivý krok je zeď operačního systému: proces pro rozhraní, který nesmí nic spouštět, a jiný pro jádro. To je silnější. Vydrželo by to i proti chybě v cizí knihovně, kterou nevidí ani typy, ani soupis. weapon to dělá jen u běhů arzenálu a u připojených programů, a to proto, aby je včas ukončil. Rozhraní běží se všemi právy jádra.
+
+Pro slabší prostředek mluví cena a čtenář. Typ za běhu nic nestojí a jeho chyba se objeví tomu, kdo ji právě dělá. Soupis se pořizuje s ostatními experimenty a nový soubor v něm je otázka na autora změny.
+
+**Druhý opis.** Část, která export ověřuje, nesdílí žádný kód s tou, která ho zapisuje, aby jedna chyba neseděla na obou stranách. Nezávislé psaní pomáhá méně, než by si člověk přál: v experimentu Knighta a Levesonové selhávaly nezávisle napsané verze společně častěji, než by odpovídalo nezávislosti [@knight-leveson]. Tady psali obojí titíž lidé.
+
+**Co by tento text vyvrátilo.** Soubor mimo [tab:effects], který spouští proces. Rozhraní, které spustí schopnost mimo registr, přeloží se a samo přitom žádný proces nezaloží.
+'''
+
+[boundary]
+en = '''
+- **The reading sees words.** A macro, a new library or another spelling of the same call stays unseen.
+- **Libraries from outside are not in the list.** They run in the same process with the same rights, and the [lockfile](src:Cargo.lock) only says which they are.
+- **Starting is not the only effect.** Writing to files is not in [tab:effects]. The places that write are more, and nobody listed them here.
+- **No setting of the compiler forbids `unsafe` in the other crates.** That there is none is an observation of today.
+- **A snapshot can be old.** What a list shows may have changed on the disk since.
+'''
+cs = '''
+- **Čtení vidí slova.** Makro, nová knihovna nebo jiný zápis téhož volání mu uniknou.
+- **Cizí knihovny v seznamu nejsou.** Běží ve stejném procesu se stejnými právy a [lockfile](src:Cargo.lock) říká jen, které to jsou.
+- **Spuštění není jediný účinek.** Zápis do souborů v [tab:effects] není. Míst, která zapisují, je víc a tady je nikdo nevypsal.
+- **Žádné nastavení překladače nezakazuje `unsafe` v ostatních částech.** Že v nich není, je dnešní pozorování.
+- **Snímek může být starý.** Co seznam ukazuje, se od té doby mohlo na disku změnit.
+'''
+
+[outcome]
+en = '''
+No. The crates show who knows whom, and a reviewer needs to know who acts. For that, read the ten files of [tab:effects] and run the script again on the revision in front of you. Trust the types for what they refuse, and treat every other sentence about the architecture, those on this page included, as true on the day it was checked.
+'''
+cs = '''
+Ne. Rozdělení ukazuje, kdo zná koho, kdežto kontrolující potřebuje vědět, kdo jedná. K tomu si přečtěte deset souborů z [tab:effects] a skript spusťte znovu nad revizí, kterou máte před sebou. Typům věřte v tom, co odmítají, a každou jinou větu o architektuře, i ty na této stránce, berte jako pravdivou ke dni, kdy ji někdo ověřil.
 '''
