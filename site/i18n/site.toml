@@ -494,7 +494,7 @@ expect = { en = "The sha256 that `manifest` told of it; another definition is no
 "/rhai/functions" = { cs = "Funkce, které weapon dává skriptu v Rhai", of = "6427a0e2" }
 "/live" = { cs = "WebSocket editoru a konzole: {requests}; v každém textovém rámci jeden objekt JSON", of = "23807f61" }
 "/editor" = { cs = "Editor Rhai, stránka, která mluví s /live", of = "4ec4d717" }
-"/console" = { cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live", of = "631e08a1" }
+"/console" = { cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů, případy s důkazy a zprávou; stránka nad operacemi a /live", of = "298b3748" }
 "/exec" = { cs = "Spustí libovolný příkaz (režim exec; vyžaduje X-Weapon-Token)", of = "9f2940f2" }
 
 [list]
@@ -952,9 +952,11 @@ link = { en = "Console", cs = "Konzole" }
 home = { en = "weapon, to the console", cs = "weapon, na konzoli" }
 pages = { en = "Pages of this server", cs = "Stránky tohoto serveru" }
 title = { en = "Console", cs = "Konzole" }
-about = { en = "Plan and follow a scan, see what changed between two, and ask the programs this server has joined.", cs = "Naplánujte a sledujte sken, podívejte se, co se mezi dvěma skeny změnilo, a ptejte se programů, které má tento server připojené." }
+about = { en = "Plan and follow a scan, see what changed between two, work on cases, and ask the programs this server has joined.", cs = "Naplánujte a sledujte sken, podívejte se, co se mezi dvěma skeny změnilo, veďte případy a ptejte se programů, které má tento server připojené." }
 views = { en = "Parts of the console", cs = "Části konzole" }
 scan = { en = "Scan", cs = "Sken" }
+cases = { en = "Cases", cs = "Případy" }
+too_large = { en = "the server does not take so much at once; hand a large file over in a terminal, with `weapon case add`", cs = "tolik najednou server nepřijme; velký soubor předejte v terminálu příkazem `weapon case add`" }
 compare = { en = "Compare", cs = "Porovnat" }
 operations = { en = "Operations", cs = "Operace" }
 operations_title = { en = "Operations with joined programs", cs = "Operace s připojenými programy" }
@@ -1083,9 +1085,112 @@ calls = { en = "The same call over HTTP, MCP, Rhai and WebMCP", cs = "Totéž vo
 not_permitted = { en = "weapon does not call this tool: the operator would have to list it in `allow`, or it reaches the network and goes only through a scan.", cs = "weapon tento nástroj nevolá: správce by ho musel uvést v `allow`, nebo vysílá do sítě a jde jen přes sken." }
 yes = { en = "yes", cs = "ano" }
 no = { en = "no", cs = "ne" }
+# The cases (crates/weapon/assets/desk.js). Kinds, states and outcomes have the words of weapon-cases.
+[labs.console.desk]
+about = { en = "A case holds what a client handed over, what is said about it and who reviewed that. Every statement leads to its place in the material.", cs = "Případ drží, co klient předal, co se o tom tvrdí a kdo to posoudil. Každé tvrzení vede na své místo v podkladech." }
+unbrought = { en = "The script of the cases could not be loaded.", cs = "Skript případů se nepodařilo načíst." }
+cases = { en = "Cases on this machine", cs = "Případy na tomto stroji" }
+counted = { en = "Cases: {n}.", cs = "Případů: {n}." }
+cases_none = { en = "There is no case yet.", cs = "Zatím tu žádný případ není." }
+new = { en = "Open a new case", cs = "Založit nový případ" }
+look = { en = "Open", cs = "Otevřít" }
+broken = { en = "This case cannot be read.", cs = "Tento případ nelze přečíst." }
+lacking = { en = "Still missing: {n}.", cs = "Ještě chybí: {n}." }
+synthetic = { en = "Constructed example. No person, company or event in it is real.", cs = "Vymyšlený příklad. Žádná osoba, firma ani událost v něm není skutečná." }
+due = { en = "The client wants this case deleted by now.", cs = "Podle klienta už má být tento případ smazaný." }
+client = { en = "Client", cs = "Klient" }
+question = { en = "Question", cs = "Otázka" }
+scope = { en = "Scope", cs = "Rozsah" }
+scope_none = { en = "not stated", cs = "neuveden" }
+service = { en = "Service", cs = "Služba" }
+version = { en = "version {n}", cs = "verze {n}" }
+since = { en = "Opened", cs = "Založeno" }
+id = { same = "Id" }
+parts = { en = "Parts of the case", cs = "Části případu" }
+overview = { en = "Overview", cs = "Přehled" }
+statements = { en = "Statements", cs = "Tvrzení" }
+timeline = { en = "Timeline", cs = "Časová osa" }
+relations = { en = "Relations", cs = "Vztahy" }
+artifacts = { en = "Material", cs = "Podklady" }
+runs = { en = "Runs and sources", cs = "Běhy a zdroje" }
+report = { en = "Report", cs = "Zpráva" }
+steps = { en = "Steps of the service", cs = "Kroky služby" }
+step_done = { en = "done", cs = "hotovo" }
+step_open = { en = "missing", cs = "chybí" }
+step_optional = { en = "optional", cs = "nepovinné" }
+no_service = { en = "This case follows no service, so it has no steps of its own.", cs = "Případ se neřídí žádnou službou, takže nemá vlastní kroky." }
+lacks = { en = "Also missing", cs = "Chybí také" }
+sources = { en = "Sources asked", cs = "Dotázané zdroje" }
+head = { en = "Lines and last hash", cs = "Řádků a poslední hash" }
+forget = { en = "Delete the case", cs = "Smazat případ" }
+forget_about = { en = "It deletes the material, the statements and the reports of this case for good. A backup may still hold them.", cs = "Nenávratně smaže podklady, tvrzení i zprávy tohoto případu. Záloha je ještě mít může." }
+state = { en = "State something", cs = "Něco tvrdit" }
+choose_kind = { en = "Choose what is stated", cs = "Vyberte, co se tvrdí" }
+kind = { en = "Kind", cs = "Druh" }
+show = { en = "Show", cs = "Ukázat" }
+every = { en = "Everything", cs = "Všechno" }
+unreviewed = { en = "Waiting for a review", cs = "Čeká na posouzení" }
+none = { en = "Nothing here yet.", cs = "Zatím tu nic není." }
+more = { en = "Show more ({n} left)", cs = "Ukázat další (zbývá {n})" }
+review = { en = "Review", cs = "Posoudit" }
+replaced_by = { en = "corrected by", cs = "opravuje" }
+replaces = { en = "Corrects", cs = "Opravuje" }
+supports = { en = "Supported by", cs = "Dokládá" }
+contradicts = { en = "Contradicted by", cs = "V rozporu s" }
+by = { en = "Stated by", cs = "Tvrdí" }
+timeline_about = { en = "In the order of the times that the sources give. A number leads to the statement, a place to the material.", cs = "V pořadí časů, které uvádějí zdroje. Číslo vede na tvrzení, místo do podkladů." }
+timeline_none = { en = "No statement is an event yet. An audit export can give some when it is read.", cs = "Žádné tvrzení zatím není událost. Některé může dát auditní export, když se přečte." }
+relations_none = { en = "No two things are related yet. It takes two entities and a relation between them.", cs = "Zatím nic není ve vztahu. Jsou potřeba dvě entity a vztah mezi nimi." }
+lines = { en = "A solid line is stated by a source, a dashed one is derived, and a dotted one is only a candidate.", cs = "Plnou čáru uvádí zdroj, čárkovaná je odvozená a tečkovaná je jen kandidát." }
+graph_about = { en = "The entities of the case and how they belong together", cs = "Entity případu a jak k sobě patří" }
+graph_instead = { en = "The same relations stand in the list.", cs = "Stejné vztahy jsou v seznamu." }
+original = { en = "original", cs = "originál" }
+derived = { en = "derived", cs = "odvozeno" }
+media = { en = "Type and size", cs = "Typ a velikost" }
+source = { en = "Comes from", cs = "Pochází od" }
+acquired = { en = "Taken there", cs = "Získáno" }
+made_from = { en = "Made from", cs = "Vzniklo z" }
+gave = { en = "What was made of it", cs = "Co z něj vzniklo" }
+cited = { en = "Cited by", cs = "Cituje ho" }
+open = { en = "Read it here", cs = "Přečíst tady" }
+read = { en = "Read something out of it", cs = "Něco z něj vyčíst" }
+add = { en = "Hand over a file or a text", cs = "Předat soubor nebo text" }
+add_about = { en = "Choose a file or write a text, not both. The bytes are kept as they are.", cs = "Vyberte soubor, nebo napište text, ne obojí. Bajty se uloží přesně, jak jsou." }
+artifacts_none = { en = "Nothing was handed over yet.", cs = "Zatím nikdo nic nepředal." }
+made_by = { en = "Made by {tool}: {outcome}.", cs = "Vytvořil {tool}: {outcome}." }
+lines_of = { en = "Lines: {n}. The number of a line is a link to it.", cs = "Řádků: {n}. Číslo řádku je odkaz na něj." }
+content = { en = "Content of the artifact", cs = "Obsah podkladu" }
+earlier = { en = "Earlier lines", cs = "Předchozí řádky" }
+later = { en = "Later lines", cs = "Další řádky" }
+cut = { en = "[the line goes on]", cs = "[řádek pokračuje]" }
+no_text = { en = "It is no text, so only what is known about it stands here. `weapon case export` gives the bytes.", cs = "Není to text, takže je tu jen to, co se o něm ví. Bajty vydá `weapon case export`." }
+state_on = { en = "State something about {place}", cs = "Něco tvrdit o {place}" }
+material = { en = "Material", cs = "Podklady" }
+limits = { en = "Limits", cs = "Meze" }
+asked_by = { en = "Asked by", cs = "Ptal(a) se" }
+ended = { en = "Ended", cs = "Skončilo" }
+runs_none = { en = "Nothing was read out and no source was asked.", cs = "Nic se nevyčetlo a žádný zdroj nebyl dotázán." }
+ask_source = { en = "Keep how a source answered", cs = "Zapsat, jak odpověděl zdroj" }
+ask_source_about = { en = "weapon asks nobody here. Write down whom you asked and how it answered, also when it did not.", cs = "weapon se tu nikoho neptá. Zapište, koho jste se zeptali a jak odpověděl, i když neodpověděl." }
+report_about = { en = "Written now, from what the case holds. Until the case is at its end, it is no final report.", cs = "Napsaná teď z toho, co případ drží. Dokud případ není u konce, není to závěrečná zpráva." }
+download = { en = "Download {name}", cs = "Stáhnout {name}" }
+keep = { en = "Keep it in the case", cs = "Uložit do případu" }
+services = { en = "Services a case can follow", cs = "Služby, kterými se případ může řídit" }
+services_about = { en = "A service says what a case has to hold before its question is answered. It starts nothing by itself.", cs = "Služba říká, co musí případ obsahovat, než je jeho otázka zodpovězená. Sama nic nespouští." }
+output = { en = "What the client gets", cs = "Co klient dostane" }
+version_of = { en = "Version", cs = "Verze" }
+needs = { en = "Needs", cs = "Potřebuje" }
+helps = { en = "Helped by", cs = "Pomáhá" }
 [labs.console.acts]
 call = { en = "Call the tool", cs = "Zavolat nástroj" }
 stop = { en = "Stop the job", cs = "Zastavit úlohu" }
+open_case = { en = "Open the case", cs = "Založit případ" }
+add_evidence = { en = "Hand it over", cs = "Předat" }
+read_evidence = { en = "Read it out", cs = "Vyčíst" }
+source = { en = "Keep the answer", cs = "Zapsat odpověď" }
+state = { en = "State it", cs = "Zapsat tvrzení" }
+review = { en = "Keep the review", cs = "Zapsat posouzení" }
+forget_case = { en = "Delete the case", cs = "Smazat případ" }
 [labs.console.effects]
 read = { en = "reads", cs = "čte" }
 change = { en = "changes its own server", cs = "mění vlastní server" }
@@ -1214,7 +1319,7 @@ case = { en = "Case", cs = "Případ" }
 case_offset = { en = "Skip", cs = "Přeskočit" }
 view = { en = "View", cs = "Pohled" }
 acquired = { en = "Acquired", cs = "Získáno" }
-base64 = { en = "Bytes in base64", cs = "Bajty v base64" }
+base64 = { en = "File", cs = "Soubor" }
 media = { en = "Media type", cs = "Typ média" }
 add_evidence_name = { en = "File name", cs = "Název souboru" }
 add_evidence_source = { en = "Comes from", cs = "Pochází od" }
@@ -1316,7 +1421,7 @@ case = { en = "The id of the case, from `open_case` or `cases`", cs = "Id příp
 case_offset = { en = "How many entries to leave out, from `next` of the answer before", cs = "Kolik položek vynechat, podle `next` z předchozí odpovědi" }
 view = { en = "What to list; the overview says what the case still lacks", cs = "Co vypsat; přehled říká, co případu ještě chybí" }
 acquired = { en = "When it was taken there, as a date or a time with its zone", cs = "Kdy tam byl získán, jako datum nebo čas s pásmem" }
-base64 = { en = "Instead of the text, the exact bytes in base64", cs = "Místo textu přesné bajty v base64" }
+base64 = { en = "Instead of the text, a file; its exact bytes are sent in base64", cs = "Místo textu soubor; jeho přesné bajty se pošlou v base64" }
 media = { en = "Its media type, such as text/plain or message/rfc822", cs = "Typ média, třeba text/plain nebo message/rfc822" }
 add_evidence_name = { en = "The name of the file", cs = "Název souboru" }
 add_evidence_source = { en = "Who or what it comes from", cs = "Od koho nebo odkud pochází" }

@@ -1,4 +1,4 @@
-<!-- of: 1dd84412 -->
+<!-- of: f3a01017 -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -161,6 +161,23 @@ Každý případ v ní má vlastní složku s journalem a originály. Každý ř
   `weapon case export`. Podoba, kterou weapon nezná, projde, proto zprávu před předáním přečtěte.
 - `keep_days` říká, kdy chce klient případ smazat. weapon ukáže, že nastal čas, a sám nic nesmaže.
   `weapon case forget` smaže složku; v záloze může zůstat.
+
+## V prohlížeči
+
+Pohled **Případy** na stránce `/console` pracuje s případy serveru, ze kterého pochází. Vypíše je s tím, co každému ještě chybí, a jeden ukáže po částech:
+
+- **Přehled**: kroky jeho služby, hotové i chybějící, a co je ještě otevřené.
+- **Tvrzení**: každé se svými údaji, místy, revizemi a s tím, co ho opravuje. Nové se píše ve formuláři, který se ptá jen na údaje svého
+  druhu, a revize nabízí jen stavy, které smějí následovat.
+- **Časová osa** a **Vztahy**: události v pořadí a entity jako graf. Čára v něm je plná, když vztah uvádí zdroj, čárkovaná, když je
+  odvozený, a tečkovaná, když je to jen kandidát.
+- **Podklady**: co klient předal a co z toho vzniklo. Vyberete soubor, nebo napíšete text; jeden požadavek unese jen malý soubor a
+  větší soubor předáte přes `weapon case add`. Citace se otevře na svém řádku a u každého řádku je vidět, která tvrzení ho citují.
+- **Běhy a zdroje**: jak každý skončil a co říkají všechny zdroje dohromady.
+- **Zpráva**: jak zní teď, ke stažení s manifestem nebo k uložení do případu.
+
+Adresa jmenuje případ, část i místo, takže odkaz vede na tentýž řádek. Na každou změnu se stránka zeptá dvakrát.
+Je to klient operací uvedených výše a nic, co odmítnou, neumí. Veřejný web takový pohled nemá, protože žádný případ nedrží.
 
 ## Co neposuzuje
 
