@@ -1,4 +1,4 @@
-<!-- of: 66e13708 -->
+<!-- of: 345ffc1c -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -157,10 +157,48 @@ anglicky i česky. Dva z devíti končí odpovědí, že podklady rozhodnout ned
 
 ## Co weapon přečte
 
-`mail` rozdělí zprávu na hlavičky, text a přílohy. `table` čte CSV s řádkem názvů. Ostatní jsou auditní exporty: jméno každého,
-jeho podoba a adresa popisu stojí v [`exports.toml`](../crates/weapon-cases/exports.toml). weapon čte soubor, který mu předáte, a žádné
+`mail` rozdělí zprávu na hlavičky, text a přílohy. `table` čte CSV s řádkem názvů. Čtečky auditních exportů jsou
+v [`exports.toml`](../crates/weapon-cases/exports.toml), každá se jménem, podobou a adresou popisu. Tyto soubory čte weapon sám a žádné
 služby se neptá. Řádek, který přečíst nešel, udělá z běhu částečný a odpověď řekne, kolik takových bylo. S volbou `events` se nejstarší
 nalezené události zapíšou i na časovou osu.
+
+### PDF, dokument Wordu, webová stránka nebo obrázek
+
+Ty čte program na vašem stroji. weapon mu předá obsah a převezme text. Program nedostane cestu k souboru ani
+žádný váš argument, nemůže do žádného souboru nic zapsat a po 60 sekundách nebo 16 MiB se zastaví. Proč a co se tím neomezí, uvádí
+[ADR 0021](adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md).
+
+<!-- derived:documents-cs -->
+| Čtečka | Program | Jak se volá |
+| --- | --- | --- |
+| `metadata` | [exiftool](https://exiftool.org/exiftool_pod.html) | `exiftool -config '' -json -G1 --System:all -` |
+| `pdf` | [pdftotext](https://poppler.freedesktop.org/) | `pdftotext -layout -enc UTF-8 - -` |
+| `ocr` | [tesseract](https://tesseract-ocr.github.io/tessdoc/) | `tesseract stdin stdout -l eng` |
+| `ocr_czech` | [tesseract](https://tesseract-ocr.github.io/tessdoc/) | `tesseract stdin stdout -l ces+eng` |
+| `docx` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f docx -t plain --wrap=none` |
+| `odt` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f odt -t plain --wrap=none` |
+| `html` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f html -t plain --wrap=none` |
+<!-- /derived -->
+
+```sh
+weapon case read CASE a4 pdf                       # text po stránkách: cituje se jako a5#P2
+weapon case read CASE a4 metadata                  # co soubor uvádí sám o sobě
+weapon providers                                   # které z programů jsou tu nainstalované
+```
+
+- Když chybí program nebo jazyková data Tesseractu, běh skončí jako `dependency_missing`. `weapon providers` hledá
+  jen programy, jazyková data ne. Všechno nainstaluje
+  `brew install exiftool poppler tesseract tesseract-lang pandoc` nebo
+  `apt-get install libimage-exiftool-perl poppler-utils tesseract-ocr tesseract-ocr-ces pandoc`.
+- Stránka PDF bez textu může být sken, odpověď je proto neúplná a uvádí, které stránky to jsou,
+  nejvýš dvacet, nebo že se nenašel žádný text. Vyexportujte ji jako PNG,
+  JPEG nebo TIFF, předejte ji a přečtěte čtečkou `ocr` nebo `ocr_czech`.
+- Rozpoznaný text může být chybný. Než ho budete citovat, porovnejte ho s obrázkem.
+- Metadata říkají, co do souboru někdo nebo nějaký program zapsal. Původ ani čas nedokazují.
+- Běh si pamatuje verzi programu i celý příkaz, takže volání může zopakovat někdo jiný.
+  Neuvádí, jaká jazyková data Tesseract použil, a s jinými může vyjít jiný text.
+- `lookups` v konfiguraci určuje, kolik programů smí každý proces weaponu spustit naráz, a to i s těmi, které spouští
+  `weapon lookup`. Při `0` neběží žádný a tyto čtečky weapon odmítne.
 
 ## Kde leží a kdo ho přečte
 
@@ -171,7 +209,8 @@ Každý případ v ní má vlastní složku s journalem a originály. Každý ř
 - Kdo má lokální token nebo váš účet, přečte každý případ. Klienti, kteří se nesmějí potkat, dostanou každý vlastní
   konfiguraci s vlastním auditním logem.
 - weapon soubory nešifruje.
-- Auditní log obsahuje id případu a hashe toho, co přibylo, a žádný text klienta.
+- Auditní log obsahuje id případu, hashe toho, co přibylo, a údaj, který program četl který podklad, a žádný
+  text klienta.
 - Známé podoby tajných údajů, jako jsou klíče, tokeny a heslo za svým názvem, se v každé odpovědi i zprávě nahradí. V originálu zůstanou, a tedy i v
   exportu, který obsahuje journal a originály beze změny. Podoba, kterou weapon nezná, projde, proto zprávu před předáním přečtěte.
 - `keep_days` říká, kdy chce klient případ smazat. weapon ukáže, že nastal čas, a sám nic nesmaže.

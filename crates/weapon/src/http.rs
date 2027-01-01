@@ -12,6 +12,7 @@ use axum::response::{Html, IntoResponse};
 use axum::Json;
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
+use weapon_core::registry::unknown;
 use weapon_core::request::{named, Exec, Request as _, Script};
 use weapon_core::secret::Shown;
 use weapon_core::Config;
@@ -163,7 +164,7 @@ pub(crate) async fn describe_cap(
         Ok(Some(v)) => (StatusCode::OK, Json(v)),
         Ok(None) => (
             StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("unknown capability: {id}") })),
+            Json(json!({ "error": unknown(&id) })),
         ),
         Err(e) => refused(&state, e),
     }
@@ -638,8 +639,9 @@ mod tests {
         assert_eq!(st, StatusCode::OK);
         assert_eq!(cap["id"], id);
 
-        let (st, _e) = get(test_state(), "/capabilities/does-not-exist").await;
+        let (st, e) = get(test_state(), "/capabilities/gone").await;
         assert_eq!(st, StatusCode::NOT_FOUND);
+        assert_eq!(e["error"], unknown("gone"));
     }
 
     #[tokio::test]
@@ -794,6 +796,30 @@ mod tests {
         let (st, b) = post(s, "/drift", json!({ "before": kept }), None).await;
         assert_eq!((st, &b["drifted"]), (StatusCode::OK, &json!(true)));
         assert_eq!(b["changed"][0]["id"], "local-say-sh");
+    }
+
+    /// The state of a joined server is told without a question to it, so the log has no line of one.
+    #[tokio::test]
+    async fn the_providers_are_told_and_none_is_asked() {
+        let s = test_state();
+        let mut cfg = s.cfg.as_ref().clone();
+        cfg.federation = vec![weapon_core::config::RemoteMcp {
+            name: "far".into(),
+            url: "http://127.0.0.1:9/mcp".into(),
+            ..Default::default()
+        }];
+        let s = AppState::new(cfg);
+        let (st, told) = post(s.clone(), "/providers", json!({}), None).await;
+        assert_eq!(st, StatusCode::OK, "{told}");
+        let far = &told["providers"][0];
+        assert_eq!(
+            (&far["name"], &far["kind"]),
+            (&json!("far"), &json!("server"))
+        );
+        assert_eq!(far["installed"]["is"], Value::Null);
+        assert_eq!(far["allowed"]["is"], true);
+        let log = std::fs::read_to_string(&s.cfg.audit_log).unwrap_or_default();
+        assert!(!log.contains("remote.tools"), "{log}");
     }
 
     #[tokio::test]

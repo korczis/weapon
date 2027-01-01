@@ -26,6 +26,7 @@ use crate::library::{hash, Library};
 use crate::lookup::{Lookup, Question};
 use crate::manifest::{drift, Manifest};
 use crate::observation::{Observation, Provenance, TimeSpan};
+use crate::providers;
 use crate::reactor::{Limits, Reactor};
 use crate::remote::{Caller, Effect, Hub};
 use crate::rhai_engine::on_its_stack;
@@ -83,7 +84,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 31] = [
+pub const OPERATIONS: [Operation; 32] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -366,6 +367,19 @@ pub const OPERATIONS: [Operation; 31] = [
         run: |desk, own, input| desk.open(own, input, Desk::audit),
     },
     Operation {
+        name: "providers",
+        about: "Who does the work: the programs, libraries and joined servers, whether each is installed, configured, pinned and allowed, and when it last answered or failed; nobody is asked",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || object(&[], json!({}), json!({})),
+        run: |desk, own, input| {
+            desk.open(own, input, |desk, Nothing {}| {
+                let seen = desk.audit.seen(&|| desk.waited());
+                Ok(json!(providers::all(desk.cfg, seen, Utc::now())))
+            })
+        },
+    },
+    Operation {
         name: "manifest",
         about: "Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing",
         effect: Effect::Read,
@@ -437,7 +451,7 @@ pub const OPERATIONS: [Operation; 31] = [
     },
     Operation {
         name: "read_evidence",
-        about: "Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked",
+        about: "Read a mail, a table, the audit export of a service, a document or a picture into new artifacts of the case; the original stays as it was, and no service is asked",
         effect: Effect::Change,
         needs: Needs::Introspect,
         input: form::read_out,
@@ -493,7 +507,7 @@ pub const OPERATIONS: [Operation; 31] = [
     },
     Operation {
         name: "witness",
-        about: "Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds",
+        about: "Have a witness elsewhere sign how many lines a case or the audit log has and the hash of the last, or take what somebody signed. A witness learns nothing of what stands in them",
         effect: Effect::Emit,
         needs: Needs::Introspect,
         input: evidence::form::attest,
@@ -744,6 +758,12 @@ impl Desk<'_> {
         go(self, asked?)
     }
 
+    /// Whether somebody still waits for the answer.
+    pub(crate) fn waited(&self) -> bool {
+        let late = self.until.is_some_and(|until| Instant::now() >= until);
+        !late && !self.gone.load(Ordering::Relaxed)
+    }
+
     fn hub(&self) -> Hub {
         let hub = Hub::new(self.cfg, self.audit.clone(), self.caller);
         hub.awaited(self.gone.clone())
@@ -976,13 +996,17 @@ impl Desk<'_> {
             (Some(_), _) => return Err("`hash` is a SHA-256 in 64 hex digits".into()),
             (None, line) => line.map(|line| crate::chain::hash_of(&line)),
         };
-        let waited = || {
-            let late = self.until.is_some_and(|until| Instant::now() >= until);
-            !late && !self.gone.load(Ordering::Relaxed)
-        };
-        let told = self.audit.check(noted.as_deref(), &waited);
-        let told = told.map_err(|e| format!("the audit log cannot be checked: {e}"))?;
-        Ok(json!(told))
+        let (told, kept) = self.read_log(noted.as_deref(), None)?;
+        let mut answer = json!(told);
+        for (key, value) in self
+            .vouched(&told, &kept)?
+            .as_object()
+            .into_iter()
+            .flatten()
+        {
+            answer[key] = value.clone();
+        }
+        Ok(answer)
     }
 
     fn library(&self, asked: Ask) -> Result<Value, String> {

@@ -44,7 +44,7 @@ const MOST_TOLD: usize = 100;
 pub(crate) const ALONE: &str = "nobody waits for the answer any more, or the time for it is over";
 
 /// Asks at each piece that is read whether somebody still waits, however long a line is.
-struct Awaited<'a, R>(R, &'a dyn Fn() -> bool);
+pub(crate) struct Awaited<'a, R>(pub R, pub &'a dyn Fn() -> bool);
 
 impl<R: Read> Read for Awaited<'_, R> {
     fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
@@ -259,6 +259,13 @@ pub struct Told {
     /// Only when a hash was given.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub noted: Option<Noted>,
+    /// What a witness calls this log: the hash of the first line of its chain. A log that was begun anew is
+    /// another one, and its witness does not say that it became shorter.
+    #[serde(skip)]
+    pub name: Option<String>,
+    /// The hashes of the last line and of the lines that were asked for. They stay inside weapon.
+    #[serde(skip)]
+    pub hashes: BTreeMap<u64, String>,
     /// What the check cannot show.
     pub limit: String,
 }
@@ -347,10 +354,12 @@ impl Runs {
 }
 
 /// Reads a log to its end and holds no more of it than one line. `noted` is a hash that somebody
-/// kept; `waited` says whether somebody still waits for the answer.
+/// kept; `lines` are those whose hashes the caller wants; `waited` says whether somebody still waits for the
+/// answer.
 pub(crate) fn check(
     from: impl Read,
     noted: Option<&str>,
+    lines: &BTreeSet<u64>,
     waited: &dyn Fn() -> bool,
 ) -> io::Result<Told> {
     let (mut from, mut text) = (BufReader::new(Awaited(from, waited)), Vec::new());
@@ -361,6 +370,7 @@ pub(crate) fn check(
     // The line from which on everything up to here is covered by the hash of the last one.
     let mut since = 1;
     let mut found: Option<Noted> = None;
+    let (mut name, mut hashes) = (None, BTreeMap::new());
     loop {
         text.clear();
         if part(&mut from, &mut text)? == 0 {
@@ -388,6 +398,9 @@ pub(crate) fn check(
                 end_n = line.n;
                 if let Some(n) = line.n {
                     begins.get_or_insert(at);
+                    if last.salted && name.is_none() {
+                        name = last.hash().map(|hash| format!("log-{hash}"));
+                    }
                     let ts = line.ts.as_deref();
                     let ts: Option<DateTime<Utc>> = ts.and_then(|ts| ts.parse().ok());
                     if ts.is_some() && ts < before {
@@ -413,6 +426,9 @@ pub(crate) fn check(
                 cut.add(at);
             }
         }
+        if lines.contains(&at) {
+            hashes.extend(last.hash().map(|hash| (at, hash)));
+        }
         if noted.is_some() && found.is_none() && last.hash().as_deref() == noted {
             let why = (since > 1).then_some("it says nothing of the lines before `from`");
             found = Some(Noted {
@@ -430,6 +446,7 @@ pub(crate) fn check(
         why: Some("no line has this hash: the log was changed or cut, or it is another one"),
     };
     let hash = last.hash();
+    hashes.extend(hash.clone().map(|hash| (at, hash)));
     let first = begins.map_or(at, |first: u64| first - 1);
     let mut limit = String::from(LIMIT);
     if first > 0 {
@@ -457,12 +474,14 @@ pub(crate) fn check(
             hash: last.salted.then_some(hash),
         }),
         noted: noted.map(|_| found.unwrap_or_else(gone)),
+        name,
+        hashes,
         limit,
     })
 }
 
 /// Reads on to the end of a line, or as much as a line may hold.
-fn part(from: &mut impl BufRead, text: &mut Vec<u8>) -> io::Result<usize> {
+pub(crate) fn part(from: &mut impl BufRead, text: &mut Vec<u8>) -> io::Result<usize> {
     from.take(MOST_LINE as u64).read_until(b'\n', text)
 }
 
@@ -486,7 +505,7 @@ mod tests {
     }
 
     fn told(log: &str, noted: Option<&str>) -> Told {
-        check(log.as_bytes(), noted, &|| true).unwrap()
+        check(log.as_bytes(), noted, &BTreeSet::from([1]), &|| true).unwrap()
     }
 
     /// The places of the breaks, and what became of the noted line.
@@ -591,7 +610,7 @@ mod tests {
     fn a_check_ends_inside_a_line_as_well() {
         let left = std::cell::Cell::new(3);
         let waited = || left.replace(left.get() - 1) > 0;
-        let why = check(io::repeat(b'x'), None, &waited).unwrap_err();
+        let why = check(io::repeat(b'x'), None, &BTreeSet::new(), &waited).unwrap_err();
         assert_eq!(why.to_string(), ALONE);
     }
 
@@ -712,7 +731,7 @@ mod tests {
         let first = &all.open.first;
         assert_eq!((first.len(), first[0].line), (MOST_TOLD, 2));
         assert_eq!((first[0].action, first[0].ts.is_some()), ("exec", true));
-        let gone = check(text.as_bytes(), None, &|| false).unwrap_err();
+        let gone = check(text.as_bytes(), None, &BTreeSet::new(), &|| false).unwrap_err();
         assert!(gone.to_string().contains(ALONE));
         // Of what ended long ago only the hash is forgotten.
         let pair = |n| begin(n) + ended("end", &begin(n)).as_str();
@@ -748,5 +767,18 @@ mod tests {
         let many = "?\n".repeat(MOST_TOLD + 1);
         let cut = told(&many, None).cut;
         assert_eq!((cut.count, cut.lines.len()), (101, MOST_TOLD));
+    }
+
+    /// A witness calls the log by its first line, which stays when lines are added, and a log that was begun
+    /// anew has another name.
+    #[test]
+    fn a_log_has_the_name_of_its_first_line() {
+        let whole = log(&["a", "b", "c"]);
+        let one = told(&whole.concat(), None);
+        let other = told(&log(&["d", "b", "c"]).concat(), None);
+        assert_eq!(told(&whole[..2].concat(), None).name, one.name);
+        assert_eq!(one.name, one.hashes.get(&1).map(|h| format!("log-{h}")));
+        assert_eq!(one.hashes.keys().collect::<Vec<_>>(), [&1, &3]);
+        assert!(one.name.is_some() && one.name != other.name);
     }
 }

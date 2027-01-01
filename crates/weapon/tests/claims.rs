@@ -155,6 +155,9 @@ fn facts() -> Value {
     all["lookup"] = json!({ "seconds": constant(&lookup, "LONGEST"),
         "mib": constant(&lookup, "LARGEST"),
         "programs": weapon_core::config::Config::default().lookups });
+    let reader = read("crates/weapon-flow/src/document.rs");
+    all["reader"] = json!({ "seconds": constant(&reader, "LONGEST"),
+        "mib": constant(&reader, "LARGEST") });
     all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"),
         "patience": constant(&flow, "PATIENCE") });
     let desk = read("crates/weapon-core/src/operations.rs");

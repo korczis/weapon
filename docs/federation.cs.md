@@ -1,4 +1,4 @@
-<!-- of: 944b1224 -->
+<!-- of: 6a5095ce -->
 # Jak k weaponu připojit další nástroj
 
 *[English](federation.md)*
@@ -42,13 +42,34 @@ Kdo smí nástroj zavolat, záleží na tom, co nástroj dělá.
 
 | Účinek | Jak se pozná z příznaků serveru | Kdy běží |
 | --- | --- | --- |
-| `emit` | `openWorldHint` je true, ať `readOnlyHint` říká cokoli | jen jako sken, viz níže |
+| `emit` | `openWorldHint` je true, ať `readOnlyHint` říká cokoli | jen jako sken, viz níže, nebo jako dotaz, který jste uvedli v `passive` |
 | `read` | jinak když `readOnlyHint` je true | vždy, když jsou zapnuté `introspect` a `orchestrate` |
 | `change` | jinak když `openWorldHint` je false | s oběma režimy zapnutými, když je nástroj v `allow` |
 | `emit` | cokoli jiného, i mlčení | jen jako sken, viz níže |
 
 [`Tools.lean`](../lean/Weapon/Tools.lean) dokazuje, že nástroj, který o sobě říká, že sahá ven, neotevře
-žádný příznak ani žádné vaše slovo.
+žádný příznak ani žádné vaše slovo v `allow` nebo `effects`.
+
+**Dotaz** se ptá veřejného zdroje, třeba rejstříku firem. Žádná zakázka ho pokrýt nemůže, protože rejstřík
+není ničí cíl. Každý takový nástroj uveďte v `passive`:
+
+```toml
+[[federation]]
+name = "prismatic"
+url = "http://127.0.0.1:4014/api/mcp/jsonrpc"
+passive = ["osint.czech-ares"]
+```
+
+- Běží jen tehdy, když o něm i jeho server říká, že čte (`readOnlyHint`), neříká, že ničí, a `effects` ho
+  neoznačuje za nic horšího než `read`. Spuštění skeneru zůstává zavřené, i když ho uvedete.
+- Jeho účinek zůstává `emit` v každém seznamu i formuláři, protože se otázku a vaši adresu dozví třetí strana.
+- Na co jste se ptali, stojí v auditním logu tak, jak to je. Myslete na to, než se zeptáte na člověka.
+- Obsluha ve `weapon react` ho nevolá, ani s `--live`: nález skenu by opustil tento stroj, aniž se na něj
+  někdo podíval.
+- weapon tu oběma příznakům věří. Než nástroj uvedete, přečtěte si, co dělá, a nastavte `contract`, aby se
+  nepoužil server, který své nástroje změnil.
+
+Důvody jsou v [ADR 0020](adr/0020-a-joined-lookup-is-named.md).
 
 `effects` mluví za server, který mlčí. U serveru, který nemlčí, může účinek jen zpřísnit. Nástroj,
 jehož jméno má některý skener jako svůj `start`, je vždy `emit`, a to na každém serveru v konfiguraci
@@ -164,8 +185,16 @@ spustili i ručně. Co program spustí jako jiný uživatel, třeba přes `sudo`
 to, co skupinu procesů opustí záměrně, pomocí `setsid`. Důvody jsou v ADR
 [0015](adr/0015-a-joined-server-may-be-a-program.md). Potřebuje to unixový systém.
 
-[`federation/prismatic.toml`](../federation/prismatic.toml) obsahuje takovou položku pro prismatic. Jeho skutečného
-serveru se zatím žádný test nezeptal.
+[`federation/prismatic.toml`](../federation/prismatic.toml) obsahuje takovou položku pro prismatic. Jeho serveru
+MCP jsme se zeptali ručně 31. prosince 2026. [Co odpověděl](../crates/weapon/tests/recorded/prismatic.json), je
+zaznamenané a test se na to ptá z příkazové řádky, přes HTTP, přes MCP i ze skriptu. Český rejstřík za ním ten den
+většinou vracel chyby 502 a 504. V 19:48:29 UTC odpověděl: na číslo 00006947 jedním záznamem, Ministerstvem financí.
+V 21:07:16 přišel tentýž záznam i přes `weapon call prismatic osint.czech-ares`.
+Je to jedno číslo z jednoho rejstříku v jeden den a o ostatních zdrojích prismatic nic neříká.
+
+Dotaz přes prismatic odpoví hned, nebo vrátí `"status": "running"` a `run_id`. S tímto id se ptejte
+`osint.run.get`, dokud se stav nezmění. `failed` s důvodem v `reason` znamená, že se zdroj nepřečetl. Neznamená,
+že v něm nic není.
 
 ## Skener
 
@@ -514,6 +543,7 @@ Rhai se odvozují z tohoto seznamu. Příkazy jsou psané ručně a volají tyt�
 | Zda může jít o jedno zařízení, když jedno pozorování je z rádia a druhé ze sítě; skóre nikdy nepřekročí 25 ze 100 a nic se neodesílá | `weapon correlate` | `POST /correlate` | `weapon_correlate` | `operate("correlate", #{…})` | orchestrate |
 | Zkusí obsluhy na tom, co úloha zatím oznámila: které by se spustily a co by zavolaly. Nástroje, které jen čtou, opravdu zavolá, a nic nezmění | `weapon react` | `POST /react` | `weapon_react` | `operate("react", #{…})` | introspect, orchestrate |
 | Zkontroluje auditní log: zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná. | `weapon audit` | `POST /audit` | `weapon_audit` | `operate("audit", #{…})` | introspect, orchestrate |
+| Kdo práci dělá: programy, knihovny a připojené servery, zda je každý nainstalovaný, nastavený, připnutý na jeden obsah a povolený a kdy naposledy odpověděl nebo selhal; nikoho se neptá | `weapon providers` | `POST /providers` | `weapon_providers` | `operate("providers", #{…})` | introspect, orchestrate |
 | Každá schopnost s její nebezpečností, kódem, který weapon nečte, a hashem toho, co ji určuje, a jeden hash přes všechny; jen čte a nic nespustí | `weapon manifest` | `POST /manifest` | `weapon_manifest` | `operate("manifest", #{…})` | introspect, orchestrate |
 | Co od uloženého manifestu přibylo, zmizelo, změnilo se nebo nebylo celé přečteno, proti současnému stromu nebo druhému manifestu | `weapon drift` | `POST /drift` | `weapon_drift` | `operate("drift", #{…})` | introspect, orchestrate |
 | Případy na tomto stroji a služby, podle kterých mohou postupovat; u každé je výstup pro klienta, kroky a meze | `weapon case list` | `POST /cases` | `weapon_cases` | `operate("cases", #{…})` | introspect, orchestrate |
@@ -521,14 +551,14 @@ Rhai se odvozují z tohoto seznamu. Příkazy jsou psané ručně a volají tyt�
 | Co případ obsahuje a co mu ještě chybí: podklady, tvrzení, běhy nebo časová osa. Jeho textům nevěřte | `weapon case show` | `POST /case` | `weapon_case` | `operate("case", #{…})` | introspect, orchestrate |
 | Předá do případu dokument, e-mail nebo export. Uloží se přesně tak, jak je, i se svým SHA-256; tentýž podklad jen jednou | `weapon case add` | `POST /add_evidence` | `weapon_add_evidence` | `operate("add_evidence", #{…})` | introspect, orchestrate |
 | Přečte podklad řádek po řádku, u každého s místem pro citaci. Textu nevěřte; známé podoby tajných údajů se vynechají | `weapon case text` | `POST /evidence` | `weapon_evidence` | `operate("evidence", #{…})` | introspect, orchestrate |
-| Přečte e-mail, tabulku nebo auditní export služby do nových podkladů případu; originál zůstane, jak byl, a žádné služby se neptá | `weapon case read` | `POST /read_evidence` | `weapon_read_evidence` | `operate("read_evidence", #{…})` | introspect, orchestrate |
+| Přečte e-mail, tabulku, auditní export služby, dokument nebo obrázek do nových podkladů případu; originál zůstane, jak byl, a žádné služby se neptá | `weapon case read` | `POST /read_evidence` | `weapon_read_evidence` | `operate("read_evidence", #{…})` | introspect, orchestrate |
 | Uloží do případu, že se někdo ptal zdroje a jak zdroj odpověděl, i když neodpověděl. weapon se tu nikoho neptá | `weapon case source` | `POST /source` | `weapon_source` | `operate("source", #{…})` | introspect, orchestrate |
 | Přidá do případu výrok: tvrzení, událost, entitu, vztah, nález, otevřenou otázku, rozhodnutí nebo opatření. Místo, které cituje, musí existovat | `weapon case state` | `POST /state` | `weapon_state` | `operate("state", #{…})` | introspect, orchestrate |
 | Posoudí výrok nebo posune opatření dál. Co už bylo posouzeno, zůstává; provedení a ověření potřebuje místo, které je dokládá | `weapon case review` | `POST /review` | `weapon_review` | `operate("review", #{…})` | introspect, orchestrate |
 | Napíše zprávu o případu: u každého výroku zdroj, co je s ním v rozporu, co nikdo neposoudil a co chybí | `weapon case report` | `POST /report` | `weapon_report` | `operate("report", #{…})` | introspect, orchestrate |
 | Spustí pro případ call nebo lookup a celou odpověď v něm uloží i s během, kontraktem a tím, co se o ní neví. Odpovědi nevěřte | `weapon case gather` | `POST /gather` | `weapon_gather` | `operate("gather", #{…})` | introspect, orchestrate |
 | Zapíše, co se s podklady případu stalo: znovu ověřeny, zkopírovány, předány, převzaty, drženy déle, nebo zničena kopie | `weapon case handle` | `POST /handle` | `weapon_handle` | `operate("handle", #{…})` | introspect, orchestrate |
-| Nechá svědka jinde podepsat, kolik má případ řádků a jaký hash má poslední, nebo přijme, co podepsal příjemce. O obsahu se svědek nedozví nic | `weapon case witness` | `POST /witness` | `weapon_witness` | `operate("witness", #{…})` | introspect, orchestrate |
+| Nechá svědka jinde podepsat, kolik má případ nebo auditní log řádků a jaký hash má poslední, nebo přijme, co někdo podepsal. O obsahu se svědek nedozví nic | `weapon case witness` | `POST /witness` | `weapon_witness` | `operate("witness", #{…})` | introspect, orchestrate |
 | Zapíše případ do složky, kterou příjemce ověří bez weaponu. Originály v ní jsou beze změny, se všemi jmény a tajnými údaji; nejdřív se zeptá každého svědka | `weapon case export` | `POST /export_case` | `weapon_export_case` | `operate("export_case", #{…})` | introspect, orchestrate |
 | Nadobro smaže případ se vším, co obsahuje. Musíte zopakovat jeho název | `weapon case forget` | `POST /forget_case` | `weapon_forget_case` | `operate("forget_case", #{…})` | introspect, orchestrate |
 <!-- /derived -->

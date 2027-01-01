@@ -17,6 +17,7 @@ pub mod correlation;
 mod danger_cases;
 pub mod definition;
 pub mod discovery;
+pub mod document;
 pub mod egress;
 pub mod engagement;
 pub mod evidence;
@@ -39,6 +40,7 @@ pub mod program;
 #[cfg(not(unix))]
 #[path = "no_program.rs"]
 pub mod program;
+pub mod providers;
 pub mod reactor;
 pub mod registry;
 pub mod remote;

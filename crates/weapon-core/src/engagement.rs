@@ -13,7 +13,7 @@ use std::path::Path;
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::egress::{authorize, EgressPermit, Ipv4Range, Request, ScopeToken};
+use crate::egress::{authorize, Denied, EgressPermit, Ipv4Range, Request, ScopeToken};
 
 /// What the client agreed to. An unknown field is an error: a misspelt limit is no limit.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -231,6 +231,32 @@ impl Engagement {
         ranges(&self.exclude).map(|_| ())
     }
 
+    /// Why nothing starts after its end. The file is not named: a caller of the server may read this.
+    fn ended(&self) -> String {
+        format!(
+            "{}: it ended {}; when the client agrees to a new end, write it as `expires`",
+            Denied::Expired,
+            self.expires
+        )
+    }
+
+    /// The same with the file, for the operator at the command line. None while it is in force, and
+    /// for another refusal.
+    pub fn ended_in(path: &Path, why: &str) -> Option<String> {
+        let same = |e: &Self| why == e.ended();
+        let ended = Self::load(path).ok().filter(same);
+        ended.map(|_| format!("{why}; the file is {}", path.display()))
+    }
+
+    /// Whether the file names an engagement that can be read and is not over. It permits nothing.
+    pub fn usable(path: &Path, now: DateTime<Utc>) -> Result<(), String> {
+        let read = Self::load(path).and_then(|e| e.readable().map(|()| e));
+        match read? {
+            e if e.expires <= now => Err(format!("it ended {}", e.expires)),
+            _ => Ok(()),
+        }
+    }
+
     /// Judge one action. Every limit of the engagement is asked before anything is sent.
     pub fn permit(&self, action: Action, now: DateTime<Utc>) -> Result<Permit, String> {
         let asked = ports(&action.ports)?;
@@ -253,7 +279,10 @@ impl Engagement {
             deadline_s: action.seconds,
             nonce,
         };
-        let scope = authorize(&token, &request, second(now)).map_err(|e| e.to_string())?;
+        let scope = authorize(&token, &request, second(now)).map_err(|e| match e {
+            Denied::Expired => self.ended(),
+            other => other.to_string(),
+        })?;
         let mut excluded = self.exclude.clone();
         // A flow was given those of the engagement already.
         let more = action.exclude.iter().filter(|e| !self.exclude.contains(e));
@@ -438,10 +467,12 @@ mod tests {
         ] {
             assert!(said.contains(wanted), "{said} / {wanted}");
         }
-        assert!(engagement()
-            .permit(action(), at("2030-01-02T00:00:00Z"))
-            .unwrap_err()
-            .contains("expired"));
+        assert_eq!(
+            engagement()
+                .permit(action(), at("2030-01-02T00:00:00Z"))
+                .unwrap_err(),
+            "the engagement has expired: it ended 2030-01-02 00:00:00 UTC; when the client agrees to a new end, write it as `expires`"
+        );
         assert!(engagement()
             .permit(action(), at("2030-01-01T23:59:01Z"))
             .unwrap_err()
@@ -514,8 +545,33 @@ mod tests {
             .unwrap_err()
             .contains("unknown field"));
         std::fs::remove_file(path).unwrap();
+    }
+
+    /// A reader copies the example and tries the first scan, so it has to be in force for a while yet.
+    #[test]
+    fn the_example_does_not_end_soon() {
         let example = concat!(env!("CARGO_MANIFEST_DIR"), "/../../engagement.example.toml");
-        Engagement::load(Path::new(example)).unwrap();
+        let expires = Engagement::load(Path::new(example)).unwrap().expires;
+        let left = expires - Utc::now();
+        // When this fails, write a later `expires` into engagement.example.toml.
+        assert!(left > TimeDelta::days(90), "the example ends {expires}");
+    }
+
+    #[test]
+    fn only_the_command_line_hears_which_file_has_ended() {
+        let path = std::env::temp_dir().join(format!("weapon-ended-{}.toml", std::process::id()));
+        std::fs::write(&path, toml::to_string(&engagement()).unwrap()).unwrap();
+        let ended = engagement()
+            .permit(action(), at("2031-01-01T00:00:00Z"))
+            .unwrap_err();
+        assert!(!ended.contains(".toml"), "{ended}");
+        assert_eq!(
+            Engagement::ended_in(&path, &ended),
+            Some(format!("{ended}; the file is {}", path.display()))
+        );
+        assert_eq!(Engagement::ended_in(&path, "another reason"), None);
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(Engagement::ended_in(&path, &ended), None);
     }
 
     #[test]

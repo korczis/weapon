@@ -263,6 +263,9 @@ fn alone(c: &mut Criterion) {
     c.bench_function("operation_audit_10000_lines", |b| {
         b.iter(|| ask(&cfg, "audit", &json!({})))
     });
+    c.bench_function("operation_providers_10000_lines", |b| {
+        b.iter(|| ask(&cfg, "providers", &json!({})))
+    });
     fs::remove_dir_all(dir).unwrap();
     fs::remove_dir_all(root).unwrap();
 }

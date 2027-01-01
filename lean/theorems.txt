@@ -140,6 +140,16 @@ Weapon.Log.what_is_written_is_whole: propext
     Weapon.Log.what_is_written_is_whole {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log : List (Log.Line Hash Text)) (texts : List Text) (w : Log.whole hash log = true) : Log.whole hash (Log.write hash log texts) = true
 Weapon.Log.whole_of_append: propext
     Weapon.Log.whole_of_append {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (newer older : List (Log.Line Hash Text)) (w : Log.whole hash (newer ++ older) = true) : Log.whole hash older = true
+Weapon.Seen.a_told_end_has_its_beginning: Classical.choice, Quot.sound, propext
+    Weapon.Seen.a_told_end_has_its_beginning (whom n : Nat) (well : Bool) (log : List Seen.Line) (told : Seen.last whom well log = some n) : ∃ run newer old, log = newer ++ Seen.Line.ends run well :: old ∧ n = old.length + 1 ∧ Seen.Line.begins run whom ∈ old
+Weapon.Seen.an_end_counts_once: Classical.choice, Quot.sound, propext
+    Weapon.Seen.an_end_counts_once (run whom : Nat) (well how : Bool) (old : List Seen.Line) : Seen.last whom well (Seen.Line.ends run well :: Seen.Line.ends run how :: old) = Seen.last whom well (Seen.Line.ends run how :: old)
+Weapon.Seen.an_open_run_began: propext
+    Weapon.Seen.an_open_run_began (log : List Seen.Line) (run whom : Nat) (h : (run, whom) ∈ Seen.opened log) : Seen.Line.begins run whom ∈ log
+Weapon.Seen.the_newest_end_is_told: Quot.sound, propext
+    Weapon.Seen.the_newest_end_is_told (run whom : Nat) (well : Bool) (old : List Seen.Line) (fits : Seen.asking old run whom = true) : Seen.last whom well (Seen.Line.ends run well :: old) = some (old.length + 1)
+Weapon.Tools.destroyer_never_asks: propext
+    Weapon.Tools.destroyer_never_asks (r : Option Bool) (o : Option Tools.Effect) (named : Bool) : Tools.asks r (some true) o named = false
 Weapon.Tools.nothing_shown_without_introspect: propext
     Weapon.Tools.nothing_shown_without_introspect (m : Modes) (h : m.introspect = false) : Tools.met Tools.Needs.introspect m = false
 Weapon.Tools.nothing_without_orchestrate: propext
@@ -150,8 +160,14 @@ Weapon.Tools.open_world_never_runs: Quot.sound, propext
     Weapon.Tools.open_world_never_runs (r : Option Bool) (o : Option Tools.Effect) (allowed : Bool) : Tools.runs (Tools.effectOf r (some true) o) allowed = false
 Weapon.Tools.operator_never_lowers: propext
     Weapon.Tools.operator_never_lowers (r w : Option Bool) (o : Option Tools.Effect) (s : Tools.Effect) (h : Tools.said r w = some s) : s.rank ≤ (Tools.effectOf r w o).rank
+Weapon.Tools.raised_never_asks: propext
+    Weapon.Tools.raised_never_asks (r d : Option Bool) (named : Bool) : Tools.asks r d (some Tools.Effect.emit) named = false
 Weapon.Tools.silence_emits: propext
     Weapon.Tools.silence_emits : Tools.effectOf none none none = Tools.Effect.emit
+Weapon.Tools.unnamed_never_asks: propext
+    Weapon.Tools.unnamed_never_asks (r d : Option Bool) (o : Option Tools.Effect) : Tools.asks r d o false = false
+Weapon.Tools.writer_never_asks: propext
+    Weapon.Tools.writer_never_asks (r d : Option Bool) (o : Option Tools.Effect) (named : Bool) (h : r ≠ some true) : Tools.asks r d o named = false
 Weapon.Who.an_agent_ends_with_its_person: Classical.choice, Quot.sound, propext
     Weapon.Who.an_agent_ends_with_its_person (all : List Who.Principal) (now last : Nat) (agent : Who.Asks) (p : Who.Principal) (here : p ∈ all) (acts : agent.actsFor = some p.id) (ends : p.ends = some last) (over : last ≤ now) : Who.inForce all now (some agent) = false
 Weapon.Who.an_end_is_final: Classical.choice, Quot.sound, propext

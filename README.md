@@ -34,6 +34,9 @@ For your **own** systems, or ones you are contracted to test.
   and the SHA-256 of what defines it, and says what it does not cover. `weapon drift before.json` tells
   what was added, removed or changed since, and which part changed. `weapon invoke --expect <sha256> <id>`
   runs nothing when the definition is another one ([ADR 0013](docs/adr/0013-danger-follows-the-text.md)).
+- **What stands behind weapon is told without asking it.** `weapon providers` lists the programs, libraries and
+  joined servers with a separate answer for installed, configured, pinned and allowed, and with the last time
+  each answered or failed, according to the audit log ([ADR 0019](docs/adr/0019-the-state-of-a-provider-is-not-one-word.md)).
 - **A recipe gets no more arguments than it takes.** `just` would run a word too many as a second
   recipe; weapon refuses it.
 - **A recipe's arguments are plain words.** `just` writes them into the text of a shell. weapon
@@ -49,7 +52,7 @@ For your **own** systems, or ones you are contracted to test.
   leaves nothing of itself in the log. What was started leaves a second line with its exit code or error and
   its duration. The lines form a chain of hashes, and `weapon audit` says where it breaks. Without a hash that was
   noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show, so keep the hash of the last line where
-  nobody who can write the file reaches it. Only your user can read the file. A flood of callers without a
+  nobody who can write the file reaches it, or let a witness on another machine sign it with `weapon audit --witness`. Only your user can read the file. A flood of callers without a
   token is only counted after 60 a minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A request that names a web page of a foreign origin
   is refused, and anything but a GET or HEAD needs the local token that `weapon serve` makes at each
@@ -107,7 +110,8 @@ For your **own** systems, or ones you are contracted to test.
 - **A case from the material to the report.** `weapon case` keeps what a client handed over under its SHA-256, and
   every statement about it cites a place that exists. It says who reviewed what, tells a source that did not answer from
   one that has no record, and writes a report with what is still open. Nine services of the cell are
-  its templates. Whoever shows a token of their own is named beside what was typed, and `weapon case export` writes a
+  its templates. ExifTool, pdftotext, Tesseract and Pandoc read a PDF, a Word document, a web page or a picture for it. They get
+  the content and no path to a file ([ADR 0021](docs/adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md)). Whoever shows a token of their own is named beside what was typed, and `weapon case export` writes a
   folder that its recipient verifies without weapon, with `weapon-verify` or `ssh-keygen` alone: [`docs/cases.md`](docs/cases.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
@@ -134,6 +138,20 @@ One binary (`weapon`), with a command line, HTTP, MCP and Rhai, over five librar
 `weapon-arsenal`, `weapon-flow`, `weapon-cases` and `weapon-verify`, which is also a program of its own for the recipient of an export. How the parts join, and what stands between a request and its effect:
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+## What you need
+
+| For | Install |
+| --- | --- |
+| weapon itself | a Unix system with git and a C linker, and Rust through [rustup](https://rustup.rs), which takes the version that `rust-toolchain.toml` pins |
+| your recipes and scripts as tools | what runs them: [just](https://just.systems), `bash` or `node` |
+| `just coverage` | `cargo install cargo-llvm-cov` |
+| `just lean` | Lean, through [elan](https://github.com/leanprover/elan) |
+| `just site` and `just gates` | Node 22 or newer with npm; `just site-e2e` also a Chrome or Chromium |
+| `just hooks` | [Majordomus](https://majordomus.dev) and Node; without them it changes nothing |
+| `just neighbours` | nmap, and what masscan and waveglass are built with |
+
+A recipe whose tool is missing says which one, and how to get it. Only the first row is needed to use weapon.
+
 ## Quick start
 
 ```sh
@@ -159,6 +177,8 @@ path in it starts at the folder of the file, except `modules_dir` and `rhai_dir`
 `WEAPON_EXEC` and `WEAPON_ELEVATED` override it from the environment. Recipes need just 1.36 or newer.
 `exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file).
 `WEAPON_ELEVATED` permits capabilities marked `high`. Both switches only turn a mode on.
+They take `1`, `true`, `yes` or `on`, in small letters. A variable that weapon cannot read, such as
+`WEAPON_ELEVATED=TRUE`, stops it with an error that names the variable.
 
 `weapon serve` writes a new local token at each start to `local-token` beside the audit log,
 readable by your user alone, and prints that path. `WEAPON_LOCAL_TOKEN` sets the token instead, and
@@ -174,17 +194,18 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 ```
 
 The answer is 200 when the program ran; its own result stands in `exit`.
+The `root` in that id is the folder you named, and the id stays the same whether you write `--root .` or its path.
 
 ## Surfaces
 
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
-| HTTP + Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/export_case`, `/forget_case`, `/gather`, `/handle`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`, `/witness`; the page is `/swagger`, and `weapon openapi` prints the document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `providers`, `drift`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
+| HTTP + Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/export_case`, `/forget_case`, `/gather`, `/handle`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/providers`, `/react`, `/read_evidence`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/tools`, `/witness`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Browser | `weapon serve` | `/console` (Operations as forms, scans planned and followed, two scans compared, cases with their evidence and report; a page over the operations and /live); `/editor` (The Rhai editor, a page that talks to /live) |
-| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
+| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
 <!-- /derived -->
 
 ## Console
@@ -241,7 +262,7 @@ A script gets these functions and no others:
 | `count() -> int` | The number of capabilities; introspect mode only |
 | `invoke(id, args = [], expect = none) -> string` | Run a capability; answers its result as JSON text. With `expect`, the sha256 that manifest told of it, another definition is not run |
 | `sh(command) -> string` | Run a shell command; exec mode only |
-| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, manifest, drift, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, gather, handle, witness, export_case, forget_case |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, lookup, correlate, react, audit, providers, manifest, drift, cases, open_case, case, add_evidence, evidence, read_evidence, source, state, review, report, gather, handle, witness, export_case, forget_case |
 | `log(value)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->
@@ -285,8 +306,8 @@ label and items are derived. Each entity is one file, rendered by
 A use case is a **paper**: a question, contributions, related work, a model, a method, an
 evaluation, limits and verified references, with figures, tables and equations the build numbers,
 and a button that prints it as a PDF. `crates/weapon-site/src/paper.rs` refuses one that lacks a
-part (rule `project.use-case-is-a-paper`). The same bar holds for every service, and in time for every application
-and topic (rule `project.every-article-is-a-paper`): one template, `site/templates/paper.html`, draws them all, and
+part (rule `project.use-case-is-a-paper`). The same bar holds for every service and every application, and in time for
+every topic (rule `project.every-article-is-a-paper`): one template, `site/templates/paper.html`, draws them all, and
 an article leads to the documents, tests, theorems, benchmarks, experiments and operations of the API that carry it, or
 says why one of these cannot exist. `node scripts/gates/papers.mjs` refuses the rest; the older articles below the bar
 stand in a list that only shrinks. The page of a capability shows its calls and what holds it, read from the files that
@@ -384,7 +405,7 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   opens a tool which says it reaches outside its server, `Log.lean` what the chain of the audit log
   shows and what it cannot, `Danger.lean` how the danger of a capability is settled once its signs are given
   and that a changed definition closes again, `Arsenal.lean` that a lookup never starts a program that sends, `Who.lean` that an agent's
-  right ends with that of its person, `Handling.lean` that a receipt follows its handover, and `Live.lean` proves that a request which names
+  right ends with that of its person, `Seen.lean` that a provider is told to have answered only when a run that asked it ended, `Handling.lean` that a receipt follows its handover, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.

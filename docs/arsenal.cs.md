@@ -1,4 +1,4 @@
-<!-- of: ccaf6bc0 -->
+<!-- of: fcc44980 -->
 # Arzenál: programy, které weapon spouští na tomto stroji
 
 *[English](arsenal.md)*
@@ -9,6 +9,31 @@ spouští program nainstalovaný přímo tady, třeba nmap, a průběžně hlás
 ```sh
 weapon arsenal tools                       # tabulka níže
 weapon arsenal run whois example.com       # pasivní program
+```
+
+Aktivní program, tedy takový, který posílá pakety na cíl, od vás nejdřív potřebuje dvě věci: režim elevated
+a zakázku, která říká, s čím klient souhlasil. Zkopírujte příklad ze svého klonu a zapište do něj adresy, porty,
+rychlost, nejdelší dobu a konec:
+
+```sh
+cp engagement.example.toml engagement.toml
+```
+
+Uveďte ho ve `weapon.toml` ve stejné složce a režim tam zapněte (`WEAPON_ELEVATED=1` to udělá pro jeden
+shell):
+
+```toml
+engagement = "engagement.toml"
+
+[modes]
+elevated = true
+```
+
+Pak se zeptejte, co je povolené a co by nmap udělal. Plán potřebuje nainstalovaný nmap a nic neodešle:
+
+```sh
+export WEAPON_CONFIG="$PWD/weapon.toml"
+weapon engagement
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 
@@ -26,7 +51,7 @@ některý chybí, je to chyba, i s `--plan`.
 | Program | Druh | Co řekne | Příkaz |
 | --- | --- | --- | --- |
 | `whois` | pasivní | Kdo si zaregistroval doménu nebo adresu, podle registru | `whois TARGET` |
-| `dig` | pasivní | Adresy jména od nastaveného jmenného serveru | `dig +short -q NAME` |
+| `dig` | pasivní | Adresy jména od nastaveného jmenného serveru | `dig +noall +comments +answer -q NAME` |
 | `subfinder` | pasivní | Subdomény, které znají veřejné zdroje | `subfinder -silent -duc -d NAME` |
 | `gau` | pasivní | Adresy stránek, které znají webové archivy | `gau NAME` |
 | `dnstwist` | pasivní | Registrované domény, které vypadají podobně jako dané jméno | `dnstwist --registered --format csv NAME` |
@@ -211,13 +236,15 @@ odmítá; nmap se používá jako skener v rozsahu zakázky.
   `weapon arsenal run`, i s tím, kdo se ptal.
 - Cíl je název hostitele nebo adresa. URL se odmítne, protože může obsahovat heslo.
 - Žádnou další volbu programu zadat nejde.
+- `dig` hlásí úspěch, i když jmenný server selže nebo odmítne. weapon proto čte stav, který `dig` vypíše:
+  neexistující jméno je odpověď, u serveru, který selhal, stojí důvod v `cut`.
 - Po 60 sekundách nebo 1 MiB se program zastaví a `cut` v odpovědi řekne, proč není celá. Zastaví se i tehdy,
   když volající odejde nebo někdo ukončí weapon. Když ho zastavil weapon, stojí důvod v logu jako
   `arsenal.cut`, pokud někdo neukončil sám weapon.
 - Když se weapon nedokáže spustit znovu, třeba proto, že někdo právě rozbil konfiguraci, dozví se volající
   jen to. Důvod je na chybovém výstupu weaponu, protože může obsahovat část konfigurace.
-- `lookups` ve `weapon.toml` říká, kolik jich každý proces weaponu spustí naráz, bez nastavení 4 programy;
-  nula operaci zavře.
+- `lookups` ve `weapon.toml` říká, kolik programů každý proces weaponu spustí naráz, bez nastavení 4 programy. Počítají
+  se i ty, které čtou dokumenty do případu. Nula zavře obojí.
 - Koho se program zeptá, ať je to registr, jmenný server nebo archiv, ten se dozví cíl i vaši adresu. weapon
   to nemůže vzít zpět a zakázka se k tomu nežádá.
 - Odpověď napsal někdo třetí. Berte ji jako data, i když ji čte agent.

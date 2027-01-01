@@ -1,0 +1,126 @@
+{
+ "about": "What the MCP server of prismatic answered on 2026-12-31. The register itself answered with 502 and 504 that day, so the run ended unread. 00006947 is the number of a ministry.",
+ "initialize": {
+  "capabilities": {
+   "prompts": {},
+   "resources": {},
+   "tools": {
+    "listChanged": true
+   }
+  },
+  "protocolVersion": "2024-11-05",
+  "serverInfo": {
+   "name": "prismatic-mcp-server",
+   "toolCount": 253,
+   "version": "0.1.0"
+  }
+ },
+ "tools": [
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": true,
+    "readOnlyHint": true,
+    "title": "Czech ARES Business Registry"
+   },
+   "description": "[czech] Czech ARES Business Registry — Official Czech government business registry with company data, IČO lookup, and VAT info",
+   "inputSchema": {
+    "properties": {
+     "limit": {
+      "description": "Result Limit",
+      "examples": [
+       "50"
+      ],
+      "type": [
+       "integer",
+       "string"
+      ]
+     },
+     "query": {
+      "description": "Company Name or IČO",
+      "examples": [
+       "Navigara or 21893641"
+      ],
+      "type": "string"
+     },
+     "wait_ms": {
+      "description": "Longest wait for the result in milliseconds (default 20000). A lookup that takes longer goes on; read it with osint.run.get.",
+      "maximum": 25000,
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "type": "object"
+   },
+   "name": "osint.czech-ares"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Read an OSINT run"
+   },
+   "description": "[osint] Read an OSINT run back by its run_id: its status and one page of its results. next_offset is null on the last page.",
+   "inputSchema": {
+    "properties": {
+     "limit": {
+      "description": "Results per page (default 50)",
+      "maximum": 200,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "offset": {
+      "description": "First result of the page, from 0 (default 0)",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "run_id": {
+      "description": "run_id of an osint.* call",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_id"
+    ],
+    "type": "object"
+   },
+   "name": "osint.run.get"
+  }
+ ],
+ "osint.czech-ares": {
+  "completed_at": null,
+  "message": "Still running. Read it with osint.run.get and run_id b0f5eb1b-d303-4977-8be3-d7894e7eb692.",
+  "query": "00006947",
+  "run_id": "b0f5eb1b-d303-4977-8be3-d7894e7eb692",
+  "started_at": "2026-12-31T18:11:51Z",
+  "status": "running",
+  "tool": "czech-ares",
+  "content": [
+   {
+    "type": "text",
+    "text": "{\"completed_at\":null,\"message\":\"Still running. Read it with osint.run.get and run_id b0f5eb1b-d303-4977-8be3-d7894e7eb692.\",\"query\":\"00006947\",\"run_id\":\"b0f5eb1b-d303-4977-8be3-d7894e7eb692\",\"started_at\":\"2026-12-31T18:11:51Z\",\"status\":\"running\",\"tool\":\"czech-ares\"}"
+   }
+  ]
+ },
+ "osint.run.get": {
+  "completed_at": "2026-12-31T18:12:21Z",
+  "content": [
+   {
+    "text": "{\"completed_at\":\"2026-12-31T18:12:21Z\",\"error\":\"The source did not answer in time; it was not read.\",\"query\":\"00006947\",\"reason\":\"timeout\",\"run_id\":\"b0f5eb1b-d303-4977-8be3-d7894e7eb692\",\"started_at\":\"2026-12-31T18:11:51Z\",\"status\":\"failed\",\"tool\":\"czech-ares\"}",
+    "type": "text"
+   }
+  ],
+  "error": "The source did not answer in time; it was not read.",
+  "query": "00006947",
+  "reason": "timeout",
+  "run_id": "b0f5eb1b-d303-4977-8be3-d7894e7eb692",
+  "started_at": "2026-12-31T18:11:51Z",
+  "status": "failed",
+  "tool": "czech-ares"
+ }
+}

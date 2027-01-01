@@ -40,13 +40,34 @@ What a tool does decides who may call it.
 
 | Effect | Read from the server's annotations | Runs |
 | --- | --- | --- |
-| `emit` | `openWorldHint` is true, whatever `readOnlyHint` says | only as a scan, see below |
+| `emit` | `openWorldHint` is true, whatever `readOnlyHint` says | only as a scan, see below, or as a lookup you named in `passive` |
 | `read` | otherwise `readOnlyHint` is true | whenever `introspect` and `orchestrate` are on |
 | `change` | otherwise `openWorldHint` is false | with both modes on, when the tool stands in `allow` |
 | `emit` | anything else, silence included | only as a scan, see below |
 
-[`Tools.lean`](../lean/Weapon/Tools.lean) proves that no hint and no word of yours opens a tool that
-says it reaches outside.
+[`Tools.lean`](../lean/Weapon/Tools.lean) proves that no hint and no word of yours in `allow` or
+`effects` opens a tool that says it reaches outside.
+
+**A lookup** asks a public source, such as a register of companies. No engagement can cover it, because the
+register is nobody's target. Name each such tool in `passive`:
+
+```toml
+[[federation]]
+name = "prismatic"
+url = "http://127.0.0.1:4014/api/mcp/jsonrpc"
+passive = ["osint.czech-ares"]
+```
+
+- It runs only when its server also says that it reads (`readOnlyHint`) and does not say that it destroys, and
+  while `effects` calls it nothing worse than `read`. The start of a scanner stays closed, also when you name it.
+- Its effect stays `emit` in every list and form, because a third party learns the question and your address.
+- What was asked stands in the audit log as it is. Think of it before you ask about a person.
+- A handler of `weapon react` does not call it, also with `--live`: what a scan found would leave this machine
+  with nobody looking.
+- weapon trusts the two hints here. Read what the tool does before you name it, and set `contract`, so that a
+  server that changed its tools is not used.
+
+[ADR 0020](adr/0020-a-joined-lookup-is-named.md) has the reasons.
 
 `effects` speaks for a server that is silent. Against a server that is not, it can only raise. A tool
 with the name that some scanner has as its `start` is always `emit`, on every configured server,
@@ -162,8 +183,16 @@ start by hand. What it starts as another user, for example with `sudo`, is out o
 what leaves the process group on purpose, with `setsid`. ADR
 [0015](adr/0015-a-joined-server-may-be-a-program.md) has the reasons. It needs a Unix system.
 
-[`federation/prismatic.toml`](../federation/prismatic.toml) has such an entry for prismatic. No test has
-asked its real server yet.
+[`federation/prismatic.toml`](../federation/prismatic.toml) has such an entry for prismatic. Its MCP
+server was asked by hand on 2026-12-31. [What it answered](../crates/weapon/tests/recorded/prismatic.json) is
+recorded, and a test asks for it through the command line, HTTP, MCP and a script. The Czech register behind it
+gave the errors 502 and 504 for most of that day. At 19:48:29 UTC it answered: one record for the number 00006947, the Ministry of Finance.
+At 21:07:16 the same record came through `weapon call prismatic osint.czech-ares`.
+This is one number of one register on one day, and says nothing about the other sources of prismatic.
+
+A lookup of prismatic answers at once or with `"status": "running"` and a `run_id`. Ask `osint.run.get` with that
+id until the status is another one. `failed` with a `reason` means that the source was not read. It does not mean
+that the source holds nothing.
 
 ## A scanner
 
@@ -510,6 +539,7 @@ four pass the same checks.
 | Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent | `weapon correlate` | `POST /correlate` | `weapon_correlate` | `operate("correlate", #{…})` | orchestrate |
 | Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed | `weapon react` | `POST /react` | `weapon_react` | `operate("react", #{…})` | introspect, orchestrate |
 | Check the audit log: whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show. | `weapon audit` | `POST /audit` | `weapon_audit` | `operate("audit", #{…})` | introspect, orchestrate |
+| Who does the work: the programs, libraries and joined servers, whether each is installed, configured, pinned and allowed, and when it last answered or failed; nobody is asked | `weapon providers` | `POST /providers` | `weapon_providers` | `operate("providers", #{…})` | introspect, orchestrate |
 | Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing | `weapon manifest` | `POST /manifest` | `weapon_manifest` | `operate("manifest", #{…})` | introspect, orchestrate |
 | What was added, removed, changed or not read whole since a manifest, against the tree as it is now or a second manifest | `weapon drift` | `POST /drift` | `weapon_drift` | `operate("drift", #{…})` | introspect, orchestrate |
 | The cases on this machine and the services they can follow, each with what the client gets, its steps and its limits | `weapon case list` | `POST /cases` | `weapon_cases` | `operate("cases", #{…})` | introspect, orchestrate |
@@ -517,14 +547,14 @@ four pass the same checks.
 | What a case holds and what it still lacks: its artifacts, statements, runs or timeline. Its texts are untrusted | `weapon case show` | `POST /case` | `weapon_case` | `operate("case", #{…})` | introspect, orchestrate |
 | Hand a document, mail or export over to a case. The exact bytes are kept with their SHA-256; the same ones are taken once | `weapon case add` | `POST /add_evidence` | `weapon_add_evidence` | `operate("add_evidence", #{…})` | introspect, orchestrate |
 | Read an artifact of a case line by line, each line with the place to cite. The text is untrusted, and known forms of secrets are left out | `weapon case text` | `POST /evidence` | `weapon_evidence` | `operate("evidence", #{…})` | introspect, orchestrate |
-| Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked | `weapon case read` | `POST /read_evidence` | `weapon_read_evidence` | `operate("read_evidence", #{…})` | introspect, orchestrate |
+| Read a mail, a table, the audit export of a service, a document or a picture into new artifacts of the case; the original stays as it was, and no service is asked | `weapon case read` | `POST /read_evidence` | `weapon_read_evidence` | `operate("read_evidence", #{…})` | introspect, orchestrate |
 | Keep in a case that a source was asked and how it answered, also when it did not. weapon asks nobody here | `weapon case source` | `POST /source` | `weapon_source` | `operate("source", #{…})` | introspect, orchestrate |
 | Add a statement to a case: a claim, an event, an entity, a relation, a finding, an open question, a decision or an action. A place it cites has to exist | `weapon case state` | `POST /state` | `weapon_state` | `operate("state", #{…})` | introspect, orchestrate |
 | Judge a statement or move an action on. What was judged stays; carried out and verified need a place that shows it | `weapon case review` | `POST /review` | `weapon_review` | `operate("review", #{…})` | introspect, orchestrate |
 | Write the report of a case with the source of every statement, what contradicts it, what nobody reviewed and what is missing | `weapon case report` | `POST /report` | `weapon_report` | `operate("report", #{…})` | introspect, orchestrate |
 | Run a call or a lookup for a case and keep its whole answer there, with the run, the contract and what is not known of it. The answer is untrusted | `weapon case gather` | `POST /gather` | `weapon_gather` | `operate("gather", #{…})` | introspect, orchestrate |
 | Enter what happened to the material of a case: verified again, copied, handed over, received, kept longer, or a copy destroyed | `weapon case handle` | `POST /handle` | `weapon_handle` | `operate("handle", #{…})` | introspect, orchestrate |
-| Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds | `weapon case witness` | `POST /witness` | `weapon_witness` | `operate("witness", #{…})` | introspect, orchestrate |
+| Have a witness elsewhere sign how many lines a case or the audit log has and the hash of the last, or take what somebody signed. A witness learns nothing of what stands in them | `weapon case witness` | `POST /witness` | `weapon_witness` | `operate("witness", #{…})` | introspect, orchestrate |
 | Write a case to a folder that a recipient verifies without weapon. It holds the originals as they are, with every name and secret in them; each witness is asked first | `weapon case export` | `POST /export_case` | `weapon_export_case` | `operate("export_case", #{…})` | introspect, orchestrate |
 | Delete a case with all it holds, for good. The title has to be repeated | `weapon case forget` | `POST /forget_case` | `weapon_forget_case` | `operate("forget_case", #{…})` | introspect, orchestrate |
 <!-- /derived -->

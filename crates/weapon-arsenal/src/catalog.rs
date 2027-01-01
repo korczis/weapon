@@ -5,17 +5,22 @@
 //! that does not. Handing a limit over is not enough, the program also has to keep to it and read
 //! no other instructions. `docs/arsenal.md` says which programs failed that, and how.
 
+use std::ffi::OsString;
+
 use serde::Serialize;
 use weapon_core::engagement::Action;
+use weapon_core::providers::Program;
 use weapon_core::{Danger, Ipv4Range};
 
+use crate::surroundings::{find, passed};
 use crate::target::{blocks, without, written, Target};
 
 /// Whether a program sends anything to its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
-    /// It asks registries, archives or the configured name server, never the target.
+    /// It asks registries, archives or the configured name server. weapon has it send the target
+    /// nothing, and the target may still be asked: `docs/arsenal.md` says when.
     Passive,
     /// It sends packets to the target.
     Active,
@@ -78,8 +83,15 @@ pub const TOOLS: [Tool; 6] = [
         program: "dig",
         mode: Mode::Passive,
         about: "The addresses of a name, from the configured name server",
+        // `+short` would leave out the status, and an empty answer would look like a failed one.
         // Without `-q` it takes a name such as `ns` or `any` for the type of record to ask for.
-        args: &[Fixed("+short"), Fixed("-q"), Name],
+        args: &[
+            Fixed("+noall"),
+            Fixed("+comments"),
+            Fixed("+answer"),
+            Fixed("-q"),
+            Name,
+        ],
     },
     Tool {
         id: "subfinder",
@@ -126,9 +138,31 @@ pub const TOOLS: [Tool; 6] = [
     },
 ];
 
+/// Every program with whether it can be started from here, in the environment it would get from `vars`.
+pub fn programs(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<Program> {
+    let env = passed(vars);
+    let one = |tool: &Tool| Program {
+        name: tool.id,
+        about: tool.about,
+        active: tool.mode == Mode::Active,
+        leaves: match tool.mode {
+            Mode::Active => "packets, to the addresses the engagement permits",
+            Mode::Passive => {
+                "the name or address asked about, to registries, archives or name servers"
+            }
+        },
+        danger: tool.danger(),
+        missing: find(tool.program, &env).err(),
+    };
+    TOOLS.iter().map(one).collect()
+}
+
 pub fn get(id: &str) -> Result<&'static Tool, String> {
     let known = TOOLS.iter().find(|t| t.id == id);
-    known.ok_or_else(|| format!("the arsenal has no `{id}`"))
+    known.ok_or_else(|| {
+        let names = TOOLS.map(|t| t.id).join(", ");
+        format!("the arsenal has no `{id}`; it has {names}")
+    })
 }
 
 impl Tool {
@@ -282,7 +316,10 @@ mod tests {
             assert_eq!(held, tool.danger() == Danger::High, "{}", tool.id);
             assert_eq!(get(tool.id).unwrap().id, tool.id);
         }
-        assert!(get("nope").unwrap_err().contains("no `nope`"));
+        assert_eq!(
+            get("nope").unwrap_err(),
+            "the arsenal has no `nope`; it has whois, dig, subfinder, gau, dnstwist, nmap"
+        );
     }
 
     #[test]
@@ -321,7 +358,7 @@ mod tests {
         let dig = plan("dig", &name).unwrap();
         assert_eq!(
             (&*dig.program, dig.argv.join(" ")),
-            ("dig", "+short -q example.com".into())
+            ("dig", "+noall +comments +answer -q example.com".into())
         );
         assert_eq!(plan("whois", &net).unwrap().argv, ["192.0.2.0/24"]);
         assert!(plan("dig", &net).unwrap_err().contains("takes a host name"));

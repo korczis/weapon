@@ -588,6 +588,31 @@ fn outcomes(czech: bool) -> String {
     format!("{head}\n| --- | --- | --- |\n{}", rows.join("\n"))
 }
 
+fn programs_that_read(czech: bool) -> String {
+    let head = [
+        "| Reader | Program | How it is called |",
+        "| Čtečka | Program | Jak se volá |",
+    ][czech as usize];
+    let row = |d: &weapon_cases::document::Document| {
+        let program = weapon_cases::document::programs()
+            .iter()
+            .find(|p| p.name == d.program)
+            .expect("the table names it");
+        format!(
+            "| `{}` | [{}]({}) | `{}` |",
+            d.id,
+            d.program,
+            program.source,
+            d.told()
+        )
+    };
+    let rows: Vec<String> = weapon_cases::document::documents()
+        .iter()
+        .map(row)
+        .collect();
+    format!("{head}\n| --- | --- | --- |\n{}", rows.join("\n"))
+}
+
 fn services(czech: bool) -> String {
     let head = [
         "| Service | The question | What the client gets | Limits |",
@@ -764,6 +789,7 @@ fn derived(name: &str) -> String {
         "kinds" | "kinds-cs" => kinds(name == "kinds-cs"),
         "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),
         "services" | "services-cs" => services(name == "services-cs"),
+        "documents" | "documents-cs" => programs_that_read(name == "documents-cs"),
         other => panic!("nothing derives `{other}`"),
     }
 }
@@ -809,10 +835,13 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
         ("docs/federation.md", table),
         ("docs/arsenal.md", marks(&["arsenal"])),
         ("docs/arsenal.cs.md", marks(&["arsenal-cs"])),
-        ("docs/cases.md", marks(&["kinds", "outcomes", "services"])),
+        (
+            "docs/cases.md",
+            marks(&["kinds", "outcomes", "services", "documents"]),
+        ),
         (
             "docs/cases.cs.md",
-            marks(&["kinds-cs", "outcomes-cs", "services-cs"]),
+            marks(&["kinds-cs", "outcomes-cs", "services-cs", "documents-cs"]),
         ),
     ];
     let mut faults = Vec::new();

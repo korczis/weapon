@@ -2,12 +2,13 @@
 //! and prints a line for each firing. The scanner is a recording; the real one is asked in
 //! `neighbours.rs`.
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Command, Output};
 
 use serde_json::{json, Value};
+
+mod common;
+use common::recorded;
 
 /// What the scanner answers to one JSON-RPC message.
 fn answer(asked: &Value) -> Value {
@@ -33,31 +34,7 @@ fn answer(asked: &Value) -> Value {
 
 /// The recording, on a free port; it ends with the test.
 fn scanner() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/mcp", listener.local_addr().unwrap());
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let mut reader = BufReader::new(stream.unwrap());
-            let (mut line, mut length) = (String::new(), 0);
-            while reader.read_line(&mut line).unwrap() > 2 {
-                let lower = line.to_lowercase();
-                if let Some(n) = lower.strip_prefix("content-length:") {
-                    length = n.trim().parse().unwrap();
-                }
-                line.clear();
-            }
-            let mut body = vec![0; length];
-            reader.read_exact(&mut body).unwrap();
-            let asked: Value = serde_json::from_slice(&body).unwrap();
-            let told = json!({ "jsonrpc": "2.0", "id": asked["id"], "result": answer(&asked) });
-            let told = told.to_string();
-            let head = "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close";
-            let length = told.len();
-            let whole = format!("{head}\r\ncontent-length: {length}\r\n\r\n{told}");
-            reader.into_inner().write_all(whole.as_bytes()).unwrap();
-        }
-    });
-    url
+    recorded(answer)
 }
 
 fn react(dir: &Path, words: &[&str]) -> Output {

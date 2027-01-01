@@ -41,8 +41,8 @@ rhai_dir = ".weapon/scripts"
 # do not ask it.
 engagement = ""
 
-# How many passive programs (whois, dig, subfinder, gau, dnstwist) each process of weapon runs at
-# once for the callers of `lookup`. 0: none.
+# How many programs each process of weapon runs at once for its callers: the passive ones of `lookup`
+# (whois, dig, subfinder, gau, dnstwist) and those that read a document for a case. 0: none.
 # lookups = 4
 
 # Exec also needs a non-empty token, supplied out of band.
@@ -223,6 +223,13 @@ closed = ["closed"]
 steady = ["X509"]
 presence = ["arp", "icmp"]
 page = 500
+
+# A joined server that asks public registers. A tool that reaches outside its server runs only when it is
+# named in `passive` and the server says that it only reads. The register learns the question.
+# [[federation]]
+# name = "prismatic"
+# url = "http://127.0.0.1:4014/api/mcp/jsonrpc"
+# passive = ["osint.czech-ares"]
 
 # A flow of its own: masscan looks for open ports, and nmap looks at each host as soon as it is found.
 # Every step is the name of a scanner in this file. docs/flows.md explains it, and federation/flow.toml

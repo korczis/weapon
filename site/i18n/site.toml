@@ -312,14 +312,14 @@ topic = "mcp-server"
 label = { en = "AI agent, over MCP", cs = "AI agent přes MCP" }
 text = { en = "JSON-RPC 2.0 over standard input and output. The agent lists the tools and calls them. A scan it asks for starts only inside the scope you wrote down.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup. Agent nástroje vypíše a volá. Sken, o který požádá, se spustí jen v rozsahu, který jste zapsali." }
 lang = "sh"
-code = "weapon mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
+code = "# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon --root . mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
 [[surfaces.tabs]]
 id = "http"
 topic = "http-openapi"
 label = { en = "Program, over HTTP", cs = "Program přes HTTP" }
 text = { en = "An OpenAPI 3 document and Swagger UI at `/swagger`. It listens on loopback and refuses a call that names a foreign web page as its origin. A read without `Origin` is answered; anything but a read needs the token the server makes at its start.", cs = "Dokument OpenAPI 3 a Swagger UI na `/swagger`. Poslouchá na loopbacku a odmítá volání, které jako svůj původ uvádí cizí webovou stránku. Čtení bez hlavičky `Origin` projde, všechno ostatní vyžaduje token, který si server při startu vytvoří." }
 lang = "sh"
-code = "weapon serve\n\ncurl http://127.0.0.1:8787/capabilities\ncurl -H \"authorization: Bearer $(cat .weapon/local-token)\" \\\n  -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
+code = "# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon --root . serve\n\n# in another terminal, in the same folder\ncurl http://127.0.0.1:8787/capabilities\ncurl -H \"authorization: Bearer $(cat .weapon/local-token)\" \\\n  -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
 [[surfaces.tabs]]
 id = "rhai"
 topic = "rhai-pipelines"
@@ -393,7 +393,7 @@ eyebrow = { en = "Install", cs = "Instalace" }
 title = { en = "Run it on your own repository", cs = "Spusťte ho na vlastním repozitáři" }
 lead = { en = "The first two commands build it from source. The third lists your tools and runs none of them.", cs = "První dva příkazy ho přeloží ze zdrojového kódu. Třetí vypíše vaše nástroje a žádný nespustí." }
 lang = "sh"
-code = "git clone https://github.com/korczis/weaponized\ncargo install --path weaponized/crates/weapon\nweapon --root ~/project list"
+code = "git clone https://github.com/korczis/weaponized\ncargo install --locked --path weaponized/crates/weapon\nweapon --root ~/project list"
 primary = { en = "Get the source", cs = "Získat zdrojový kód" }
 [[start.more]]
 topic = "command-line"
@@ -704,7 +704,7 @@ weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about =
 weapon-cases = { label = { en = "Cases", cs = "Případy" }, about = { en = "What a case may hold, where a review may lead, what a mail or an audit export says, and what the report leaves open.", cs = "Co smí případ obsahovat, kam může vést revize, co říká e-mail nebo auditní export a co nechává zpráva otevřené." } }
 weapon-verify = { label = { en = "Recipient of an export", cs = "Příjemce exportu" }, about = { en = "What a recipient can say about an exported case with a reference and without one, and what a witness signs and refuses.", cs = "Co může příjemce říct o exportovaném případu s údajem zvenčí a bez něj a co svědek podepíše a co odmítne." } }
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
-proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, when a call of it or a program of the arsenal begins, whose right is in force, what may be entered of the material of a case, the review of a case, what an export shows its recipient and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, kdy začne její volání nebo program arzenálu, čí oprávnění platí, co se smí zapsat o materiálu případu, revizi případu, to, co export ukáže příjemci, a skóre, které spojuje pozorování z rádia a ze sítě." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, how the danger of a capability is settled, when a call of it or a program of the arsenal begins, whose right is in force, what the log tells of a provider, what may be entered of the material of a case, the review of a case, what an export shows its recipient and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, určení nebezpečnosti schopnosti, kdy začne její volání nebo program arzenálu, čí oprávnění platí, co log říká o poskytovateli, co se smí zapsat o materiálu případu, revizi případu, to, co export ukáže příjemci, a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 benchmarks = { label = { en = "Benchmarks", cs = "Benchmarky" }, about = { en = "How long the parts that run on every call take: a line of the audit log, the gate before a scan, the comparison of two scans. Each is timed in the run that builds this site.", cs = "Jak dlouho trvá to, co běží při každém volání: zápis do auditního logu, kontrola před skenem, porovnání dvou skenů. Každý se měří při běhu, který sestavuje tento web." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
@@ -1314,6 +1314,7 @@ lookup = { cs = "Zeptá se na jméno pasivního programu na tomto stroji, třeba
 correlate = { cs = "Zda může jít o jedno zařízení, když jedno pozorování je z rádia a druhé ze sítě; skóre nikdy nepřekročí 25 ze 100 a nic se neodesílá", of = "249be6d9" }
 react = { cs = "Zkusí obsluhy na tom, co úloha zatím oznámila: které by se spustily a co by zavolaly. Nástroje, které jen čtou, opravdu zavolá, a nic nezmění", of = "c619fc44" }
 audit = { cs = "Zkontroluje auditní log: zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná.", of = "a984ce3e" }
+providers = { cs = "Kdo práci dělá: programy, knihovny a připojené servery, zda je každý nainstalovaný, nastavený, připnutý na jeden obsah a povolený a kdy naposledy odpověděl nebo selhal; nikoho se neptá", of = "d2814b65" }
 manifest = { cs = "Každá schopnost s její nebezpečností, kódem, který weapon nečte, a hashem toho, co ji určuje, a jeden hash přes všechny; jen čte a nic nespustí", of = "9fe1ae40" }
 drift = { cs = "Co od uloženého manifestu přibylo, zmizelo, změnilo se nebo nebylo celé přečteno, proti současnému stromu nebo druhému manifestu", of = "b28f847d" }
 cases = { cs = "Případy na tomto stroji a služby, podle kterých mohou postupovat; u každé je výstup pro klienta, kroky a meze", of = "ce80b3ed" }
@@ -1321,14 +1322,14 @@ open_case = { cs = "Založí případ k otázce klienta. Dostane na tomto stroji
 case = { cs = "Co případ obsahuje a co mu ještě chybí: podklady, tvrzení, běhy nebo časová osa. Jeho textům nevěřte", of = "64401a20" }
 add_evidence = { cs = "Předá do případu dokument, e-mail nebo export. Uloží se přesně tak, jak je, i se svým SHA-256; tentýž podklad jen jednou", of = "d520d53f" }
 evidence = { cs = "Přečte podklad řádek po řádku, u každého s místem pro citaci. Textu nevěřte; známé podoby tajných údajů se vynechají", of = "fb702178" }
-read_evidence = { cs = "Přečte e-mail, tabulku nebo auditní export služby do nových podkladů případu; originál zůstane, jak byl, a žádné služby se neptá", of = "61df8e24" }
+read_evidence = { cs = "Přečte e-mail, tabulku, auditní export služby, dokument nebo obrázek do nových podkladů případu; originál zůstane, jak byl, a žádné služby se neptá", of = "61a1a39a" }
 source = { cs = "Uloží do případu, že se někdo ptal zdroje a jak zdroj odpověděl, i když neodpověděl. weapon se tu nikoho neptá", of = "6b827b87" }
 state = { cs = "Přidá do případu výrok: tvrzení, událost, entitu, vztah, nález, otevřenou otázku, rozhodnutí nebo opatření. Místo, které cituje, musí existovat", of = "60d1bf3d" }
 review = { cs = "Posoudí výrok nebo posune opatření dál. Co už bylo posouzeno, zůstává; provedení a ověření potřebuje místo, které je dokládá", of = "f017f5ef" }
 report = { cs = "Napíše zprávu o případu: u každého výroku zdroj, co je s ním v rozporu, co nikdo neposoudil a co chybí", of = "7c316279" }
 gather = { cs = "Spustí pro případ call nebo lookup a celou odpověď v něm uloží i s během, kontraktem a tím, co se o ní neví. Odpovědi nevěřte", of = "f2594d29" }
 handle = { cs = "Zapíše, co se s podklady případu stalo: znovu ověřeny, zkopírovány, předány, převzaty, drženy déle, nebo zničena kopie", of = "b9addc99" }
-witness = { cs = "Nechá svědka jinde podepsat, kolik má případ řádků a jaký hash má poslední, nebo přijme, co podepsal příjemce. O obsahu se svědek nedozví nic", of = "1193f4fb" }
+witness = { cs = "Nechá svědka jinde podepsat, kolik má případ nebo auditní log řádků a jaký hash má poslední, nebo přijme, co někdo podepsal. O obsahu se svědek nedozví nic", of = "378cd332" }
 export_case = { cs = "Zapíše případ do složky, kterou příjemce ověří bez weaponu. Originály v ní jsou beze změny, se všemi jmény a tajnými údaji; nejdřív se zeptá každého svědka", of = "72536919" }
 forget_case = { cs = "Nadobro smaže případ se vším, co obsahuje. Musíte zopakovat jeho název", of = "dcb58c3d" }
 [labs.console.labels]
@@ -1503,7 +1504,7 @@ add_evidence_text = { en = "The content, for a text", cs = "Obsah, je-li to text
 artifact = { en = "The id of the artifact, such as a1", cs = "Id podkladu, třeba a1" }
 evidence_offset = { en = "How many lines to leave out, from `next` of the answer before", cs = "Kolik řádků vynechat, podle `next` z předchozí odpovědi" }
 events = { en = "How many of the events it finds also become statements for the timeline, the earliest first", cs = "Kolik nalezených událostí se má zapsat i na časovou osu, od nejstarší" }
-reader = { en = "How to read it: a mail, a table with a line of names, or the audit export of a service", cs = "Jak ho číst: jako e-mail, jako tabulku s řádkem názvů, nebo jako auditní export služby" }
+reader = { en = "How to read it. weapon itself reads a mail, a table with a line of names and the audit export of a service; programs on this machine read what a file says of itself (metadata), a PDF, a Word document, an OpenDocument text, a saved web page and the text in a picture (ocr)", cs = "Jak ho číst. weapon sám čte e-mail, tabulku s řádkem názvů a auditní export služby; programy na tomto stroji čtou, co soubor uvádí sám o sobě (metadata), PDF, dokument Wordu, textový dokument OpenDocument, uloženou webovou stránku a text v obrázku (ocr)" }
 answers = { en = "The artifacts that hold the answer, such as a2", cs = "Podklady, které odpověď obsahují, třeba a2" }
 source_asked = { en = "What it was asked for, such as the number of a company", cs = "Na co se ptal, třeba číslo firmy" }
 source_at = { en = "When it was asked, as a date or a time with its zone", cs = "Kdy se ptal, jako datum nebo čas s pásmem" }

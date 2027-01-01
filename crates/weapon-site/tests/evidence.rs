@@ -991,6 +991,10 @@ fn the_tests_of_this_repository_are_all_found() {
         ),
         ("weapon/arsenal::a_run_has_one_end", State::StandIn),
         (
+            "weapon/passive::every_door_asks_a_lookup_that_the_operator_named",
+            State::StandIn,
+        ),
+        (
             "weapon-arsenal/gate::tests::every_refusal_says_why_and_is_logged",
             State::Code,
         ),

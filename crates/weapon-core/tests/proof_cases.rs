@@ -9,6 +9,7 @@ use std::time::Instant;
 use chrono::DateTime;
 use serde_json::{json, Value};
 use weapon_cases::who::{Kind, Who};
+use weapon_core::audit::Audit;
 use weapon_core::capability::{Capability, CapabilityKind, Danger};
 use weapon_core::config::{Modes, ScanTools};
 use weapon_core::definition::{hash, Definition};
@@ -16,10 +17,10 @@ use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
 use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, read, unanswered, Port, Seen, MOST_TIME};
 use weapon_core::jobs::{follow_from, Heard, Page};
-use weapon_core::operations::Needs;
+use weapon_core::operations::{Desk, Needs};
 use weapon_core::reactor::Event;
 use weapon_core::registry::Registry;
-use weapon_core::remote::{effect_of, runs, Caller, Effect};
+use weapon_core::remote::{asks, effect_of, runs, Caller, Effect};
 use weapon_core::request::Invoke;
 use weapon_core::risk::{settle, Dangers, Rule};
 use weapon_core::Config;
@@ -227,6 +228,67 @@ fn the_effect_of_a_tool_is_judged_as_its_model_says() {
             "readOnlyHint": hint("read_only"), "openWorldHint": hint("open_world") } });
         let effect = effect_of(&tool, serde_json::from_value(case["operator"].clone()).ok());
         json!({ "effect": effect, "runs": runs(effect, case["allowed"] == true) })
+    });
+}
+
+#[test]
+fn a_log_tells_of_a_provider_what_its_model_says() {
+    let dir = std::env::temp_dir().join(format!("weapon-seen-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let server = |n: u64| json!({ "name": n.to_string(), "url": "http://127.0.0.1:9/mcp" });
+    let cfg: Config = serde_json::from_value(json!({ "root": dir,
+        "audit_log": dir.join("audit.jsonl"), "federation": [server(1), server(2)] }))
+    .unwrap();
+    asked("seen", |case| {
+        let lines: Vec<(u64, u64, u64)> = serde_json::from_value(case["log"].clone()).unwrap();
+        let begun = |run: u64, whom: u64| {
+            json!({ "action": "remote.call",
+                "detail": { "remote": whom.to_string(), "run": run } })
+            .to_string()
+        };
+        let whom = |run: u64| {
+            lines
+                .iter()
+                .find(|l| l.0 == 0 && l.1 == run)
+                .map_or(1, |l| l.2)
+        };
+        let text = |&(kind, run, asks): &(u64, u64, u64)| {
+            let detail = match kind {
+                0 => return begun(run, asks),
+                1 => json!({}),
+                2 => json!({ "error": "no answer" }),
+                _ => return json!({ "action": "other", "detail": {} }).to_string(),
+            };
+            // The hash of a line takes in its end.
+            let of = hash((begun(run, whom(run)) + "\n").as_bytes());
+            json!({ "action": "end", "detail": detail, "of": of }).to_string()
+        };
+        let log: String = lines.iter().map(|l| text(l) + "\n").collect();
+        std::fs::write(&cfg.audit_log, log).unwrap();
+        let desk = Desk {
+            cfg: &cfg,
+            audit: Audit::new(&cfg.audit_log),
+            caller: "test",
+            gone: Default::default(),
+            until: None,
+        };
+        let told = desk.run("providers", json!({})).unwrap();
+        let all = told["providers"].as_array().unwrap();
+        let one = all.iter().find(|p| p["name"] == "1").unwrap();
+        json!({ "answered": one["answered"]["line"], "failed": one["failed"]["line"] })
+    });
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_lookup_is_judged_as_its_model_says() {
+    asked("asks", |case| {
+        let hint = |name: &str| case[name].as_str().unwrap().parse::<bool>().ok();
+        let tool = json!({ "annotations": {
+            "readOnlyHint": hint("read_only"), "destructiveHint": hint("destructive") } });
+        let operator = serde_json::from_value(case["operator"].clone()).ok();
+        json!(asks(&tool, operator, case["named"] == true))
     });
 }
 

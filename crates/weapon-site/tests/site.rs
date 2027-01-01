@@ -825,7 +825,7 @@ fn a_menu_of_the_navbar_is_its_family_of_pages() {
     // A service says so to a search engine; an application stays a paper.
     assert!(files["content/services/vet.md"].contains(r#""@type":"Service""#));
     assert!(files["content/services/vet.md"].contains(r#""email":"desk@example.org""#));
-    assert!(files["content/applications/engage.md"].contains("TechArticle"));
+    assert!(files["content/applications/engage.md"].contains("ScholarlyArticle"));
     assert!(files["static/llms.txt"].contains("[Vetting](https://weaponized.dev/services/vet/)"));
 
     let wrong = WORDS.replace("id = \"use-cases\"", "id = \"ghosts\"");

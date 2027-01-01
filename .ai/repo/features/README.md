@@ -108,9 +108,9 @@ model on those cases, not on all.
 <!-- operations -->
 | Operation | command | http | mcp | rhai | benchmark | theorems |
 | --- | --- | --- | --- | --- | --- | --- |
-| `tools` | 5 | 3 | 5 | 2 | `operation_tools_200` | none: It repeats what the server publishes and hashes it. It decides nothing of its own. |
-| `call` | 4 | 2 with the neighbours | 2 | 1 with the neighbours | `operation_call_10000_values` | `Weapon.Tools.open_world_never_runs`, `Weapon.Tools.operator_never_lowers`, `Weapon.Tools.silence_emits` |
-| `scan` | 11 | 3 | 4 | 3 | `operation_scan_without_1000_addresses` | `Weapon.contained_in_budget_permits`, `Weapon.out_of_scope_refused`, `Weapon.expired_refused`, `Weapon.rate_exceeded_refused` |
+| `tools` | 7 | 4 | 6 | 3 | `operation_tools_200` | none: It repeats what the server publishes and hashes it. It decides nothing of its own. |
+| `call` | 6 | 4 | 4 | 3 | `operation_call_10000_values` | `Weapon.Tools.open_world_never_runs`, `Weapon.Tools.operator_never_lowers`, `Weapon.Tools.silence_emits` |
+| `scan` | 11 | 3 | 5 | 3 | `operation_scan_without_1000_addresses` | `Weapon.contained_in_budget_permits`, `Weapon.out_of_scope_refused`, `Weapon.expired_refused`, `Weapon.rate_exceeded_refused` |
 | `jobs` | 8 | 1 with the neighbours | 1 with the neighbours | 1 with the neighbours | `operation_jobs_1000` | none: It copies the pages of the scanner's list and stops after a fixed number of them. Only a test holds that bound. |
 | `records` | 7 | 2 | 1 with the neighbours | 1 with the neighbours | `operation_records_page_of_1000` | none: It shows one page of records as the scanner gave it. The theorems on reading whole scans belong to `compare`. |
 | `engagement` | 1 with the neighbours | 1 with the neighbours | 2 | 1 with the neighbours | `operation_engagement_1000_exclusions` | none: It shows the engagement and permits nothing. What an engagement permits is proven for `scan`. |
@@ -118,15 +118,16 @@ model on those cases, not on all.
 | `events` | 5 | 1 with the neighbours | 1 with the neighbours | 1 with the neighbours | `operation_events_page_of_500` | `Weapon.Follow.kept_is_the_stretch`, `Weapon.Follow.resumed_is_whole` |
 | `compare` | 2 | 1 with the neighbours | 1 with the neighbours | 1 with the neighbours | `operation_compare_1000_and_1000` | `Weapon.Findings.disjoint`, `Weapon.Findings.rebuilds`, `Weapon.Findings.told_all`, `Weapon.Findings.told_once`, `Weapon.Findings.read_whole` |
 | `library` | 1 with the neighbours | 3 | 2 | 2 | `operation_library_100_questions` | none: What a module may reach is decided by the WebAssembly runtime, which is not ours. weapon compares one hash and refuses a module with imports, and tests hold both. |
-| `lookup` | 3 | 1 | 1 | 2 | `operation_lookup_1000_lines` | `Weapon.Arsenal.a_lookup_sends_nothing`, `Weapon.Arsenal.nothing_more_opens_a_lookup` |
+| `lookup` | 3 | 1 | 1 | 2 | `operation_lookup_1000_lines` | `Weapon.Arsenal.a_lookup_sends_nothing`, `Weapon.Arsenal.nothing_more_opens_a_lookup`, `Weapon.Tools.unnamed_never_asks`, `Weapon.Tools.writer_never_asks`, `Weapon.Tools.raised_never_asks` |
 | `correlate` | 1 | 1 | 1 | 1 | none: It compares two sightings of a fixed size and adds up a few numbers. Nothing in it grows. | `Weapon.Correlation.score_le_cap`, `Weapon.Correlation.score_antitone_in_gap` |
 | `react` | 1 with the neighbours | 2 | 2 | 1 with the neighbours | `operation_react_500_events` | `Weapon.firings_bounded`, `Weapon.chain_bounded` |
 | `audit` | 6 | 1 | 1 | 1 | `operation_audit_10000_lines` | `Weapon.Log.no_break_is_whole`, `Weapon.Log.a_held_hash_fixes_what_it_covers`, `Weapon.Log.a_changed_line_is_found` |
+| `providers` | 1 | 1 | 1 | 1 | `operation_providers_10000_lines` | `Weapon.Seen.a_told_end_has_its_beginning`, `Weapon.Seen.the_newest_end_is_told`, `Weapon.Seen.an_end_counts_once` |
 | `manifest` | 4 | 2 | 2 | 1 | `operation_manifest_50_crates` | `Weapon.Danger.nothing_is_low_by_itself`, `Weapon.Danger.raised_goes_on`, `Weapon.Danger.what_is_not_read_is_not_lowered` |
 | `drift` | 2 | 2 | 2 | 1 | `operation_drift_50_crates` | `Weapon.Danger.nothing_is_left_out`, `Weapon.Danger.same_is_equal` |
 | `cases` | 5 | 1 | 1 | 1 | `operation_cases_200_statements` | `Weapon.Cases.answered_is_complete`, `Weapon.Cases.undecided_says_why` |
 | `open_case` | 3 | 2 | 1 | 1 | none: It writes one short line into a new folder. Nothing in it grows. | none: It writes the first line of a case. That a required field is there is a check of one value, and a test holds it. |
-| `case` | 8 | 2 | 2 | 2 | `operation_case_200_statements` | `Weapon.Cases.answered_is_complete`, `Weapon.Cases.undecided_says_why` |
+| `case` | 9 | 2 | 2 | 2 | `operation_case_200_statements` | `Weapon.Cases.answered_is_complete`, `Weapon.Cases.undecided_says_why` |
 | `add_evidence` | 2 | 2 | 2 | 1 | `operation_add_evidence_1_mebibyte` | none: It stores bytes under their hash. That two contents do not share a hash is assumed of SHA-256 and not proven here. |
 | `evidence` | 4 | 1 | 1 | 1 | `operation_evidence_200_lines` | none: It shows the lines of a stored text, page by page. It decides nothing. |
 | `read_evidence` | 2 | 2 | 1 | 2 | `operation_read_evidence_1000_lines` | none: It parses formats of others, such as mail. A model of a parser would repeat the parser, so tests with real forms hold it. |

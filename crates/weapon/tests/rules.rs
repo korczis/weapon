@@ -153,7 +153,8 @@ fn loopback(text: &str) -> Vec<String> {
 /// A text for a reader names the server where Config puts it, and a neighbour where the example of
 /// the configuration does. Any other port of this machine is a mistake or a second truth.
 fn other_ports(texts: &[(String, String)], bind: &str, example: &str) -> Vec<String> {
-    let neighbours = example.lines().filter(|l| l.starts_with("url = "));
+    let entries = example.lines().map(|l| l.trim_start_matches("# "));
+    let neighbours = entries.filter(|l| l.starts_with("url = "));
     let known: Vec<String> = neighbours.flat_map(loopback).collect();
     let read = |f: &str| {
         ["README.md", "README.cs.md"].contains(&f)

@@ -68,7 +68,7 @@ fn memory_mib() -> usize {
 }
 
 /// Which calling convention a module's exports follow. An entry names one set or the other.
-enum Convention {
+pub(crate) enum Convention {
     /// waveglass's `native/json`: `alloc`, `entry`, `free`.
     Entry {
         alloc: String,
@@ -86,7 +86,7 @@ enum Convention {
 impl LibraryEntry {
     /// The one convention this entry names. Both sets, neither, or a set given only in part is an
     /// error: a module is asked one way, and the configuration has to be unambiguous.
-    fn convention(&self) -> Result<Convention, String> {
+    pub(crate) fn convention(&self) -> Result<Convention, String> {
         let first = [&self.entry, &self.alloc, &self.free];
         let second = [&self.input, &self.run, &self.output];
         let named = |set: &[&Option<String>; 3]| set.iter().filter(|x| x.is_some()).count();
@@ -108,6 +108,18 @@ impl LibraryEntry {
             (_, 0) => Err("names only part of entry/alloc/free; give all three".into()),
             // All that is left: no entry/alloc/free part, one or two of input/run/output.
             _ => Err("names only part of input/run/output; give all three".into()),
+        }
+    }
+}
+
+impl LibraryEntry {
+    /// Whether the file is there with the content that the configuration names. Nothing is loaded, and
+    /// the reason names no path.
+    pub(crate) fn there(&self) -> Result<(), &'static str> {
+        let bytes = std::fs::read(&self.path).map_err(|_| "its file cannot be read")?;
+        match hash(&bytes).eq_ignore_ascii_case(&self.sha256) {
+            true => Ok(()),
+            false => Err("its file is not the one whose hash the configuration names"),
         }
     }
 }

@@ -286,6 +286,16 @@ def questions : List Question := [
       let effect := Tools.effectOf reads (hint (← field String case "open_world")) word
       let allowed ← field Bool case "allowed"
       return json% { "effect": $(effectName effect), "runs": $(Tools.runs effect allowed) } },
+  { name := "asks"
+    cases := ["true", "false", ""].flatMap fun reads => ["true", "false", ""].flatMap fun destroys =>
+      ["read", "change", "emit", ""].flatMap fun word => [true, false].map fun named =>
+        json% { "read_only": $(reads), "destructive": $(destroys), "operator": $(word),
+          "named": $(named) }
+    answer := fun case => do
+      let word ← effectNamed (← field String case "operator")
+      let reads := hint (← field String case "read_only")
+      let destroys := hint (← field String case "destructive")
+      return toJson (Tools.asks reads destroys word (← field Bool case "named")) },
   { name := "needs"
     cases := [true, false].flatMap fun shows => [true, false].flatMap fun introspect =>
       [true, false].map fun orchestrate =>
@@ -339,6 +349,23 @@ def questions : List Question := [
       let who := (field Nat case "id").toOption.map fun id =>
         Who.Asks.mk id ((field Nat case "acts_for").toOption.filter (· ≠ 0))
       return toJson (Who.inForce all (← field Nat case "now") who) },
+  -- The lines of a log, oldest first: [0, run, whom] begins, [1, run, 0] ended well, [2, run, 0] failed and
+  -- [3, 0, 0] is another line. Asked is what provider 1 is known for.
+  { name := "seen"
+    cases := ([[], [[0, 1, 1]], [[1, 1, 0]], [[0, 1, 1], [1, 1, 0]], [[0, 1, 1], [2, 1, 0]],
+        [[0, 1, 2], [1, 1, 0]], [[1, 1, 0], [0, 1, 1]], [[0, 1, 1], [3, 0, 0], [1, 1, 0], [3, 0, 0]],
+        [[0, 1, 1], [1, 1, 0], [2, 1, 0]], [[0, 1, 1], [0, 2, 1], [1, 2, 0], [1, 1, 0]],
+        [[0, 1, 1], [0, 2, 2], [2, 2, 0], [1, 1, 0]], [[0, 1, 1], [1, 1, 0], [0, 2, 1], [2, 2, 0]],
+        [[0, 1, 1], [2, 1, 0], [0, 1, 1], [1, 1, 0]], [[0, 1, 1], [1, 3, 0], [2, 1, 0], [1, 1, 0]]]
+        : List (List (List Nat))).map fun log => json% { "log": $(log) }
+    answer := fun case => do
+      let log ← (← field (List (List Nat)) case "log").mapM fun
+        | [0, run, whom] => .ok (Seen.Line.begins run whom)
+        | [1, run, _] => .ok (Seen.Line.ends run true)
+        | [2, run, _] => .ok (Seen.Line.ends run false)
+        | [3, _, _] => .ok Seen.Line.other
+        | line => throw s!"no line {line}"
+      return json% { "answered": $(Seen.last 1 true log.reverse), "failed": $(Seen.last 1 false log.reverse) } },
   { name := "starts"
     cases := [true, false].flatMap fun active => [true, false].flatMap fun limits => [true, false].flatMap fun granted =>
       [true, false].flatMap fun orchestrate => [true, false].map fun elevated =>

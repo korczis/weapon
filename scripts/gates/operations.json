@@ -28,7 +28,7 @@
     "library": { "reasons": { "theorems": {
       "en": "What a module may reach is decided by the WebAssembly runtime, which is not ours. weapon compares one hash and refuses a module with imports, and tests hold both.",
       "cs": "Kam modul dosáhne, rozhoduje běhové prostředí WebAssembly, které není naše. weapon porovná jeden otisk a odmítne modul s importy a obojí drží testy." } } },
-    "lookup": { "theorems": ["Weapon.Arsenal.a_lookup_sends_nothing", "Weapon.Arsenal.nothing_more_opens_a_lookup"] },
+    "lookup": { "theorems": ["Weapon.Arsenal.a_lookup_sends_nothing", "Weapon.Arsenal.nothing_more_opens_a_lookup", "Weapon.Tools.unnamed_never_asks", "Weapon.Tools.writer_never_asks", "Weapon.Tools.raised_never_asks"] },
     "correlate": { "theorems": ["Weapon.Correlation.score_le_cap", "Weapon.Correlation.score_antitone_in_gap"], "reasons": { "benchmark": {
       "en": "It compares two sightings of a fixed size and adds up a few numbers. Nothing in it grows.",
       "cs": "Porovná dvě pozorování pevné velikosti a sečte několik čísel. Nic v ní neroste." } } },
@@ -64,6 +64,7 @@
     "export_case": { "theorems": ["Weapon.Evidence.holds_is_whole", "Weapon.Evidence.nothing_holds_by_itself", "Weapon.Evidence.a_contradiction_shows"] },
     "forget_case": { "reasons": { "theorems": {
       "en": "It compares the title and deletes one folder. That the folder is gone is a fact about the disk, and a test looks there.",
-      "cs": "Porovná název a smaže jednu složku. Že složka zmizela, je skutečnost na disku a dívá se tam test." } } }
+      "cs": "Porovná název a smaže jednu složku. Že složka zmizela, je skutečnost na disku a dívá se tam test." } } },
+    "providers": { "theorems": ["Weapon.Seen.a_told_end_has_its_beginning", "Weapon.Seen.the_newest_end_is_told", "Weapon.Seen.an_end_counts_once"] }
   }
 }

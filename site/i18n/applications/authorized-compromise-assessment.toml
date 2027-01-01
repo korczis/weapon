@@ -1,62 +1,470 @@
-# Application content. Grammar matches topics and use-cases.
-# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
+# An application is a paper too: the bar of project.use-case-is-a-paper holds, and its example is
+# calculated by docs/experiments/application-authorized-compromise-assessment.
 # use_cases lists the use-cases this application composes (bidirectional).
 
+modelled = true
 use_cases = ["inventory-host-reachability", "audit-mcp-agent-reach", "quiet-preassessment", "invocation-timeline", "operation-gray-harbor", "operation-split-horizon", "operation-dead-drop"]
 
 title = { en = "Authorized compromise assessment of a developer host", cs = "Autorizované posouzení kompromitace vývojářského stroje" }
-about = { en = "A contracted responder or an internal IR team is cleared to touch one developer host or segment. weapon is the read-only half of the early map — which just recipes, shell and JavaScript scripts and declared Cargo binaries its source folders hold, not which executables lie on the disk — and it names the incident-response steps it does not perform.", cs = "Smluvní zásahový tým nebo interní tým reakce na incidenty smí pracovat na jednom vývojářském stroji nebo v jednom segmentu sítě. weapon mu dodá tu část prvního soupisu, ke které stačí číst: jaké recepty just, skripty pro shell a JavaScript a deklarované binárky Cargo leží ve složkách se zdrojovým kódem, ne které spustitelné soubory jsou na disku. A jmenuje kroky zásahu, které nedělá." }
+about = { en = "What \"we found nothing\" says about a developer host, and what it does not: how far back each source reaches, how much the answer owes to the starting assumption, and which small part of the search weapon does.", cs = "Co o vývojářském stroji říká věta „nic jsme nenašli“ a co neříká: jak daleko zpátky který zdroj sahá, kolik z odpovědi tvoří výchozí předpoklad a kterou malou část hledání dělá weapon." }
+keywords = { en = "compromise assessment, absence of evidence, base rate, log retention, detection probability, baseline comparison", cs = "posouzení kompromitace, chybějící důkaz, výchozí pravděpodobnost, doba uchování logů, pravděpodobnost nálezu, porovnání s výchozím stavem" }
+
+[abstract]
+en = '''
+A compromise assessment often ends with the sentence "no signs of intrusion were found". This paper asks what that sentence is worth. It depends on three things that a report seldom states: how far back each source reaches, whether the sources can fail together, and how likely an intrusion was before anybody looked. We join them in a small model and calculate a constructed developer host with five sources. A search that looks 89.9 % sure on paper finds 70.1 % of the intrusions once the age of the traces is counted, and as few as 47.0 % if the sources fail together. From a starting probability of 30 % an empty result then leaves between 11.4 and 18.5 %. weapon contributes one source, a list of what can be started from the source folders and its difference from an earlier list. It does not detect an intruder.
+'''
+cs = '''
+Posouzení, zda byl stroj napaden, často končí větou „známky průniku jsme nenašli“. Ptáme se, jakou má ta věta cenu. Záleží na třech věcech, které ve zprávě málokdy stojí: jak daleko zpátky sahá který zdroj, zda mohou zdroje selhat společně a jak pravděpodobný byl průnik, než se vůbec někdo podíval. Spojíme je v malém modelu a spočítáme sestavený vývojářský stroj s pěti zdroji. Hledání, které na papíře vypadá na 89,9 %, najde 70,1 % průniků, když se započítá stáří stop, a jen 47,0 %, když zdroje selžou společně. Z výchozí pravděpodobnosti 30 % pak po prázdném výsledku zbývá 11,4 až 18,5 %. weapon dodává jeden zdroj: soupis toho, co se dá spustit ze složek se zdrojovým kódem, a jeho rozdíl proti dřívějšímu soupisu. Vetřelce nezjišťuje.
+'''
+
+[question]
+en = '''
+A team examined a host it was authorized to examine and found no sign of an intruder. How much less likely is an intrusion now than before the search, for which period does that hold, and what would have to be true for the answer to be worthless?
+'''
+cs = '''
+Tým prověřil stroj, který prověřit směl, a známky vetřelce nenašel. O kolik je teď průnik méně pravděpodobný než před hledáním, pro jaké období to platí a co by muselo nastat, aby odpověď neměla žádnou cenu?
+'''
+
+[[contributions]]
+en = "A description of each source by the period it covers and by who could have silenced it, and not only by its name ([tab:windows])."
+cs = "Popis každého zdroje obdobím, které pokrývá, a tím, kdo ho mohl umlčet, ne jen jeho názvem ([tab:windows])."
+[[contributions]]
+en = "Bounds on the chance of a finding that hold whatever the dependence between the sources ([eq:ages])."
+cs = "Meze pravděpodobnosti nálezu, které platí při jakékoli závislosti mezi zdroji ([eq:ages])."
+[[contributions]]
+en = "A constructed host on which the same empty result supports very different conclusions, down to none at all ([tab:silence])."
+cs = "Sestavený stroj, na kterém tentýž prázdný výsledek podpírá velmi rozdílné závěry, až po žádný ([tab:silence])."
+[[contributions]]
+en = "Sentences for the report, each beside the one it must not be mistaken for ([tab:discussion])."
+cs = "Věty do zprávy a u každé ta, se kterou se nesmí zaměnit ([tab:discussion])."
+
+[evidence]
+en = '''
+The argument rests on published studies, on the source code of weapon at the revision named above with its tests, proofs and experiments, and on one constructed host whose probabilities were chosen by hand. No incident, client or real host is described. None of the probabilities is a measured property of a tool.
+'''
+cs = '''
+Text se opírá o publikované studie, o zdrojový kód weaponu v revizi uvedené výše s jeho testy, důkazy a pokusy a o jeden sestavený stroj, jehož pravděpodobnosti jsme zvolili ručně. Nepopisujeme žádný incident, klienta ani skutečný stroj. Žádná z pravděpodobností není změřená vlastnost nějakého nástroje.
+'''
 
 [context]
 en = '''
-A contracted responder or an internal IR team is cleared to touch one developer host or one segment, named in a letter of authorization and bounded to those addresses and that owner. Before anyone runs a heavier step, the first question is reach: what capability lives on that host and what it can get to. The exposure is carried by the team under the authorization, so the early steps must claim nothing the record cannot support, and they must not change the host they are assessing.
+A laptop of a developer behaved oddly, or a password of theirs turned up in a leak. A contracted responder or an internal incident team is cleared to touch that one host or one segment. The letter of authorization names the addresses and the owner. A developer's host matters more than its price: it holds keys, recipes for deployment and the right to change what others will run.
+
+The team looks for some days and finds nothing. Now somebody wants to give the laptop back. The manager reads the report as "clean". The author meant "we looked at what was there". Between the two lies a decision about the keys, and the report does not help with it.
+
+Time makes this harder. In a study of data from 11 million hosts a typical attack through an undisclosed vulnerability lasted 312 days on average [@zero-day]. That figure describes attacks, not the time an intruder stays on one laptop. It does warn against looking only at last week: a log that is kept for less than a year may not hold the beginning.
+
+The paper does not teach how to find an intruder. It asks what may be concluded when none was found, so that the first steps of an assessment claim nothing the record cannot support.
 '''
 cs = '''
-Smluvní zásahový tým nebo interní tým reakce na incidenty smí pracovat na jednom vývojářském stroji nebo v jednom segmentu sítě. Pověření je písemné a uvádí adresy i vlastníka. Než někdo sáhne k ráznějšímu kroku, potřebuje vědět, co se na stroji dá spustit a kam se odtud lze dostat. Za práci odpovídá tým, který pověření dostal. První kroky proto nesmí tvrdit nic, co se nedá doložit, a nesmí měnit stroj, který tým posuzuje.
+Notebook vývojáře se choval divně, nebo se jeho heslo objevilo v úniku. Smluvní zásahový tým nebo interní tým reakce na incidenty smí pracovat na tomto jednom stroji nebo v jednom segmentu sítě. Písemné pověření uvádí adresy a vlastníka. Vývojářský stroj má větší význam, než jaká je jeho cena: jsou na něm klíče, recepty pro nasazení a právo měnit to, co budou spouštět jiní.
+
+Tým několik dní hledá a nic nenajde. Teď by někdo rád notebook vrátil. Vedoucí si zprávu přečte jako „je čistý“. Autor měl na mysli „prošli jsme, co tam bylo“. Mezi těmi dvěma větami leží rozhodnutí o klíčích a zpráva s ním nepomůže.
+
+Čas to ztěžuje. Ve studii dat z 11 milionů strojů trval typický útok přes nezveřejněnou zranitelnost v průměru 312 dní [@zero-day]. To číslo popisuje útoky, ne dobu, po kterou vetřelec zůstává na jednom notebooku. Varuje ale před pohledem jen na minulý týden: v logu, který se uchovává méně než rok, nemusí být začátek.
+
+Tento text neučí, jak vetřelce najít. Ptá se, co lze vyvodit, když se žádný nenašel, aby první kroky posouzení netvrdily nic, co se nedá doložit.
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Nothing found.** Altman and Bland warned that a clinical trial without a significant result is wrongly read as proof that a treatment does nothing, when the trial was often too small to show it [@no-evidence]. Hanley and Lippman-Hand asked what remains possible when an event was not seen in *n* cases, and gave the known rule that its rate may still be as high as about 3/n, at 95 % confidence [@zero-numerator]. Both ask the question we need: could this search have seen it?
+
+**Free of disease.** Veterinary medicine has to show that a region is free of an infection although no test is perfect and not every animal is tested. Cannon gives approximations for planning such a survey [@imperfect-test]. Martin, Cameron and Greiner estimate how sensitive each part of a surveillance system is, combine the parts while taking account of missing independence, and calculate the probability of freedom from it [@disease-freedom]. We borrow this structure almost unchanged. One difference matters: an infection does not delete the records of the laboratory.
+
+**Rare events.** Axelsson showed that a low base rate lets false alarms dominate the output of a good intrusion detector [@axelsson]. The base rate works on silence too. What an empty search leaves depends on what was believed before it.
+
+**Coverage as a label.** Virkud et al. examined endpoint detection products and found that two products which cover the same technique do not consistently cover the same threats [@virkud]. A ticked box in a coverage table is therefore no probability of a finding.
+
+**The host as a witness.** Carrier pointed out that live analysis depends on a system that the intruder may have altered [@live-risks]. Manski's partial identification reports a range where the data do not fix one value [@manski]. We need both ideas for sources that can fall silent together.
+'''
+cs = '''
+**Nic se nenašlo.** Altman a Bland varovali, že se klinická studie bez významného výsledku mylně čte jako důkaz, že léčba neúčinkuje, přestože byla často příliš malá na to, aby účinek ukázala [@no-evidence]. Hanley a Lippman-Hand se ptali, co zůstává možné, když se jev v *n* případech neobjevil, a uvedli známé pravidlo, podle kterého může být jeho četnost při spolehlivosti 95 % pořád až asi 3/n [@zero-numerator]. Obě práce kladou otázku, kterou potřebujeme: mohlo to naše hledání vůbec odhalit?
+
+**Bez nákazy.** Veterinární medicína musí doložit, že je oblast prostá nákazy, i když žádný test není dokonalý a netestuje se každé zvíře. Cannon dává aproximace pro plánování takového šetření [@imperfect-test]. Martin, Cameron a Greiner odhadují citlivost každé části systému dohledu, části spojují s ohledem na to, že nejsou nezávislé, a počítají z toho pravděpodobnost, že nákaza chybí [@disease-freedom]. Tuto stavbu přebíráme téměř beze změny. Jeden rozdíl je podstatný: nákaza nemaže záznamy laboratoře.
+
+**Vzácné jevy.** Axelsson ukázal, že při nízké výchozí četnosti převládnou i u dobrého detektoru průniků plané poplachy [@axelsson]. Výchozí četnost působí i na ticho. Co po prázdném hledání zbývá, záleží na tom, co se předpokládalo před ním.
+
+**Pokrytí jako nálepka.** Virkud a kol. zkoumali produkty pro ochranu koncových stanic a zjistili, že dva produkty, které pokrývají stejnou techniku, nepokrývají vždy stejné hrozby [@virkud]. Zaškrtnuté políčko v tabulce pokrytí tedy není pravděpodobnost nálezu.
+
+**Stroj jako svědek.** Carrier upozornil, že analýza běžícího stroje závisí na systému, který vetřelec mohl pozměnit [@live-risks]. Manského částečná identifikace uvádí rozmezí tam, kde data jednu hodnotu neurčují [@manski]. Obojí potřebujeme pro zdroje, které mohou zmlknout společně.
+'''
+
+[[sections]]
+id = "windows"
+role = "model"
+title = { en = "Every source has a window and an owner", cs = "Každý zdroj má své okno a svého pána" }
+formula = "d(a) = 1 − Π (1 − pⱼ) ,     j ∈ S(a)"
+[sections.text]
+en = '''
+A source can fail to show an intrusion for three different reasons. It may no longer reach back to it. It may reach back and hold no sign, or a sign that nobody recognises. Or somebody with control of the host may have removed the sign. A report that says "logs reviewed" mixes all three.
+
+So each source *j* gets three entries. Its *window* says how old an intrusion may be and still leave a trace there. Its *chance* *p* says how likely the trace is found and recognised if the window reaches. Its *place* says whether an intruder on the host could change it.
+
+The windows are cut from two sides. A log forgets the old: what happened before its first line is gone. A comparison with a kept baseline is blind to the old for the opposite reason: what was already there when the baseline was made belongs to it and is reported as unchanged. A baseline made after the intrusion certifies the intruder's work.
+
+Let *S*(*a*) be the sources whose window reaches an intrusion of age *a*. If they fail independently of each other, [eq:windows] gives the chance *d*(*a*) that at least one of them shows it. [tab:windows] holds the sources of the example.
+'''
+cs = '''
+Zdroj může průnik neukázat ze tří různých důvodů. Už k němu nemusí sahat. Může k němu sahat a nemít v sobě žádnou stopu, nebo takovou, kterou nikdo nepozná. Nebo stopu odstranil někdo, kdo stroj ovládal. Zpráva, ve které stojí „logy zkontrolovány“, míchá všechny tři dohromady.
+
+Každý zdroj *j* proto dostane tři údaje. Jeho *okno* říká, jak starý smí průnik být, aby v něm ještě byla stopa. Jeho *šance* *p* říká, s jakou pravděpodobností se stopa najde a pozná, když k ní okno sahá. Jeho *místo* říká, zda ho vetřelec na stroji mohl změnit.
+
+Okno může být uříznuté ze dvou stran. Log zapomíná staré: co se stalo před jeho prvním řádkem, je pryč. Porovnání s uloženým výchozím stavem staré nevidí z opačného důvodu: co na stroji bylo už při jeho pořízení, k němu patří a ohlásí se jako beze změny. Výchozí stav pořízený po průniku dává vetřelcově práci razítko.
+
+Označme *S*(*a*) zdroje, jejichž okno sahá k průniku starému *a*. Selhávají-li nezávisle na sobě, dává [eq:windows] pravděpodobnost *d*(*a*), že ho ukáže aspoň jeden. Zdroje z příkladu uvádí [tab:windows].
+'''
+[sections.table]
+caption = { en = "The five sources of the constructed host; the chances are chosen, not measured", cs = "Pět zdrojů sestaveného stroje; šance jsou zvolené, ne změřené" }
+[sections.table.body]
+en = '''
+| Source | Window | Chance | Place | Silent when |
+|---|---:|---:|---|---|
+| Process log on the host | 14 days | 60 % | host | older lines were rotated away |
+| Proxy and name server logs | 90 days | 50 % | elsewhere | the traffic took another way |
+| Sign-ins at company services | 365 days | 20 % | elsewhere | a stolen session looks like its owner |
+| Files and autostart on the disk | any age | 30 % | host | the host answers falsely, or nothing was left |
+| Recipes and scripts against a kept list | 90 days | 10 % | host | the change is older than the list, or lies elsewhere |
+'''
+cs = '''
+| Zdroj | Okno | Šance | Místo | Mlčí, když |
+|---|---:|---:|---|---|
+| Log procesů na stroji | 14 dní | 60 % | stroj | starší řádky už byly přepsány |
+| Logy proxy a jmenného serveru | 90 dní | 50 % | jinde | provoz šel jinudy |
+| Přihlášení k firemním službám | 365 dní | 20 % | jinde | ukradená relace vypadá jako její majitel |
+| Soubory a automatické spouštění na disku | jakékoli stáří | 30 % | stroj | stroj odpovídá nepravdivě, nebo nic nezbylo |
+| Recepty a skripty proti uloženému soupisu | 90 dní | 10 % | stroj | změna je starší než soupis nebo leží jinde |
+'''
+
+[[sections]]
+id = "meaning"
+role = "model"
+title = { en = "What an empty result leaves", cs = "Co po prázdném výsledku zbývá" }
+formula = "P(C | ∅) = π · (1 − d) / (1 − π · d)"
+[sections.text]
+en = '''
+Let π be the probability of a compromise *C* before the search, for the period in question, and *d* the chance that the search shows one. A person checks every sign before it counts as a finding, so we let a clean host give none. [eq:meaning] is Bayes' rule for the empty result ∅.
+
+Three readings follow at once. If *d* is zero, the result equals π: the search told nothing, however long it took. If *d* is one, nothing remains. Between them the result depends on π as well, so two teams with the same empty search may rightly reach different conclusions.
+
+The number π is not a property of the host. It stands for what was known before: a rumour, a leaked password, an alarm confirmed on a neighbouring machine. We do not recommend a value. The report shows the answer for several, and the person who decides says which one applies. A report that prints one probability without naming its starting point has hidden half of the calculation.
+'''
+cs = '''
+Označme π pravděpodobnost kompromitace *C* před hledáním, pro období, o které jde, a *d* pravděpodobnost, že ji hledání ukáže. Každou stopu ověří člověk, než se z ní stane nález, a proto předpokládáme, že čistý stroj žádný nedá. [eq:meaning] je Bayesovo pravidlo pro prázdný výsledek ∅.
+
+Hned z něj plynou tři věci. Je-li *d* nula, vyjde π: hledání neřeklo nic, ať trvalo jakkoli dlouho. Je-li *d* jedna, nezbývá nic. Mezi tím záleží výsledek i na π, takže dva týmy se stejně prázdným hledáním mohou oprávněně dojít k různým závěrům.
+
+Číslo π není vlastnost stroje. Vyjadřuje, co se vědělo předem: fáma, uniklé heslo, potvrzený poplach na sousedním stroji. Žádnou hodnotu nedoporučujeme. Zpráva ukáže odpověď pro několik a ten, kdo rozhoduje, řekne, která platí. Zpráva, která uvede jednu pravděpodobnost bez výchozího bodu, zatajila polovinu výpočtu.
+'''
+
+[[sections]]
+id = "reading"
+role = "method"
+title = { en = "The source that weapon supplies", cs = "Zdroj, který dodává weapon" }
+[sections.text]
+en = '''
+**A list, made by reading.** weapon's [discovery](topic:read-only-discovery) is a parser. It lists [the `just` recipes, the scripts and the declared Cargo binaries](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) [@just] of one folder, four levels deep unless you set more, each with its kind, its source and a risk word. It executes none of them. In an experiment it [changed no content, size or modification time](test:experiments/quiet-reading) in the tree it read, though some access times did change, and a library planted in that tree was not loaded. What a recipe reaches, and which technique it resembles, such as the discovery of files, software or network services [@t1083] [@t1518] [@t1046], a person reads from its text.
+
+**A difference from an earlier list.** [`manifest`](op:manifest) writes the list with a hash of what defines each entry. [`drift`](op:drift) compares a kept manifest with the tree as it is now. [A test on the real program](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed) adds a recipe, removes a script, changes another recipe and finds each of them named. On a model it is proven that [no entry that stands in either list is passed over in silence](test:proofs/Danger.nothing_is_left_out), and that [an entry is called the same only when its hash agrees and all of it was read](test:proofs/Danger.same_is_equal).
+
+Both statements are about what the lists name. [An experiment with a constructed host](test:experiments/host-inventory) shows entry points that the list misses: targets of a `Makefile`, recipes below the depth limit, scripts in other languages or outside the folders `scripts`, `bin` and `tools`. Recipes of an imported file and executables that no `Cargo.toml` declares are missing as well. Each manifest also carries [its own list of what it does not cover](src:crates/weapon-core/src/manifest.rs), among it the hooks of git and the programs that a recipe calls.
+
+**Fast enough to be repeated.** One benchmark times [the discovery of a tree with fifty crates](test:benchmarks/discover_50_crates). The cost matters because the source is worth something only if a list was made before anybody had a suspicion. A list that takes long is made once and then never again, and its age becomes the edge of the window.
+'''
+cs = '''
+**Soupis, který vznikne čtením.** [Zjišťování](topic:read-only-discovery) ve weaponu soubory jen čte a rozebírá. Vypíše [recepty `just`, skripty a deklarované binárky Cargo](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) [@just] v jedné složce, do čtyř úrovní, pokud nenastavíte víc, a u každé položky druh, zdroj a stupeň rizika. Nic z toho nespustí. V pokusu [nezměnilo obsah, velikost ani čas změny](test:experiments/quiet-reading) žádného souboru ve stromu, který četlo, některé časy přístupu se ale změnily, a knihovna podstrčená do tohoto stromu se nenačetla. Kam recept sahá a které technice se podobá, třeba průzkumu souborů, softwaru nebo síťových služeb [@t1083] [@t1518] [@t1046], vyčte z jeho textu člověk.
+
+**Rozdíl proti dřívějšímu soupisu.** [`manifest`](op:manifest) zapíše soupis i s otiskem toho, co každou položku určuje. [`drift`](op:drift) porovná uložený manifest se stromem, jaký je teď. [Test na skutečném programu](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed) jeden recept přidá, jeden skript odebere, jiný recept změní a každou z těch změn najde ve výsledku jmenovitě. Na modelu je dokázáno, že se [žádná položka, která stojí v jednom ze soupisů, nepřejde mlčením](test:proofs/Danger.nothing_is_left_out) a že se [položka označí za stejnou, jen když se otisk shoduje a přečetlo se z ní všechno](test:proofs/Danger.same_is_equal).
+
+Obě tvrzení se týkají toho, co soupisy jmenují. [Pokus na sestaveném stroji](test:experiments/host-inventory) ukazuje, co v soupisu chybí: importované recepty, skripty v jiných jazycích nebo mimo složky `scripts`, `bin` a `tools`. Chybějí i spustitelné soubory, které nedeklaruje žádný `Cargo.toml`. Každý manifest navíc nese [vlastní seznam toho, co nepokrývá](src:crates/weapon-core/src/manifest.rs), mimo jiné hooky gitu a programy, které recept volá.
+
+**Dost rychlé, aby se to opakovalo.** Jeden benchmark měří [zjišťování ve stromu s padesáti balíčky Cargo](test:benchmarks/discover_50_crates). Na čase záleží, protože tento zdroj má cenu, jen když soupis vznikl dřív, než kdokoli pojal podezření. Soupis, který trvá dlouho, se pořídí jednou a pak už nikdy a jeho stáří se stane hranicí okna.
+'''
+
+[[sections]]
+id = "order"
+role = "method"
+title = { en = "The order of the assessment", cs = "Pořadí kroků" }
+[sections.text]
+en = '''
+The team follows [fig:order]. The steps are the work of people.
+
+1. **Period and starting point.** The letter names the host, the owner and the time in question. The client says what is known already, and the team writes down the values of π it will report.
+2. **Windows before contents.** For each source somebody notes the first and the last entry, before anybody reads what lies between. RFC 3227 asks collectors to go from the most volatile data to the least [@rfc3227], so the short windows come first.
+3. **Sources elsewhere first.** What an intruder on the host could not change weighs more. The host itself is read [quietly, and if possible from a copy](use-case:quiet-preassessment).
+4. **The list and its difference.** weapon lists the source folders, and `drift` compares them with the oldest manifest that lies outside the host. Without one, the last commit that a second person trusts can be checked out and listed. The questions can be kept as a [Rhai script](topic:rhai-pipelines). [The same files give the same list](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed), so a colleague can repeat the step.
+5. **Every sign is checked by a person.** A changed recipe is usually the work of its owner. If one sign is confirmed, the assessment is over and incident response begins.
+6. **If nothing was found,** the team calculates, for each part of the period, what the sources could have shown.
+
+The assessment leaves traces of its own, and somebody will find them later. What weapon starts stands in its [audit log](topic:audit-log) [before the program runs](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), with refused requests [and the reason](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). [`audit`](op:audit) checks the chain. The log is a file of JSON lines [@jsonl]. It holds no output, and [reading the workspace leaves no line in it](test:experiments/invocation-log-requests), so the team saves its lists and scripts itself. How such a log becomes a timeline is the subject of [another paper](use-case:invocation-timeline).
+
+Acquiring an image, isolating the host, ending a process, decrypting a payload and repairing the damage belong to the responder. weapon does none of it.
+'''
+cs = '''
+Tým postupuje podle [fig:order]. Kroky dělají lidé.
+
+1. **Období a výchozí bod.** Pověření uvádí stroj, vlastníka a dobu, o kterou jde. Klient řekne, co už je známo, a tým si zapíše hodnoty π, pro které bude výsledek uvádět.
+2. **Nejdřív okna, potom obsah.** U každého zdroje si někdo poznamená první a poslední záznam dřív, než začne kdokoli číst, co je mezi nimi. RFC 3227 chce postupovat od nejpomíjivějších dat k nejstálejším [@rfc3227], krátká okna jsou proto na řadě první.
+3. **Nejdřív zdroje, které leží jinde.** Co vetřelec na stroji změnit nemohl, má větší váhu. Samotný stroj se čte [potichu a pokud možno z kopie](use-case:quiet-preassessment).
+4. **Soupis a jeho rozdíl.** weapon vypíše složky se zdrojovým kódem a `drift` je porovná s nejstarším manifestem, který leží mimo stroj. Když žádný není, lze si vytáhnout poslední commit, kterému věří druhý člověk, a soupis pořídit z něj. Otázky se dají uložit jako [skript v Rhai](topic:rhai-pipelines). [Stejné soubory dávají stejný soupis](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed), takže krok může zopakovat kolega.
+5. **Každou stopu ověří člověk.** Změněný recept bývá dílem svého majitele. Potvrdí-li se jediná stopa, posouzení končí a začíná reakce na incident.
+6. **Když se nic nenašlo,** tým pro každou část období spočítá, co zdroje vůbec mohly ukázat.
+
+I posouzení po sobě nechává stopy a někdo je jednou najde. Co weapon spustí, stojí v jeho [auditním logu](topic:audit-log) [dřív, než program poběží](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), a jsou tam i odmítnuté žádosti [s důvodem](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). [`audit`](op:audit) zkontroluje řetěz. Log je soubor s řádky ve formátu JSON [@jsonl]. Výstup v něm není a [čtení pracovního adresáře v něm řádek nezanechá](test:experiments/invocation-log-requests), takže si tým soupisy a skripty ukládá sám. Jak z takového logu sestavit časovou osu, popisuje [text o časové ose](use-case:invocation-timeline).
+
+Pořídit obraz disku, izolovat stroj, ukončit proces, dešifrovat škodlivý kód a napravit škodu je věc zásahového týmu. weapon nic z toho nedělá.
+'''
+[sections.figure]
+caption = { en = "From the question to a sentence for the report; one confirmed sign ends the assessment and starts the response", cs = "Od otázky k větě ve zprávě; jediná potvrzená stopa posouzení ukončí a začíná reakce na incident" }
+nodes = [
+  { id = "letter", kind = "defense", label = { en = "Authorization, period", cs = "Pověření a období" } },
+  { id = "prior", kind = "surface", label = { en = "What was known before", cs = "Co se vědělo předem" } },
+  { id = "windows", kind = "core", label = { en = "Windows noted", cs = "Zapsaná okna" } },
+  { id = "elsewhere", kind = "peer", label = { en = "Sources elsewhere", cs = "Zdroje jinde" } },
+  { id = "host", kind = "peer", label = { en = "Sources on the host", cs = "Zdroje na stroji" } },
+  { id = "list", kind = "core", label = { en = "List and its difference", cs = "Soupis a jeho rozdíl" } },
+  { id = "person", kind = "surface", label = { en = "Signs checked by a person", cs = "Stopy ověřené člověkem" } },
+  { id = "response", kind = "offense", label = { en = "Incident response", cs = "Reakce na incident" } },
+  { id = "bounds", kind = "core", label = { en = "What could have been seen", cs = "Co vůbec šlo vidět" } },
+  { id = "sentence", kind = "defense", label = { en = "Sentence with its limits", cs = "Věta i s mezemi" } },
+]
+edges = [
+  ["letter", "windows", "defense"],
+  ["windows", "elsewhere", "default"],
+  ["windows", "host", "default"],
+  ["windows", "list", "default"],
+  ["elsewhere", "person", "peer"],
+  ["host", "person", "peer"],
+  ["list", "person", "default"],
+  ["person", "response", "offense"],
+  ["person", "bounds", "default"],
+  ["prior", "bounds", "surface"],
+  ["bounds", "sentence", "defense"],
+]
+
+[[sections]]
+id = "ages"
+role = "evaluation"
+title = { en = "Constructed host: how old may the intrusion be?", cs = "Sestavený stroj: jak starý smí průnik být?" }
+formula = "max pⱼ   ≤   d(a)   ≤   min(1, Σ pⱼ) ,     j ∈ S(a)"
+[sections.text]
+en = '''
+The host and all its numbers are constructed. [A script calculates them again](test:experiments/application-authorized-compromise-assessment). The question covers the last 365 days. If there was an intrusion, we let it be at most 14 days old with probability 30 %, 15 to 90 days with 40 % and older with 30 %.
+
+Whoever puts all five chances of [tab:windows] into [eq:windows] without asking about windows gets 89.9 %. That figure holds for the first two weeks. [tab:ages] shows what is left later: for the oldest class two sources of five still reach, and the chance falls to 44.0 %. Weighted by age, the whole search finds 70.1 %.
+
+**Dropping independence.** An intruder who avoids one source tends to avoid others. How strongly is not known, and then the chance is only bounded. [eq:ages] gives the bounds that hold for every dependence: at least the best single source, at most the sum of all. For the whole period this means between 47.0 and 85.0 %.
+
+**A host that lies.** Three of the five sources are answered by the examined host. If its answers are worthless, two remain, and the search finds 48.0 %. The three sources whose names sound closest to the matter were then decoration.
+
+**Where money helps.** Suppose the process log had been kept for a year in another place. The search would find 86.2 %. Doubling the chance of the examination of the disk, from 30 to 60 %, gives 82.9 %, and none of that gain is left when the host lies. The better purchase is dull, and it has to be made before the incident.
+'''
+cs = '''
+Stroj i všechna jeho čísla jsou sestavené. [Skript je počítá znovu](test:experiments/application-authorized-compromise-assessment). Ptáme se na posledních 365 dní. Pokud k průniku došlo, je podle našeho předpokladu nejvýš 14 dní starý s pravděpodobností 30 %, 15 až 90 dní se 40 % a starší s 30 %.
+
+Kdo všech pět šancí z [tab:windows] dosadí do [eq:windows] a na okna se nezeptá, dostane 89,9 %. To platí pro první dva týdny. Co zbývá později, ukazuje [tab:ages]: k nejstarší třídě sahají už jen dva zdroje z pěti a pravděpodobnost klesne na 44,0 %. Po zvážení podle stáří najde celé hledání 70,1 % průniků.
+
+**Bez předpokladu nezávislosti.** Vetřelec, který se vyhne jednomu zdroji, se často vyhne i dalším. Jak silně to spolu souvisí, nevíme, a pravděpodobnost jde pak jen ohraničit. [eq:ages] dává meze, které platí při jakékoli závislosti: nejméně to, co nejlepší jednotlivý zdroj, nejvýš součet všech. Pro celé období to znamená 47,0 až 85,0 %.
+
+**Stroj, který lže.** Za tři z pěti zdrojů odpovídá sám prověřovaný stroj. Nemají-li jeho odpovědi žádnou cenu, zbývají dva a hledání najde 48,0 %. Tři zdroje, které mají podle názvu k věci nejblíž, pak byly jen na ozdobu.
+
+**Kde pomohou peníze.** Řekněme, že by se log procesů uchovával rok na jiném místě. Hledání by našlo 86,2 %. Zdvojnásobit šanci prohlídky disku ze 30 na 60 % dá 82,9 %, a když stroj lže, nezbude z toho zlepšení nic. Lepší nákup je nudný a musí se udělat před incidentem.
+'''
+[sections.table]
+caption = { en = "The chance that the search shows an intrusion, by its age", cs = "Pravděpodobnost, že hledání průnik ukáže, podle jeho stáří" }
+[sections.table.body]
+en = '''
+| Age of the intrusion | Assumed share | Sources that reach | Independent | At least | At most | Host lies |
+|---|---:|---:|---:|---:|---:|---:|
+| up to 14 days | 30 % | 5 | 89.9 % | 60.0 % | 100.0 % | 60.0 % |
+| 15 to 90 days | 40 % | 4 | 74.8 % | 50.0 % | 100.0 % | 60.0 % |
+| 91 to 365 days | 30 % | 2 | 44.0 % | 30.0 % | 50.0 % | 20.0 % |
+| whole period | 100 % | | 70.1 % | 47.0 % | 85.0 % | 48.0 % |
+'''
+cs = '''
+| Stáří průniku | Předpokládaný podíl | Zdrojů, které sahají | Nezávislé | Nejméně | Nejvýš | Stroj lže |
+|---|---:|---:|---:|---:|---:|---:|
+| do 14 dní | 30 % | 5 | 89,9 % | 60,0 % | 100,0 % | 60,0 % |
+| 15 až 90 dní | 40 % | 4 | 74,8 % | 50,0 % | 100,0 % | 60,0 % |
+| 91 až 365 dní | 30 % | 2 | 44,0 % | 30,0 % | 50,0 % | 20,0 % |
+| celé období | 100 % | | 70,1 % | 47,0 % | 85,0 % | 48,0 % |
+'''
+
+[[sections]]
+id = "silence"
+role = "evaluation"
+title = { en = "The same silence, different conclusions", cs = "Stejné ticho, různé závěry" }
+[sections.text]
+en = '''
+[tab:silence] puts these chances into [eq:meaning]. Each row starts from another belief, and each middle column makes another assumption about the same empty search.
+
+Read the row for 30 %, a leaked password and a strange evening, say. The naive calculation leaves 4.1 %, and the laptop goes back. With windows it is 11.4 %. If the sources fail together, 18.5 %. No file on the host has changed between these numbers. For a machine that signs releases, the difference may decide whether the keys are replaced.
+
+**When the method answers nothing.** Suppose the intrusion is older than a year and the host answers falsely. Then no source is left, *d* is zero and the column "no source" applies: the search returns exactly what was put in. A report has to be able to say so. Something close to it happens without any malice: when every log and the oldest manifest begin after the leak, only the files on the disk are left to ask.
+
+**When there is a sign.** The last column turns the case around. A compromised host shows a sign with the chance of the independent case. Let one clean host in twenty show something that looks like a sign before anybody has checked it. Starting from 1 %, such an unverified sign raises the probability to 12.4 %, so the great majority of such alarms are false. Starting from 30 % it is 85.7 %. This is Axelsson's effect [@axelsson], and it is why step 5 of the procedure belongs to a person.
+'''
+cs = '''
+[tab:silence] dosazuje tyto pravděpodobnosti do [eq:meaning]. Každý řádek vychází z jiného předpokladu a každý prostřední sloupec si o tomtéž prázdném hledání myslí něco jiného.
+
+Vezměte řádek 30 %, řekněme uniklé heslo a jeden podivný večer. Naivní výpočet nechá 4,1 % a notebook se vrátí. S okny vyjde 11,4 %. Selžou-li zdroje společně, 18,5 %. Mezi těmito čísly se na stroji nezměnil jediný soubor. U stroje, který podepisuje vydání, může ten rozdíl rozhodnout, zda se vymění klíče.
+
+**Kdy metoda neřekne nic.** Řekněme, že je průnik starší než rok a stroj odpovídá nepravdivě. Pak nezbývá žádný zdroj, *d* je nula a platí sloupec „žádný zdroj“: hledání vrátí přesně to, co se do něj vložilo. Ve zprávě to musí jít napsat. Něco podobného nastane i bez zlého úmyslu: když všechny logy i nejstarší manifest začínají až po úniku, zbývají jen soubory na disku.
+
+**Když se stopa najde.** Poslední sloupec případ obrací. Kompromitovaný stroj ukáže stopu se stejnou pravděpodobností jako v případě s nezávislými zdroji. A u jednoho čistého stroje z dvaceti ať se najde něco, co před ověřením jako stopa vypadá. Z výchozího 1 % zvedne taková neověřená stopa pravděpodobnost na 12,4 %, takže velká většina těchto poplachů je planá. Z výchozích 30 % je to 85,7 %. To je Axelssonův efekt [@axelsson] a důvod, proč krok 5 patří člověku.
+'''
+[sections.table]
+caption = { en = "Probability of a compromise after an empty search, and after one unverified sign, in per cent", cs = "Pravděpodobnost kompromitace po prázdném hledání a po jedné neověřené stopě, v procentech" }
+[sections.table.body]
+en = '''
+| Before | Windows ignored | Independent | Fail together | Host lies | No source | After an unverified sign |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.1 | 0.3 | 0.5 | 0.5 | 1.0 | 12.4 |
+| 10 | 1.1 | 3.2 | 5.6 | 5.5 | 10.0 | 60.9 |
+| 30 | 4.1 | 11.4 | 18.5 | 18.2 | 30.0 | 85.7 |
+| 50 | 9.2 | 23.0 | 34.6 | 34.2 | 50.0 | 93.3 |
+'''
+cs = '''
+| Předtím | Okna přehlédnutá | Nezávislé | Selžou společně | Stroj lže | Žádný zdroj | Po neověřené stopě |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0,1 | 0,3 | 0,5 | 0,5 | 1,0 | 12,4 |
+| 10 | 1,1 | 3,2 | 5,6 | 5,5 | 10,0 | 60,9 |
+| 30 | 4,1 | 11,4 | 18,5 | 18,2 | 30,0 | 85,7 |
+| 50 | 9,2 | 23,0 | 34,6 | 34,2 | 50,0 | 93,3 |
+'''
+
+[[sections]]
+id = "segment"
+role = "evaluation"
+title = { en = "A segment of twelve hosts", cs = "Segment s dvanácti stroji" }
+[sections.text]
+en = '''
+The authorization may cover a segment. Let it have 12 hosts, two of them compromised, and let the team pick at random the ones it examines. [tab:segment] compares a perfect examination with ours, which shows a compromised host in 70.1 % of cases, each host independently.
+
+Four clean hosts say little about the segment: even a perfect examination misses both compromised ones in more than two cases of five. Examining all twelve still leaves 8.9 % in which nothing is found, because the examination is not perfect. The effort can be split between more hosts and better sources, and the table shows which of the two is short.
+
+Hosts are rarely picked at random. A team that starts with the most exposed ones does better than the table, and a team that examines those that happen to be switched on may do worse. A scan of the segment helps to know how many hosts there are. [`scan`](op:scan) runs only inside the engagement. It shows open ports. An open port is no sign of an intruder, and a closed one no sign of his absence.
+'''
+cs = '''
+Pověření se může vztahovat na celý segment. Ať má 12 strojů, z toho dva kompromitované, a tým náhodně vybírá, které prověří. [tab:segment] porovnává dokonalou prověrku s naší, která kompromitovaný stroj ukáže v 70,1 % případů, u každého stroje nezávisle.
+
+Čtyři čisté stroje toho o segmentu mnoho neříkají: i dokonalá prověrka mine oba kompromitované ve více než dvou případech z pěti. A když se prověří všech dvanáct, pořád se v 8,9 % případů nenajde nic, protože prověrka dokonalá není. Práci lze rozdělit mezi více strojů a lepší zdroje a tabulka ukazuje, čeho z toho se nedostává.
+
+Stroje se málokdy vybírají náhodně. Tým, který začne u nejvíc ohrožených, dopadne lépe než tabulka, a tým, který prověří ty, co jsou zrovna zapnuté, možná hůř. Zjistit, kolik strojů v segmentu vůbec je, pomůže sken. [`scan`](op:scan) běží jen v mezích zakázky. Ukáže otevřené porty. Otevřený port není známkou vetřelce a zavřený není známkou, že tam nikdo není.
+'''
+[sections.table]
+caption = { en = "Chance of finding at least one of two compromised hosts among twelve", cs = "Pravděpodobnost, že se mezi dvanácti stroji najde aspoň jeden ze dvou kompromitovaných" }
+[sections.table.body]
+en = '''
+| Hosts examined | Perfect examination | The examination of this example |
+|---:|---:|---:|
+| 1 | 16.7 % | 11.7 % |
+| 4 | 57.6 % | 42.3 % |
+| 8 | 90.9 % | 72.6 % |
+| 12 | 100.0 % | 91.1 % |
+'''
+cs = '''
+| Prověřených strojů | Dokonalá prověrka | Prověrka z tohoto příkladu |
+|---:|---:|---:|
+| 1 | 16,7 % | 11,7 % |
+| 4 | 57,6 % | 42,3 % |
+| 8 | 90,9 % | 72,6 % |
+| 12 | 100,0 % | 91,1 % |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "What the report may say", cs = "Co smí stát ve zprávě" }
+[sections.text]
+en = '''
+**Sentences.** [tab:discussion] pairs what was observed with what may be written. The middle column is longer than the usual wording, because each sentence names its period and its source.
+
+**What threatens the numbers.** The chances were chosen by hand, and in practice nobody knows them either. Trials with planted traces can give some, for the traces that were planted. The model lets one intrusion have one age, while a real one has a beginning and later steps, and a late step may fall into a short window. That speaks for the search. An intruder who knows the windows waits until they close, which speaks against it. We would therefore quote the bounds of [eq:ages] and never the independent case alone.
+
+**What the calculation is for.** It ranks. It shows which window is shortest, which sources stand or fall with the host, and what one more source would change. For a single laptop the answer is often that a clean installation and new keys cost less than another week of searching. That decision belongs to the owner, and the calculation gives it a reason.
+
+**What a baseline is worth.** [A manifest that was changed after it was made is refused](test:weapon-core/manifest::tests::every_other_difference_has_a_name_and_a_changed_manifest_is_refused), but its hash is no signature: whoever can rewrite the file can write a new hash too. A baseline that lies on the examined host is therefore answered by that host. The same holds for the audit log, where [a rewritten file shows only against a hash kept elsewhere](src:docs/ARCHITECTURE.md).
+'''
+cs = '''
+**Věty.** [tab:discussion] dává vedle sebe, co se pozorovalo a co se o tom smí napsat. Prostřední sloupec je delší než obvyklá formulace, protože každá věta uvádí své období a svůj zdroj.
+
+**Co čísla ohrožuje.** Šance jsme zvolili ručně a v praxi je také nikdo nezná. Některé mohou dát zkoušky s nastraženými stopami, ovšem jen pro stopy, které někdo nastražil. V modelu má průnik jedno stáří, skutečný má začátek a pozdější kroky a pozdní krok může padnout i do krátkého okna. To mluví pro hledání. Vetřelec, který okna zná, počká, až se zavřou, a to mluví proti němu. Uváděli bychom proto meze z [eq:ages] a nikdy jen případ s nezávislými zdroji.
+
+**K čemu výpočet je.** Určuje pořadí. Ukáže, které okno je nejkratší, které zdroje stojí a padají se strojem a co by změnil jeden zdroj navíc. U jediného notebooku často vyjde, že čistá instalace a nové klíče stojí méně než další týden hledání. Rozhodnutí je na vlastníkovi a výpočet mu k němu dává důvod.
+
+**Jakou cenu má výchozí stav.** [Manifest, který někdo po pořízení změnil, weapon odmítne](test:weapon-core/manifest::tests::every_other_difference_has_a_name_and_a_changed_manifest_is_refused), jeho otisk ale není podpis: kdo může přepsat soubor, zapíše i nový otisk. Za výchozí stav uložený na prověřovaném stroji tak zase odpovídá jen tento stroj. Totéž platí pro auditní log, kde se [přepsaný soubor pozná jen proti otisku uloženému jinde](src:docs/ARCHITECTURE.md).
+'''
+[sections.table]
+caption = { en = "Observations and the sentences they support", cs = "Pozorování a věty, které podpírají" }
+[sections.table.body]
+en = '''
+| Observed | The report may say | It must not say |
+|---|---|---|
+| Nothing in the process log | no recognised sign in the days the log covers | nothing ran on the host |
+| `drift` names no change | the listed recipes and scripts equal those of the manifest of that day | nobody touched the code |
+| `drift` names a change | this entry differs; who changed it is open | the intruder changed it |
+| All sources empty | an intrusion is less likely than before, by this much, under these assumptions | the host is clean |
+| No source reaches the period | the question cannot be answered | nothing suspicious was found |
+'''
+cs = '''
+| Pozorování | Ve zprávě smí stát | Nesmí tam stát |
+|---|---|---|
+| V logu procesů nic není | ve dnech, které log pokrývá, jsme nepoznali žádnou stopu | na stroji nic neběželo |
+| `drift` neuvádí změnu | vypsané recepty a skripty se shodují s manifestem z toho dne | na kód nikdo nesáhl |
+| `drift` změnu uvádí | tato položka se liší; kdo ji změnil, nevíme | změnil ji vetřelec |
+| Všechny zdroje jsou prázdné | průnik je méně pravděpodobný než předtím, o tolik a za těchto předpokladů | stroj je čistý |
+| K období nesahá žádný zdroj | na otázku nelze odpovědět | nic podezřelého jsme nenašli |
 '''
 
 [fits]
 en = '''
-It fits when the host or segment is inside a written authorization and you want a quiet, repeatable read before touching anything live. weapon's [discovery](topic:read-only-discovery) parses files and never executes them. In an experiment it [changed no content, size or modification time](test:experiments/quiet-reading) in the tree it read; some access times did change. You compose the reach questions as a re-runnable [Rhai pipeline](topic:rhai-pipelines) and keep an [audit log](topic:audit-log) of what weapon ran or refused. [Reading the workspace leaves no line](test:experiments/invocation-log-requests), so save the script and its output yourself. It fits a team that measures an attack surface it is authorized to measure, not one it would act on.
+It fits when the host or the segment stands in a written authorization and somebody has to decide what an empty result means: whether to return the machine, to replace the keys or to go on looking. It fits a team that wants a quiet, repeatable look at the source folders before it touches anything live, and one that measures an [attack surface](topic:workspace-attack-surface) it may measure and does not act on it.
+
+It fits best before there is a suspicion. A team that keeps a manifest of each developer host outside that host, and logs that reach further back than a few weeks, buys the windows it will need later.
 '''
 cs = '''
-Hodí se, když na stroj nebo segment máte písemné pověření a chcete se nejdřív potichu a opakovatelně rozhlédnout, než sáhnete na cokoli živého. [Zjišťování](topic:read-only-discovery) ve weaponu soubory jen čte a nikdy je nespouští. V pokusu [nezměnilo obsah, velikost ani čas změny](test:experiments/quiet-reading) žádného souboru ve stromu, který četlo; některé časy přístupu se změnily. Otázky, kam se lze odtud dostat, zapíšete jako [skript v Rhai](topic:rhai-pipelines), který jde spustit znovu, a [auditní log](topic:audit-log) uchová, co weapon spustil nebo odmítl. [Čtení pracovního adresáře v něm řádek nezanechá](test:experiments/invocation-log-requests), takže si skript i jeho výstup uložte sami. Hodí se týmu, který má útočnou plochu změřit, ne na ni útočit.
+Hodí se, když stroj nebo segment stojí v písemném pověření a někdo musí rozhodnout, co prázdný výsledek znamená: zda stroj vrátit, vyměnit klíče, nebo hledat dál. Hodí se týmu, který se chce nejdřív potichu a opakovatelně podívat do složek se zdrojovým kódem, než sáhne na cokoli živého, a který [útočnou plochu](topic:workspace-attack-surface) smí měřit, ne na ni útočit.
+
+Nejlépe se hodí dřív, než nějaké podezření vznikne. Kdo má manifest každého vývojářského stroje uložený mimo něj a logy, které sahají dál než pár týdnů, kupuje si okna, která bude jednou potřebovat.
 '''
 
 [does_not_fit]
 en = '''
-It does not fit when there is no signed authorization, or the host is not yours and not contracted — weapon is for authorized systems only, flatly. It does not fit as incident response: weapon does not acquire an image, isolate a host, kill a process or decrypt anything, and it is not a forensic-acquisition tool. It does not fit as a complete chain of custody — the [audit log](topic:audit-log) is append-only and holds refused requests too, says how each call ended and is a chain of hashes, but it keeps no output, and a rewritten file shows only against a hash that was kept elsewhere. And weapon does not send or capture packets itself. The packets of a scan come from the masscan server [@masscan], whose scan `weapon scan` starts inside the engagement and `weapon react` follows, or from nmap, which weapon starts from its [arsenal](topic:local-arsenal) under the same engagement. A connected server stands in weapon's list as [one entry](test:weapon-core/federation::tests::remotes_become_mcp_capabilities), and its tools do not become capabilities of weapon. That is a decision: through [federation](topic:mcp-federation) an agent gets one tool that lists the server's tools and one that calls them, because it could not work with hundreds of tools at once.
+It does not fit without a signed authorization, or when the host is not yours and you have no contract for it. weapon is for authorized systems only. A developer's host also holds the personal data of its user. Article 5 of the GDPR limits processing to what is necessary for the purpose [@gdpr], and in Czech law § 316 of the Labour Code sets conditions for an employer who monitors employees [@labour]. Whether they are met is a question for the client's lawyer, before the search begins.
+
+**It is no incident response.** weapon does not acquire an image, isolate a host, kill a process or decrypt anything, and it recognises no intruder. If one is active, containment comes before any estimate.
+
+**It is no chain of custody.** The [audit log](topic:audit-log) says what weapon was asked and how each call ended. It keeps no output, and most malformed requests leave no line, though a mistyped `invoke` does. It stands beside the evidence handling of the response team and does not replace it.
+
+**weapon sends no packets itself and captures none.** The packets of a scan come from the masscan server [@masscan] or from nmap in the [arsenal](topic:local-arsenal), both inside the engagement. A joined server stands in weapon's list as [one entry](test:weapon-core/federation::tests::remotes_become_mcp_capabilities), and what its tools do is not in the manifest. Through the [federation](topic:mcp-federation) an agent gets one tool that lists the tools of that server and one that calls them, because it could not work with hundreds of tools at once. What such an agent could have reached is examined [elsewhere](use-case:audit-mcp-agent-reach).
+
+**weapon does not calculate the probabilities.** The windows, the chances and the starting point are entered by people, and the result can be no better than they are.
 '''
 cs = '''
-Nehodí se, když chybí podepsané pověření nebo stroj není váš ani ho nemáte smluvně testovat. weapon je jen pro autorizované systémy, bez výjimky. Nenahradí zásah při incidentu: weapon nepořizuje obraz disku, neizoluje stroj, neukončuje na něm procesy, nic nedešifruje a není nástrojem pro forenzní zajištění dat. Nehodí se jako úplný řetězec správy důkazů — [auditní log](topic:audit-log) se jen připisuje a obsahuje i odmítnuté žádosti, říká, jak každé volání skončilo, a tvoří řetěz otisků, ale výstup neukládá a přepsaný soubor se pozná, jen když je otisk uložený jinde. weapon také sám pakety neposílá ani nezachytává. Pakety skenu posílá server masscan [@masscan], jehož sken v mezích zakázky spouští `weapon scan` a sleduje `weapon react`, nebo nmap, který weapon spouští ze svého [arzenálu](topic:local-arsenal) podle téže zakázky. Připojený server je v seznamu weaponu [jednou položkou](test:weapon-core/federation::tests::remotes_become_mcp_capabilities) a jeho nástroje se nestávají schopnostmi weaponu. Je to rozhodnutí: přes [federaci](topic:mcp-federation) dostane agent jeden nástroj, který nástroje serveru vypíše, a jeden, který je volá, protože se stovkami nástrojů najednou by pracovat neuměl.
+Nehodí se bez podepsaného pověření nebo na stroj, který není váš a ke kterému nemáte smlouvu. weapon je jen pro autorizované systémy. Na vývojářském stroji jsou i osobní údaje toho, kdo s ním pracuje. Článek 5 GDPR omezuje zpracování na to, co je pro účel nezbytné [@gdpr], a v českém právu stanoví § 316 zákoníku práce podmínky pro zaměstnavatele, který zaměstnance sleduje [@labour]. Zda jsou splněny, je otázka pro právníka klienta, a to dřív, než hledání začne.
+
+**Není to reakce na incident.** weapon nepořizuje obraz disku, neizoluje stroj, neukončuje procesy, nic nedešifruje a vetřelce nepozná. Je-li některý právě aktivní, má izolace přednost před jakýmkoli odhadem.
+
+**Není to řetězec správy důkazů.** [Auditní log](topic:audit-log) říká, oč byl weapon požádán a jak každé volání skončilo. Výstup neukládá a většina chybně zadaných žádostí řádek nezanechá, chybně zadaný `invoke` ano. Stojí vedle práce zásahového týmu s důkazy a nenahrazuje ji.
+
+**weapon sám pakety neposílá ani nezachytává.** Pakety skenu posílá server masscan [@masscan] nebo nmap z [arzenálu](topic:local-arsenal), oba v mezích zakázky. Připojený server je v seznamu weaponu [jednou položkou](test:weapon-core/federation::tests::remotes_become_mcp_capabilities) a co dělají jeho nástroje, v manifestu není. Přes [federaci](topic:mcp-federation) dostane agent jeden nástroj, který nástroje toho serveru vypíše, a jeden, který je volá, protože se stovkami nástrojů najednou by pracovat neuměl. Kam takový agent mohl dosáhnout, rozebírá [text o tom, kam agent dosáhne](use-case:audit-mcp-agent-reach).
+
+**weapon pravděpodobnosti nepočítá.** Okna, šance i výchozí bod zadávají lidé a výsledek nemůže být lepší než ony.
 '''
 
-[abstract]
+[outcome]
 en = '''
-A compromise assessment begins with a map of reach, not with a conclusion. This application uses weapon for the read-only half of that map on a host or segment the team is authorized to assess: the just recipes, shell and JavaScript scripts and declared Cargo binaries in its source folders, each with its kind and source. It states what weapon measures and what it deliberately leaves to the responder — acquisition, isolation, remediation and decryption — so the early steps of the assessment carry no claim weapon cannot support.
-'''
-cs = '''
-Posouzení, zda je stroj napadený, začíná soupisem možností, ne závěrem. Zde weapon dodává tu část soupisu, ke které stačí číst, a to na stroji nebo v segmentu, který tým smí posuzovat: recepty just, skripty pro shell a JavaScript a deklarované binárky Cargo ve složkách se zdrojovým kódem, každou položku s druhem a zdrojem. Stránka říká, co weapon měří a co záměrně nechává zásahovému týmu: zajištění dat, izolaci, nápravu a dešifrování. První kroky posouzení tak netvrdí nic, co weapon neumí doložit.
-'''
+"We found nothing" is a statement about the search. It becomes one about the host only with three additions: the period each source covers, the sources that could fall silent together, and the probability from which the reader starts. In the constructed example the same empty search leaves 4.1 % when the windows are ignored and up to 18.5 % when they are counted and the sources fail together. If no source reaches the period, it leaves everything as it was.
 
-[[sections]]
-id = "what-weapon-reads"
-title = { en = "What weapon reads", cs = "Co weapon čte" }
-[sections.text]
-en = '''
-weapon's discovery is a parser, not an interpreter. It reads what can be started from the files of the host, [the `just` recipes, the scripts and the declared binaries](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) [@just], under one folder, four levels deep unless you set more, and lists each with its kind, its source and a risk word. What a recipe reaches on the network and which technique it matches, such as the discovery of files, software or network services [@t1083] [@t1518] [@t1046], you read from its body yourself. Because it only reads, you can run the inventory early and often, and with the same settings it gives [the same list for the same files](test:experiments/reproduce-finding), which is your [attack surface](topic:workspace-attack-surface). It misses imported recipes and, as [an experiment on a constructed host](test:experiments/host-inventory) shows, scripts in other languages or outside `scripts`, `bin` and `tools`. It also misses every executable that no `Cargo.toml` declares, so look through the disk by other means too. A native plugin is no exception: discovery reads the description beside its library, and only a call in elevated mode opens the library. [A library planted in the examined tree is not loaded](test:experiments/quiet-reading).
+The next step is small and needs no incident. Write down for one developer host how many days back each source reaches, and which of them lie on the host itself. The shortest line of that list shows what a future report will not be able to say.
 '''
 cs = '''
-Zjišťování ve weaponu soubory rozebírá, nespouští je. Čte, co se dá ze souborů na stroji spustit, tedy [recepty `just`, skripty a deklarované binárky](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) [@just], a to v jedné složce, do čtyř úrovní, pokud nenastavíte víc. U každé položky uvede druh, zdroj a stupeň rizika. Kam recept sahá po síti a které technice odpovídá, třeba průzkumu souborů, softwaru nebo síťových služeb [@t1083] [@t1518] [@t1046], vyčtete z jeho těla sami. Protože se jen čte, můžete soupis pořídit brzy a opakovaně, a se stejným nastavením vyjde [pro stejné soubory stejný](test:experiments/reproduce-finding). To je vaše [útočná plocha](topic:workspace-attack-surface). Chybí v něm importované recepty a, jak ukazuje [pokus na sestaveném stroji](test:experiments/host-inventory), skripty v jiných jazycích nebo mimo složky `scripts`, `bin` a `tools`. Chybí i každý spustitelný soubor, který nedeklaruje žádný `Cargo.toml`, takže disk projděte i jinými prostředky. Výjimkou není ani nativní plugin: zjišťování čte popis vedle jeho knihovny a tu otevře jen volání v režimu elevated. [Knihovna podstrčená do zkoumaného stromu se nenačte](test:experiments/quiet-reading).
-'''
+„Nic jsme nenašli“ je výrok o hledání. Výrokem o stroji se stane teprve se třemi dodatky: jaké období který zdroj pokrývá, které zdroje mohly zmlknout společně a z jaké pravděpodobnosti čtenář vychází. V sestaveném příkladu nechá totéž prázdné hledání 4,1 %, když se okna přehlédnou, a až 18,5 %, když se započítají a zdroje selžou společně. Nesahá-li k období žádný zdroj, zůstane všechno, jak bylo.
 
-[[sections]]
-id = "what-it-leaves-to-ir"
-title = { en = "What it leaves to incident response", cs = "Co nechává na zásahovém týmu" }
-[sections.text]
-en = '''
-After the map, weapon stops. The responder's work — acquiring an image, isolating the segment, killing a process, decrypting a payload, remediating — is not weapon's, and weapon makes no move toward it. What weapon hands forward is the [audit log](topic:audit-log), a timestamped JSON Lines record [@jsonl] that the engagement owner reads alongside the authorization letter. A call stands in it [before its program starts](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), and a refused request [with what was asked and why it was refused](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). State its gaps plainly: the log says how a call ended and not what it returned; a rewritten file shows only against a hash that was kept elsewhere; most malformed requests leave no line, though a mistyped `invoke` does; and reading the workspace writes none. So it is a usable activity record, not a chain of custody; note the hash of its last line outside the machine, pair it with the IR team's own evidence handling, and say which is which.
-'''
-cs = '''
-Soupisem práce weaponu končí. Pořídit obraz disku, izolovat segment, ukončit proces, dešifrovat škodlivý kód a stroj napravit je práce zásahového týmu a weapon se do ní nepouští. Předává [auditní log](topic:audit-log), záznam ve formátu JSON Lines [@jsonl] s časovými údaji, který vlastník zakázky čte vedle písemného pověření. Volání v něm stojí [dřív, než se jeho program spustí](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), a odmítnutá žádost [i s tím, oč se žádalo a proč neprošla](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). Jeho mezery uveďte na rovinu: log říká, jak volání skončilo, a ne co vrátilo; přepsaný soubor se pozná, jen když je otisk uložený jinde; většina chybně zadaných žádostí řádek nezanechá, chybně zadaný `invoke` ano; a čtení workspace nezanechá žádný. Je to tedy použitelný záznam aktivity, ne řetězec správy důkazů; otisk posledního řádku si poznamenejte mimo tento stroj, log spárujte s vlastní prací IR týmu s důkazy a řekněte, co je co.
+Další krok je malý a žádný incident k němu není potřeba. U jednoho vývojářského stroje si napište, kolik dní zpátky který zdroj sahá a které z nich leží přímo na něm. Nejkratší řádek toho seznamu ukáže, co budoucí zpráva nedokáže říct.
 '''

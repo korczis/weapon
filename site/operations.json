@@ -31,6 +31,16 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "every_door_asks_a_lookup_that_the_operator_named",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/providers.rs",
+     "name": "a_provider_answered_only_when_the_log_says_so",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
@@ -45,6 +55,11 @@
     {
      "file": "crates/weapon/src/http.rs",
      "name": "introspect_off_has_one_status_on_every_route",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "every_door_asks_a_lookup_that_the_operator_named",
      "neighbours": false
     },
     {
@@ -75,6 +90,11 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "every_door_asks_a_lookup_that_the_operator_named",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
@@ -84,6 +104,11 @@
     {
      "file": "crates/weapon-core/src/rhai_engine.rs",
      "name": "operate_runs_the_operations_and_can_be_stopped",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "every_door_asks_a_lookup_that_the_operator_named",
      "neighbours": false
     },
     {
@@ -119,12 +144,32 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "every_door_asks_a_lookup_that_the_operator_named",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "no_door_asks_a_lookup_that_nobody_named",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
     }
    ],
    "http": [
+    {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "every_door_asks_a_lookup_that_the_operator_named",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "no_door_asks_a_lookup_that_nobody_named",
+     "neighbours": false
+    },
     {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
@@ -143,12 +188,32 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "every_door_asks_a_lookup_that_the_operator_named",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "no_door_asks_a_lookup_that_nobody_named",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
     }
    ],
    "rhai": [
+    {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "every_door_asks_a_lookup_that_the_operator_named",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/passive.rs",
+     "name": "no_door_asks_a_lookup_that_nobody_named",
+     "neighbours": false
+    },
     {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
@@ -252,6 +317,11 @@
     {
      "file": "crates/weapon/src/mcp.rs",
      "name": "a_scan_that_is_cancelled_while_it_is_planned_is_not_started",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/arsenal.rs",
+     "name": "an_ended_engagement_is_named_to_the_operator_only",
      "neighbours": false
     },
     {
@@ -821,7 +891,10 @@
    ],
    "theorems": [
     "Weapon.Arsenal.a_lookup_sends_nothing",
-    "Weapon.Arsenal.nothing_more_opens_a_lookup"
+    "Weapon.Arsenal.nothing_more_opens_a_lookup",
+    "Weapon.Tools.unnamed_never_asks",
+    "Weapon.Tools.writer_never_asks",
+    "Weapon.Tools.raised_never_asks"
    ]
   },
   {
@@ -976,6 +1049,48 @@
     "Weapon.Log.no_break_is_whole",
     "Weapon.Log.a_held_hash_fixes_what_it_covers",
     "Weapon.Log.a_changed_line_is_found"
+   ]
+  },
+  {
+   "name": "providers",
+   "command": [
+    {
+     "file": "crates/weapon/tests/documents.rs",
+     "name": "a_reader_whose_program_is_not_there_says_so_and_keeps_that_in_the_case",
+     "neighbours": false
+    }
+   ],
+   "http": [
+    {
+     "file": "crates/weapon/src/http.rs",
+     "name": "the_providers_are_told_and_none_is_asked",
+     "neighbours": false
+    }
+   ],
+   "mcp": [
+    {
+     "file": "crates/weapon/src/mcp.rs",
+     "name": "tools_call_wraps_the_answer_of_a_tool",
+     "neighbours": false
+    }
+   ],
+   "rhai": [
+    {
+     "file": "crates/weapon/tests/providers.rs",
+     "name": "a_provider_answered_only_when_the_log_says_so",
+     "neighbours": false
+    }
+   ],
+   "benchmark": [
+    {
+     "file": "crates/weapon-core/benches/operations/mod.rs",
+     "name": "operation_providers_10000_lines"
+    }
+   ],
+   "theorems": [
+    "Weapon.Seen.a_told_end_has_its_beginning",
+    "Weapon.Seen.the_newest_end_is_told",
+    "Weapon.Seen.an_end_counts_once"
    ]
   },
   {
@@ -1252,6 +1367,11 @@
      "file": "crates/weapon/tests/evidence.rs",
      "name": "the_way_of_the_material_is_the_same_through_every_door",
      "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/documents.rs",
+     "name": "the_real_programs_read_the_constructed_documents",
+     "neighbours": true
     }
    ],
    "http": [
