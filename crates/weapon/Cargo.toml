@@ -30,6 +30,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+weapon-verify = { path = "../weapon-verify" }
 toml.workspace = true
 ureq.workspace = true
 tower = { version = "0.5", features = ["util"] }

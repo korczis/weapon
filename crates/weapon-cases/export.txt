@@ -1,0 +1,33 @@
+This folder is an exported case.
+
+journal.jsonl     every change of the case, one line each; "prev" is the SHA-256 of the line before,
+                  its line break included
+objects/          the artifacts, each named by its SHA-256
+statements/       what witnesses signed: how many lines the journal had, and the hash of the last one
+manifest.json     the state that was exported, and what was left out with the reason
+
+It holds the material as it was handed over, with every name and secret in it.
+
+Verify it with a reference that came to you another way and not with this folder: the hash of the last
+line, or the public keys of the witnesses. The parts of a folder that somebody made anew fit each other too.
+
+With the program weapon-verify:
+
+    weapon-verify FOLDER --head HASH --signers FILE
+
+By hand:
+
+    tail -n 1 journal.jsonl | shasum -a 256
+    cd objects && shasum -a 256 *
+    ssh-keygen -Y verify -n weapon-checkpoint -f FILE -I NAME -s statements/1.txt.sig < statements/1.txt
+
+FILE is a list of allowed signers, one per line: NAME namespaces="weapon-checkpoint" ssh-ed25519 AAAA...
+
+To confirm that you received it, sign what "weapon-verify statement FOLDER --by NAME" prints:
+
+    weapon-verify statement FOLDER --by NAME > receipt.txt
+    ssh-keygen -Y sign -n weapon-checkpoint -f YOUR_KEY receipt.txt
+
+and send receipt.txt with receipt.txt.sig back.
+
+No check says that a document is genuine or a statement true, nor what happened before the first line.

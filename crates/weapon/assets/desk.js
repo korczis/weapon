@@ -13,10 +13,11 @@
   'use strict';
 
   const { kept, keep } = window.weaponParts;
-  const PARTS = ['overview', 'statements', 'timeline', 'relations', 'artifacts', 'runs', 'report'];
+  const PARTS = ['overview', 'statements', 'timeline', 'relations', 'artifacts', 'runs', 'custody', 'report'];
   const MORE = 50; // entries drawn at once
   const BEFORE = 3; // lines shown above a cited one
   const LINES = { asserted: 'plain', derived: 'surface', candidate: 'peer' }; // how sure a relation is, as graph.js draws it
+  const VERDICTS = { holds: 'holds', 'cannot tell': 'unknown', BROKEN: 'broken' }; // as weapon-verify says them
   const PLACE = /^(a\d+)(?:#L(\d+)(?:-(\d+))?|#P\d+)?$/;
 
   window.weaponDesk = (kit) => {
@@ -24,7 +25,7 @@
     const words = kit.words.desk;
     const told = kit.words.case;
     /** The case on the page: its answers are read once, until something in it changes. */
-    const now = { id: '', part: PARTS[0], at: '', turn: 0, read: new Map(), texts: new Map() };
+    const now = { id: '', part: PARTS[0], at: '', turn: 0, read: new Map(), texts: new Map(), sealed: null };
 
     /* ---- Elements ---- */
 
@@ -291,6 +292,39 @@
         ];
       },
 
+      /** The way of the material, who outside confirmed how much of it, and what a recipient gets. */
+      async custody() {
+        const [steps, whole] = [await all('custody'), await all('overview')];
+        const { confirmed, lines } = whole;
+        const leads = { a: 'artifacts', x: 'runs' };
+        const step = ({ what, id: of, who, entered, handling: one }) => make('li', { className: 'grid min-w-0 gap-1 border-s-2 border-default-strong ps-4', data: { way: of, what } },
+          make('p', { className: 'flex flex-wrap items-center gap-2' }, badge(told.steps[what]), leads[of[0]] ? link(leads[of[0]], of) : id(of), make('span', { className: 'text-sm' }, moment(entered))),
+          pairs([
+            [words.shown_by, who ? `${who.id}${who.for ? `, ${say(words.acts_for, { name: who.for })}` : ''}` : words.shown_none],
+            ...(one ? [[words.done_by, one.by], [words.done_to, one.to], [words.done_at, one.at], [words.done_why, one.why], [words.confirms, one.of], [words.keep_days, one.keep_days && number(one.keep_days)], [words.material, links('artifacts', one.artifacts)]] : []),
+          ]));
+        const after = (answer) => {
+          now.sealed = answer;
+          go('custody');
+        };
+        const { act, of } = inputs.handle.properties;
+        const handed = steps.filter((one) => one.what === 'handed_over');
+        const handling = narrow(inputs.handle, { act: { ...act, called: told.steps }, of: { ...of, enum: handed.map((one) => one.id), called: Object.fromEntries(handed.map((one) => [one.id, `${one.id} ${one.handling.to}`])) } });
+        const { statement: said, signature } = inputs.witness.properties;
+        const long = { contentMediaType: 'text/plain' };
+        const brought = narrow(inputs.witness, { statement: { ...said, ...long }, signature: { ...signature, ...long } }, ['case', 'statement', 'signature']);
+        return [
+          note(confirmed ? say(words.confirmed, { name: confirmed.by, n: number(confirmed.lines), all: number(lines), at: moment(confirmed.at) }) : words.confirmed_none, 'confirmed'),
+          ...(confirmed && confirmed.lines < lines ? [note(say(words.unconfirmed, { n: number(lines - confirmed.lines) }), 'unconfirmed')] : []),
+          ...(now.sealed ? [sealed(now.sealed)] : []),
+          fold('handle', words.handle, () => [ask('handle', { schema: handling, without: handed.length ? [] : ['of'], then: () => go('custody') })]),
+          fold('witness', words.witness, () => [note(words.witness_about, 'about'), ask('witness', { without: ['statement', 'signature'], then: after })]),
+          fold('bring', words.bring, () => [note(words.bring_about, 'about'), ask('witness', { schema: brought, without: ['witness'], then: after })]),
+          fold('export', words.export, () => [note(words.export_about, 'about'), ask('export_case', { then: after })]),
+          under(words.way), ...(steps.length ? some('ways', steps, step) : [note(words.way_none, 'none')]),
+        ];
+      },
+
       async report() {
         const answer = await operate('report', { case: now.id, language: lang });
         const file = (name, text, type) => {
@@ -313,6 +347,20 @@
         return [note(words.report_about, 'about'), row(file('report.md', answer.text, 'text/markdown'), file('manifest.json', JSON.stringify(answer.manifest, null, 2), 'application/json'), save), said, code(answer.text, words.report)];
       },
     };
+
+    /** What witnesses answered, and the export as its recipient finds it: three results, each by itself. */
+    function sealed({ witnesses, folder, head, verified }) {
+      const foreign = (text) => make('span', { lang: 'en', className: '[overflow-wrap:anywhere]' }, text);
+      const long = (name, text) => make('p', { className: 'grid gap-1 text-sm' }, name, make('code', { className: 'font-mono text-heading [overflow-wrap:anywhere]' }, text));
+      const answers = witnesses.map((one) => make('li', { className: 'grid gap-1', data: { witness: one.witness } },
+        make('p', { className: 'flex flex-wrap items-center gap-2' }, badge(one.error ? words.unsigned : words.signed, Boolean(one.error)), id(one.witness)), ...(one.error ? [foreign(one.error)] : [])));
+      const verdict = (word) => badge(words.verdicts[VERDICTS[word]], word !== 'holds');
+      return make('section', { className: 'panel grid min-w-0 gap-3 p-4', data: { sealed: '' } },
+        ...(folder ? [under(words.export_made), long(words.folder, folder), long(words.last_hash, head), note(words.export_next, 'next')] : []),
+        under(words.witnesses), answers.length ? make('ul', { className: 'grid gap-2' }, ...answers) : note(words.witnesses_none, 'unasked'),
+        ...(verified ? [under(words.as_recipient), make('p', { data: { verdict: VERDICTS[verified.verdict] } }, verdict(verified.verdict)),
+          make('ul', { className: 'grid gap-2', data: { checks: '' } }, ...verified.checks.map((one) => make('li', { className: 'flex min-w-0 flex-wrap items-baseline gap-2 text-sm' }, verdict(one.verdict), foreign(`${one.of}: ${one.why}`))))] : []));
+    }
 
     /** A file brings its name and its type along; what the reader wrote before stays. */
     function adding() {
@@ -416,7 +464,7 @@
       }
     }
     function show(which, part = PARTS[0], at = '') {
-      now.id = which;
+      Object.assign(now, { id: which, sealed: null });
       now.read.clear();
       top.replaceChildren();
       body.replaceChildren();

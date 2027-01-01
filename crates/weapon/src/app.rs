@@ -17,6 +17,7 @@ use weapon_core::registry::{Call, Filter};
 use weapon_core::request::{Invoke, Request, UNREAD};
 use weapon_core::rhai_engine::{self, By, Event, Fault, Said};
 use weapon_core::secret::{Known, Shown};
+use weapon_core::Who;
 use weapon_core::{scripts, Config, Registry};
 
 use crate::door::Knocks;
@@ -102,7 +103,7 @@ impl AppState {
                 }
             });
         }
-        let audit = Audit::new(&cfg.audit_log).serving();
+        let audit = Audit::new(&cfg.audit_log).by(cfg.me.clone()).serving();
         Self {
             cfg,
             reg,
@@ -229,6 +230,14 @@ impl AppState {
         told.unwrap_or(why.into())
     }
 
+    /// The same server, whose lines in the log and in the cases name this caller.
+    pub fn by(&self, who: Option<Who>) -> Self {
+        Self {
+            audit: self.audit.by(who),
+            ..self.clone()
+        }
+    }
+
     /// Refuse a caller of the server that does not show its local token. A server without one
     /// lets nobody in.
     pub async fn knows(&self, shown: &Shown, asked: &str, caller: &str) -> Result<Known, String> {
@@ -255,7 +264,8 @@ impl AppState {
         caller: &str,
         detail: Value,
     ) -> Result<(), String> {
-        match self.cfg.may_run() {
+        let may = self.cfg.in_force(self.audit.who());
+        match may.and_then(|()| self.cfg.may_run()) {
             Ok(()) => Ok(()),
             Err(why) => Err(self.refuse(asked, caller, detail, &why).await),
         }
@@ -500,6 +510,9 @@ impl AppState {
         caller: &str,
     ) -> Result<Value, String> {
         let detail = json!({ "command": command });
+        if let Err(why) = self.cfg.in_force(self.audit.who()) {
+            return Err(self.refuse("exec", caller, detail, &why).await);
+        }
         if !self.cfg.exec_allowed() {
             let why = "exec mode is disabled (set modes.exec and an exec token)";
             return Err(self.refuse("exec", caller, detail, why).await);
@@ -1082,6 +1095,20 @@ pub(crate) mod tests {
             ),
             ("library", json!({ "name": "l", "questions": "s3cret" })),
         ]
+    }
+
+    #[tokio::test]
+    async fn a_right_that_ended_opens_no_command_and_no_capability() {
+        let mut cfg = (*with_a_recipe().cfg).clone();
+        let ann = json!([{ "id": "ann", "kind": "person", "until": "2026-01-01T00:00:00Z" }]);
+        cfg.principals = serde_json::from_value(ann).unwrap();
+        let who = cfg.principals[0].who();
+        let state = AppState::new(cfg).by(Some(who));
+        let ran = state.exec("id".into(), &"t".into(), "mcp").await;
+        let wrote = state.rhai("1".into(), &"t".into(), "mcp").await;
+        for why in [ran.err().unwrap(), wrote.err().unwrap()] {
+            assert!(why.contains("the right of `ann` ended"), "{why}");
+        }
     }
 
     /// A state whose log begins with nothing, in one of the modes.

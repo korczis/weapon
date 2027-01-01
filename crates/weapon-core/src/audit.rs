@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{json, Map, Value};
+use weapon_cases::Who;
 
 use crate::capability::InvokeResult;
 use crate::chain::{self, Last, Line, MOST_LINE};
@@ -365,6 +366,8 @@ pub struct Audit {
     /// Held by the one check that may run at a time.
     checks: Arc<Mutex<()>>,
     running: Running<Run>,
+    /// Whose lines these are, if they showed who they are. The clones that write for them share the rest.
+    who: Option<Arc<Who>>,
 }
 
 /// Ends that the log did not take when they came. They are written before the next line.
@@ -409,7 +412,21 @@ impl Audit {
             late: Arc::default(),
             checks: Arc::default(),
             running: Running::default(),
+            who: None,
         }
+    }
+
+    /// The same log, written for this caller.
+    pub fn by(&self, who: Option<Who>) -> Self {
+        let who = who.map(Arc::new);
+        Self {
+            who,
+            ..self.clone()
+        }
+    }
+
+    pub fn who(&self) -> Option<&Who> {
+        self.who.as_deref()
     }
 
     /// The same for a server, which ends the programs it started before it stops.
@@ -671,8 +688,11 @@ impl Audit {
         let salt = salt()?;
         let mut entry =
             json!({ "action": action, "caller": caller, "detail": detail, "salt": salt });
-        if let Some(of) = of {
-            entry["of"] = of.clone();
+        // An end names its beginning, which says who it was. It may be written late, by somebody else's turn.
+        match (of, &self.who) {
+            (Some(of), _) => entry["of"] = of.clone(),
+            (None, Some(who)) => entry["who"] = json!(**who),
+            (None, None) => {}
         }
         if self.device {
             let line = text(entry)?;

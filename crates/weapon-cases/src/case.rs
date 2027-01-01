@@ -5,9 +5,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::cite::Cite;
+use crate::custody::{Act, Handling, Step};
 use crate::item::{self, Course, State};
 use crate::journal::Line;
 use crate::outcome::{self, Outcome};
+use crate::who::{eyes, Eyes, Who};
 
 /// The question of a client and its bounds.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -79,7 +81,7 @@ pub struct Item {
     /// The item of the same kind that this one corrects. The old one stays readable.
     #[serde(default)]
     pub replaces: Option<String>,
-    /// Who says it. weapon does not verify the name.
+    /// Who says it, as it was written. Whom weapon verified stands beside it in [`Judged::who`].
     pub by: String,
 }
 
@@ -125,6 +127,7 @@ pub enum Entry {
     Item(Item),
     Review(Review),
     Run(Run),
+    Handling(Handling),
 }
 
 /// An item and what became of it.
@@ -133,6 +136,9 @@ pub struct Judged {
     #[serde(flatten)]
     pub item: Item,
     pub at: String,
+    /// Who added it, if they showed who they are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub who: Option<Who>,
     pub state: State,
     pub reviews: Vec<Dated>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -142,6 +148,10 @@ pub struct Judged {
 #[derive(Clone, Debug, Serialize)]
 pub struct Dated {
     pub at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub who: Option<Who>,
+    /// Whether another person reviewed than the one who added the item.
+    pub eyes: Eyes,
     #[serde(flatten)]
     pub review: Review,
 }
@@ -157,6 +167,11 @@ pub struct Case {
     pub artifacts: Vec<Artifact>,
     pub items: Vec<Judged>,
     pub runs: Vec<Run>,
+    /// The way of the material, step by step.
+    pub custody: Vec<Step>,
+    /// The hash of each line.
+    #[serde(skip)]
+    pub hashes: Vec<String>,
 }
 
 fn next<'a>(prefix: &str, ids: impl Iterator<Item = &'a String>) -> String {
@@ -175,21 +190,38 @@ impl Case {
             id: id.into(),
             head: head.into(),
             lines: lines.len(),
+            hashes: lines.iter().skip(1).map(|l| l.prev.clone()).collect(),
             ..Self::default()
         };
+        case.hashes.extend((!lines.is_empty()).then(|| head.into()));
         for line in lines {
-            case.take(&line.entry, &line.at);
+            case.take(line);
         }
         case
     }
 
     /// Lines are judged before they are written and taken as they stand here, so a rule that is changed
     /// later rewrites no history.
-    fn take(&mut self, entry: &Entry, at: &str) {
-        match entry.clone() {
+    fn take(&mut self, line: &Line) {
+        let (at, who) = (line.at.as_str(), line.who.clone());
+        match line.entry.clone() {
             Entry::Opened(opened) => (self.opened, self.since) = (opened, at.into()),
-            Entry::Artifact(artifact) => self.artifacts.push(artifact),
-            Entry::Run(run) => self.runs.push(run),
+            Entry::Artifact(artifact) => {
+                let what = ["received", "made"][usize::from(artifact.made.is_some())];
+                self.step(line, what, &artifact.id, None);
+                self.artifacts.push(artifact);
+            }
+            Entry::Run(run) => {
+                self.step(line, "processed", &run.id, None);
+                self.runs.push(run);
+            }
+            Entry::Handling(handling) => {
+                if handling.act == Act::RetentionChanged {
+                    self.opened.keep_days = handling.keep_days;
+                }
+                let id = handling.id.clone();
+                self.step(line, handling.act.word(), &id, Some(handling));
+            }
             Entry::Item(item) => {
                 let old = self
                     .items
@@ -202,6 +234,7 @@ impl Case {
                 self.items.push(Judged {
                     item,
                     at,
+                    who,
                     state,
                     reviews: Vec::new(),
                     replaced_by: None,
@@ -212,11 +245,57 @@ impl Case {
                     judged.state = review.to;
                     judged.reviews.push(Dated {
                         at: at.into(),
+                        who: who.clone(),
+                        eyes: eyes(judged.who.as_ref(), who.as_ref()),
                         review: review.clone(),
                     });
                 }
             }
         }
+    }
+
+    fn step(&mut self, line: &Line, what: &'static str, id: &str, handling: Option<Handling>) {
+        self.custody.push(Step {
+            line: line.n,
+            entered: line.at.clone(),
+            who: line.who.clone(),
+            what,
+            id: id.into(),
+            handling,
+        });
+    }
+
+    fn handlings(&self) -> impl Iterator<Item = &Handling> {
+        self.custody.iter().filter_map(|s| s.handling.as_ref())
+    }
+
+    pub(crate) fn handling_to_add(&self, mut new: Handling) -> Result<Handling, String> {
+        filled(&[("by", &new.by), ("why", &new.why)])?;
+        for id in &new.artifacts {
+            self.artifact(id)?;
+        }
+        if let Some(at) = new.at.as_ref().filter(|at| !item::is_time(at)) {
+            return Err(format!(
+                "`at` is a date or a time with its zone, not `{at}`"
+            ));
+        }
+        let fits = |given: bool, act: Act, name: &str| match (given, new.act == act) {
+            (true, false) => Err(format!("`{name}` belongs to {}", act.word())),
+            (false, true) => Err(format!("{} needs `{name}`", act.word())),
+            _ => Ok(()),
+        };
+        let named = new.to.as_ref().is_some_and(|to| !to.trim().is_empty());
+        fits(named, Act::HandedOver, "to")?;
+        fits(new.of.is_some(), Act::ReceiptConfirmed, "of")?;
+        fits(new.keep_days.is_some(), Act::RetentionChanged, "keep_days")?;
+        if let Some(of) = &new.of {
+            let handed = |h: &Handling| h.id == *of && h.act == Act::HandedOver;
+            if !self.handlings().any(handed) {
+                return Err(format!("this case has no handover `{of}`"));
+            }
+        }
+        new.id = next("k", self.handlings().map(|h| &h.id));
+        Ok(new)
     }
 
     pub fn artifact(&self, id: &str) -> Result<&Artifact, String> {

@@ -83,3 +83,15 @@ source = { en = "said by a source", cs = "říká to zdroj" }
 supplies = { en = "supplies", cs = "dodává" }
 transferred = { en = "transferred", cs = "přenesena" }
 undocumented = { en = "undocumented", cs = "nedoložený" }
+
+[step]
+copied = { en = "copied", cs = "zkopírováno" }
+copy_disposed = { en = "a copy destroyed", cs = "zničena kopie" }
+exported = { en = "exported", cs = "exportováno" }
+handed_over = { en = "handed over", cs = "předáno" }
+made = { en = "made from other material", cs = "vzniklo z jiného podkladu" }
+processed = { en = "processed", cs = "zpracováno" }
+receipt_confirmed = { en = "receipt confirmed", cs = "převzetí potvrzeno" }
+received = { en = "received", cs = "přijato" }
+retention_changed = { en = "to be kept for another time", cs = "změněna doba uchování" }
+verified = { en = "bytes verified", cs = "bajty ověřeny" }
