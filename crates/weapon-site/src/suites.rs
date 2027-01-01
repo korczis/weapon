@@ -299,14 +299,17 @@ fn words(body: &str) -> BTreeSet<&str> {
     out
 }
 
-/// The names a file takes from the tests of another: `use crate::remote::tests::{hello, server}`.
+/// The names a file takes from the tests of another: `use crate::remote::tests::{hello, server}`, or from
+/// what the test programs of a crate share, which lies in `common/mod.rs`.
 fn borrowed(text: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
-    for (before, after) in text
-        .match_indices("::tests::")
-        .map(|(at, m)| (&text[..at], &text[at + m.len()..]))
-    {
-        let from = before.rsplit(':').next().unwrap_or_default();
+    let tests = text.match_indices("::tests::").map(|(at, m)| {
+        let from = text[..at].rsplit(':').next().unwrap_or_default();
+        (from, &text[at + m.len()..])
+    });
+    let shared = text.match_indices("\nuse common::");
+    let shared = shared.map(|(at, m)| ("mod", &text[at + m.len()..]));
+    for (from, after) in tests.chain(shared) {
         let names = match after.strip_prefix('{') {
             Some(list) => list.split('}').next().unwrap_or_default(),
             None => after

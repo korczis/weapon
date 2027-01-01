@@ -1,4 +1,4 @@
-<!-- of: 390f30ba -->
+<!-- of: 6254b4a4 -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -249,4 +249,5 @@ Co odmítá který krok, je v [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 - Typované boxy propojené dráty ve vizuálním editoru.
 - Výchozí hodnoty, jednotky a konflikty parametrů ve schématech operací.
 - Příkazová řádka odvozená z operací.
-- Dotazy do veřejných rejstříků, navržené v ADR [0005](adr/0005-osint-tool-contract.md).
+- Vlastní smlouva pro dotazy do veřejných rejstříků, navržená v ADR [0005](adr/0005-osint-tool-contract.md).
+  Dotaz přes připojený server je otevřený od ADR [0020](adr/0020-a-joined-lookup-is-named.md).

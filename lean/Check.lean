@@ -229,6 +229,16 @@ def questions : List Question := [
       let effect := Tools.effectOf reads (hint (← field String case "open_world")) word
       let allowed ← field Bool case "allowed"
       return json% { "effect": $(effectName effect), "runs": $(Tools.runs effect allowed) } },
+  { name := "asks"
+    cases := ["true", "false", ""].flatMap fun reads => ["true", "false", ""].flatMap fun destroys =>
+      ["read", "change", "emit", ""].flatMap fun word => [true, false].map fun named =>
+        json% { "read_only": $(reads), "destructive": $(destroys), "operator": $(word),
+          "named": $(named) }
+    answer := fun case => do
+      let word ← effectNamed (← field String case "operator")
+      let reads := hint (← field String case "read_only")
+      let destroys := hint (← field String case "destructive")
+      return toJson (Tools.asks reads destroys word (← field Bool case "named")) },
   { name := "needs"
     cases := [true, false].flatMap fun shows => [true, false].flatMap fun introspect =>
       [true, false].map fun orchestrate =>

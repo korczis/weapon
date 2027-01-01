@@ -1,4 +1,4 @@
-<!-- of: 944b1224 -->
+<!-- of: 6a5095ce -->
 # Jak k weaponu připojit další nástroj
 
 *[English](federation.md)*
@@ -42,13 +42,34 @@ Kdo smí nástroj zavolat, záleží na tom, co nástroj dělá.
 
 | Účinek | Jak se pozná z příznaků serveru | Kdy běží |
 | --- | --- | --- |
-| `emit` | `openWorldHint` je true, ať `readOnlyHint` říká cokoli | jen jako sken, viz níže |
+| `emit` | `openWorldHint` je true, ať `readOnlyHint` říká cokoli | jen jako sken, viz níže, nebo jako dotaz, který jste uvedli v `passive` |
 | `read` | jinak když `readOnlyHint` je true | vždy, když jsou zapnuté `introspect` a `orchestrate` |
 | `change` | jinak když `openWorldHint` je false | s oběma režimy zapnutými, když je nástroj v `allow` |
 | `emit` | cokoli jiného, i mlčení | jen jako sken, viz níže |
 
 [`Tools.lean`](../lean/Weapon/Tools.lean) dokazuje, že nástroj, který o sobě říká, že sahá ven, neotevře
-žádný příznak ani žádné vaše slovo.
+žádný příznak ani žádné vaše slovo v `allow` nebo `effects`.
+
+**Dotaz** se ptá veřejného zdroje, třeba rejstříku firem. Žádná zakázka ho pokrýt nemůže, protože rejstřík
+není ničí cíl. Každý takový nástroj uveďte v `passive`:
+
+```toml
+[[federation]]
+name = "prismatic"
+url = "http://127.0.0.1:4014/api/mcp/jsonrpc"
+passive = ["osint.czech-ares"]
+```
+
+- Běží jen tehdy, když o něm i jeho server říká, že čte (`readOnlyHint`), neříká, že ničí, a `effects` ho
+  neoznačuje za nic horšího než `read`. Spuštění skeneru zůstává zavřené, i když ho uvedete.
+- Jeho účinek zůstává `emit` v každém seznamu i formuláři, protože se otázku a vaši adresu dozví třetí strana.
+- Na co jste se ptali, stojí v auditním logu tak, jak to je. Myslete na to, než se zeptáte na člověka.
+- Obsluha ve `weapon react` ho nevolá, ani s `--live`: nález skenu by opustil tento stroj, aniž se na něj
+  někdo podíval.
+- weapon tu oběma příznakům věří. Než nástroj uvedete, přečtěte si, co dělá, a nastavte `contract`, aby se
+  nepoužil server, který své nástroje změnil.
+
+Důvody jsou v [ADR 0020](adr/0020-a-joined-lookup-is-named.md).
 
 `effects` mluví za server, který mlčí. U serveru, který nemlčí, může účinek jen zpřísnit. Nástroj,
 jehož jméno má některý skener jako svůj `start`, je vždy `emit`, a to na každém serveru v konfiguraci
@@ -164,8 +185,16 @@ spustili i ručně. Co program spustí jako jiný uživatel, třeba přes `sudo`
 to, co skupinu procesů opustí záměrně, pomocí `setsid`. Důvody jsou v ADR
 [0015](adr/0015-a-joined-server-may-be-a-program.md). Potřebuje to unixový systém.
 
-[`federation/prismatic.toml`](../federation/prismatic.toml) obsahuje takovou položku pro prismatic. Jeho skutečného
-serveru se zatím žádný test nezeptal.
+[`federation/prismatic.toml`](../federation/prismatic.toml) obsahuje takovou položku pro prismatic. Jeho serveru
+MCP jsme se zeptali ručně 31. prosince 2026. [Co odpověděl](../crates/weapon/tests/recorded/prismatic.json), je
+zaznamenané a test se na to ptá z příkazové řádky, přes HTTP, přes MCP i ze skriptu. Český rejstřík za ním ten den
+většinou vracel chyby 502 a 504. V 19:48:29 UTC odpověděl: na číslo 00006947 jedním záznamem, Ministerstvem financí.
+V 21:07:16 přišel tentýž záznam i přes `weapon call prismatic osint.czech-ares`.
+Je to jedno číslo z jednoho rejstříku v jeden den a o ostatních zdrojích prismatic nic neříká.
+
+Dotaz přes prismatic odpoví hned, nebo vrátí `"status": "running"` a `run_id`. S tímto id se ptejte
+`osint.run.get`, dokud se stav nezmění. `failed` s důvodem v `reason` znamená, že se zdroj nepřečetl. Neznamená,
+že v něm nic není.
 
 ## Skener
 

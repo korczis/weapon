@@ -1,7 +1,8 @@
 # How weapon joins prismatic, which looks up who is who in public registers. Copy this entry into your
 # weapon.toml; docs/federation.md explains each line under "A server that is a program".
 #
-# No test of weapon has asked its real server.
+# Its MCP server was asked by hand on 2026-12-31, and a test plays what it answered. The register behind it
+# failed for most of that day and answered through weapon once in the evening, with one public body.
 
 [[federation]]
 name = "prismatic"
@@ -17,5 +18,7 @@ pass_env = ["PATH", "HOME", "LANG"]
 timeout_seconds = 60
 # weapon closes every tool until you name it. `weapon tools prismatic` lists them. Open one only after you
 # have read what it does: what the program asks over the network is neither seen nor limited by weapon.
-# effects = { the_tool_you_read = "read" }
+# Such a tool reaches a public source, which learns the question. Name it here when its server says that it
+# only reads.
+# passive = ["osint.czech-ares"]
 allow = []

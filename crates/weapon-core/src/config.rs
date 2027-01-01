@@ -139,6 +139,10 @@ pub struct RemoteMcp {
     /// server says, and never lowers it.
     #[serde(default)]
     pub effects: BTreeMap<String, Effect>,
+    /// Tools that ask a public source and may be called, although a third party learns the question.
+    /// Only one of which its server says that it reads and destroys nothing.
+    #[serde(default)]
+    pub passive: Vec<String>,
     /// The hash of the tools the operator looked at (`weapon tools` tells it). When it is set,
     /// a server that publishes anything else is not used.
     #[serde(default)]
@@ -435,6 +439,7 @@ impl Default for RemoteMcp {
             description: String::new(),
             allow: Vec::new(),
             effects: BTreeMap::new(),
+            passive: Vec::new(),
             contract: String::new(),
             sources: Vec::new(),
             scan: None,
