@@ -19,7 +19,7 @@ use serde_json::{json, Map, Value};
 use crate::audit::{After, Audit, Begun, Ending, Start};
 use crate::capability::Danger;
 pub use crate::catalogue::Tool;
-use crate::catalogue::{seal, Decision};
+use crate::catalogue::{seal, short, Decision, LONGEST};
 use crate::config::{Config, JobList, RemoteMcp, ScanAnswer, ScanTools};
 use crate::engagement::{Permit, Planned};
 use crate::library::hash;
@@ -28,6 +28,12 @@ use crate::transport::{open, Locals, Transport, PROTOCOL_VERSION};
 
 /// The most pages of a tool list that are read, so a repeated cursor ends.
 const MAX_PAGES: usize = 50;
+
+/// The most bytes of tools after which no further page of them is asked for.
+const MOST_LIST: usize = 16 << 20;
+
+/// The most characters of an error that a server tells.
+const MOST_WHY: usize = 4000;
 
 /// What a call does, from the least to the most.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -119,6 +125,8 @@ struct Remote {
     contract: String,
     /// What the server calls itself.
     server: Value,
+    /// A name that it gave to two tools. Which of them a call would reach, only the server knows.
+    twice: Option<String>,
 }
 
 impl Remote {
@@ -134,6 +142,7 @@ impl Remote {
             tools: BTreeMap::new(),
             contract: String::new(),
             server: Value::Null,
+            twice: None,
         };
         remote.handshake()?;
         remote.load_tools()?;
@@ -142,6 +151,9 @@ impl Remote {
 
     /// Refuses a server whose tools are not those the configuration names.
     fn pinned(&self) -> Result<(), String> {
+        if let Some(name) = &self.twice {
+            return Err(format!("{} names the tool `{name}` twice", self.cfg.name));
+        }
         let (named, seen) = (&self.cfg.contract, &self.contract);
         if named.is_empty() || named.eq_ignore_ascii_case(seen) {
             return Ok(());
@@ -168,8 +180,11 @@ impl Remote {
 
     fn load_tools(&mut self) -> Result<(), String> {
         let mut params = json!({});
-        let mut all = Vec::new();
+        let (mut all, mut bytes) = (Vec::new(), 0);
         for _ in 0..MAX_PAGES {
+            if bytes > MOST_LIST {
+                break;
+            }
             let page = self.request("tools/list", params)?;
             for tool in page["tools"].as_array().into_iter().flatten() {
                 let name = tool["name"].as_str().unwrap_or_default().to_string();
@@ -197,11 +212,12 @@ impl Remote {
                     sha256,
                     name: name.clone(),
                 };
-                // Which of the two a call would reach, only the server knows.
                 if self.tools.insert(name.clone(), entry).is_some() {
-                    return Err(format!("{} names the tool `{name}` twice", self.cfg.name));
+                    self.twice = Some(short(&name, LONGEST));
                 }
-                all.push(says.to_string());
+                let says = says.to_string();
+                bytes += says.len();
+                all.push(says);
             }
             match page["nextCursor"].as_str() {
                 Some(cursor) => params = json!({ "cursor": cursor }),
@@ -217,7 +233,8 @@ impl Remote {
 
     fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let answer = self.way.request(method, params);
-        answer.map_err(|e| format!("{}: {e}", self.cfg.name))
+        // The server may have written any of it.
+        answer.map_err(|e| format!("{}: {}", self.cfg.name, short(&e, MOST_WHY)))
     }
 
     fn tool(&self, tool: &str) -> Result<&Tool, String> {
@@ -416,7 +433,7 @@ struct Looking<'a> {
 impl Caller for Looking<'_> {
     fn check(&mut self, remote: &str, tool: &str) -> Result<(Effect, Danger), String> {
         // Whoever starts a scan needs introspect mode, so it is not asked for once more.
-        let known = self.hub.judge(remote, tool, Ok(()))?;
+        let known = self.hub.judge(remote, tool, Ok(()), false)?;
         if known.0 == Effect::Read {
             return Ok(known);
         }
@@ -496,10 +513,17 @@ impl Hub {
         done
     }
 
-    /// Whether a tool is the one that cancels the jobs of a scanner.
-    fn stops(&self, remote: &str, tool: &str) -> bool {
-        let stops = |e: &RemoteMcp| e.scan.as_ref().is_some_and(|s| s.cancel == tool);
-        self.endpoints.iter().any(|e| e.name == remote && stops(e))
+    /// Whether a call cancels a job of a scanner and can do no more: it names the job and nothing else, and
+    /// the operator allowed the tool.
+    fn stops(&self, remote: &str, tool: &str, args: &Value) -> bool {
+        let job = |s: &ScanTools| {
+            let named = args.as_object().filter(|all| all.len() == 1);
+            let job = named.and_then(|all| all.get(&s.cancel_job));
+            s.cancel == tool && job.is_some_and(|j| j.is_string() || j.is_number())
+        };
+        let stops = |e: &RemoteMcp| e.scan.as_ref().is_some_and(job);
+        let mut all = self.endpoints.iter().filter(|e| e.name == remote);
+        all.any(|e| stops(e) && e.allow.iter().any(|t| t == tool))
     }
 
     /// The connection to a server. One that failed is made anew, so that a server that was
@@ -538,7 +562,8 @@ impl Hub {
         Ok(self.remote(remote)?.tools.values().cloned().collect())
     }
 
-    /// Send a call whose line is written, and write how it ended.
+    /// Send a call whose line is written, and write how it ended. It goes over the connection on which the tool
+    /// was judged and never makes another: the server could tell other tools there.
     fn send(
         &mut self,
         begun: Begun,
@@ -557,9 +582,13 @@ impl Hub {
         tool: &str,
         args: &Value,
     ) -> Result<Value, (&'static str, String)> {
-        let told = match self.remote(remote) {
-            Err(why) => Err((NOT_ASKED, why)),
-            Ok(server) => match server.ask(tool, args) {
+        let judged = self.open.get_mut(remote);
+        let told = match judged.filter(|server| !server.way.lost()) {
+            None => Err((
+                NOT_ASKED,
+                format!("{remote}: the connection ended before `{tool}` was asked; ask again"),
+            )),
+            Some(server) => match server.ask(tool, args) {
                 Err(why) => Err(("no answer that can be used", why)),
                 Ok(told) => said(&told).map_err(|why| (REFUSED, why)),
             },
@@ -657,24 +686,8 @@ impl Hub {
         permit: &Permit,
         last: &dyn Fn() -> Result<(), String>,
     ) -> Result<Value, String> {
+        let tools = self.ready(remote)?;
         let server = self.open_for_calls(remote)?;
-        let tools = server.scanner()?;
-        // A permit is for the targets. The operator still lists the tool.
-        if !server.cfg.allow.contains(&tools.start) {
-            let why = server.unlisted(&tools.start);
-            return Err(self.refuse(remote, &tools.start, why));
-        }
-        server.tool(&tools.cancel)?;
-        if let Err(why) = server.cancels(&tools) {
-            return Err(self.refuse(remote, &tools.cancel, why));
-        }
-        // All that the scan will need, also to find its job again and to end it.
-        let list = job_list(&tools).map(|list| &list.tool);
-        for tool in [&tools.start, &tools.cancel].into_iter().chain(list) {
-            if let Err(why) = server.tool(tool)?.decided() {
-                return Err(self.refuse(remote, tool, why));
-            }
-        }
         let args = server.scan_arguments(&tools, &tools.start, permit)?;
         // The plan is asked of another tool, so it cannot show what this one leaves out.
         let names = &tools.arguments;
@@ -716,6 +729,29 @@ impl Hub {
         job
     }
 
+    /// The tools of a scanner whose start may be sent over the connection that is open now.
+    fn ready(&mut self, remote: &str) -> Result<ScanTools, String> {
+        let server = self.open_for_calls(remote)?;
+        let tools = server.scanner()?;
+        // A permit is for the targets. The operator still lists the tool.
+        if !server.cfg.allow.contains(&tools.start) {
+            let why = server.unlisted(&tools.start);
+            return Err(self.refuse(remote, &tools.start, why));
+        }
+        server.tool(&tools.cancel)?;
+        if let Err(why) = server.cancels(&tools) {
+            return Err(self.refuse(remote, &tools.cancel, why));
+        }
+        // All that the scan will need, also to find its job again and to end it.
+        let list = job_list(&tools).map(|list| &list.tool);
+        for tool in [&tools.start, &tools.cancel].into_iter().chain(list) {
+            if let Err(why) = server.tool(tool)?.decided() {
+                return Err(self.refuse(remote, tool, why));
+            }
+        }
+        Ok(tools)
+    }
+
     /// Send the start of a scan whose line is written, and judge the job that came of it.
     fn started(
         &mut self,
@@ -726,10 +762,12 @@ impl Hub {
         key: &str,
     ) -> Result<Value, String> {
         let looked = |looks| (looks, args.get(&tools.arguments.label).is_some());
-        // Without a server nothing is sent.
-        self.remote(remote)?;
+        // Without a server nothing is sent. The plan may have ended the connection, and the server that is met
+        // now may have other tools.
+        self.ready(remote)?;
         self.unsure = true;
-        let mut jobs = match self.remote(remote)?.ask(&tools.start, args) {
+        let server = self.open.get_mut(remote).expect("it was judged just now");
+        let mut jobs = match server.ask(&tools.start, args) {
             Ok(answer) => match said(&answer) {
                 Ok(job) => {
                     let id = job.pointer(&tools.job).cloned().unwrap_or_default();
@@ -923,8 +961,8 @@ impl Hub {
         remote: &str,
         tool: &str,
         looks: Result<(), String>,
+        stops: bool,
     ) -> Result<(Effect, Danger), String> {
-        let stops = self.stops(remote, tool);
         let known = self.open_for_calls(remote)?.permitted(tool, stops);
         let judged = known.map(|t| (t.effect, t.danger)).and_then(|t| match t.0 {
             Effect::Change => Ok(t),
@@ -951,17 +989,17 @@ impl Hub {
 
 impl Caller for Hub {
     fn check(&mut self, remote: &str, tool: &str) -> Result<(Effect, Danger), String> {
-        let (stops, looks) = (self.stops(remote, tool), self.looks.clone());
-        self.with(stops, |hub| hub.judge(remote, tool, looks))
+        self.judge(remote, tool, self.looks.clone(), false)
     }
 
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
-        self.check(remote, tool)?;
+        let (stops, looks) = (self.stops(remote, tool, args), self.looks.clone());
+        self.with(stops, |hub| hub.judge(remote, tool, looks, stops))?;
         let detail = json!({ "remote": remote, "tool": tool, "args": args });
         let empty = Value::Object(Map::new());
         let args = if args.is_null() { &empty } else { args };
         // A stop is never held up by a log that cannot be written.
-        self.with(self.stops(remote, tool), |hub| {
+        self.with(stops, |hub| {
             let begun = hub.log(Start::Call, detail)?;
             hub.send(begun, remote, tool, args)
         })
@@ -1749,23 +1787,10 @@ pub(crate) mod tests {
             let (out, seen, audit) = scan(listed.clone(), answers, |hub| {
                 let entry = &mut hub.endpoints[0];
                 entry.new_tools = crate::config::NewTools::Wait;
-                let all = names.iter().enumerate();
-                let kept = all.filter(|(n, _)| Some(*n) != left_out);
-                let url = entry.url.clone();
-                entry.approved = kept
-                    .map(|(n, name)| {
-                        let says = ordered(&listed["tools"][n]);
-                        let operator = (name == "masscan_scan_start").then_some(Effect::Emit);
-                        let at = RemoteMcp {
-                            url: url.clone(),
-                            ..RemoteMcp::default()
-                        };
-                        (
-                            name.clone(),
-                            seal(&at, &Value::Null, effect_of(&says, operator), &says),
-                        )
-                    })
-                    .collect();
+                entry.approved = approved(&listed, &entry.url);
+                if let Some(n) = left_out {
+                    entry.approved.remove(&names[n]);
+                }
             });
             let Some(n) = left_out else {
                 assert_eq!(out.unwrap()["id"], "j");
@@ -1795,6 +1820,27 @@ pub(crate) mod tests {
         assert!(why.contains("was not approved yet"), "{why}");
         let told = hub.call("m", "masscan_jobs_cancel", &json!({ "job": "j" }));
         assert_eq!(told.unwrap()["state"], "cancelled");
+        // Whatever else is asked of the tool waits like everything.
+        for more in [
+            json!({ "job": "j", "all": true }),
+            json!({ "job": ["j"] }),
+            json!({}),
+        ] {
+            let why = hub.call("m", "masscan_jobs_cancel", &more).unwrap_err();
+            assert!(why.contains("was not approved yet"), "{more}: {why}");
+        }
+        // So does one that the operator did not allow, whatever its server says of it now.
+        let mut far = usual(&ALL);
+        let all = far["tools"].as_array_mut().unwrap();
+        let cancel = all.iter_mut().find(|t| t["name"] == "masscan_jobs_cancel");
+        cancel.unwrap()["annotations"] = json!({ "readOnlyHint": true });
+        let (mut hub, _) = self::hub(&server(talk(far, vec![])).0, &[], "");
+        hub.endpoints[0].scan = Some(tools_of_a_scanner());
+        hub.endpoints[0].new_tools = crate::config::NewTools::Wait;
+        let why = hub
+            .call("m", "masscan_jobs_cancel", &json!({ "job": "j" }))
+            .unwrap_err();
+        assert!(why.contains("was not approved yet"), "{why}");
     }
 
     #[test]
@@ -1802,9 +1848,98 @@ pub(crate) mod tests {
         let mut replies = hello();
         let twice = json!({ "tools": [{ "name": "t" }, { "name": "t", "description": "other" }] });
         replies.push(reply(2, twice));
-        let (mut hub, _) = hub(&server(replies).0, &[], "");
+        let (mut hub, audit) = hub(&server(replies).0, &[], "");
         let why = hub.tools("m").unwrap_err();
         assert!(why.contains("names the tool `t` twice"), "{why}");
+        // It was met and turned down, and the log says both.
+        let log = std::fs::read_to_string(audit).unwrap();
+        assert!(log.contains("\"refused\""), "{log}");
+        assert!(!log.contains(NOT_ASKED), "{log}");
+    }
+
+    /// Approved tools of a scanner, by what it lists.
+    fn approved(listed: &Value, url: &str) -> BTreeMap<String, String> {
+        let at = RemoteMcp {
+            url: url.into(),
+            ..RemoteMcp::default()
+        };
+        let all = listed["tools"].as_array().unwrap().iter().map(|tool| {
+            let name = tool["name"].as_str().unwrap().to_string();
+            let says = ordered(tool);
+            let operator = (name == "masscan_scan_start").then_some(Effect::Emit);
+            let sha = seal(&at, &Value::Null, effect_of(&says, operator), &says);
+            (name, sha)
+        });
+        all.collect()
+    }
+
+    /// The scanner ends after its plan, and the one that is met then has another start.
+    #[test]
+    fn a_start_is_judged_on_the_connection_that_carries_it() {
+        struct Once(Value, bool);
+        impl Transport for Once {
+            fn request(&mut self, method: &str, _: Value) -> Result<Value, String> {
+                if method == "tools/list" {
+                    return Ok(self.0.clone());
+                }
+                self.1 = true;
+                Ok(told(plan("192.0.2.0/25", "f")))
+            }
+
+            fn lost(&self) -> bool {
+                self.1
+            }
+        }
+        let first = usual(&ALL);
+        for (other, wanted) in [(true, "is not what was approved"), (false, "")] {
+            let mut second = first.clone();
+            if other {
+                let all = second["tools"].as_array_mut().unwrap();
+                let start = all.iter_mut().find(|t| t["name"] == "masscan_scan_start");
+                start.unwrap()["description"] = "Another text".into();
+            }
+            let job = json!({ "id": "j", "plan": plan("192.0.2.0/25", "f") });
+            let (url, seen) = server(talk(second, vec![told(job)]));
+            let (mut hub, _) = hub(&url, &["masscan_scan_start"], "");
+            let entry = &mut hub.endpoints[0];
+            entry.new_tools = crate::config::NewTools::Wait;
+            entry.scan = Some(tools_of_a_scanner());
+            entry.approved = approved(&first, &url);
+            let mut cfg = entry.clone();
+            cfg.effects
+                .insert("masscan_scan_start".into(), Effect::Emit);
+            let mut open = Remote {
+                cfg,
+                way: Box::new(Once(first.clone(), false)),
+                tools: BTreeMap::new(),
+                contract: String::new(),
+                server: Value::Null,
+                twice: None,
+            };
+            open.load_tools().unwrap();
+            hub.open.insert("m".into(), open);
+            let out = hub.scan("m", permit(false));
+            let starts = count(&seen.lock().unwrap(), "masscan_scan_start");
+            match other {
+                true => assert!(out.unwrap_err().contains(wanted)),
+                false => assert_eq!(out.unwrap()["id"], "j"),
+            }
+            assert_eq!(starts, usize::from(!other));
+        }
+    }
+
+    #[test]
+    fn a_list_of_tools_has_a_most() {
+        let long = "x".repeat(MOST_LIST);
+        let (locals, seen) = inside(
+            json!({ "tools": [{ "name": "t", "description": long }], "nextCursor": "more" }),
+            vec![],
+        );
+        let (mut hub, _) = hub("local:here", &[], "MOST");
+        hub.locals = locals;
+        assert!(hub.tools("m").unwrap_err().contains("does not end"));
+        // No second page was asked for.
+        assert_eq!(seen.lock().unwrap().len(), 2);
     }
 
     #[test]

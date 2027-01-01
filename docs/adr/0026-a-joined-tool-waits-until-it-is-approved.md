@@ -34,19 +34,25 @@ model that looked for one tool read them all.
   `description`, schemas), apart from them the `effect` that weapon takes it to have, a hash and a `decision`.
   No server may have a slash in its name, and one that names a tool twice is not used.
 - **The hash** covers the whole tool as its server tells it, the effect, the address, and the name that the server
-  gives itself. A change of any of them makes another hash.
+  gives itself. A change of any of them makes another hash. A server that is a program has no address; see the end.
 - **The decision** stands in the configuration, as `approved = { tool = "hash" }`. Without it the tool waits; with
-  another hash it has `changed`. Both are listed with the reason and not called, over every door alike.
+  another hash it has `changed`. Neither is called, over every door alike. Both are listed with their decision;
+  `read_tools` and the refusal give the reason.
 - `contract` still approves all tools of a server as they are. `new_tools = "run"` says that nobody has to look,
   for a server whose next tool you would approve unread. Neither opens a tool whose line in `approved` has
   another hash. A server inside weapon is a part of it and needs no approval.
-- **Nothing in weapon writes an approval.** `weapon tools <server> --approve` prints the lines, and a person puts
-  them into the file. No operation does even that, because whoever may call could then approve.
+- **Nothing in weapon writes an approval.** `weapon tools <server> --approve` prints the lines, each under
+  the contract that it approves, and none for a contract that it cannot show whole. A person puts
+  them into the file. No operation writes one, because whoever may call could then approve. A refusal names that
+  command and no line, so nobody pastes one without the contract.
 - A scan asks for the approval of all it will need, before it starts: plan, start, cancel, and the list of jobs.
-  Cancelling itself never waits for one.
+  Cancelling itself never waits for one, when the operator allowed the tool and the call names the job and
+  nothing else.
+- **A call goes over the connection on which its tool was judged.** When that one ended, the server that is met next
+  is judged again, also between the plan of a scan and its start.
 - **Search, read, call.** `find_tools` names at most 40 tools with a short line each, `read_tools` gives the
-  contracts of at most five, and `call` judges the tool again. `tools` comes in pages. An answer of any of them
-  holds about 24 KiB of tools at most.
+  contracts of at most five, and `call` judges the tool again. `tools` comes in pages. An answer of
+  `find_tools`, `read_tools` or `tools` holds about 24 KiB of tools at most. What `call` answers has no such bound.
 
 [`Catalogue.lean`](../../lean/Weapon/Catalogue.lean) proves that a changed tool is closed whatever wider word the
 entry holds, and that a page stays in its room and always moves on.
@@ -54,7 +60,7 @@ entry holds, and that a page stays in its room and always moves on.
 ## What it costs
 
 An entry made before this decision, without `contract`, has its tools closed until they are approved. The refusal
-says what to read and which line to write.
+says which command prints the contract and its line.
 
 ## Rejected
 
@@ -67,6 +73,7 @@ says what to read and which line to write.
 
 - An approval says that the operator read the contract. What the server then does, nobody checks.
 - The list is read when weapon connects, and every operation connects anew. A server that changes its tools between
-  that moment and the call is not noticed.
+  that moment and the call is not noticed. `weapon react` and `weapon events --follow` keep one connection for as long
+  as they run, which may be days.
 - A name that a server gives itself is a claim. Another program at the same address may use it.
 - For a server that is a program, the hash does not hold the command, which stays with the operator.

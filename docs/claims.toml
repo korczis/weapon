@@ -64,6 +64,7 @@ cs = ["najednou nejvýš {flows/hosts} a ne víc, než kolik jich"]
 [[claim]]
 file = "docs/federation.md"
 says = [
+  "when its contract is longer than about {catalogue/kib} KiB",
   "Their answers stay below about {catalogue/kib} KiB for any number of tools",
   "at most {findings/MOST_PORTS} of each",
   "has more than {findings/MOST_RECORDS} records or {findings/MOST_PAGES} pages",
@@ -76,8 +77,8 @@ says = [
 
 [[claim]]
 file = "site/i18n/topics/mcp-federation.toml"
-en = ["With {catalogue/many} tools, each answer stays below {catalogue/budget} KiB"]
-cs = ["Při {catalogue/many} nástrojích nepřesáhne žádná odpověď {catalogue/budget} KiB"]
+en = ["With {catalogue/many} tools, each answer about tools stays below {catalogue/budget} KiB"]
+cs = ["Při {catalogue/many} nástrojích nepřesáhne žádná odpověď s výpisem nástrojů {catalogue/budget} KiB"]
 
 [[claim]]
 file = "docs/settings.md"

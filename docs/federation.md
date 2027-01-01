@@ -25,10 +25,9 @@ effects = { spectrum = "read", tune = "change" }
 ```
 
 Every tool waits until you approve it as it is. Read what the server offers, and paste the lines that you agree
-with into its entry:
+with at the end of its entry, above any other table of it:
 
 ```bash
-weapon tools waveglass
 weapon tools waveglass --approve
 ```
 
@@ -36,9 +35,11 @@ weapon tools waveglass --approve
 [[federation]]
 name = "waveglass"
 url = "http://127.0.0.1:8073/mcp"
+# and the other lines of the entry, as they were
 
 [federation.approved]
-# read: The band as power over frequency
+# waits, read: The band as power over frequency
+# {"declared":{"readOnlyHint":true},"inputSchema":{…},"outputSchema":null}
 "spectrum" = "1f0c…"
 ```
 
@@ -46,12 +47,18 @@ url = "http://127.0.0.1:8073/mcp"
 weapon call waveglass spectrum '{"points":128}'
 ```
 
-The hash covers the tool as its server tells it, with its description and schemas, its effect, and who publishes it. A
-tool that changes has the decision `changed` and is closed again, and so is a new one, which `waits`. Two wider
-words exist. `contract`, which `weapon tools` tells too, approves all tools of the server as they are, and then a
+Above each line stands the contract that it approves. A tool gets no line when its contract is longer than about 24 KiB
+or its name holds signs that are not seen. The hash covers the tool as its server tells it, with its description and schemas, its effect, and who publishes it.
+For a server that is a program, it does not cover the command. A tool that changes has the decision `changed` and is
+closed again, and so is a new one, which `waits`. The entry has one table of approvals: add later lines to it without
+the heading, and replace the line of a tool that changed.
+
+Two wider settings exist. `contract`, which `weapon tools` tells too, approves all tools of the server as they are, and then a
 server with any other list is not used. `new_tools = "run"` lets a tool that stands nowhere run by its effect: use it
-only for a server whose next tool you would approve unread. A scan needs the approval of the tools that plan, start,
-cancel and list. Cancelling a job never waits for it. No operation writes an approval, and
+only for a server whose next tool you would approve unread. Neither opens a tool whose line in `approved` has another
+hash. A scan needs the approval of the tools that plan, start, cancel and list, and following a job or reading its
+records needs that of the tools that do so. Cancelling a job
+never waits for it, when the tool stands in `allow` and the call names the job and nothing else. No operation writes an approval, and
 [ADR 0026](adr/0026-a-joined-tool-waits-until-it-is-approved.md) has the reasons.
 
 **To look for a tool** among many, search and then read only what you need:
@@ -61,19 +68,22 @@ weapon find-tools spectrum
 weapon read-tools waveglass/spectrum
 ```
 
-`find_tools` shows what may be called, with one line for each; `--all` adds the rest. `read_tools` gives the whole
-contract of at most five. Their answers stay below about 24 KiB for any number of tools, and `tools` comes in pages of
-that length, so an agent can join a large server without reading its catalogue. What a server writes about a tool
-is data: weapon follows nothing in it.
+`find_tools` shows what may be called, with one line for each; `--all` adds those that may not be called. `read_tools` gives
+the whole contract of at most five. Their answers stay below about 24 KiB for any number of tools, and the contracts
+share that room: one that does not fit comes without its texts and with its length, so ask for that tool alone. Over
+HTTP, MCP and Rhai `tools` comes in pages of the same length; the command prints all of them. So an agent can use a
+large server without reading its catalogue. The description that a server writes is data: weapon follows nothing in
+it. Of the server's words only the hints about the effect count.
 
 A server can also be a part of weapon itself. Its entry says `url = "local:<name>"` in place of the
 address, with the name under which the program holds it (`Locals` in
 [`transport.rs`](../crates/weapon-core/src/transport.rs)). A name that weapon does not hold is an error
 at the first question. Today it holds `local:nmap` ([`arsenal.md`](arsenal.md#nmap-as-a-scanner)) and `local:flow` ([`flows.md`](flows.md)). Everything else stays in the entry and works the same:
 `allow`, `effects`, `contract`, `sources` and the scan table. Every check below is made before the
-question reaches the server, however it is reached. Only `token_env` has no meaning there.
+question reaches the server, however it is reached. Only `token_env` has no meaning there, and its tools need no
+approval, because they are a part of weapon.
 
-What a tool does decides who may call it.
+What a tool does decides who may call it, once it is approved.
 
 | Effect | Read from the server's annotations | Runs |
 | --- | --- | --- |
@@ -352,6 +362,9 @@ and weapon has the engagement. A scan runs only where both agree.
    ```bash
    weapon tools masscan --approve
    ```
+
+   The steps below need `masscan_scan_plan`, `masscan_scan_start`, `masscan_jobs_cancel`, `masscan_jobs_list`,
+   `masscan_jobs_events`, `masscan_jobs_get` and `masscan_jobs_results`.
 
 4. Ask first, then scan. The answer of the third command holds the job's `id`:
 

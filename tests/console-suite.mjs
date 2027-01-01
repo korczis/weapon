@@ -1459,7 +1459,7 @@ async function decided(r, l, { server }) {
   const tool = (remote, name, more) => ({ id: `${remote}/${name}`, remote, name, about: `About ${name}`, effect: 'read', decision: 'approved', permitted: true, ...more });
   const closed = { permitted: false };
   const pages = {
-    0: { tools: [tool('a', 'new', { ...closed, decision: 'waits' }), tool('a', 'other', { ...closed, decision: 'changed' }), tool('b', 'sends', { ...closed, effect: 'emit' })], found: 5, next: 3, unanswered: [{ remote: 'gone', why: 'no answer' }], left_out: 0 },
+    0: { tools: [tool('a', 'new', { ...closed, decision: 'waits' }), tool('a', 'other', { ...closed, decision: 'changed' }), tool('b', 'sends', { ...closed, effect: 'emit', about: undefined })], found: 5, next: 3, unanswered: [{ remote: 'gone', why: 'no answer' }], left_out: 0 },
     3: { tools: [tool('b', 'long'), tool('b', 'look')], found: 5, next: null, unanswered: [], left_out: 0 },
   };
   const asked = [];

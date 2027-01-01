@@ -609,7 +609,17 @@ fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
         &["tools", "masscan"],
     );
     let told: Vec<_> = told.into_iter().map(Result::unwrap).collect();
-    assert!(told.iter().all(|t| *t == told[0]) && told[0]["contract"].is_string());
+    let same = |t: &Value| {
+        (
+            t["contract"].clone(),
+            t["total"].clone(),
+            t["tools"][0].clone(),
+        )
+    };
+    assert!(told[0]["contract"].is_string() && told.iter().all(|t| same(t) == same(&told[0])));
+    // A page over the wire, and all of them for the person at the command.
+    let most = told.iter().map(|t| t["tools"].as_array().unwrap().len());
+    assert_eq!(json!(most.max()), told[0]["total"]);
 
     let log = std::fs::read_to_string(weapon.dir.join("audit.jsonl")).unwrap();
     let lines = log

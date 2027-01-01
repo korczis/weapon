@@ -18,7 +18,7 @@ en = '''
 - `summary` tells the active modes and how many capabilities of each kind there are.
 - `invoke` runs one capability and passes further arguments on to it.
 - `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file. Its value goes to standard output and what it prints to standard error. `functions` lists what a script may call.
-- `tools` lists what a [federated server](topic:mcp-federation) offers, and with `--approve` prints the lines that approve it. `find-tools` searches all joined servers, `read-tools` prints the contracts of a few tools, and `call` calls one.
+- `tools` lists what a [federated server](topic:mcp-federation) offers, and with `--approve` prints the lines that approve its tools. `find-tools` searches all joined servers, `read-tools` prints the contracts of a few tools, and `call` calls one.
 - `providers` lists the programs, libraries and joined servers behind weapon: whether each is installed, configured, pinned to one content and allowed now, and when it last answered or failed. It asks none of them.
 - `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
 - `engagement` says what your engagement grants and until when.
@@ -42,7 +42,7 @@ cs = '''
 - `summary` řekne, které režimy jsou zapnuté a kolik schopností kterého druhu existuje.
 - `invoke` spustí jednu schopnost a předá jí další argumenty.
 - `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru. Její hodnota jde na standardní výstup, to, co vypisuje, na chybový. `functions` vypíše, co smí skript volat.
-- `tools` vypíše, co nabízí [propojený server](topic:mcp-federation), a s `--approve` řádky, kterými to schválíte. `find-tools` prohledá všechny připojené servery, `read-tools` vypíše kontrakty několika nástrojů a `call` jeden zavolá.
+- `tools` vypíše nástroje [připojeného serveru](topic:mcp-federation) a s `--approve` řádky, kterými je schválíte. `find-tools` prohledá všechny připojené servery, `read-tools` vypíše kontrakty několika nástrojů a `call` jeden zavolá.
 - `scan` provede jeden sken propojeným skenerem [v rozsahu zakázky](topic:scoped-recon); s `--plan` se jen zeptá, co by skener udělal.
 - `engagement` řekne, co vaše zakázka povoluje a do kdy.
 - `audit` zkontroluje [auditní log](topic:audit-log): zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná.

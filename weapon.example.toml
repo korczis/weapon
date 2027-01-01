@@ -110,7 +110,7 @@ url = "http://127.0.0.1:51572/mcp"
 description = "Majordomus supervisory control layer (MCP over HTTP)"
 
 # masscan's typed server (https://github.com/korczis/masscan), a separate process.
-# What a tool does is read from the server: one that reads needs no permission, one that
+# What a tool does is read from the server: one that reads needs no place in `allow`, one that
 # changes the server has to stand in `allow`. A scan needs that too, and an engagement:
 #   weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'
 [[federation]]
@@ -125,7 +125,7 @@ allow = []
 sources = ["external/masscan"]
 # Every tool waits until you approve it as it is. `weapon tools masscan --approve` prints the lines of a table
 # [federation.approved]; read them and paste them above [federation.scan].
-# approved = { masscan_scan_plan = "…" }
+# approved = { masscan_scan_plan = "…" }   # the same on one line, in place of that table
 # contract = "..."             # approves all its tools as they are; `weapon tools masscan` tells it
 # new_tools = "run"            # nobody has to look at a new tool; only for a server you trust that far
 # token_env = "MASSCAN_TOKEN"   # the variable's name, never the token

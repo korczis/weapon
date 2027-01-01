@@ -28,7 +28,7 @@ const FOUND: usize = 40;
 const SHORT: usize = 160;
 
 /// The longest name of a tool that a search tells. MCP recommends 128 at most.
-const LONGEST: usize = 128;
+pub(crate) const LONGEST: usize = 128;
 
 /// What the operator decided about a tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,8 +108,8 @@ impl Tool {
             _ => return Ok(()),
         };
         Err(format!(
-            "`{}` of {} {what}; the operator reads it with `weapon tools {}` and writes \"{}\" = \"{}\" into `approved` of that [[federation]] entry",
-            self.name, self.remote, self.remote, self.name, self.sha256
+            "`{}` of {} {what}; the operator reads it with `weapon tools {} --approve` and puts its line into that [[federation]] entry",
+            short(&self.name, LONGEST), self.remote, self.remote
         ))
     }
 }
@@ -125,23 +125,36 @@ pub(crate) fn seal(entry: &RemoteMcp, server: &Value, effect: Effect, says: &Val
     hash(whole.to_string().as_bytes())
 }
 
-/// The lines that approve tools as they are now, for the operator to read and to paste.
+/// The lines that approve tools as they are now, for the operator to read and to paste. Above each stands the
+/// contract that its hash is of: a second question could be answered with another one. What cannot be shown
+/// gets no line.
 pub fn to_approve(tools: &[Value]) -> String {
     let lines = tools.iter().map(|t| {
-        let about = short(t["description"].as_str().unwrap_or_default(), SHORT);
-        // A JSON string is a TOML string too.
-        let (effect, name, sha) = (
-            t["effect"].as_str().unwrap_or_default(),
-            &t["name"],
-            &t["sha256"],
-        );
-        format!("# {effect}: {about}\n{name} = {sha}\n")
+        let (name, sha) = (&t["name"], &t["sha256"]);
+        let plain = short(name.as_str().unwrap_or_default(), LONGEST);
+        let why = match t["too_long"].as_u64() {
+            Some(bytes) => format!("its contract has {bytes} bytes, more than weapon shows"),
+            None if *name != *plain => {
+                "its name has signs that are not seen, or is too long".into()
+            }
+            None => {
+                let text = |key: &str| t[key].as_str().unwrap_or_default();
+                let about = short(text("description"), usize::MAX);
+                let rest = json!({ "declared": t["declared"], "inputSchema": t["inputSchema"],
+                    "outputSchema": t["outputSchema"] });
+                let rest = short(&rest.to_string(), usize::MAX);
+                let (effect, decision) = (text("effect"), text("decision"));
+                // A JSON string is a TOML string too.
+                return format!("# {decision}, {effect}: {about}\n# {rest}\n{name} = {sha}\n");
+            }
+        };
+        format!("# No line for {}: {why}.\n", json!(plain))
     });
     lines.collect()
 }
 
 /// The beginning of a text, on one line and without what could move a terminal's cursor.
-fn short(text: &str, most: usize) -> String {
+pub(crate) fn short(text: &str, most: usize) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
     // Nor what turns the direction of a line or stands in it unseen.
     let unseen = |c: char| matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}');
@@ -182,7 +195,8 @@ fn filled(all: impl Iterator<Item = Value>, room: usize) -> Vec<Value> {
 fn told(tool: &Tool, room: usize) -> Value {
     let whole = json!(tool);
     let bytes = whole.to_string().len();
-    if bytes <= room {
+    // With the comma after it.
+    if bytes < room {
         return whole;
     }
     json!({
@@ -419,11 +433,24 @@ mod tests {
         let lines = to_approve(&[json!(tricky)]);
         assert_eq!(
             lines,
-            "# read: Reads. \"other\" = \"00\"[2Jend\n\"a \\\"b\\\"\" = \"ab\"\n"
+            "# approved, read: Reads. \"other\" = \"00\"[2Jend\n# {\"declared\":{},\"inputSchema\":{\"type\":\"object\"},\"outputSchema\":null}\n\"a \\\"b\\\"\" = \"ab\"\n"
         );
         let read: BTreeMap<String, String> = toml::from_str(&lines).unwrap();
         assert_eq!(read, BTreeMap::from([("a \"b\"".into(), "ab".into())]));
         assert_eq!(short(&"ž".repeat(200), 3), "žžž…");
+        // The whole text is there, and what cannot be shown whole gets no line to paste.
+        let end = format!("{} at the end", "x ".repeat(SHORT));
+        assert!(to_approve(&[json!(tool("t", &end))]).contains("at the end"));
+        let long = told(&tool("long", &"y".repeat(LONG)), ROOM);
+        for (one, why) in [
+            (long, "bytes"),
+            (json!(tool("sc\u{200b}an", "")), "not seen"),
+        ] {
+            let lines = to_approve(&[one]);
+            assert!(lines.starts_with("# No line for "), "{lines}");
+            assert!(lines.contains(why), "{lines}");
+            assert_eq!(lines.lines().count(), 1, "{lines}");
+        }
     }
 
     #[test]
