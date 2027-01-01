@@ -587,6 +587,36 @@ fn the_step_that_judges_the_others_runs() {
     }
 }
 
+/// A certificate ends and a record changes without a deploy, so the domain is asked every day too. The
+/// gate `ci-model` holds the steps of the workflow; when it runs is held here.
+#[test]
+fn the_domain_is_asked_every_day() {
+    let text = std::fs::read_to_string(root().join(".github/workflows/domain.yml")).unwrap();
+    let daily = |text: &str| {
+        let times: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.split("cron: '").nth(1))
+            .collect();
+        let every = |time: &&str| {
+            let fields: Vec<&str> = time.trim_end_matches('\'').split(' ').collect();
+            let [minute, hour, rest @ ..] = &fields[..] else {
+                return false;
+            };
+            [minute, hour].iter().all(|n| n.parse::<u8>().is_ok()) && rest == ["*", "*", "*"]
+        };
+        text.contains("\non:\n  schedule:\n") && times.len() == 1 && times.iter().all(every)
+    };
+    assert!(daily(&text));
+    for (from, to) in [
+        ("* * *'", "* * 1'"),
+        ("  schedule:\n", "  push:\n"),
+        ("    - cron: '17 5 * * *'\n", ""),
+    ] {
+        assert!(text.contains(from), "{from}");
+        assert!(!daily(&text.replacen(from, to, 1)), "{to}");
+    }
+}
+
 #[test]
 fn only_what_passed_the_tests_is_published() {
     let ci = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();

@@ -11,6 +11,7 @@ use axum::extract::{Path, Query};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{json, Value};
+use weapon_cases::report::Language;
 
 const SHELL: &str = include_str!("../assets/page.html");
 const DATA: &str = include_str!("../assets/editor-data.json");
@@ -38,7 +39,7 @@ const EDITOR: Page = Page {
 };
 const CONSOLE: Page = Page {
     path: "/console",
-    about: "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
+    about: "Operations as forms, scans planned and followed, two scans compared, cases with their evidence and report; a page over the operations and /live",
     words: "console",
     mount: "data-console data-api=\"/swagger\" class=\"grid min-w-0 gap-4\"",
     script: "console.js",
@@ -46,7 +47,7 @@ const CONSOLE: Page = Page {
 pub(crate) const PAGES: [Page; 2] = [EDITOR, CONSOLE];
 
 const JS: &str = "text/javascript";
-const FILES: [(&str, &str, &str); 12] = [
+const FILES: [(&str, &str, &str); 13] = [
     (
         "parts.js",
         JS,
@@ -78,6 +79,7 @@ const FILES: [(&str, &str, &str); 12] = [
         include_str!("../../../site/static/assets/graph.js"),
     ),
     ("console.js", JS, include_str!("../assets/console.js")),
+    ("desk.js", JS, include_str!("../assets/desk.js")),
     ("webmcp.js", JS, include_str!("../assets/webmcp.js")),
     ("codemirror.js", JS, include_str!("../assets/codemirror.js")),
     ("cytoscape.js", JS, include_str!("../assets/cytoscape.js")),
@@ -128,7 +130,12 @@ fn show(page: &Page, asked: &HashMap<String, String>) -> Response {
         let (path, name) = (to.path, text(to.words, "link"));
         format!("<a class=\"pickable inline-flex min-h-11 items-center px-3\" href=\"{path}?lang={lang}\"{here}>{name}</a>")
     };
-    let words = &data[page.words][lang];
+    let mut words = data[page.words][lang].clone();
+    if page.path == CONSOLE.path {
+        // A case reads on the page as in its report: the words are those of weapon-cases.
+        let language = if czech { Language::Cs } else { Language::En };
+        words["case"] = weapon_cases::report::words(language);
+    }
     let own = json!({ "lang": lang, "words": words, "examples": data["examples"] });
     let html = SHELL
         .replace("{brand}", BRAND.trim_end())

@@ -29,7 +29,8 @@
   /** After so long without an answer the page says that there is none; it goes on asking. */
   const QUIET = 5000;
   const NEWS = 5000; // how often a screen reader hears how many records there are
-  const VIEWS = ['scan', 'compare', 'operations'];
+  // The lab of the public site plays a recorded scan and holds no case.
+  const VIEWS = ['scan', 'compare', ...(window.weaponLive.recorded ? [] : ['cases']), 'operations'];
   const HEAD = 'px-3 py-2 text-left font-semibold text-heading';
   const CELL = 'max-w-64 truncate px-3';
   const PRE = 'well max-h-96 overflow-auto whitespace-pre-wrap p-3 font-mono text-sm leading-6 text-heading [overflow-wrap:anywhere]';
@@ -186,7 +187,7 @@
       return [el, () => el.checked || undefined];
     },
     choice(schema, value) {
-      const el = make('select', { className: 'control' }, ...['', ...schema.enum].map((one) => make('option', { value: one }, String(one))));
+      const el = make('select', { className: 'control' }, ...['', ...schema.enum].map((one) => make('option', { value: one }, schema.called?.[one] || String(one))));
       el.value = value ?? '';
       return [el, () => el.value];
     },
@@ -213,6 +214,11 @@
       const el = make('textarea', { className: 'control py-2 font-mono', rows: 8, spellcheck: false, value: value ?? '' });
       return [el, () => el.value];
     },
+    /** A file is read when it is sent. Nobody but the reader can choose one, so no draft keeps it. */
+    file() {
+      const el = make('input', { type: 'file', className: 'block w-full cursor-pointer rounded-base border border-default-medium bg-neutral-secondary-medium text-sm text-heading file:me-4 file:min-h-11 file:border-0 file:bg-neutral-tertiary file:px-4 file:font-semibold file:text-heading' });
+      return [el, () => el.files[0]];
+    },
     json(schema, value, name) {
       const el = make('textarea', { className: 'control py-2 font-mono', rows: 3, spellcheck: false, value: value === undefined ? '' : JSON.stringify(value) });
       return [el, () => {
@@ -228,6 +234,7 @@
     const type = [schema.type].flat().find((t) => t !== 'null');
     if (schema.enum) return 'choice';
     if (schema.contentMediaType) return 'script';
+    if (schema.contentEncoding === 'base64') return 'file';
     if (type === 'array' && schema.items?.type === 'string') return 'lines';
     if (type === 'integer') return 'number';
     return CONTROLS[type] ? type : 'json';
@@ -257,7 +264,7 @@
     if (op && name === 'remote') el.setAttribute('list', 'scanners');
     Object.assign(el, { id, required });
     el.dataset.field = name;
-    controls.set(place, el);
+    if (kind !== 'file') controls.set(place, el);
     el.setAttribute('aria-describedby', `${id}-about`);
     const label = make('label', { htmlFor: id, className: 'text-sm font-medium text-heading' }, ...named(op, name, required));
     const top = kind === 'boolean' ? make('div', { className: 'flex min-h-11 items-center gap-3' }, el, label) : make('div', { className: 'grid gap-1' }, label, el);
@@ -282,6 +289,17 @@
       els: parts.map(([, part]) => part.el),
       read: () => Object.fromEntries(parts.map(([name, part]) => [name, part.read()]).filter(([, now]) => now !== undefined)),
     };
+  }
+
+  /** What is sent: a chosen file as its bytes in base64, and the rest as it is. */
+  async function carried(input) {
+    const bytes = (file) => new Promise((done, fail) => {
+      const reader = new FileReader();
+      reader.onload = () => done(reader.result.slice(reader.result.indexOf(',') + 1));
+      reader.onerror = () => fail(reader.error);
+      reader.readAsDataURL(file);
+    });
+    return Object.fromEntries(await Promise.all(Object.entries(input).map(async ([name, value]) => [name, value instanceof File ? await bytes(value) : value])));
   }
 
   /**
@@ -313,7 +331,7 @@
       const mine = turn;
       tell(said, 'busy', words.asking);
       try {
-        const answer = await send(input);
+        const answer = await send(await carried(input));
         // The reader went on writing: a plan of what stood there before opens nothing.
         const late = plans && mine !== turn;
         tell(said, late ? 'changed' : 'done', late ? words.changed : words[plans ? 'planned' : 'answered']);
@@ -390,7 +408,9 @@
       throw new Error(words.needs_token);
     }
     tell(token, 'good', '');
-    const told = await answer.json();
+    if (answer.status === 413) throw new Error(words.too_large);
+    // Something between the page and weapon answers in a form of its own.
+    const told = await answer.json().catch(() => ({ page: true, error: `HTTP ${answer.status}` }));
     // The lab answers for itself what nobody recorded.
     if (!answer.ok) throw told.page ? new Error(told.error) : refusal(told.error);
     return told;
@@ -1057,22 +1077,21 @@
   }
 
   /** The drawing stands beside the table, never in its place; too many cards say nothing. */
-  function drawing(groups, out) {
-    const drawn = projection(groups);
+  function drawing(drawn, out, { about, instead }) {
     if (drawn.nodes.length > DRAWN) {
       out.append(note(say(words.too_many, { n: number(drawn.nodes.length) }), 'crowded'));
       return;
     }
     const id = fresh();
     const box = make('div', { className: 'h-96 w-full touch-pan-y overflow-hidden rounded-base bg-neutral-primary', tabIndex: 0, data: { graph: '' } });
-    for (const [name, value] of Object.entries({ role: 'application', 'aria-label': words.graph_about, 'aria-describedby': id })) box.setAttribute(name, value);
+    for (const [name, value] of Object.entries({ role: 'application', 'aria-label': about, 'aria-describedby': id })) box.setAttribute(name, value);
     const figure = make('figure', { className: 'panel p-4' },
       make('div', { className: 'flex flex-wrap justify-end gap-2', data: { graphTools: '' } }),
       make('div', { className: 'relative mt-3', data: { graphFrame: '' } }, box),
       make('p', { id, className: 'mt-2 text-sm' }, `${words.graph.light} ${words.graph.help}`));
     // It fills the screen, so the place beside the table is its parent's.
     out.append(make('div', { className: 'min-w-0 self-start' }, figure));
-    window.weaponParts.graph().mount(figure, { box, data: drawn, words: { ...words.graph, instead: words.graph_instead }, files: ['elk.js', 'cytoscape.js', 'graph.js'].map((file) => `/editor/${file}`) });
+    window.weaponParts.graph().mount(figure, { box, data: drawn, words: { ...words.graph, instead }, files: ['elk.js', 'cytoscape.js', 'graph.js'].map((file) => `/editor/${file}`) });
   }
 
   function groups(all) {
@@ -1150,7 +1169,7 @@
         if (answer.groups.length) {
           if (answer.groups.some((group) => group.shared.some((one) => one.banner))) both.before(strangers());
           both.append(groups(answer.groups));
-          drawing(answer.groups, both);
+          drawing(projection(answer.groups), both, { about: words.graph_about, instead: words.graph_instead });
         }
       } catch (e) {
         if (mine === turn) tell(said, 'error', e);
@@ -1212,6 +1231,32 @@
     }))];
   }
 
+  /** The cases have a script of their own (desk.js), brought when somebody opens them. */
+  const cases = (() => {
+    const place = make('div', { className: 'grid min-w-0 gap-4', tabIndex: -1 });
+    const gap = window.weaponParts.gap(words.graph.again, () => open());
+    let desk = null;
+    async function open() {
+      if (!link.hello || bodies.cases.hidden) return;
+      const { introspect, operations: all } = link.hello;
+      if (!introspect) {
+        place.replaceChildren(note(words.no_look, 'none'));
+        return;
+      }
+      try {
+        await load('/editor/desk.js');
+      } catch {
+        gap.say(words.desk.unbrought);
+        return;
+      }
+      if (gap.leave()) place.focus();
+      desk ||= window.weaponDesk({ make, write, say, number, note, under, button, row, status, tell, hold, moment, strangers, field, form, forget: (draft) => drafts.write(draft, {}), operate, code, drawing, remember, asked, words, lang, inputs: Object.fromEntries(all.map((one) => [one.name, one.input])) });
+      place.replaceChildren(desk.el);
+      desk.open();
+    }
+    return { el: make('div', { className: 'grid min-w-0 gap-4' }, gap.el, place), open };
+  })();
+
   /* ---- The page ---- */
 
   const bodies = Object.fromEntries(VIEWS.map((name) => [name, make('div', { className: 'grid min-w-0 gap-4', hidden: true, data: { view: name } })]));
@@ -1224,6 +1269,7 @@
       bodies[tab.dataset.tab].hidden = !here;
     });
     remember({ view });
+    if (view === 'cases') cases.open();
   }
   tabs.forEach((tab) => { tab.onclick = () => turn(tab.dataset.tab); });
 
@@ -1253,15 +1299,20 @@
     chooser.hidden = !scanners.length;
     bodies.scan.append(heading(words.scan), ...(scanners.length ? scan(all.find((one) => one.name === 'scan')) : none()));
     bodies.compare.append(heading(words.compare), ...(scanners.length ? compare() : none()));
+    bodies.cases?.append(heading(words.cases), cases.el);
     bodies.operations.append(heading(words.operations_title), ...operations(all));
     if (!key.value) tell(token, 'missing', words.no_token);
+    if (bodies.cases) cases.open();
     await arrive();
   }
 
   const nav = make('nav', { className: 'flex flex-wrap gap-2' }, ...tabs);
   nav.setAttribute('aria-label', words.views);
   root.append(make('section', { className: 'panel grid gap-3 p-4' }, linked, token), agent.calls, nav, ...Object.values(bodies));
-  key.addEventListener('change', arrive);
+  key.addEventListener('change', () => {
+    arrive();
+    if (bodies.cases) cases.open();
+  });
   jobs.pick.addEventListener('change', () => {
     remember({ remote: jobs.pick.value, job: '', before: '', after: '' });
     jobs.clear();

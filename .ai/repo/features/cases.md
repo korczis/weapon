@@ -17,7 +17,8 @@ rules: [project.a-case-says-what-it-rests-on, project.refusals-are-logged-and-do
 ## What it does
 
 A case follows the steps of one of the cell's services and says at any time what it still lacks. A mail, a table and
-the audit exports of common services are read into events for its timeline.
+the audit exports of common services are read into events for its timeline. The view Cases of `/console` leads from a statement
+to its line in the material and back.
 
 ## What it does not do
 
