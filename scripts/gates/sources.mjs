@@ -1,3 +1,6 @@
+// Reads a source for the other gates: its code without comments, the commands a script always runs,
+// the tests of a Rust file.
+//
 // How every gate reads a source. A name in a comment, a commented command and the usage text of a
 // script once passed for the thing itself, each in another gate, so the raw text of a source is not to
 // be had: `text` refuses a program's file and names the readings below. tests/gates.test.mjs refuses a

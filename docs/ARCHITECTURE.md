@@ -33,6 +33,10 @@ in a folder the operator names outside the tree; only a call opens the library
 ([`justfile.rs`](../crates/weapon-core/src/justfile.rs) takes recipes apart) and a danger with its reasons: signs in
 the text, where what is not read or not understood is one as well ([`signs.rs`](../crates/weapon-core/src/signs.rs)), then the operator's word
 ([`risk.rs`](../crates/weapon-core/src/risk.rs)). Before a call its files are read again.
+What a capability does is read from its own file ([`says.rs`](../crates/weapon-core/src/says.rs)): the first comment of a
+script or a pipeline, the comment above a recipe, the `description` of a crate. Every surface shows it as
+`untrusted_text`, one short line without control characters, because whoever can write the file wrote it. It
+is no instruction, and no danger is judged by it.
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
 reach the joined servers and the libraries, or judge what they are given: `tools`, `call`, `scan`,

@@ -74,6 +74,7 @@ fn the_danger_of_a_capability_is_settled_as_its_model_says() {
             },
             name: name.into(),
             description: String::new(),
+            says: None,
             source: "justfile".into(),
             module: None,
             tags: vec![],

@@ -1,3 +1,6 @@
+// Marks the Rhai of the built pages with the classes the editor gives it, so the pages need no
+// script for their colours.
+//
 // Mark the Rhai of the built pages with the classes the editor gives it, so a page needs no
 // script to show them: the grammar is site/editor/rhai.mjs, the colours are styles/rhai.css.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';

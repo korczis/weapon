@@ -1,3 +1,6 @@
+// Keeps the list of everything a program writes here, writes it again, and refuses what the list
+// leaves out.
+//
 // The one list of what a program writes in this repository: scripts/gates/generated.json. An entry:
 //
 //   files  tracked files, or `file#name` for the region between `<!-- name -->` and its end; a pattern

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Builds every Lean 4 proof, refuses one that is unfinished or rests on an axiom of ours, and puts
+# the shared cases to the models.
+#
 # Build the proofs and judge what they rest on: `just lean` and CI run this one script.
 # A warning is an error, so a `sorry` fails. Every file under lean/Weapon is imported, so none is left
 # out of the build. lean/Check.lean then looks at the axioms of every theorem, writes down what it states, and puts its questions to

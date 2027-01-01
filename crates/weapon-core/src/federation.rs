@@ -23,6 +23,7 @@ pub fn as_capabilities(remotes: &[RemoteMcp]) -> Vec<Capability> {
                 false => "MCP server that is a program weapon starts".into(),
                 true => format!("Federated MCP endpoint at {}", r.url),
             },
+            says: None,
             source: PathBuf::from(if r.command.is_empty() {
                 &r.url
             } else {

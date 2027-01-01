@@ -1,3 +1,6 @@
+// Asks the program for its commands, routes, tools and functions, and refuses one that belongs to
+// no feature.
+//
 // The features of .ai/repo/features against every surface (rule
 // fleet.capability-exists-on-every-surface). What weapon has is asked of the program: its commands,
 // its OpenAPI document, its MCP tools and its Rhai functions. What a reader sees is read from the

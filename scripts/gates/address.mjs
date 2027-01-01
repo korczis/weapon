@@ -1,3 +1,5 @@
+// Tells every script and gate where the site is served, from its one configuration.
+//
 // Where the site is served, `base_url` of site/config.toml, which Zola builds with, and where the source is,
 // `repository` of Cargo.toml. Every script, gate and test asks here, and a test of rules.rs refuses the
 // site's address typed anywhere else.
