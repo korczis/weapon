@@ -40,6 +40,9 @@ weapon nor its operator can judge the result, without a second registry and a se
 - **A witness signs four things**: the case, how many lines it has, the hash of the last, and the time on its own clock. It
   signs with a key that weapon does not have and learns nothing of the content. Its program must not lie in the tree that weapon examines.
 - **A recipient's receipt has the same form**, so one check serves both.
+- **The audit log is signed in the same form** (issue #102). Its name is the hash of the first line of its chain, so a log that
+  was moved away and its successor are two logs. One that a signature contradicts is `broken`, also with a whole chain, and nobody is asked
+  to sign it again. Whoever rewrites it from the first line has made another log, which shows only as one without a confirmation.
 - **Three results are told apart**: the export was written, a witness confirmed it, and a look at the folder found it whole. One
   that fails does not undo another.
 - **`weapon-verify` takes no code from the crates that write an export.** A mistake of the writer must not hide itself in the reader.

@@ -637,4 +637,4 @@ says = [
 
 [[claim]]
 file = "docs/cases.md"
-says = ["can write nothing into a file, and is stopped after {reader/seconds} seconds or {reader/mib} MiB"]
+says = ["can write nothing into a file, and is stopped after {reader/seconds} seconds or {reader/mib} MiB", "has {intake/tib} TiB at most and leaves {intake/gib} GiB"]

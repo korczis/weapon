@@ -52,7 +52,7 @@ For your **own** systems, or ones you are contracted to test.
   leaves nothing of itself in the log. What was started leaves a second line with its exit code or error and
   its duration. The lines form a chain of hashes, and `weapon audit` says where it breaks. Without a hash that was
   noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show, so keep the hash of the last line where
-  nobody who can write the file reaches it. Only your user can read the file. A flood of callers without a
+  nobody who can write the file reaches it, or let a witness on another machine sign it with `weapon audit --witness`. Only your user can read the file. A flood of callers without a
   token is only counted after 60 a minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A request that names a web page of a foreign origin
   is refused, and anything but a GET or HEAD needs the local token that `weapon serve` makes at each

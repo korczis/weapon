@@ -7,7 +7,7 @@
 //!
 //! A line is handed to the system and not forced to the disk, so the last ones can be lost with the power.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::fs::{File, TryLockError};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -102,6 +102,8 @@ kinds! {
     Arsenal = "arsenal.run",
     /// A change of a case.
     Case = "case",
+    /// A witness is asked to sign how far the log itself stands, or what it signed is taken.
+    Witness = "witness",
     /// A follow of a job, with [`After::Follow`].
     Follow = "follow",
 }
@@ -750,7 +752,17 @@ impl Audit {
         noted: Option<&str>,
         waited: &dyn Fn() -> bool,
     ) -> std::io::Result<chain::Told> {
-        self.read(waited, |file| chain::check(file, noted, waited))
+        self.check_at(noted, &BTreeSet::new(), waited)
+    }
+
+    /// The same, with the hashes of these lines for [`chain::Told::hashes`].
+    pub(crate) fn check_at(
+        &self,
+        noted: Option<&str>,
+        lines: &BTreeSet<u64>,
+        waited: &dyn Fn() -> bool,
+    ) -> io::Result<chain::Told> {
+        self.read(waited, |file| chain::check(file, noted, lines, waited))
     }
 
     /// The last ends of what was asked, by who was asked.

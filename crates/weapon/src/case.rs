@@ -453,16 +453,7 @@ impl Case {
                     "of": of, "keep_days": keep_days }),
             ),
             Self::Witness { case, name, signed } => {
-                let read = |path: PathBuf| {
-                    std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
-                };
-                let beside = |path: &PathBuf| {
-                    let mut name = path.clone().into_os_string();
-                    name.push(".sig");
-                    PathBuf::from(name)
-                };
-                let signature = signed.as_ref().map(beside).map(read).transpose()?;
-                let statement = signed.map(read).transpose()?;
+                let (statement, signature) = crate::case::signed(signed)?;
                 (
                     "witness",
                     json!({ "case": case, "witness": name, "statement": statement, "signature": signature }),
@@ -501,4 +492,18 @@ pub fn export(told: &Value, to: &Path) -> Result<(), String> {
         format!("{:#}\n", told["manifest"]),
     )
     .map_err(failed)
+}
+
+/// A text that somebody signed and its signature, which lies beside it in FILE.sig.
+pub fn signed(file: Option<PathBuf>) -> Result<(Option<String>, Option<String>), String> {
+    let read = |path: PathBuf| {
+        std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let Some(file) = file else {
+        return Ok((None, None));
+    };
+    let mut beside = file.clone().into_os_string();
+    beside.push(".sig");
+    let signature = read(beside.into())?;
+    Ok((Some(read(file)?), Some(signature)))
 }
