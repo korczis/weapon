@@ -885,7 +885,7 @@ impl Lang<'_> {
             self.word("tests", "description"),
             &[],
             json!({ "tests": every, "suites": short, "results": results("all", &every),
-                    "operations": self.words["tests"]["operations"],
+                    "operations": self.words["tests"].get("operations").unwrap_or(&json!({})),
                     "states": states(&every.iter().collect::<Vec<_>>()) }),
             json!([]),
         )];

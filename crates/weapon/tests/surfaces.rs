@@ -182,7 +182,9 @@ fn everywhere(name: &str, dir: &Path, input: &Value, words: &[&str]) -> [Value; 
     });
     let ask = ureq::post(&format!("{}/{name}", server.url)).set("authorization", "Bearer local");
     let script = dir.join("ask.rhai");
-    let asked = format!("to_json(operate(\"{name}\", parse_json(`{input}`)))");
+    // A string of JSON is one of Rhai too, also where the input holds a backtick.
+    let quoted = json!(input.to_string());
+    let asked = format!("to_json(operate(\"{name}\", parse_json({quoted})))");
     std::fs::write(&script, asked).unwrap();
     let said = cli(dir, &["rhai", script.to_str().unwrap()]);
     [
