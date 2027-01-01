@@ -490,6 +490,8 @@ impl Desk<'_> {
                     false => format!("line {} of the log was another one", s.lines),
                 };
                 answer["denied"] = json!({ "lines": s.lines, "by": s.by, "at": s.at, "why": why });
+                // The chain can be whole and still not be the one that was signed.
+                answer["state"] = json!("broken");
                 break;
             }
         }

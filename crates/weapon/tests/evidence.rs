@@ -1037,6 +1037,13 @@ fn a_witness_that_is_away_leaves_an_unconfirmed_time_and_stops_nothing() {
         .replace("by far-away", "by nobody")
         .replace("lines ", "lines 7");
     std::fs::write(kept.join("4.txt"), strange).unwrap();
+    // The newest one says what the log says, and its signature belongs to another text.
+    std::fs::write(
+        kept.join("5.txt"),
+        words.replace("T21:00:00Z", "T22:00:00Z"),
+    )
+    .unwrap();
+    std::fs::copy(kept.join("1.txt.sig"), kept.join("5.txt.sig")).unwrap();
     std::fs::copy(kept.join("1.txt.sig"), kept.join("4.txt.sig")).unwrap();
     assert_eq!(place.audit(&[]).1["confirmed"], told["confirmed"]);
     assert_eq!(place.audit(&[]).0, Some(0));
@@ -1104,4 +1111,21 @@ fn a_log_that_was_moved_away_keeps_its_statements_and_the_new_one_has_its_own() 
     let text = std::fs::read_to_string(&config).unwrap();
     std::fs::write(&config, text.replace("'audit.jsonl'", "'audit.1.jsonl'")).unwrap();
     assert_eq!(place.audit(&[]).1["confirmed"]["lines"], first["lines"]);
+}
+
+#[test]
+fn nobody_is_asked_when_the_asking_cannot_be_written() {
+    let place = place("unwritable");
+    place.open();
+    let log = place.0.join("audit.jsonl");
+    let mut rights = std::fs::metadata(&log).unwrap().permissions();
+    rights.set_readonly(true);
+    std::fs::set_permissions(&log, rights).unwrap();
+    let (code, told) = place.audit(&["--witness"]);
+    assert_eq!(code, Some(1));
+    assert!(
+        told.as_str().unwrap().contains("nobody was asked, because"),
+        "{told}"
+    );
+    assert!(!place.0.join("audit.jsonl.statements").exists());
 }

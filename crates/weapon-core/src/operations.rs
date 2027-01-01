@@ -986,10 +986,6 @@ impl Desk<'_> {
         {
             answer[key] = value.clone();
         }
-        // The chain can be whole and still not be the one that a witness signed.
-        if answer["denied"].is_object() {
-            answer["state"] = json!("broken");
-        }
         Ok(answer)
     }
 

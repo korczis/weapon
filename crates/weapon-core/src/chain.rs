@@ -505,7 +505,7 @@ mod tests {
     }
 
     fn told(log: &str, noted: Option<&str>) -> Told {
-        check(log.as_bytes(), noted, &BTreeSet::new(), &|| true).unwrap()
+        check(log.as_bytes(), noted, &BTreeSet::from([1]), &|| true).unwrap()
     }
 
     /// The places of the breaks, and what became of the noted line.
@@ -767,5 +767,18 @@ mod tests {
         let many = "?\n".repeat(MOST_TOLD + 1);
         let cut = told(&many, None).cut;
         assert_eq!((cut.count, cut.lines.len()), (101, MOST_TOLD));
+    }
+
+    /// A witness calls the log by its first line, which stays when lines are added, and a log that was begun
+    /// anew has another name.
+    #[test]
+    fn a_log_has_the_name_of_its_first_line() {
+        let whole = log(&["a", "b", "c"]);
+        let one = told(&whole.concat(), None);
+        let other = told(&log(&["d", "b", "c"]).concat(), None);
+        assert_eq!(told(&whole[..2].concat(), None).name, one.name);
+        assert_eq!(one.name, one.hashes.get(&1).map(|h| format!("log-{h}")));
+        assert_eq!(one.hashes.keys().collect::<Vec<_>>(), [&1, &3]);
+        assert!(one.name.is_some() && one.name != other.name);
     }
 }
