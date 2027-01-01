@@ -74,12 +74,12 @@
     return Number.isNaN(time.getTime()) ? plain(value) : time.toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'long' });
   }
 
-  /** The same where there is little room: the year only when it is another one. */
+  /** The same where there is little room: another year is said, and the seconds make way for it. */
   function moment(value) {
     const time = new Date(value);
     if (Number.isNaN(time.getTime())) return plain(value);
-    const year = time.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' };
-    return time.toLocaleString(lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', ...year });
+    const rest = time.getFullYear() === new Date().getFullYear() ? { second: '2-digit' } : { year: 'numeric' };
+    return time.toLocaleString(lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...rest });
   }
 
   /* ---- The address holds the settings, so a link leads to the same view. ---- */
