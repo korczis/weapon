@@ -1497,3 +1497,11 @@ by = "OpenSSH, 2020"
 work = "PROTOCOL.sshsig: a lightweight SSH signature format"
 venue = "OpenBSD, OpenSSH"
 href = "https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig"
+[cwe88]
+by = "MITRE CWE"
+work = "CWE-88: Improper Neutralization of Argument Delimiters in a Command (Argument Injection)"
+href = "https://cwe.mitre.org/data/definitions/88.html"
+[cwe367]
+by = "MITRE CWE"
+work = "CWE-367: Time-of-check Time-of-use (TOCTOU) Race Condition"
+href = "https://cwe.mitre.org/data/definitions/367.html"
