@@ -38,7 +38,10 @@ jobs:
     name: rust gates
     runs-on: ubuntu-latest
     steps:
+      # The list of parts that no test ran may only shrink, so it is compared with the base commit.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Rust as rust-toolchain.toml pins it
         run: rustup toolchain install
       - name: Show toolchain
@@ -54,8 +57,12 @@ jobs:
         uses: taiki-e/install-action@cargo-llvm-cov
       # The tests and the demo start recipes. A restored cache once held just, and hid that nobody installed it here.
       - uses: taiki-e/install-action@just
+      - name: jq, which the tests of the arsenal run
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends jq && jq --version
       - name: Test + 100% coverage gate
         shell: bash scripts/evidence.sh rust -eo pipefail {0}
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: bash scripts/coverage.sh --lcov --output-path lcov.info
       - name: Upload coverage
         uses: actions/upload-artifact@v4

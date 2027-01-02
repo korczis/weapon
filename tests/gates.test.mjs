@@ -1093,6 +1093,7 @@ test('ci model: this repository agrees with itself', async () => {
   assert.match((await heard(() => ci.main(TMP))).said, /gates\.yaml is missing/);
 });
 
+const RUST_CHECKOUT = '          fetch-depth: 0\n      - name: Rust as rust-toolchain.toml pins it\n        run: rustup toolchain install\n      - name: Show toolchain\n';
 const SITE_CHECKOUT = '          fetch-depth: 0\n      - name: What the tests of this run said\n';
 
 test('ci model: each way out is refused', async () => {
@@ -1182,6 +1183,7 @@ test('ci model: each way out is refused', async () => {
     [flow, '    name: site in both languages\n', '    name: site in both languages\n    env:\n      NODE: /usr/local/bin/node\n', /the job site names \/usr\/local/],
     // The baselines need what was before.
     [flow, SITE_CHECKOUT, SITE_CHECKOUT.replace('fetch-depth: 0', 'fetch-depth: 2'), /the job site compares with main and does not fetch the whole history/],
+    [flow, RUST_CHECKOUT, RUST_CHECKOUT.replace('fetch-depth: 0', 'fetch-depth: 2'), /the job rust compares with main and does not fetch the whole history/],
   ];
   const passed = [];
   for (const [file, from, to, why] of cases) {

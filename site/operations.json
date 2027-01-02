@@ -36,6 +36,11 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/local.rs",
+     "name": "a_local_program_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/passive.rs",
      "name": "every_door_asks_a_lookup_that_the_operator_named",
      "neighbours": false
@@ -1108,6 +1113,11 @@
    "name": "lookup",
    "command": [
     {
+     "file": "crates/weapon/tests/local.rs",
+     "name": "a_local_program_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/lookup.rs",
      "name": "the_lab_of_the_site_answers_as_the_program_does",
      "neighbours": false
@@ -1125,6 +1135,11 @@
    ],
    "http": [
     {
+     "file": "crates/weapon/tests/local.rs",
+     "name": "a_local_program_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/surfaces.rs",
      "name": "a_passive_program_is_asked_alike_on_every_surface",
      "neighbours": false
@@ -1132,12 +1147,22 @@
    ],
    "mcp": [
     {
+     "file": "crates/weapon/tests/local.rs",
+     "name": "a_local_program_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/surfaces.rs",
      "name": "a_passive_program_is_asked_alike_on_every_surface",
      "neighbours": false
     }
    ],
    "rhai": [
+    {
+     "file": "crates/weapon/tests/local.rs",
+     "name": "a_local_program_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
     {
      "file": "crates/weapon/tests/lookup.rs",
      "name": "every_door_asks_and_the_setting_closes_them",

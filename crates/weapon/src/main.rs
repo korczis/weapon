@@ -342,6 +342,33 @@ enum Arsenal {
         #[arg(long)]
         plan: bool,
     },
+    /// Run a program that works on what you give it, such as jq, and print what happens, one JSON object
+    /// a line. It gets no network target, no path and no environment, and nobody reaches it over HTTP, MCP
+    /// or Rhai.
+    #[command(after_long_help = LOCAL)]
+    Local {
+        /// The program's name, as `weapon arsenal tools` shows it.
+        tool: String,
+        /// The values it takes: filter=.name input=people.json.
+        #[arg(value_name = "NAME=VALUE", value_parser = pair)]
+        given: Vec<(String, String)>,
+        /// The run is stopped after this long, and after 60 seconds at the latest.
+        #[arg(long, default_value_t = weapon_arsenal::gate::LONGEST)]
+        seconds: u64,
+        /// Only judge the run and print its command line.
+        #[arg(long)]
+        plan: bool,
+    },
+}
+
+/// What the help of `arsenal local` tells last; a test compares it with the catalog.
+const LOCAL: &str = "jq takes filter, and may take input, a file (without it, stdin), and as true or \
+false: raw-output, raw-input, slurp, null-input, sort-keys and exit-status. It is stopped after 16 MiB of output. \
+Its memory has no bound, so a filter can fill that of the machine until its time is over.";
+
+fn pair(text: &str) -> Result<(String, String), String> {
+    let (name, value) = text.split_once('=').ok_or("write NAME=VALUE")?;
+    Ok((name.into(), value.into()))
 }
 
 /// One run of the arsenal. This process only follows it: the same command line is started again
@@ -371,6 +398,10 @@ fn arsenal(
         let cleared = judge().map_err(anyhow::Error::msg)?;
         say(&serde_json::to_string_pretty(cleared.plan())?);
         return Ok(());
+    }
+    if asked.given.is_some() && kept.is_some() {
+        let why = refuse("a local program runs for nobody but the one at the command line");
+        return Err(anyhow::Error::msg(why));
     }
     // Every run may use the whole rate of the engagement, so a program that sends waits for its turn.
     let sends = catalog::get(&asked.tool).is_ok_and(|t| t.mode == Mode::Active);
@@ -414,10 +445,20 @@ fn arsenal(
         // Judging says what is missing, where a turn could only say that there is no file.
         judge().map_err(anyhow::Error::msg)?;
     }
+    let input = match asked.given.is_some() {
+        true => {
+            let cleared = judge().map_err(anyhow::Error::msg)?;
+            let plan = cleared.plan();
+            let input = plan.input.as_ref();
+            let input = input.map(|named| weapon_flow::input(plan.tool, named));
+            input.transpose().map_err(anyhow::Error::msg)?
+        }
+        false => None,
+    };
     let turn = turn(Turn::first)?;
     let exit = match kept {
         Some(_) => weapon_flow::follow_while_asked(guard, &audit, caller, turn, lookup::AT_LAST),
-        None => weapon_flow::follow(guard, &audit, caller, turn),
+        None => weapon_flow::follow(guard, &audit, caller, turn, input),
     };
     let exit = exit.map_err(anyhow::Error::msg)?;
     std::process::exit(exit)
@@ -1068,6 +1109,21 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                     tool,
                     target,
                     limits,
+                    given: None,
+                };
+                arsenal(&cfg, &asked, plan, cli.guarded, cli.kept.as_ref())?;
+            }
+            Arsenal::Local {
+                tool,
+                given: values,
+                seconds,
+                plan,
+            } => {
+                let asked = Asked {
+                    tool,
+                    target: String::new(),
+                    limits: None,
+                    given: Some(weapon_arsenal::Values { values, seconds }),
                 };
                 arsenal(&cfg, &asked, plan, cli.guarded, cli.kept.as_ref())?;
             }
@@ -1138,6 +1194,18 @@ mod tests {
         let mut kept = Vec::new();
         written(&mut kept, "an answer").unwrap();
         assert_eq!(kept, b"an answer");
+    }
+
+    #[test]
+    fn the_help_names_every_value_of_a_local_program() {
+        let local = catalog::TOOLS.iter().filter(|t| t.mode == Mode::Local);
+        for tool in local {
+            assert!(LOCAL.contains(tool.id));
+            let schema = tool.schema();
+            for name in schema["properties"].as_object().unwrap().keys() {
+                assert!(LOCAL.contains(name), "{name}");
+            }
+        }
     }
 
     #[test]

@@ -19,6 +19,7 @@ pub mod document;
 pub mod flow;
 mod front;
 mod guard;
+mod input;
 mod keep;
 pub mod lookup;
 mod pipe;
@@ -40,6 +41,7 @@ use weapon_arsenal::{Finding, Plan};
 
 pub use front::{follow, follow_while_asked};
 pub use guard::guard;
+pub use input::input;
 pub use keep::{ask, keep, Go};
 
 /// How long a run that was told to stop still passes on what is left.
@@ -82,8 +84,12 @@ pub enum BoxEvent {
     /// How many ports gave no answer, so that nobody knows whether they are open. Told once, after
     /// all lines, when there are any.
     Unanswered { ports: u64 },
-    /// The program ended. A signal leaves no code.
-    Exited { code: Option<i32> },
+    /// The program ended. A signal leaves no code. Of a local program it is told what the code means.
+    Exited {
+        code: Option<i32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        means: Option<&'static str>,
+    },
     /// The program was not started, or was stopped.
     Failed { why: String },
 }

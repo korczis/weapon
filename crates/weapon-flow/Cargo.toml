@@ -17,8 +17,8 @@ serde_json.workspace = true
 sha2.workspace = true
 chrono.workspace = true
 tokio.workspace = true
-# Process groups, waiting without reaping, poll and locks, without unsafe code.
-rustix = { version = "1", features = ["process", "event", "fs", "stdio"] }
+# Process groups, waiting without reaping, poll, locks and handing over an open file, without unsafe code.
+rustix = { version = "1", features = ["process", "event", "fs", "net", "stdio"] }
 
 [lib]
 bench = false

@@ -124,6 +124,7 @@
     { "in": {"tool":"gau","target":"example.com","orchestrate":true,"lookups":4}, "out": {"runs":"gau example.com"} },
     { "in": {"tool":"dnstwist","target":"example.com","orchestrate":true,"lookups":4}, "out": {"runs":"dnstwist --registered --format csv example.com"} },
     { "in": {"tool":"nmap","target":"192.0.2.7","orchestrate":true,"lookups":4}, "out": {"refused":"active"} },
+    { "in": {"tool":"jq","target":"example.com","orchestrate":true,"lookups":4}, "out": {"refused":"local"} },
     { "in": {"tool":"nmap","target":"not a target","orchestrate":true,"lookups":4}, "out": {"refused":"url"} },
     { "in": {"tool":"whois","target":"https://me:secret@example.com","orchestrate":true,"lookups":4}, "out": {"refused":"url"} },
     { "in": {"tool":"whois","target":"-h","orchestrate":true,"lookups":4}, "out": {"refused":"target"} },
