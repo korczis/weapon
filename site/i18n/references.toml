@@ -1760,3 +1760,13 @@ href = "https://arxiv.org/abs/2503.23278"
 by = "Model Context Protocol"
 work = "Specification, revision 2025-11-25: Tools"
 href = "https://modelcontextprotocol.io/specification/2025-11-25/server/tools"
+[android-attention]
+by = "A. P. Felt, E. Ha, S. Egelman, A. Haney, E. Chin, D. Wagner, 2012"
+work = "Android permissions: user attention, comprehension, and behavior"
+venue = "SOUPS"
+href = "https://doi.org/10.1145/2335356.2335360"
+[android-evolution]
+by = "X. Wei, L. Gomez, I. Neamtiu, M. Faloutsos, 2012"
+work = "Permission evolution in the Android ecosystem"
+venue = "ACSAC"
+href = "https://doi.org/10.1145/2420950.2420956"

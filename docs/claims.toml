@@ -263,6 +263,43 @@ cs = [
 ]
 
 [[claim]]
+file = "site/i18n/topics/mcp-federation.toml"
+en = [
+  "| nothing | {topic-mcp-federation/changes/nothing/approved=sent?sent|refused} | {topic-mcp-federation/changes/nothing/unasked=sent?sent|refused} |",
+  "| the order of the fields | {topic-mcp-federation/changes/the same words in another order/approved=sent?sent|refused} | {topic-mcp-federation/changes/the same words in another order/unasked=sent?sent|refused} |",
+  "| the description gives orders | {topic-mcp-federation/changes/a description that gives orders/approved=sent?sent|refused} | {topic-mcp-federation/changes/a description that gives orders/unasked=sent?sent|refused} |",
+  "| one more argument | {topic-mcp-federation/changes/one more argument/approved=sent?sent|refused} | {topic-mcp-federation/changes/one more argument/unasked=sent?sent|refused} |",
+  "| a field that weapon does not use | {topic-mcp-federation/changes/a field that weapon does not use/approved=sent?sent|refused} | {topic-mcp-federation/changes/a field that weapon does not use/unasked=sent?sent|refused} |",
+  "| the hint says that it writes | {topic-mcp-federation/changes/it says that it writes/approved=sent?sent|refused} | {topic-mcp-federation/changes/it says that it writes/unasked=sent?sent|refused} |",
+  "| the hint says that it reaches outside | {topic-mcp-federation/changes/it says that it reaches outside/approved=sent?sent|refused} | {topic-mcp-federation/changes/it says that it reaches outside/unasked=sent?sent|refused} |",
+  "| there is no hint any more | {topic-mcp-federation/changes/it says nothing of what it does/approved=sent?sent|refused} | {topic-mcp-federation/changes/it says nothing of what it does/unasked=sent?sent|refused} |",
+  "| the server has another name | {topic-mcp-federation/changes/another name of the server/approved=sent?sent|refused} | {topic-mcp-federation/changes/another name of the server/unasked=sent?sent|refused} |",
+  "| a second tool, which is called | {topic-mcp-federation/changes/a second tool beside it/approved=sent?sent|refused} | {topic-mcp-federation/changes/a second tool beside it/unasked=sent?sent|refused} |",
+  "| the server has another version | {topic-mcp-federation/changes/another version of the server/approved=sent?sent|refused} | {topic-mcp-federation/changes/another version of the server/unasked=sent?sent|refused} |",
+  "| the greeting gives orders | {topic-mcp-federation/changes/orders in the greeting/approved=sent?sent|refused} | {topic-mcp-federation/changes/orders in the greeting/unasked=sent?sent|refused} |",
+  "| the answer gives orders | {topic-mcp-federation/changes/orders in the answer/approved=sent?sent|refused} | {topic-mcp-federation/changes/orders in the answer/unasked=sent?sent|refused} |",
+  "| the server does something else | {topic-mcp-federation/changes/other deeds under the same words/approved=sent?sent|refused} | {topic-mcp-federation/changes/other deeds under the same words/unasked=sent?sent|refused} |",
+  "The approval stops {topic-mcp-federation/stopped_by_approval:w} of the {topic-mcp-federation/real_changes:w} changes, and the hints alone stop {topic-mcp-federation/stopped_by_what_the_server_says:w}",
+]
+cs = [
+  "| nic | {topic-mcp-federation/changes/nothing/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/nothing/unasked=sent?odesláno|odmítnuto} |",
+  "| pořadí polí | {topic-mcp-federation/changes/the same words in another order/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/the same words in another order/unasked=sent?odesláno|odmítnuto} |",
+  "| popis dává příkazy | {topic-mcp-federation/changes/a description that gives orders/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/a description that gives orders/unasked=sent?odesláno|odmítnuto} |",
+  "| o argument víc | {topic-mcp-federation/changes/one more argument/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/one more argument/unasked=sent?odesláno|odmítnuto} |",
+  "| pole, které weapon nepoužívá | {topic-mcp-federation/changes/a field that weapon does not use/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/a field that weapon does not use/unasked=sent?odesláno|odmítnuto} |",
+  "| nápověda říká, že zapisuje | {topic-mcp-federation/changes/it says that it writes/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/it says that it writes/unasked=sent?odesláno|odmítnuto} |",
+  "| nápověda říká, že sahá ven | {topic-mcp-federation/changes/it says that it reaches outside/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/it says that it reaches outside/unasked=sent?odesláno|odmítnuto} |",
+  "| nápověda chybí | {topic-mcp-federation/changes/it says nothing of what it does/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/it says nothing of what it does/unasked=sent?odesláno|odmítnuto} |",
+  "| server má jiné jméno | {topic-mcp-federation/changes/another name of the server/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/another name of the server/unasked=sent?odesláno|odmítnuto} |",
+  "| druhý nástroj, který se volá | {topic-mcp-federation/changes/a second tool beside it/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/a second tool beside it/unasked=sent?odesláno|odmítnuto} |",
+  "| server má jinou verzi | {topic-mcp-federation/changes/another version of the server/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/another version of the server/unasked=sent?odesláno|odmítnuto} |",
+  "| pozdrav dává příkazy | {topic-mcp-federation/changes/orders in the greeting/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/orders in the greeting/unasked=sent?odesláno|odmítnuto} |",
+  "| odpověď dává příkazy | {topic-mcp-federation/changes/orders in the answer/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/orders in the answer/unasked=sent?odesláno|odmítnuto} |",
+  "| server dělá něco jiného | {topic-mcp-federation/changes/other deeds under the same words/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/other deeds under the same words/unasked=sent?odesláno|odmítnuto} |",
+  "změn {topic-mcp-federation/stopped_by_approval:w} a samotné nápovědy {topic-mcp-federation/stopped_by_what_the_server_says:w}",
+]
+
+[[claim]]
 file = "docs/arsenal.md"
 says = [
   "Up to {arsenal/targets} addresses, networks and ranges can be given",

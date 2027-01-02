@@ -1,11 +1,6 @@
 {
   "description": "What scripts/gates/papers.mjs tolerates: the articles below the bar of a paper on 2026-12-31, and the kinds of connection each lacks. It only shrinks.",
   "entries": [
-    {"check":"paper","finding":"topics/mcp-federation","reason":"written before the bar held for its family","issue":"https://github.com/korczis/weaponized/issues/83"},
-    {"check":"connections","finding":"topics/mcp-federation: documents","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
-    {"check":"connections","finding":"topics/mcp-federation: benchmarks","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
-    {"check":"connections","finding":"topics/mcp-federation: experiments","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
-    {"check":"connections","finding":"topics/mcp-federation: operations","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
     {"check":"paper","finding":"topics/proofs-and-measurements","reason":"written before the bar held for its family","issue":"https://github.com/korczis/weaponized/issues/83"},
     {"check":"connections","finding":"topics/proofs-and-measurements: documents","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
     {"check":"connections","finding":"topics/proofs-and-measurements: theorems","reason":"written before an article had to lead there or say why not","issue":"https://github.com/korczis/weaponized/issues/83"},
