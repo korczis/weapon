@@ -85,9 +85,10 @@
     const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
     let request;
     try { request = JSON.parse(line); } catch { return error(null, -32700, 'parse error'); }
-    if (request === null || typeof request !== 'object' || Array.isArray(request)) return error(null, -32600, 'invalid request');
-    if (request.id === undefined) return null;
-    const { id, method = '', params } = request;
+    const { id, method, params, jsonrpc } = request ?? {};
+    const named = typeof method === 'string';
+    if (named && id === undefined) return null;
+    if (!named || jsonrpc !== '2.0') return error(['string', 'number'].includes(typeof id) ? id : null, -32600, 'invalid request');
     const result = (value) => ({ jsonrpc: '2.0', id, result: value });
     if (method === 'ping') return result({});
     if (method === 'initialize') {

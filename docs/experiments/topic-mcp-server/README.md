@@ -15,7 +15,8 @@ node docs/experiments/topic-mcp-server/run.mjs target/debug/weapon
 
 `published.json` is the published result. The script compares with it and exits with 1 when something differs; `--write`
 after the program renews it. Before the repairs that belong to this experiment, a list of requests and a bare number
-were met with silence, and a line that is not in UTF-8 ended the server.
+were met with silence, a line that is not in UTF-8 ended the server, a request without a method was told as an
+unknown method, and one without the version of JSON-RPC was served.
 
 Limits: the messages are chosen by hand and are no sample of what real clients send. Each process gets one of them. The
 recipe marked `high` names `git push`, is refused and never started.

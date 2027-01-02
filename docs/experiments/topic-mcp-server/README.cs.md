@@ -1,4 +1,4 @@
-<!-- of: 82766fa9 -->
+<!-- of: cce64882 -->
 # Co dostane přísný klient MCP
 
 *[English](README.md)*
@@ -16,7 +16,8 @@ node docs/experiments/topic-mcp-server/run.mjs target/debug/weapon
 
 Zveřejněný výsledek je v `published.json`. Skript s ním měření porovná a skončí s kódem 1, když se něco liší;
 `--write` za programem ho obnoví. Před opravami, které k tomuto experimentu patří, server na seznam požadavků a na
-holé číslo mlčel a řádek, který není v UTF-8, ho ukončil.
+holé číslo mlčel, řádek, který není v UTF-8, ho ukončil, požadavek bez metody hlásil jako neznámou metodu
+a požadavek bez verze JSON-RPC obsloužil.
 
 Omezení: zprávy jsou vybrané ručně a nejsou vzorkem toho, co posílají skuteční klienti. Každý proces dostane jednu.
 Recept se stupněm `high` obsahuje `git push`, weapon ho odmítne a nikdy se nespustí.
