@@ -105,7 +105,8 @@ For your **own** systems, or ones you are contracted to test.
   engagement and are asked over HTTP, MCP and Rhai too, with `weapon lookup`.
   jq has no target: `weapon arsenal local jq filter=.name input=people.json` works on your own file, from the
   command line only, and the filter reads nothing else. Neither has git: `weapon arsenal local git-log repo=some/clone`
-  and five more reads start no program that the repository names. Limits included: [`docs/arsenal.md`](docs/arsenal.md).
+  and five more reads start no program that the repository names. ffmpeg converts, cuts and takes apart a film
+  (`weapon arsenal local ffmpeg-convert input=film.mov output=small.mp4`) and opens no other file that it names. Limits included: [`docs/arsenal.md`](docs/arsenal.md).
 - **Scanners in a line.** A flow hands the hosts masscan finds to nmap while masscan still runs. A finding
   opens nothing: it picks a host among those that were asked for (`lean/Weapon/Flow.lean`), and every job
   spends a permit of its own: [`docs/flows.md`](docs/flows.md).

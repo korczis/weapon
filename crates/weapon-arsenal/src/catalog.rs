@@ -1,6 +1,6 @@
 //! The programs of the arsenal, as data. One engine runs them all, so a new one is an entry
 //! here: what it takes and gives, its command line, and the reader of its output from
-//! [`crate::parse`]. Those of git stand in `git.rs`. `tests/conformance.rs` holds every entry to the same questions.
+//! [`crate::parse`]. Those of git stand in `git.rs`, those of ffmpeg in `media.rs`. `tests/conformance.rs` holds every entry to the same questions.
 //!
 //! An active entry has to hand its program every limit an engagement sets: a test refuses one
 //! that does not. Handing a limit over is not enough, the program also has to keep to it and read
@@ -14,7 +14,9 @@ use weapon_core::engagement::Action;
 use weapon_core::providers::Program;
 use weapon_core::{Danger, Ipv4Range};
 
+use crate::gate;
 use crate::git;
+use crate::media;
 use crate::param::{self, Given, Kind, Limit, Param, Source, Spelling, Words};
 use crate::parse::{self, Parser, Reader};
 use crate::surroundings::{find, passed};
@@ -153,6 +155,12 @@ pub struct Plan {
     /// input.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input: Option<String>,
+    /// The program gets that file itself and not a copy of its content.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub handed: bool,
+    /// The file that weapon makes for its output. Nothing for one whose output is told.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
 }
 
 /// The input of a program is what weapon itself gets on its stdin.
@@ -259,11 +267,12 @@ const SWITCH: Param = Param {
 };
 
 /// The options left out were compared with the help of whois of macOS 26, dig 9.10.6, subfinder
-/// 2.17.0, dnstwist 20250130, nmap 7.993 and jq 1.8.2 and 1.7.1, and those of git with the manual of 2.56.1.
+/// 2.17.0, dnstwist 20250130, nmap 7.993 and jq 1.8.2 and 1.7.1, those of git with the manual of 2.56.1,
+/// and those of ffmpeg and ffprobe with the help of 9.1.
 /// Exit codes above 0 were seen on them. A dig that cannot open the file of `-f` is not listed, since weapon
 /// never gives one: this dig ended with 10, and by the source of BIND 9.18 and 9.20 those end with 8. gau was
 /// not installed: its entry follows its published source.
-pub const TOOLS: [Tool; 13] = [
+pub const TOOLS: [Tool; 18] = [
     Tool {
         id: "whois",
         program: "whois",
@@ -827,6 +836,11 @@ pub const TOOLS: [Tool; 13] = [
     git::FILES,
     git::BLAME,
     git::REFS,
+    media::PROBE,
+    media::CONVERT,
+    media::CUT,
+    media::AUDIO,
+    media::PICTURE,
 ];
 
 /// Every program with whether it can be started from here, in the environment it would get from `vars`.
@@ -868,6 +882,15 @@ impl Tool {
         }
     }
 
+    /// The longest it runs, in seconds. One that makes a file works longer than one that answers.
+    pub fn longest(&self) -> u64 {
+        let makes = |p: &&Param| matches!(p.spelling, Spelling::Created(_));
+        match self.params().iter().any(makes) {
+            true => gate::LONGEST_JOB,
+            false => gate::LONGEST,
+        }
+    }
+
     /// The command line for a target and nothing else from the caller, as the gate asks for it.
     pub fn plan(&self, target: &Target, permitted: Option<&Action>) -> Result<Plan, String> {
         Wrapped::plan(self, Some(target), &[], permitted)
@@ -904,9 +927,12 @@ impl Tool {
                     match param.spelling {
                         Spelling::Flag(flag) => words.extend([flag.into(), name]),
                         Spelling::Positional => words.push(name),
-                        Spelling::Behind(mark) => words.push(format!("{mark}{name}")),
+                        Spelling::Around(before, after) => {
+                            words.push(format!("{before}{name}{after}"))
+                        }
                         Spelling::Switch(word) => words.push(format!("[{word}]")),
-                        Spelling::Stdin => words.extend(["<".into(), name]),
+                        Spelling::Stdin | Spelling::Opened => words.extend(["<".into(), name]),
+                        Spelling::Created(_) => words.extend([">".into(), name]),
                     }
                 }
             }
@@ -959,7 +985,8 @@ impl Wrapped for Tool {
                 Limit::Rate => vec![action.rate.to_string()],
             })
         };
-        let (mut argv, mut input) = (Vec::new(), None);
+        let (mut argv, mut input, mut output) = (Vec::new(), None, None);
+        let mut handed = false;
         for arg in self.args {
             match arg {
                 Fixed(word) => argv.push(word.to_string()),
@@ -969,10 +996,17 @@ impl Wrapped for Tool {
                         Source::Caller => param::given(param, &params, given),
                         Source::Permit(which) => limit(which)?,
                     };
+                    let read = values.iter().map(|value| param.read(self.id, value));
+                    let values = read.collect::<Result<Vec<_>, _>>()?;
                     argv.extend(param.spell(self.id, &values)?);
-                    if param.spelling == Spelling::Stdin {
-                        let named = values.first().map(|value| param.read(self.id, value));
-                        input = Some(named.transpose()?.unwrap_or(STDIN.into()));
+                    let named = values.into_iter().next();
+                    match param.spelling {
+                        Spelling::Stdin | Spelling::Opened => {
+                            input = Some(named.unwrap_or(STDIN.into()));
+                            handed = param.spelling == Spelling::Opened;
+                        }
+                        Spelling::Created(_) => output = named,
+                        _ => {}
                     }
                 }
             }
@@ -986,6 +1020,8 @@ impl Wrapped for Tool {
             argv,
             env: self.env.to_vec(),
             input,
+            handed,
+            output,
         })
     }
 
@@ -1104,7 +1140,8 @@ mod tests {
         assert_eq!(
             get("nope").unwrap_err(),
             "the arsenal has no `nope`; it has whois, dig, subfinder, gau, dnstwist, nmap, jq, git-log, \
-             git-show, git-diff, git-files, git-blame, git-refs"
+             git-show, git-diff, git-files, git-blame, git-refs, ffmpeg-probe, ffmpeg-convert, ffmpeg-cut, \
+             ffmpeg-audio, ffmpeg-picture"
         );
     }
 

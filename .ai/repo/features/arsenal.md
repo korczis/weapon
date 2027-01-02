@@ -5,7 +5,7 @@ kind: feature
 title: Installed programs, run inside the engagement
 short_title: Arsenal
 weight: 75
-headline: weapon runs nmap, whois, jq, git and other installed programs, and judges each run before it starts.
+headline: weapon runs nmap, whois, jq, git, ffmpeg and other installed programs, and judges each run before it starts.
 summary: Programs held as data; one that sends packets to its target needs the engagement and elevated mode, and is handed every limit of it. One that works on your own data runs from the command line only.
 status: stable
 docs: [README.md, docs/arsenal.md]

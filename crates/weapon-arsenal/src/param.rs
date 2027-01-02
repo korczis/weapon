@@ -39,6 +39,8 @@ pub enum Kind {
     Filter,
     /// The whole path of a file whose content the program gets. It never learns the path.
     InFile,
+    /// The whole path of a file that weapon makes for the program. It never learns this path either.
+    OutFile,
     /// The whole path of a folder, which the program learns.
     Folder,
     /// One commit of a repository of git. See [`revision`].
@@ -68,7 +70,9 @@ impl Kind {
             Self::Int => text.parse::<u64>().ok().map(|number| number.to_string()),
             Self::Text => Some(text.into()),
             Self::Filter => filter(text),
-            Self::InFile | Self::Folder => Some(std::path::absolute(text).ok()?.to_str()?.into()),
+            Self::InFile | Self::OutFile | Self::Folder => {
+                Some(std::path::absolute(text).ok()?.to_str()?.into())
+            }
             Self::Revision => revision(text).then(|| text.into()),
             Self::Object => text
                 .split(':')
@@ -93,6 +97,7 @@ impl Kind {
                  `include` or `module`"
             }
             Self::InFile => "the path of a file that does not begin with `-`",
+            Self::OutFile => "the path of a new file that does not begin with `-`",
             Self::Folder => "the path of a folder that does not begin with `-`",
             Self::Revision => {
                 "one commit, such as `HEAD~2`, a branch, a tag or a hash, and no range"
@@ -168,13 +173,18 @@ pub enum Spelling {
     Flag(&'static str),
     /// By itself.
     Positional,
-    /// By itself, right behind this mark.
-    Behind(&'static str),
+    /// By itself, as one word with the first before it and the second after it.
+    Around(&'static str, &'static str),
     /// This word when the value is `true`, and nothing otherwise.
     Switch(&'static str),
     /// Not at all: the program gets the content of this file on its stdin, or what weapon itself
     /// gets there when none is named.
     Stdin,
+    /// Not at all: its stdin is this file itself, open for reading, since it has to jump back and forth
+    /// in it.
+    Opened,
+    /// Not at all: its stdout is this file, which weapon makes anew. Its name ends with this.
+    Created(&'static str),
 }
 
 /// A limit that an engagement sets.
@@ -248,13 +258,19 @@ impl Param {
         }
         let mut words = Vec::new();
         for value in values {
-            let value = self.read(tool, value)?;
             match self.spelling {
-                Spelling::Flag(flag) => words.extend([flag.into(), value]),
-                Spelling::Positional => words.push(value),
-                Spelling::Behind(mark) => words.push(format!("{mark}{value}")),
+                Spelling::Flag(flag) => words.extend([flag.into(), value.clone()]),
+                Spelling::Positional => words.push(value.clone()),
+                Spelling::Around(before, after) => words.push(format!("{before}{value}{after}")),
+                Spelling::Created(end) if !value.ends_with(end) => {
+                    let name = self.name;
+                    return Err(format!(
+                        "`{tool}` takes a new file that ends with `{end}` as `{name}`"
+                    ));
+                }
                 Spelling::Switch(word) if value == "true" => words.push(word.into()),
-                Spelling::Switch(_) | Spelling::Stdin => {}
+                Spelling::Switch(_) | Spelling::Stdin | Spelling::Opened | Spelling::Created(_) => {
+                }
             }
         }
         Ok(words)
@@ -384,7 +400,7 @@ pub(crate) fn schema(params: &[&Param]) -> Value {
 mod tests {
     use super::*;
 
-    const EVERY: [Kind; 13] = [
+    const EVERY: [Kind; 14] = [
         Kind::Host,
         Kind::Networks,
         Kind::Target,
@@ -394,6 +410,7 @@ mod tests {
         Kind::Text,
         Kind::Filter,
         Kind::InFile,
+        Kind::OutFile,
         Kind::Folder,
         Kind::Revision,
         Kind::Object,
@@ -422,6 +439,7 @@ mod tests {
             ),
             (Kind::Filter, "importer", "importer"),
             (Kind::InFile, "/a b.json", "/a b.json"),
+            (Kind::OutFile, "/a b.mp4", "/a b.mp4"),
             (Kind::Folder, "/a b", "/a b"),
             (Kind::Revision, "HEAD^^2~3", "HEAD^^2~3"),
             (Kind::Revision, "v1^", "v1^"),

@@ -119,7 +119,7 @@ pub fn keep(
     hold(store, request, |sink, job| {
         let stop = move || job.asked_to_stop();
         // The end of the program is in the log already. Without room for it here the job counts as lost.
-        end(watch(guard, audit, &request.caller, turn, None, sink, stop))
+        end(watch(guard, audit, &request.caller, turn, &[], sink, stop))
     })
 }
 
@@ -330,9 +330,12 @@ mod tests {
         ));
         let asking = audit.clone();
         let asked = std::thread::spawn(move || ask(judges, &asking));
-        while !on.exists() {
+        // It gives way before it looks, so this line runs whichever is the first.
+        let is_on = || {
             std::thread::yield_now();
-        }
+            on.exists()
+        };
+        while !is_on() {}
         audit.leave();
         assert_eq!(asked.join().unwrap().unwrap_err(), "stop");
         std::fs::remove_file(&on).unwrap();

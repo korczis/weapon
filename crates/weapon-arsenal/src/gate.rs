@@ -41,7 +41,7 @@ pub struct Values {
     /// password.
     #[serde(serialize_with = "names")]
     pub values: Vec<(String, String)>,
-    /// The run is stopped after this long, and never later than after [`LONGEST`].
+    /// The run is stopped after this long, and never later than after [`Tool::longest`].
     pub seconds: u64,
 }
 
@@ -49,10 +49,14 @@ fn names<S: Serializer>(values: &[(String, String)], to: S) -> Result<S::Ok, S::
     to.collect_seq(values.iter().map(|(name, _)| name))
 }
 
-/// The longest a local program runs, in seconds. Nobody permits it a time, and a filter can loop.
+/// The longest a local program runs that answers, in seconds, and how long any runs that is given no time. Nobody permits it a time, and a filter can loop.
 pub const LONGEST: u64 = 60;
-/// The most bytes it may write.
+/// The longest one runs that makes a file, such as a film. It has to be asked for.
+pub const LONGEST_JOB: u64 = 3600;
+/// The most bytes it may write for weapon to tell.
 const LARGEST: u64 = 16 << 20;
+/// The most bytes of the file that it makes, 4 GiB.
+pub const LARGEST_FILE: u64 = 4 << 30;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Limits {
@@ -114,8 +118,9 @@ fn local(cfg: &Config, tool: &Tool, asked: &Asked) -> Result<Plan, String> {
     if !asked.target.is_empty() || asked.limits.is_some() {
         return Err(format!("`{}` takes no target and no limits", tool.id));
     }
-    if !(1..=LONGEST).contains(&given.seconds) {
-        return Err(format!("`{}` runs 1 to {LONGEST} seconds", tool.id));
+    let longest = tool.longest();
+    if !(1..=longest).contains(&given.seconds) {
+        return Err(format!("`{}` runs 1 to {longest} seconds", tool.id));
     }
     let given: Vec<_> = given
         .values

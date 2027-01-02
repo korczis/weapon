@@ -1925,6 +1925,7 @@ dependencies = [
  "clap",
  "futures-util",
  "getrandom 0.2.17",
+ "rustix",
  "serde",
  "serde_json",
  "tokio",

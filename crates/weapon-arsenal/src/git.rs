@@ -237,7 +237,7 @@ pub(crate) const LOG: Tool = Tool {
         Takes(AT),
         Takes(Param {
             name: "without",
-            spelling: Spelling::Behind("^"),
+            spelling: Spelling::Around("^", ""),
             default: None,
             help: Words {
                 en: "Leave out what this commit already holds, such as `main`",
@@ -385,7 +385,7 @@ pub(crate) const DIFF: Tool = Tool {
         // these are none.
         Takes(Param {
             name: "from",
-            spelling: Spelling::Behind("^"),
+            spelling: Spelling::Around("^", ""),
             default: None,
             required: true,
             help: Words {

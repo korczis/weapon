@@ -4,7 +4,7 @@
 //! - [`param`]: what a program takes, each value with its kind;
 //! - [`target`]: what they are pointed at;
 //! - [`gate`]: who may run what, decided by weapon-core's engagement, modes and audit log;
-//! - `git`: the reads of git, the longest entries of the catalog;
+//! - `git` and `media`: the reads of git and the jobs of ffmpeg, the longest entries of the catalog;
 //! - [`surroundings`]: what a program gets from the environment;
 //! - [`parse`]: what their output says.
 //!
@@ -13,6 +13,7 @@
 pub mod catalog;
 pub mod gate;
 mod git;
+mod media;
 pub mod param;
 pub mod parse;
 pub mod surroundings;

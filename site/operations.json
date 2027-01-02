@@ -1103,6 +1103,11 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/media.rs",
+     "name": "a_job_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/surfaces.rs",
      "name": "a_passive_program_is_asked_alike_on_every_surface",
      "neighbours": false
@@ -1120,6 +1125,11 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/media.rs",
+     "name": "a_job_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/surfaces.rs",
      "name": "a_passive_program_is_asked_alike_on_every_surface",
      "neighbours": false
@@ -1134,6 +1144,11 @@
     {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/media.rs",
+     "name": "a_job_is_reached_from_the_command_line_only",
      "neighbours": false
     },
     {
@@ -1156,6 +1171,11 @@
     {
      "file": "crates/weapon/tests/lookup.rs",
      "name": "every_door_asks_and_the_setting_closes_them",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/media.rs",
+     "name": "a_job_is_reached_from_the_command_line_only",
      "neighbours": false
     },
     {

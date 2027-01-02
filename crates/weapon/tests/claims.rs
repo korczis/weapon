@@ -159,6 +159,7 @@ fn facts() -> Value {
     let param = read("crates/weapon-arsenal/src/param.rs");
     all["local"] = json!({ "seconds": constant(&gate, "LONGEST"),
         "mib": constant(&gate, "LARGEST"), "bytes": constant(&param, "LONGEST") });
+    all["made"] = json!({ "gib": constant(&gate, "LARGEST_FILE") });
     let lookup = read("crates/weapon-flow/src/lookup.rs");
     all["lookup"] = json!({ "seconds": constant(&lookup, "LONGEST"),
         "mib": constant(&lookup, "LARGEST"),

@@ -338,8 +338,8 @@ enum Arsenal {
         #[arg(long)]
         plan: bool,
     },
-    /// Run a program that works on what you give it, jq or a read of git, and print what happens, one JSON
-    /// object a line. It gets no network target and nothing of your environment, and nobody reaches it over
+    /// Run a program that works on what you give it, jq, a read of git or a job of ffmpeg, and print what
+    /// happens, one JSON object a line. It gets no network target and nothing of your environment, and nobody reaches it over
     /// HTTP, MCP or Rhai.
     #[command(after_long_help = LOCAL)]
     Local {
@@ -348,7 +348,8 @@ enum Arsenal {
         /// The values it takes: filter=.name input=people.json.
         #[arg(value_name = "NAME=VALUE", value_parser = pair)]
         given: Vec<(String, String)>,
-        /// The run is stopped after this long, and after 60 seconds at the latest.
+        /// The run is stopped after this long. Only a job that makes a file may have more than 60 seconds, and up
+        /// to 3600.
         #[arg(long, default_value_t = weapon_arsenal::gate::LONGEST)]
         seconds: u64,
         /// Only judge the run and print its command line.
@@ -364,7 +365,11 @@ Its memory has no bound, so a filter can fill that of the machine until its time
 The reads of git take repo, a folder (without it, the one you are in), and change nothing in it: git-log \
 may take at, without, path, count, author, message and first-parent; git-show what, path and patch; \
 git-diff needs from and may take to, path and patch; git-files may take at and path; git-blame needs file and \
-may take at; git-refs may take under. They need git 2.45 or newer.";
+may take at; git-refs may take under. They need git 2.45 or newer.\n\n\
+The jobs of ffmpeg take input, a film or recording (without it, the file that stdin comes from), and never write \
+over a file: ffmpeg-probe tells what it holds; ffmpeg-convert needs output and may take height and quality; \
+ffmpeg-cut needs output and length and may take from; ffmpeg-audio needs output; ffmpeg-picture needs output and \
+may take at and height. They need ffmpeg 6.0 or newer.";
 
 fn pair(text: &str) -> Result<(String, String), String> {
     let (name, value) = text.split_once('=').ok_or("write NAME=VALUE")?;
@@ -445,21 +450,29 @@ fn arsenal(
         // Judging says what is missing, where a turn could only say that there is no file.
         judge().map_err(anyhow::Error::msg)?;
     }
-    let input = match asked.given.is_some() {
-        true => {
-            let cleared = judge().map_err(anyhow::Error::msg)?;
-            let plan = cleared.plan();
-            let input = plan.input.as_ref();
-            let input = input.map(|named| weapon_flow::input(plan.tool, named));
-            input.transpose().map_err(anyhow::Error::msg)?
-        }
-        false => None,
-    };
+    let (mut input, mut made) = (None, None);
+    if asked.given.is_some() {
+        let cleared = judge().map_err(anyhow::Error::msg)?;
+        let plan = cleared.plan();
+        let open = match plan.handed {
+            true => weapon_flow::handed,
+            false => weapon_flow::input,
+        };
+        let opened = plan.input.as_ref().map(|named| open(plan.tool, named));
+        input = opened.transpose().map_err(anyhow::Error::msg)?;
+        made = weapon_flow::output(plan).map_err(anyhow::Error::msg)?;
+    }
+    let files = input.iter().chain(made.as_ref().map(|made| &made.file));
+    let files: Vec<_> = files.collect();
     let turn = turn(Turn::first)?;
     let exit = match kept {
         Some(_) => weapon_flow::follow_while_asked(guard, &audit, caller, turn, lookup::AT_LAST),
-        None => weapon_flow::follow(guard, &audit, caller, turn, input),
+        None => weapon_flow::follow(guard, &audit, caller, turn, &files),
     };
+    // A part of a film looks like a whole one.
+    if let Some(made) = made.filter(|_| !matches!(exit, Ok(0))) {
+        made.discard();
+    }
     let exit = exit.map_err(anyhow::Error::msg)?;
     std::process::exit(exit)
 }
