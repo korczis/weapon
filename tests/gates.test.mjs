@@ -1303,9 +1303,11 @@ test('domain: names, redirects and certificates are read as they are', async () 
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '9', '-subj', '/CN=a.example', '-addext', 'subjectAltName=DNS:a.example',
     '-keyout', join(root, 'key'), '-out', join(root, 'cert')], { stdio: 'ignore' });
   const [key, cert] = ['key', 'cert'].map((f) => readFileSync(join(root, f)));
-  const tls = createTls({ key, cert }, () => {});
+  // A client that refuses the certificate, or waits no longer, may reset the connection.
+  const taken = (socket) => socket.on('error', () => {});
+  const tls = createTls({ key, cert }, taken);
   // One that takes the connection and says nothing.
-  const mute = createNet(() => {});
+  const mute = createNet(taken);
   for (const server of [tls, mute]) await new Promise((up) => { server.listen(0, '127.0.0.1', up); });
   const to = (server) => ({ host: '127.0.0.1', port: server.address().port });
   const days = (await domain.world.ends('a.example', { ...to(tls), ca: cert }) - Date.now()) / 86400000;

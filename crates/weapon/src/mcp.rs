@@ -720,11 +720,8 @@ mod tests {
             let mut out = Vec::new();
             run(state(), line.as_bytes(), &mut out).await.unwrap();
             let told: Value = serde_json::from_slice(&out).unwrap();
-            assert_eq!(
-                (&told["error"]["code"], &told["id"]),
-                (&json!(-32600), &id),
-                "{line}"
-            );
+            let refused = told["error"]["code"] == -32600 && told["id"] == id;
+            assert!(refused, "{line}: {told}");
         }
         let mut out = Vec::new();
         let note: &[u8] = br#"{"method":"notifications/initialized"}"#;
