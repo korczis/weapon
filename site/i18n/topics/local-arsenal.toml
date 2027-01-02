@@ -2,8 +2,7 @@
 
 lab = "lookup"
 requires = ["command-line"]
-sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md"]
-
+sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md", "docs/adr/0027-a-local-program-runs-from-the-command-line-only.md"]
 title = { en = "The arsenal: programs on your own machine", cs = "Arzenál: programy na vašem stroji" }
 about = { en = "How weapon runs nmap, whois and other installed programs: what each may do, what a run needs and where the control ends.", cs = "Jak weapon spouští nmap, whois a další nainstalované programy: co který smí, co běh potřebuje a kde kontrola končí." }
 keywords = { en = "external programs, engagement, process supervision, rate limiting, untrusted search path, retransmission", cs = "cizí programy, rozsah zakázky, dohled nad procesy, omezení rychlosti, nedůvěryhodná vyhledávací cesta, opakované pakety" }
@@ -85,19 +84,35 @@ cs = '''
 [[sections]]
 id = "kinds"
 role = "model"
-title = { en = "Two kinds of program", cs = "Dva druhy programů" }
+title = { en = "Three kinds of program", cs = "Tři druhy programů" }
 [sections.text]
 en = '''
 **Passive** programs ask registries, web archives or a name server: `whois`, `dig`, `subfinder`, `gau` and `dnstwist`. The target may still notice them in two cases. A name server on your own machine that resolves by itself asks the target's name servers. And `whois` follows a registry's referral to the server that has the record, which the holder of the addresses can run; that follows from how whois works, and we have not tried it. Passive does not mean unseen: whoever is asked learns the question, and the whois protocol offers no confidentiality on the way [@rfc3912].
 
 **Active** programs open connections to the target. Today there is one, `nmap`. A run of it has to state its ports, its rate and its longest duration, and needs permission.
 
-Which of the two a program is stands in [a table in the source](src:crates/weapon-arsenal/src/catalog.rs). It is a statement about the program that somebody made after reading its manual, and no test can derive it. Everything below depends on it. Given that table, a model in Lean proves for the operation [`lookup`](op:lookup), which opens the passive programs to agents, that [it starts nothing that sends to its target](test:proofs/Arsenal.a_lookup_sends_nothing), and that [elevated mode and an engagement open nothing more there](test:proofs/Arsenal.nothing_more_opens_a_lookup).
+**Local** programs have no target and send nothing. Today there is one, `jq`, which takes JSON apart. It works on a file or on what you pipe into weapon, and only [from the command line](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): nobody asks it over HTTP, MCP or Rhai.
+
+```sh
+weapon arsenal local jq filter=.name input=people.json
+```
+
+The filter may come from somebody else. So it [reads nothing but its input](test:weapon/local::a_filter_reads_nothing_but_its_input), sees none of your variables, and [is stopped](test:weapon/local::a_filter_without_an_end_is_stopped) after a minute or after 16 MiB of output.
+
+Which of the three a program is stands in [a table in the source](src:crates/weapon-arsenal/src/catalog.rs). It is a statement about the program that somebody made after reading its manual, and no test can derive it. Everything below depends on it. Given that table, a model in Lean proves for the operation [`lookup`](op:lookup), which opens the passive programs to agents, that [it starts nothing that sends to its target](test:proofs/Arsenal.a_lookup_sends_nothing), and that [elevated mode and an engagement open nothing more there](test:proofs/Arsenal.nothing_more_opens_a_lookup).
 '''
 cs = '''
 **Pasivní** programy se ptají registrů, webových archivů nebo jmenného serveru: `whois`, `dig`, `subfinder`, `gau` a `dnstwist`. Cíl si jich přesto může všimnout ve dvou případech. Jmenný server na vašem stroji, který překládá sám, se ptá jmenných serverů cíle. A `whois` jde za odkazem registru na server, který záznam má, a ten může provozovat držitel adres; plyne to z toho, jak whois funguje, a nezkoušeli jsme to. Pasivní neznamená nepozorovaný: ten, koho se ptáte, se dozví, na co, a protokol whois cestou nic neutajuje [@rfc3912].
 
 **Aktivní** programy otevírají spojení na cíl. Dnes je tu jeden, `nmap`. Jeho běh musí uvést porty, rychlost a nejdelší dobu trvání a patří k němu povolení.
+
+**Místní** programy nemají cíl a nic neposílají. Dnes je tu jeden, `jq`, který rozebírá JSON. Pracuje se souborem nebo s tím, co do weaponu pošlete rourou, a to jen [z příkazového řádku](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): přes HTTP, MCP ani Rhai se ho nikdo nezeptá.
+
+```sh
+weapon arsenal local jq filter=.name input=people.json
+```
+
+Filtr může napsat někdo jiný. Proto [nečte nic kromě svého vstupu](test:weapon/local::a_filter_reads_nothing_but_its_input), nevidí žádnou z vašich proměnných a po minutě nebo po 16 MiB výstupu se [zastaví](test:weapon/local::a_filter_without_an_end_is_stopped).
 
 Kam který program patří, stojí v [tabulce ve zdrojovém kódu](src:crates/weapon-arsenal/src/catalog.rs). Je to tvrzení o programu, které někdo zapsal po přečtení návodu, a žádný test ho neodvodí. Všechno další na něm závisí. S touto tabulkou dokazuje model v Leanu o operaci [`lookup`](op:lookup), která pasivní programy zpřístupňuje agentům, že [nespustí nic, co posílá pakety na cíl](test:proofs/Arsenal.a_lookup_sends_nothing), a že [jí režim `elevated` ani zakázka nic dalšího neotevřou](test:proofs/Arsenal.nothing_more_opens_a_lookup).
 '''

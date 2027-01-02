@@ -6,7 +6,7 @@
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
 # `script/`, `program/`, `door/` and `catalogue/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs, door.rs and catalogue.rs, and the
-# defaults of `[script]`; `arsenal/`, `lookup/`, `reader/` and `flows/` from those of their crates and
+# defaults of `[script]`; `arsenal/`, `local/`, `lookup/`, `reader/` and `flows/` from those of their crates and
 # the default of `lookups`; `rehearsal/` from those of
 # operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
@@ -149,7 +149,14 @@ says = [
   "A job keeps {arsenal/mib} MiB of events",
   "After {lookup/seconds} seconds or {lookup/mib} MiB the program is stopped",
   "runs at once, {lookup/programs} programs unless set",
+  "one line of at most {local/bytes} bytes",
+  "The run is stopped after {local/seconds} seconds, or earlier with `--seconds`, and after {local/mib} MiB of output",
 ]
+
+[[claim]]
+file = "site/i18n/topics/local-arsenal.toml"
+en = ["is stopped after a minute or after {local/mib} MiB of output"]
+cs = ["po minutě nebo po {local/mib} MiB výstupu se zastaví"]
 
 [[claim]]
 file = "docs/flows.md"
