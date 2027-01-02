@@ -14,11 +14,12 @@ use std::time::{Duration, Instant};
 
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::{json, Value};
+use tokio::signal::unix::SignalKind;
 use weapon_core::audit::{After, Audit, Ending};
 
 use crate::input::hand;
 use crate::turn::{started, touch, Turn};
-use crate::{apart, hear_end, hear_signals, line, pass_on, settle, trouble, Rest, Word};
+use crate::{apart, hear_end, hear_one, hear_signals, line, pass_on, settle, trouble, Rest, Word};
 
 /// How long a guard that was told to stop may take. It needs [`crate::LAST_WORDS`] at most,
 /// unless something stopped or stalled it.
@@ -141,7 +142,8 @@ pub(crate) fn watch(
     stop: impl Fn() -> bool + Send + 'static,
 ) -> Result<Went, String> {
     let (to, inbox) = channel();
-    hear_signals(&to).map_err(failed)?;
+    let heard = hear_signals(&to).and_then(|()| hear_one(SignalKind::pipe(), "PIPE", &to));
+    heard.map_err(failed)?;
     let with = |(wire, theirs)| {
         let handed = input.map_or(Ok(()), |input| hand(&wire, &input));
         handed.map(|()| (wire, theirs))

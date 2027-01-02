@@ -113,6 +113,15 @@ fn real_jq(test: &str) -> bool {
     here
 }
 
+/// What weapon still writes to it breaks the pipe, and the system tells weapon so by a signal.
+#[test]
+fn a_program_that_closes_its_input_early_is_not_stopped() {
+    let desk = Desk::with("early", "exec <&-; /bin/sleep 1; echo done");
+    let told = desk.jq(&["filter=."], &[b' '; 1 << 20]);
+    assert_eq!(told.end()["event"], "exited", "{:?}", told.events);
+    assert_eq!((told.lines("stdout"), told.code), (vec!["done"], Some(0)));
+}
+
 #[test]
 fn a_program_gets_its_input_and_nothing_of_the_user() {
     let desk = Desk::with(

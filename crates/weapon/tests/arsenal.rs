@@ -1816,9 +1816,7 @@ fn a_guard_whose_output_nobody_takes_stops_the_program() {
     drop(guard.process.stdout.take());
     assert_eq!(guard.word(), "killed");
     let end = guard.word();
-    // The signal of the broken pipe and the failed write say the same, and either can be first.
-    let why = ["nobody reads it", "the signal PIPE"];
-    assert!(why.iter().any(|why| end.contains(why)), "{end}");
+    assert!(end.contains("nobody reads it"), "{end}");
     guard.process.wait().unwrap();
 }
 

@@ -157,25 +157,32 @@ fn apart(work: impl FnOnce() + Send + 'static) -> io::Result<()> {
 
 /// Every signal that asks a process to end, and that it can hear, becomes a word. They are
 /// registered once and before anything is started, so none is lost in between.
+///
+/// That of a broken pipe is not among them: the guard gets it from its own writing when a program closes its
+/// stdin early, which is no end. Whoever writes to nobody but a reader adds it with [`hear_one`].
 fn hear_signals(to: &Sender<Word>) -> io::Result<()> {
-    for (kind, name) in [
+    let mut all = [
         (SignalKind::hangup(), "HUP"),
         (SignalKind::interrupt(), "INT"),
         (SignalKind::quit(), "QUIT"),
         (SignalKind::user_defined1(), "USR1"),
         (SignalKind::user_defined2(), "USR2"),
-        (SignalKind::pipe(), "PIPE"),
         (SignalKind::terminate(), "TERM"),
-    ] {
-        let (mut heard, to) = (signal(kind)?, to.clone());
+    ]
+    .into_iter();
+    all.try_for_each(|(kind, name)| hear_one(kind, name, to))
+}
+
+fn hear_one(kind: SignalKind, name: &'static str, to: &Sender<Word>) -> io::Result<()> {
+    let to = to.clone();
+    signal(kind).map(|mut heard| {
         tokio::spawn(async move {
             loop {
                 heard.recv().await;
                 let _ = to.send(Word::Stop(format!("stopped by the signal {name}")));
             }
         });
-    }
-    Ok(())
+    })
 }
 
 /// Tell when a child ends, and leave it unreaped: until then nobody else gets its number.
