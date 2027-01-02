@@ -1,0 +1,27 @@
+File name:           recording
+File type:           pcapng
+File encapsulation:  ether
+File timestamp precision:  microseconds (6)
+Packet size limit:   file hdr: (not set)
+Packet size limit:   inferred: 60 bytes
+Number of packets:   2
+File size:           296 bytes
+Data size:           1560 bytes
+Capture duration:    60.000000 seconds
+Earliest packet time: 2026-01-01 00:00:00.000000
+Latest packet time:   2026-01-01 00:01:00.000000
+Data byte rate:      26.00 bytes/sec
+Data bit rate:       208.00 bits/sec
+Average packet size: 780.00 bytes
+Average packet rate: 0.03 packets/sec
+SHA256:              1561044ca926319c8dcf32ec17ab9982376591487e272b5a0bc78ef473c1cb8e
+SHA1:                00e55db373552963f3b283b7578ca851603c8e34
+Strict time order:   True
+Number of interfaces in file: 1
+Interface #0 info:
+                     Encapsulation = Ethernet (1 - ether)
+                     Capture length = 0
+                     Time precision = microseconds (6)
+                     Time ticks per second = 1000000
+                     Number of stat entries = 1
+                     Number of packets = 2

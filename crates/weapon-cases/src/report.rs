@@ -11,6 +11,7 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::acquisition::{self, Acquisition, Kind};
 use crate::case::{Case, Judged};
 use crate::cite::Cite;
 use crate::item::{Course, Holds, State, KINDS};
@@ -165,6 +166,10 @@ pub fn words(language: Language) -> Value {
         let told = json!({ "word": say.of(o.told()), "whole": o.is_whole(), "together": say.of(together(*o)) });
         (o.word().to_string(), told)
     });
+    let acquired = Kind::ALL.iter().map(|k| {
+        let told = json!({ "word": say.of(k.told()), "admits": say.of(k.admits()) });
+        (k.word().to_string(), told)
+    });
     let ends = [End::Open, End::Answered, End::CannotDecide];
     let ends = ends.map(|e| {
         (
@@ -181,6 +186,7 @@ pub fn words(language: Language) -> Value {
         "outcomes": outcomes.collect::<serde_json::Map<_, _>>(),
         "ends": serde_json::Map::from_iter(ends),
         "lacks": LACKS.map(|both| (both[0].to_string(), json!(say.of(both)))).into_iter().collect::<serde_json::Map<_, _>>(),
+        "acquisitions": acquired.collect::<serde_json::Map<_, _>>(),
         "parts": PARTS.iter().map(|(title, kinds)| json!({ "title": say.of(*title), "kinds": kinds })).collect::<Vec<_>>(),
     })
 }
@@ -200,6 +206,33 @@ impl Writer<'_> {
     fn head(&mut self, both: [&str; 2]) {
         let title = self.say.of(both);
         self.line(&format!("\n## {title}\n"));
+    }
+
+    /// How the material came to be, as somebody said it, and what it cannot show.
+    fn acquired(&mut self, of: &Acquisition) {
+        let word = self.say.of(of.given.kind.told());
+        let by = self.say.of(["as told by", "jak uvádí"]);
+        let mut all = vec![format!("{word}, {by} {}", plain(&of.given.by))];
+        for (name, _, label) in acquisition::FACTS {
+            let label = self.say.of(label);
+            all.push(match of.given.facts.get(name) {
+                Some(text) => format!("{label}: {}", plain(text)),
+                None => format!("{label}: {}", self.say.of(["nobody said", "nikdo neuvedl"])),
+            });
+        }
+        if !of.missing.is_empty() {
+            let word = self.say.of(["missing", "chybí"]);
+            all.push(format!("{word}: {}", plain(&of.missing.join(", "))));
+        }
+        let word = self.say.of([
+            "weapon vouches for the bytes from",
+            "za bajty ručí weapon od",
+        ]);
+        all.push(format!("{word} {}", of.vouched_from));
+        all.push(self.say.of(of.given.kind.admits()).into());
+        for text in all {
+            self.line(&format!("  - {text}"));
+        }
     }
 
     fn places(&mut self, both: [&str; 2], places: &[Cite]) -> Result<(), String> {
@@ -417,6 +450,12 @@ impl Writer<'_> {
                 one.bytes,
                 one.sha256
             ));
+            if one.media == acquisition::MEDIA {
+                let bytes = self.cases.bytes(case, &one.id)?;
+                if let Some(taken) = acquisition::read(&one.media, &bytes) {
+                    self.acquired(&taken);
+                }
+            }
         }
         self.head(["Method and its limits", "Metoda a její meze"]);
         if let (Some(pack), Some(used)) = (method, &case.opened.pack) {
@@ -464,7 +503,7 @@ impl Cases {
         };
         writer.write()?;
         for one in &case.artifacts {
-            self.bytes(case, &one.id)?;
+            self.intact(case, &one.id)?;
         }
         let text = writer.text;
         let stood = pack::progress(case);
@@ -539,6 +578,11 @@ mod tests {
             assert_eq!(facts[0]["holds"], "item");
             assert_eq!(facts[3]["holds"]["one_of"][2], "candidate");
             assert_eq!(words["outcomes"]["unavailable"]["whole"], false);
+            let acquired = words["acquisitions"].as_object().unwrap();
+            assert_eq!(acquired.len(), Kind::ALL.len());
+            assert!(acquired
+                .values()
+                .all(|k| k["word"] != "" && k["admits"] != ""));
             // Every kind stands in one part; the events have the timeline.
             let parts = words["parts"].as_array().unwrap().iter();
             let kinds = parts.flat_map(|p| p["kinds"].as_array().unwrap());

@@ -9,6 +9,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{json, Map, Value};
 use weapon_cases::case::{Artifact, Made, Method, Run};
+use weapon_cases::document::Beside;
 use weapon_cases::item::{self, Course, Holds, State, KINDS};
 use weapon_cases::pack::{self, PACKS};
 use weapon_cases::report::{clear, Language};
@@ -16,7 +17,7 @@ use weapon_cases::{document, read, store, By, Case, Cases, Item, Opened, Outcome
 
 use crate::audit::{Ending, Start};
 use crate::config::Config;
-use crate::document::Answered;
+use crate::document::{Answered, Place};
 use crate::operations::{hashed, object, text, Desk};
 
 /// The most entries, or lines of a text, of one page.
@@ -272,7 +273,7 @@ pub(crate) mod form {
                 "case": the_case(),
                 "artifact": text("The id of the artifact, such as a1"),
                 "reader": { "type": "string", "enum": read::readers(), "description":
-                    "How to read it. weapon itself reads a mail, a table with a line of names and the audit export of a service; programs on this machine read what a file says of itself (metadata), a PDF, a Word document, an OpenDocument text, a saved web page and the text in a picture (ocr)" },
+                    "How to read it. weapon itself reads a mail, a table with a line of names and the audit export of a service; programs on this machine read what a file says of itself (metadata), a PDF, a Word document, an OpenDocument text, a saved web page, the text in a picture (ocr), whether an image in the format of EnCase is whole (image) and what a packet recording covers (recording)" },
                 "events": whole("How many of the events it finds also become statements for the timeline, the earliest first"),
             }),
             json!({ "case": "c-1-1", "artifact": "a1", "reader": "mail" }),
@@ -538,10 +539,12 @@ impl Desk<'_> {
     pub(crate) fn evidence(&self, asked: Show) -> Result<Value, String> {
         let shelf = self.shelf()?;
         let case = shelf.read(&asked.case)?;
-        let (artifact, bytes) = (
-            case.artifact(&asked.artifact)?,
-            shelf.bytes(&case, &asked.artifact)?,
-        );
+        let artifact = case.artifact(&asked.artifact)?;
+        // An image is no text, and too large to be held.
+        let bytes = match artifact.bytes > store::MOST_BYTES {
+            true => vec![0xff],
+            false => shelf.bytes(&case, &asked.artifact)?,
+        };
         // Secrets are looked for in the whole text: a line of a key alone would not be known as one.
         let text = String::from_utf8(bytes)
             .ok()
@@ -576,19 +579,27 @@ impl Desk<'_> {
             let case = shelf.read(&asked.case)?;
             let from = case.artifact(&asked.artifact)?.clone();
             let began = store::now();
-            let bytes = shelf.bytes(&case, &asked.artifact)?;
-            let (tool, made) = match program {
+            let bytes = || shelf.bytes(&case, &asked.artifact);
+            let own = vec![from.id.clone()];
+            let place = Place { case: &case.id, artifact: &from.id, folder: None, into: None };
+            let (tool, made, inputs) = match program {
+                Some(document) if document.file.is_some() => {
+                    let (made, inputs) = self.read_copy(shelf, &case, document, &from, None)?;
+                    (document.told(), made, inputs)
+                }
                 Some(document) => (
                     document.told(),
-                    self.read_with(document, [&case.id, &from.id], &bytes)?,
+                    self.read_with(document, place, &bytes()?, &Beside::default())?,
+                    own,
                 ),
                 None => (
                     format!("weapon {}", asked.reader),
                     Answered {
-                        read: read::read(&asked.reader, &bytes)?,
+                        read: read::read(&asked.reader, &bytes()?)?,
                         version: env!("CARGO_PKG_VERSION").into(),
                         code: None,
                     },
+                    own,
                 ),
             };
             let found = made.read;
@@ -596,7 +607,7 @@ impl Desk<'_> {
                 id: String::new(),
                 tool,
                 version: made.version,
-                inputs: vec![from.id.clone()],
+                inputs,
                 outcome: found.outcome,
                 code: made.code,
                 began,
@@ -771,7 +782,9 @@ impl Desk<'_> {
                 return Err("the case has another title, so nothing was deleted".into());
             }
             shelf.forget(&asked.case)?;
-            Ok(json!({ "case": asked.case, "deleted": true }))
+            // They lie outside the case, and a program may still work on one.
+            let left = crate::images::copies_of(self.cfg, &asked.case);
+            Ok(json!({ "case": asked.case, "deleted": true, "copies_left": left }))
         })
     }
 }

@@ -508,6 +508,22 @@ def questions : List Question := [
         | _ => none
       return toJson (match Evidence.eyes (who (← field String case "wrote")) (who (← field String case "reviewed")) with
         | .two => "two" | .same => "same" | .unknown => "unknown") },
+  { name := "image"
+    cases := [true, false].flatMap fun refused => [true, false].flatMap fun read => [true, false].flatMap fun stored =>
+      [true, false].flatMap fun same => [true, false].flatMap fun errors => [true, false].map fun success =>
+        json% { "refused": $(refused), "read": $(read), "stored": $(stored), "same": $(same), "errors": $(errors),
+          "success": $(success) }
+    answer := fun case => do
+      let seen : Images.Seen := {
+        refused := ← field Bool case "refused", read := ← field Bool case "read", stored := ← field Bool case "stored",
+        same := ← field Bool case "same", errors := ← field Bool case "errors", success := ← field Bool case "success" }
+      let word := fun (a : String) => match a with
+        | "yes" => Images.Agrees.yes | "no" => .no | "not_compared" => .notCompared | _ => .notGiven
+      let copied := ["not_given", "yes", "no", "not_compared"].filter fun a => Images.mayCopy (Images.judge seen) (word a) true
+      let verdict := match Images.judge seen with
+        | .whole => "whole" | .damaged => "damaged" | .cutShort => "cut_short" | .noImage => "no_image"
+        | .notKnown => "not_known"
+      return json% { "verdict": $(verdict), "copied": $(copied) } },
   { name := "guard"
     cases := [0, 1, 2].flatMap fun limit => [0, 5, 10].flatMap fun window =>
       [0, 4, 5, 6].map fun every =>

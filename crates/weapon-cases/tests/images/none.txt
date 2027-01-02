@@ -1,0 +1,7 @@
+ewfverify 20140817
+
+Unable to open EWF image file(s).
+libewf_segment_file_read_file_header: unsupported segment file signature.
+libewf_handle_open_file_io_pool: unable to read segment file header.
+libewf_handle_open: unable to open handle using a file IO pool.
+verification_handle_open_input: unable to open files.

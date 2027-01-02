@@ -1681,6 +1681,16 @@
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
      "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "a_segment_that_is_not_there_is_named",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "a_recording_is_read_on_a_copy_and_says_what_it_lost",
+     "neighbours": false
     }
    ],
    "mcp": [
@@ -1739,6 +1749,16 @@
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
      "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "what_is_wrong_with_an_image_is_told_apart_and_no_copy_is_made_of_it",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "what_is_too_large_to_be_held_is_shown_by_what_is_known_of_it",
+     "neighbours": false
     }
    ],
    "mcp": [
@@ -1775,6 +1795,11 @@
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
      "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
     }
    ],
    "http": [
@@ -1787,12 +1812,22 @@
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
      "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
     }
    ],
    "mcp": [
     {
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
      "neighbours": false
     }
    ],
@@ -1806,6 +1841,11 @@
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
      "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
     }
    ],
    "benchmark": [
@@ -1814,7 +1854,100 @@
      "name": "operation_read_evidence_1000_lines"
     }
    ],
+   "theorems": [
+    "Weapon.Images.whole_needs_everything",
+    "Weapon.Images.without_a_hash_nothing_is_compared",
+    "Weapon.Images.a_difference_shows"
+   ]
+  },
+  {
+   "name": "take_over",
+   "command": [
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "nothing_is_taken_that_was_not_put_there_for_it",
+     "neighbours": false
+    }
+   ],
+   "http": [
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
+    }
+   ],
+   "mcp": [
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
+    }
+   ],
+   "rhai": [
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
+    }
+   ],
+   "benchmark": [
+    {
+     "file": "crates/weapon-core/benches/operations/mod.rs",
+     "name": "operation_take_over_8_mebibytes"
+    }
+   ],
    "theorems": []
+  },
+  {
+   "name": "working_copy",
+   "command": [
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
+    }
+   ],
+   "http": [
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "nothing_is_taken_that_was_not_put_there_for_it",
+     "neighbours": false
+    }
+   ],
+   "mcp": [
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
+    }
+   ],
+   "rhai": [
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
+    }
+   ],
+   "benchmark": [
+    {
+     "file": "crates/weapon-core/benches/operations/mod.rs",
+     "name": "operation_working_copy_8_mebibytes"
+    }
+   ],
+   "theorems": [
+    "Weapon.Images.no_part_is_copied",
+    "Weapon.Images.whole_needs_everything"
+   ]
   },
   {
    "name": "source",
@@ -1989,6 +2122,16 @@
     {
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "a_segment_that_is_not_there_is_named",
      "neighbours": false
     }
    ],
@@ -2243,6 +2386,11 @@
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
      "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/images.rs",
+     "name": "an_image_is_taken_over_verified_and_copied_through_every_door",
+     "neighbours": false
     }
    ],
    "mcp": [
@@ -2305,9 +2453,9 @@
    "en": "It shows the lines of a stored text, page by page. It decides nothing.",
    "cs": "Ukazuje řádky uloženého textu po stránkách. Nic nerozhoduje."
   },
-  "read_evidence.theorems": {
-   "en": "It parses formats of others, such as mail. A model of a parser would repeat the parser, so tests with real forms hold it.",
-   "cs": "Rozebírá cizí formáty, například poštu. Model rozboru by jen opakoval rozbor, proto ho drží testy se skutečnými tvary."
+  "take_over.theorems": {
+   "en": "It copies bytes from one folder and hashes them on the way. That no link leads out of the folder and that nothing half written gets a name are facts about the disk, and tests look there.",
+   "cs": "Kopíruje bajty z jediné složky a počítá přitom jejich otisk. Že ze složky nevede odkaz a že nic napůl zapsaného nedostane jméno, jsou skutečnosti na disku a dívají se tam testy."
   },
   "witness.benchmark": {
    "en": "Nearly all of its time is the program of the witness and `ssh-keygen`, which checks the signature. weapon's own share is reading the case, which the benchmark of `case` measures.",

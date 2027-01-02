@@ -1,4 +1,4 @@
-<!-- of: 0ad1a804 -->
+<!-- of: 6f4a2ddd -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -6,7 +6,7 @@
 Případ drží, co klient předal, co se o tom tvrdí, kdo to posoudil a co se pořád neví. Na jeho konci je zpráva,
 která u každého výroku uvádí zdroj. Proč je postavený právě takhle, vysvětluje
 [ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md), a jak ho doložit někomu dalšímu,
-[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md).
+[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md). Pro obrazy disků a záznamy provozu to popisuje [ADR 0025](adr/0025-an-image-is-taken-over-and-copied-when-whole.md).
 
 ```sh
 weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic
@@ -222,8 +222,8 @@ nalezené události zapíšou i na časovou osu.
 
 ### PDF, dokument Wordu, webová stránka nebo obrázek
 
-Ty čte program na vašem stroji. weapon mu předá obsah a převezme text. Program nedostane cestu k souboru ani
-žádný váš argument, nemůže do žádného souboru nic zapsat a po 60 sekundách nebo 16 MiB se zastaví. Proč a co se tím neomezí, uvádí
+Ty čte program na vašem stroji. weapon mu předá obsah a převezme text. Program nedostane cestu k souboru, kromě
+obrazů disku a záznamů provozu níže, ani žádný váš argument, nemůže do žádného souboru nic zapsat a po 60 sekundách nebo 16 MiB se zastaví. Proč a co se tím neomezí, uvádí
 [ADR 0021](adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md).
 
 <!-- derived:documents-cs -->
@@ -236,6 +236,9 @@ Ty čte program na vašem stroji. weapon mu předá obsah a převezme text. Prog
 | `docx` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f docx -t plain --wrap=none` |
 | `odt` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f odt -t plain --wrap=none` |
 | `html` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f html -t plain --wrap=none` |
+| `image` | [ewfverify](https://github.com/libyal/libewf) | `ewfverify -q -d sha256 image.E01` |
+| `recording` | [capinfos](https://www.wireshark.org/docs/man-pages/capinfos.html) | `capinfos -M -A recording` |
+| `copy` | [ewfexport](https://github.com/libyal/libewf) | `ewfexport -q -u -f raw -t - image.E01` |
 <!-- /derived -->
 
 ```sh
@@ -257,6 +260,55 @@ weapon providers                                   # které z programů jsou tu 
   Neuvádí, jaká jazyková data Tesseract použil, a s jinými může vyjít jiný text.
 - `lookups` v konfiguraci určuje, kolik programů smí každý proces weaponu spustit naráz, a to i s těmi, které spouští
   `weapon lookup`. Při `0` neběží žádný a tyto čtečky weapon odmítne.
+
+### Obraz disku nebo záznam síťového provozu
+
+weapon žádný obraz nepořizuje a provoz nezaznamenává. Převezme, co pořídil někdo jiný, nechá to zkontrolovat osvědčeným programem a vytvoří pracovní kopii.
+
+```sh
+weapon case take CASE disk.E01 --kind physical_image --source "the client" --by "an analyst" \
+    --range "sectors 0 to 8191" --read-errors none --write-protection "a write blocker" \
+    --reference HASH --reference-from "the signed protocol"
+weapon case read CASE a2 image                     # je obraz celý a odpovídá tomu hashi
+weapon case copy CASE a2 --by "an analyst" --why "To look for a mail"
+weapon case take CASE traffic.pcapng --kind live_collection --source "the client" --by "an analyst" \
+    --range "the interface of the mail server" --consistency "recorded while the server worked"
+weapon case read CASE a5 recording                 # období, počet paketů a co se ztratilo
+```
+
+Soubory pocházejí z jediné složky, kterou v konfiguraci uvádí `intake`; bez ní weapon nepřevezme nic. Volající zadá jen název souboru v ní. Cestu, odkaz
+i složku weapon odmítne, stejně jako příjmovou složku uvnitř stromu, který zkoumá. Jedno převzetí má nejvýš 1 TiB a na disku nechá volný 1 GiB.
+Obrazy ve formátu EnCase mívají víc částí, `.E01`, `.E02` a tak dál. Zadejte první a weapon vezme i ostatní. Chybějící část pojmenuje a
+takový obraz pak neověří ani nezkopíruje.
+
+**Jak obraz vznikl, říká člověk.** weapon to ze souboru nevyčte, protože program do něj zapíše, co se mu zadalo. Co je potřeba uvést, záleží na
+druhu, a odpovědí je i „není známo“. Co nikdo neuvedl, stojí tak i v záznamu a ve zprávě.
+
+<!-- derived:acquisitions-cs -->
+| Druh | Co to je | Musí uvést | Co neukáže |
+| --- | --- | --- | --- |
+| `physical_image` | obraz celého média | `range`, `read_errors`, `write_protection` | Obsahuje to, co médium při čtení vydalo. Co stálo v nečitelném sektoru, v něm není, a šifrované médium zůstává zašifrované. |
+| `logical_export` | export vybraných dat | `range`, `consistency` | Obsahuje to, co někdo vybral. Smazané soubory, volné místo a to, co vynechal exportující program, v něm nejsou. |
+| `snapshot` | snapshot | `range`, `consistency` | Obsahuje to, co měl systém v tu chvíli zapsané. Co bylo jen v paměti, v něm není, a databáze v něm může být nedokončená. |
+| `live_collection` | sběr z běžícího systému | `range`, `consistency` | Systém běžel dál a samotný sběr ho změnil. Jeho části pocházejí z různých okamžiků a nikdo ho nezopakuje. |
+| `handed_over` | předáno, pořídil někdo jiný |  | Nikdo v tomto případu neviděl, jak vznikl. Co se o tom říká, je slovo toho, kdo ho předal. |
+<!-- /derived -->
+
+Od okamžiku v `vouched_from` weapon ručí za to, že se bajty nezměnily. O době předtím neříká nic.
+
+- **Ověřený** znamená, že `ewfverify` přečetl obraz až do konce a vyšel mu hash, který je v obrazu uložený. Kdo obraz změní, může do něj uložit i nový hash.
+  Odpověď proto říká, že obraz souhlasí jen sám se sebou, dokud `--reference` nedodá hash, který přišel jinou cestou. Výsledek se bere z toho, co program
+  vypsal: celý, poškozený i s uvedením sektorů, useknutý, není to obraz, nebo to nejde určit. Návratový kód je u většiny z nich stejný.
+- **Pracovní kopie** obrazu je jeho obsah, který zapíše `ewfexport`. Jméno dostane, jen když má tentýž hash, jaký vyšel při ověření. Když program někdo zastaví
+  nebo selže, nezůstane z ní nic. Každý jiný soubor se zkopíruje, jak je. Kopie leží ve složce pojmenované po auditním logu s `.copies` na konci a případ
+  uvádí, že vznikla. weapon ji nemaže: `weapon case forget` vypíše kopie, které ještě existují.
+- **Záznam provozu** spočítá `capinfos`. Ztráty se znají, jen když je záznam sám uvádí, což umí pcapng; jinak odpověď řekne, že se neznají. Pakety uložené jen
+  do určité délky dělají výsledek neúplným.
+- Tyto programy dostanou kopii ve vlastní složce, nikdy soubor případu. Obraz smí trvat dvanáct hodin, záznam jednu. Na disku musí být místo na dva takové obrazy
+  a na obsah.
+- Nainstaluje je `brew install libewf wireshark` nebo `apt-get install ewf-tools wireshark-common`.
+- Jiné podoby obrazů, třeba prostou kopii nebo AFF4, weapon uloží a zkopíruje jako soubor. U prosté kopie `--reference` hned porovná SHA-256. Zašifrované
+  médium zůstane zašifrované: otevřít ho weapon neumí.
 
 ## Kde leží a kdo ho přečte
 
@@ -284,7 +336,7 @@ Pohled **Případy** na stránce `/console` pracuje s případy serveru, ze kter
 - **Časová osa** a **Vztahy**: události v pořadí a entity jako graf. Čára v něm je plná, když vztah uvádí zdroj, čárkovaná, když je
   odvozený, a tečkovaná, když je to jen kandidát.
 - **Podklady**: co klient předal a co z toho vzniklo. Vyberete soubor, nebo napíšete text; jeden požadavek unese jen malý soubor a
-  větší soubor předáte přes `weapon case add`. Citace se otevře na svém řádku a u každého řádku je vidět, která tvrzení ho citují.
+  větší soubor předáte přes `weapon case add` nebo z příjmové složky formulářem pro obrazy a záznamy. Vznikne tu i pracovní kopie. Citace se otevře na svém řádku a u každého řádku je vidět, která tvrzení ho citují.
 - **Běhy a zdroje**: jak každý skončil a co říkají všechny zdroje dohromady.
 - **Předávání a export**: co se s podklady stalo, kdo to zapsal a kdo se prokázal tokenem, a po který řádek případ potvrdil někdo
   zvenku. Odtud se zapíše předání, požádá svědek, vloží se, co podepsal příjemce, a případ se exportuje. Odpověď rozlišuje svědky,

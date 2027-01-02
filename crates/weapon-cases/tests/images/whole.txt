@@ -1,0 +1,9 @@
+ewfverify 20140817
+
+
+MD5 hash stored in file:		5d2f5d5e32582cc578f2390d83d9f4e0
+MD5 hash calculated over data:		5d2f5d5e32582cc578f2390d83d9f4e0
+SHA256 hash stored in file:		N/A
+SHA256 hash calculated over data:	19d75d38ba5e7ede94346c85de25785ac0f00d1ea743a5ed22699a43f9841354
+
+ewfverify: SUCCESS
