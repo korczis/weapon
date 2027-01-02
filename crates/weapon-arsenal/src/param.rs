@@ -70,7 +70,11 @@ impl Kind {
             Self::Filter => filter(text),
             Self::InFile | Self::Folder => Some(std::path::absolute(text).ok()?.to_str()?.into()),
             Self::Revision => revision(text).then(|| text.into()),
-            Self::Object => revision(text.split(':').next()?).then(|| text.into()),
+            Self::Object => text
+                .split(':')
+                .next()
+                .is_some_and(revision)
+                .then(|| text.into()),
             Self::Flag => ["true", "false"].contains(&text).then(|| text.into()),
         }
     }
