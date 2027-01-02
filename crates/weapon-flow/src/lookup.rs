@@ -42,6 +42,7 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
         tool: question.asked.tool.clone(),
         target: question.asked.target.clone(),
         limits: None,
+        given: None,
     };
     let tool = catalog::get(&asked.tool)?;
     let waits = || match question.gone.load(Ordering::SeqCst) {
@@ -49,11 +50,13 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
         false => Ok(()),
     };
     waits()?;
-    if tool.mode == Mode::Active {
-        let why = format!(
-            "`{}` sends packets to its target; a scan runs it, inside the engagement",
-            tool.id
-        );
+    // Only a mode that is named as open is asked, so a new one is refused here.
+    if !tool.mode.answers_callers() {
+        let why = match tool.mode {
+            Mode::Active => "sends packets to its target; a scan runs it, inside the engagement",
+            _ => "runs only from the command line of this machine",
+        };
+        let why = format!("`{}` {why}", tool.id);
         return Err(audit.refuse("lookup", caller, json!(asked), why));
     }
     // Judged here too, so that a refusal is told and names its caller. The guard judges it itself.
@@ -72,7 +75,8 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
         waits: true,
     });
     // As it was judged, and not as it was written.
-    let target = cleared.plan().target.to_string();
+    let target = cleared.plan().target.iter().map(ToString::to_string);
+    let target: String = target.collect();
     run.args(["arsenal", "run", "--", &asked.tool, &target]);
     // The child holds its end of stdin, and hears by it when this process is gone.
     run.stdin(Stdio::piped()).stdout(Stdio::piped());

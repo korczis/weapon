@@ -119,7 +119,7 @@ pub fn keep(
     hold(store, request, |sink, job| {
         let stop = move || job.asked_to_stop();
         // The end of the program is in the log already. Without room for it here the job counts as lost.
-        end(watch(guard, audit, &request.caller, turn, sink, stop))
+        end(watch(guard, audit, &request.caller, turn, None, sink, stop))
     })
 }
 

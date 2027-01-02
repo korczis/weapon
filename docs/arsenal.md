@@ -8,6 +8,7 @@ runs a program that is installed here, such as nmap, and tells what it does whil
 ```sh
 weapon arsenal tools                       # the table below
 weapon arsenal run whois example.com       # a passive program
+weapon arsenal local jq filter=.name input=people.json   # a local program
 ```
 
 An active program, one that sends packets to its target, needs two things of you first: elevated mode, and
@@ -55,6 +56,7 @@ an error, also with `--plan`.
 | `gau` | passive | Addresses of pages that web archives know | `gau NAME` |
 | `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
 | `nmap` | active | Open TCP ports, by connecting to them | `nmap -sT -n -Pn --disable-arp-ping -p PORTS --max-rate RATE -oX - NETWORKS` |
+| `jq` | local | What a filter makes of JSON, one value a line | `jq -c --unbuffered -L . [-r] [-R] [-s] [-n] [-S] [-e] -- FILTER < INPUT` |
 <!-- /derived -->
 
 The table is derived from `TOOLS` in
@@ -66,15 +68,17 @@ The table is derived from `TOOLS` in
   the record, which the holder of the addresses can run. The second follows from how whois works; it was
   not tried.
 - **Active** programs send packets to the target.
+- **Local** programs have no target and send nothing. They work on what you give them, on the command line only:
+  see [jq, on what you give it](#jq-on-what-you-give-it).
 
 ## What a run needs
 
-| Check | Passive | Active |
-| --- | --- | --- |
-| `modes.orchestrate` is on | yes | yes |
-| `modes.elevated` is on, because the program is marked `high` | no | yes |
-| Ports, rate and duration are given, and with the addresses lie inside the engagement | no | yes |
-| The start can be written to the audit log | yes | yes |
+| Check | Passive | Active | Local |
+| --- | --- | --- | --- |
+| `modes.orchestrate` is on | yes | yes | yes |
+| `modes.elevated` is on, because the program is marked `high` | no | yes | no |
+| Ports, rate and duration are given, and with the addresses lie inside the engagement | no | yes | no |
+| The start can be written to the audit log | yes | yes | yes |
 
 The engagement is the file that `weapon.toml` names, the same one `weapon scan` uses
 ([`engagement.example.toml`](../engagement.example.toml)). No option of `arsenal` names another.
@@ -114,6 +118,8 @@ nmap, and a configuration file can do the same. So it starts with
 - an empty folder as its home, its configuration folder and its working directory, which is removed
   after the run.
 
+A local program gets less: no variable at all, and no home.
+
 **Your own configuration and API keys are not used**, by the passive programs either: subfinder and
 gau ask only the sources that need no key. A proxy set in the environment is not used.
 
@@ -123,9 +129,49 @@ nmap finds the home of the account without `HOME` and may read its tables of nam
 name ports in the output. A file that was open in the shell without close-on-exec stays open for the program
 too, as for any other command.
 
+## jq, on what you give it
+
+```sh
+weapon arsenal local jq filter=.name input=people.json
+cat people.json | weapon arsenal local jq 'filter=.age > 17' exit-status=true
+```
+
+Each value is written as `NAME=VALUE`. Without `input`, weapon takes its own stdin:
+
+<!-- derived:jq -->
+| Value | Needed | What it is |
+| --- | --- | --- |
+| `raw-output` | no | Write a text without its quotes and escapes |
+| `raw-input` | no | Take each line of the input as a text, not as JSON |
+| `slurp` | no | Take all of the input as one list |
+| `null-input` | no | Run the filter once, on `null`; `inputs` in it reads the input |
+| `sort-keys` | no | Sort the keys of each object |
+| `exit-status` | no | Say by the exit code whether the last value is false, null or missing |
+| `filter` | yes | What to do with each JSON value, in the language of jq |
+| `input` | no | The file to read; without it, what comes on stdin |
+<!-- /derived -->
+
+Each result of jq is an event `line` as soon as it is there, also while the input still comes.
+
+- **The input.** weapon opens the file and passes its content on. jq learns no path, and a folder is refused. So is
+  a terminal on stdin, where you would wait for jq and jq for you; `</dev/null` gives it nothing.
+- **The filter** is one line of at most 4,096 bytes. One that begins with `-` is refused, so write `(-1)`. So is one
+  that begins with `import`, `include` or `module`, because it can read any file of yours. `env` is empty in a
+  filter.
+- **The end.** The run is stopped after 60 seconds, or earlier with `--seconds`, and after 16 MiB of output.
+  Its memory has no bound.
+- **The exit code** is the one of jq, and `means` in the event `exited` says what it means: 0 it ended by itself, 2 it did
+  not understand its command line, 3 the filter is not valid, 5 the input is not JSON or the filter failed on
+  it. With `exit-status` a `1` says that the last value is false or null, and a `4` that there was none. A
+  filter can choose its own with `halt_error`. When weapon stopped the run, the code is 1 and the event is `failed`.
+- **The log** holds the filter, and the list of processes shows it to other users of this machine. Put no password into it.
+
+jq 1.7 or newer is needed; an older one refuses the command line. Nobody asks a local program over HTTP, MCP or Rhai.
+[ADR 0027](adr/0027-a-local-program-runs-from-the-command-line-only.md) says why, and what of jq is left out.
+
 ## Who stops it
 
-`weapon arsenal run` is two processes. The one you start only passes the output on. It starts weapon
+`weapon arsenal run` and `weapon arsenal local` are two processes each. The one you start only passes the output on. It starts weapon
 again as the guard, which judges the run, owns the process group of the program and kills that group
 
 - when the time is over, also while nobody reads the output,
@@ -235,7 +281,7 @@ nmap gets.
 
 `lookup` asks one passive program about one target and waits for its answer: `weapon lookup whois example.com`,
 `POST /lookup`, the MCP tool `weapon_lookup` and `operate("lookup", …)` in a script. An active program is
-refused there; nmap is asked as a scanner, inside the engagement.
+refused there; nmap is asked as a scanner, inside the engagement. A local one is refused as well.
 
 - It needs `orchestrate` and, over HTTP, the local token. The run is judged and logged like one of
   `weapon arsenal run`, with the caller's name.
