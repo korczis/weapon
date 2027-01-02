@@ -45,7 +45,7 @@ artifact, `a3#L4-7` its lines four to seven and `a3#P2` a page. A place that is 
 | `question` | `u1` | no |  | `ask` |
 | `recommendation` | `n1` | no | `because` |  |
 | `decision` | `d1` | yes | `result` |  |
-| `action` | `m1` | no | `owner` | `because`, `due` |
+| `action` | `m1` | no | `owner` | `because`, `due`, `measure`, `system`, `device`, `device_name`, `keeps`, `pid`, `started`, `sha256`, `before`, `touches` |
 <!-- /derived -->
 
 **A review** says who judged the statement and why. What was confirmed or rejected stays that way; a correction is a new statement
@@ -292,6 +292,53 @@ From the moment in `vouched_from` weapon vouches that the bytes are the same. It
 - Other forms of images, such as a raw copy or AFF4, are kept and copied as files. Of a raw copy `--reference` compares a SHA-256 at once. An encrypted
   medium stays encrypted: weapon has no way to open one.
 
+## A measure on a device
+
+An action can be one that weapon sends to the system that manages the devices of the client: cut a device off, connect it again, or end one
+process. The first such system is Microsoft Defender for Endpoint. It was tested against a simulated system only, so try it first on a device that you set aside for it.
+
+```sh
+weapon case state CASE action "Cut desk-1 off" --by "an analyst" --fact "owner=the client" --fact measure=isolate \
+    --fact system=edr --fact device=ID --fact device_name=desk-1.example.com --fact keeps=management_only \
+    --fact before=collected_first --fact "touches=open connections"
+weapon case review CASE m1 reviewed --by "an analyst" --why "The id is from the console of the system"
+WEAPON_TOKEN=$TOKEN_OF_CLIENT weapon case review CASE m1 authorized --by "the client" --why "It sends data out"
+WEAPON_TOKEN=$TOKEN_OF_ANALYST weapon case measure CASE m1 --device desk-1.example.com --by "an analyst" --why "Agreed by phone"
+weapon case measure-state CASE o1        # ask until it says confirmed; `answer` names the artifact, here a2
+WEAPON_TOKEN=$TOKEN_OF_ANALYST weapon case review CASE m1 performed --by "an analyst" --why "The system confirms it" --supports a2
+```
+
+`ID` is the id of the device in Defender, forty digits of 0-9 and a-f. Both persons are a `[[principal]]` of the kind `person`, and `edr` is the
+`name` of a `[[manager]]` that allows `isolate`.
+
+- **Two persons** take part, each with a token of their own: one authorizes, another one starts. A script, a flow and an assistant can propose a
+  measure and can neither authorize, start nor close one. Whoever holds a person's token counts as that person.
+- **A permission holds 24 hours**, and no longer than the `due` of the action. After that, propose the action again.
+- **Before it is sent**, weapon compares the id and the name of the device with the system. It refuses while the system still works on another measure for it, and while the same is open in another case.
+- **The order is written into the case first.** So a lost answer leaves a trace: the order is then `not_known`, and the same is not sent again until the system says that
+  it failed or does not list it. If the system itself gave up waiting, the order stays `not_known`: look at the device.
+- **A person closes an order** of which the system says nothing more. They look at the device, add what shows its state to the case and review the action
+  as `performed` or `cancelled` with that place in `--supports`. A new action can then be authorized.
+- **As long as nobody knows what came of an order**, the case cannot be deleted. While any case of the folder cannot be read, no measure is
+  sent, and the refusal names that case. Look at its folder and move it away from the others if it is damaged.
+
+| State of an order | What it says | Sent again |
+| --- | --- | --- |
+| `not_known` | no answer that settles it; it may have happened | no |
+| `accepted` | the system took it over, and nothing is confirmed | no |
+| `confirmed` | the system says that it was done | no |
+| `failed` | the system refused it, was not reached, or says that it failed or was cancelled | yes |
+| `absent` | at least ten minutes after it was sent, the complete list of the system does not hold it | yes |
+
+- **What the system says of a measure** is kept as an artifact; of a refusal only its code is noted. A person cites it when they say that the action was performed. Check by another way whether the device is really cut off.
+- **A process** is its number, the time of its start to the millisecond with its zone, and the SHA-256 of its program in lower case, because Windows gives the
+  number of an ended process to a new one. An administrator uploads
+  `scripts/defender/weapon-end-process.ps1` into the library of the system. It compares all three on the device and ends that one process or none.
+  Live response has to be on there, and the script either signed by the client or unsigned scripts allowed.
+- **`[[manager]]`** in `weapon.example.toml` names the system and the measures that the client agreed to. Without it nothing is ever sent.
+
+[ADR 0028](adr/0028-a-measure-is-sent-once-and-by-a-second-person.md) has the reasons.
+
 ## Where it lies and who can read it
 
 The folder is named after the audit log with `.cases` behind it, so without a setting it is `.weapon/audit.jsonl.cases`. Only your account may enter it.
@@ -315,7 +362,7 @@ The view **Cases** of `/console` works on the cases of the server it comes from.
 
 - **Overview**: the steps of its service, done or missing, and what else is open.
 - **Statements**: each with its facts, its places, its reviews and what corrects it. A new one is written in a form that asks for the
-  facts of its kind only, and a review offers only the states that may follow.
+  facts of its kind only, and a review offers only the states that may follow. An authorized measure is sent from here, and its orders stand under it.
 - **Timeline** and **Relations**: the events in their order, and the entities as a graph. A line in it is solid when a source
   states the relation, dashed when it was derived, and dotted when it is only a candidate.
 - **Material**: what was handed over and what was made of it. A file is chosen or a text written; a request takes only a small file, and a

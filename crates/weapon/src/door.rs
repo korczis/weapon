@@ -104,7 +104,7 @@ fn request(method: &Method, path: &str) -> String {
 }
 
 /// How the log names who asks: the agent of a browser, when `/console` says that it passes on its
-/// call, else `http`. It is the client's own word, so nothing is allowed or refused by it.
+/// call, else `http`. It is the client's own word, so nothing is allowed by it; one that names the agent is refused a measure.
 pub(crate) fn caller(headers: &HeaderMap) -> &'static str {
     let passed_on = headers.get("x-weapon-caller");
     match passed_on.is_some_and(|v| v == "webmcp") {

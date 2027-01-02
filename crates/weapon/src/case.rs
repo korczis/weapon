@@ -39,7 +39,7 @@ pub enum Case {
     Show {
         /// The id of the case, from `weapon case list`.
         case: String,
-        /// overview, artifacts, statements, runs, timeline or custody.
+        /// overview, artifacts, statements, runs, timeline, custody or orders.
         #[arg(default_value = "overview")]
         view: String,
         /// How many entries to skip: `next` of the page before.
@@ -280,6 +280,29 @@ pub enum Case {
         #[arg(long = "leave-out", value_parser = pair)]
         leave_out: Vec<(String, String)>,
     },
+    /// Send an authorized measure to the management system: cut a device off, connect it again, or end one process.
+    Measure {
+        /// The id of the case, from `weapon case list`.
+        case: String,
+        /// The authorized action with a `measure`, such as m1.
+        action: String,
+        /// The name of the device once more, as the action has it.
+        #[arg(long)]
+        device: String,
+        /// Who starts it: a person who shows a token of their own in WEAPON_TOKEN, and not the one who authorized it.
+        #[arg(long)]
+        by: String,
+        /// The reason to do it now.
+        #[arg(long)]
+        why: String,
+    },
+    /// Ask the management system what became of a measure, and keep its answer in the case.
+    MeasureState {
+        /// The id of the case, from `weapon case list`.
+        case: String,
+        /// What `weapon case measure` answered, such as o1.
+        order: String,
+    },
     /// Delete a case with all it holds, for good.
     Forget {
         /// The id of the case, from `weapon case list`.
@@ -473,6 +496,19 @@ impl Case {
                     "export_case",
                     json!({ "case": case, "by": by, "why": why, "leave_out": out }),
                 )
+            }
+            Self::Measure {
+                case,
+                action,
+                device,
+                by,
+                why,
+            } => (
+                "measure",
+                json!({ "case": case, "action": action, "device": device, "by": by, "why": why }),
+            ),
+            Self::MeasureState { case, order } => {
+                ("measure_state", json!({ "case": case, "order": order }))
             }
             Self::Forget { case, title } => {
                 ("forget_case", json!({ "case": case, "title": title }))

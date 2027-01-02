@@ -1,4 +1,4 @@
-<!-- of: a11847aa -->
+<!-- of: acca7b2e -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -43,7 +43,7 @@ pokyn a nebezpečí se podle toho neposuzuje.
 připojené servery a knihovny, nebo posuzují, co dostanou: `tools`, `find_tools`, `read_tools`, `call`, `scan`,
 `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` a
 `audit`; nebo vedou případ: `cases`, `open_case`, `case`, `add_evidence`, `evidence`, `read_evidence`, `take_over`, `working_copy`, `source`, `state`, `review`,
-`report`, `gather`, `handle`, `witness`, `export_case` a `forget_case`. `providers` řekne stav programů, knihoven a připojených serverů a žádného z nich se neptá
+`report`, `gather`, `handle`, `witness`, `export_case`, `measure`, `measure_state` a `forget_case`. `providers` řekne stav programů, knihoven a připojených serverů a žádného z nich se neptá
 ([`providers.rs`](../crates/weapon-core/src/providers.rs)). Dvě čtou pracovní prostor: `manifest` a `drift`
 ([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Každá má jméno, jednu anglickou větu, účinek (`read`, `change` nebo `emit`), JSON Schema svého vstupu
 s příkladem a funkci, která ji provede. Operace odpoví jednou; události skenu se čtou po stránkách pomocí
@@ -140,7 +140,7 @@ Lean dokazuje modely těchto rozhodnutí, v [`lean/Weapon/`](../lean/Weapon): re
 (`Exclusion`), stroje, které jeden skener předá dalšímu (`Flow`), meze reakcí (`Guard`), původ webových
 stránek (`Live`), účinek nástroje připojeného serveru a režimy, které operace potřebuje (`Tools`), schválení takového nástroje a délka stránky nástrojů (`Catalogue`), strop skóre
 korelace (`Correlation`), rozdíl dvou skenů (`Findings`), sledování, které pokračuje po přerušeném spojení
-(`Follow`), to, jak se z nalezených znaků určí nebezpečí schopnosti (`Danger`), řetěz auditního logu (`Log`), revize případu s tím, co říká několik běhů dohromady (`Cases`), to, co smí příjemce vyvodit z exportu (`Evidence`), kdy se spustí program arzenálu (`Arsenal`), čí oprávnění platí (`Who`), co log říká o poskytovateli (`Seen`), co se smí zapsat o materiálu případu (`Handling`) a kdy je obraz disku celý a smí se zkopírovat (`Images`). Důkazy jsou o modelech. Případy v
+(`Follow`), to, jak se z nalezených znaků určí nebezpečí schopnosti (`Danger`), řetěz auditního logu (`Log`), revize případu s tím, co říká několik běhů dohromady (`Cases`), to, co smí příjemce vyvodit z exportu (`Evidence`), kdy se spustí program arzenálu (`Arsenal`), čí oprávnění platí (`Who`), co log říká o poskytovateli (`Seen`), co se smí zapsat o materiálu případu (`Handling`), kdy je obraz disku celý a smí se zkopírovat (`Images`) a kdy se zásah na zařízení smí odeslat znovu (`Measures`). Důkazy jsou o modelech. Případy v
 [`tests/proof-cases.json`](../tests/proof-cases.json) píší modely, každý z nich, a předkládají se jejich kódu
 v Rustu, takže konstanta nebo porovnání, které se změní jen na jedné straně, neprojde. Model, který žádný
 případ nesdílí, se odmítne. U `Egress` navíc [vyčerpávající porovnání](experiments/scope-gate/README.cs.md) pouští

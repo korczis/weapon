@@ -324,3 +324,21 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # name = "far-away"
 # key = "ssh-ed25519 AAAA..."
 # command = ["ssh", "witness@example.com", "weapon-verify", "witness", "--by", "far-away", "--key", "key", "--memory", "seen"]
+
+# A management system that keeps the client's devices. weapon asks it for a measure only for an authorized action of a
+# case, and only when another person starts it. `kind` is defender, Microsoft Defender for Endpoint. The application is
+# registered by the client in their directory, with Machine.Isolate for the first two measures, Machine.LiveResponse for
+# the third, Machine.Read.All and Machine.ReadWrite.All to read the devices and the state; its secret is in the variable
+# that `secret_env` names.
+# `allow` names the measures the client agreed to: isolate, release, end_process. Empty by default. `script` is the one
+# script in the library of the system that ends a process. `api` is a regional address of the interface.
+# One on 127.0.0.1 counts as simulated. Default: none.
+# [[manager]]
+# name = "edr"
+# kind = "defender"
+# tenant = "00000000-0000-0000-0000-000000000000"
+# client_id = "00000000-0000-0000-0000-000000000000"
+# secret_env = "EDR_SECRET"
+# allow = ["isolate", "release"]
+# script = "weapon-end-process.ps1"
+# api = "https://api.security.microsoft.com"

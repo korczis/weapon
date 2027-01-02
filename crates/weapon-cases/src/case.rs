@@ -4,13 +4,16 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use chrono::{DateTime, Utc};
+
 use crate::cite::Cite;
 use crate::custody::{Act, Handling, Step};
 use crate::item::{self, Course, State};
 use crate::journal::Line;
+use crate::measure::{Heard, Order, Sent, Stage, Told, Wanted, HOLDS};
 use crate::outcome::{self, Outcome};
 use crate::pack::{pack, Access};
-use crate::who::{eyes, Eyes, Who};
+use crate::who::{eyes, By, Eyes, Kind, Who};
 
 /// The question of a client and its bounds.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -129,6 +132,9 @@ pub enum Entry {
     Review(Review),
     Run(Run),
     Handling(Handling),
+    /// A measure on a device, before it is sent.
+    Order(Order),
+    Told(Told),
 }
 
 /// An item and what became of it.
@@ -168,6 +174,9 @@ pub struct Case {
     pub artifacts: Vec<Artifact>,
     pub items: Vec<Judged>,
     pub runs: Vec<Run>,
+    /// The measures that were sent to a management system, with what it said.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub orders: Vec<Sent>,
     /// The way of the material, step by step.
     pub custody: Vec<Step>,
     /// The hash of each line.
@@ -184,6 +193,8 @@ fn filled(all: &[(&str, &str)]) -> Result<(), String> {
     let empty = all.iter().find(|(_, text)| text.trim().is_empty());
     empty.map_or(Ok(()), |(name, _)| Err(format!("`{name}` is empty")))
 }
+
+pub const BY_A_PERSON: &str = "a measure is authorized, started and closed by a person with a token of their own, on the command line or over HTTP; a script and an assistant may propose one";
 
 impl Case {
     pub fn of(id: &str, lines: &[Line], head: &str) -> Self {
@@ -222,6 +233,20 @@ impl Case {
                 }
                 let id = handling.id.clone();
                 self.step(line, handling.act.word(), &id, Some(handling));
+            }
+            Entry::Order(order) => self.orders.push(Sent {
+                at: at.into(),
+                who,
+                order,
+                told: Vec::new(),
+            }),
+            Entry::Told(told) => {
+                for sent in self.orders.iter_mut().filter(|s| s.order.id == told.order) {
+                    sent.told.push(Heard {
+                        at: at.into(),
+                        told: told.clone(),
+                    });
+                }
             }
             Entry::Item(item) => {
                 let old = self
@@ -421,7 +446,7 @@ impl Case {
     }
 
     /// Judge an item by its kind and give it its id. Its places are judged where the bytes are.
-    pub(crate) fn item_to_add(&self, mut new: Item) -> Result<Item, String> {
+    pub(crate) fn item_to_add(&self, mut new: Item, by: By) -> Result<Item, String> {
         let kind = item::kind(&new.kind)?;
         filled(&[("text", &new.text), ("by", &new.by)])?;
         let known = |id: &str| self.item(id).ok().map(|i| i.item.kind.as_str());
@@ -440,6 +465,17 @@ impl Case {
                     old.item.id, old.item.kind, new.kind
                 ));
             }
+            if let Some(sent) = self.last_order(&old.item.id) {
+                return Err(format!(
+                    "`{}` was sent as `{}`, so it stays; write another action beside it",
+                    old.item.id, sent.order.id
+                ));
+            }
+            let permitted =
+                old.state == State::Authorized && old.item.facts.contains_key("measure");
+            if permitted && !by.is_a_person() {
+                return Err(BY_A_PERSON.into());
+            }
             if let Some(newer) = &old.replaced_by {
                 return Err(format!(
                     "`{}` was replaced by `{newer}` already",
@@ -451,7 +487,7 @@ impl Case {
         Ok(new)
     }
 
-    pub(crate) fn review_to_add(&self, new: Review) -> Result<Review, String> {
+    pub(crate) fn review_to_add(&self, new: Review, by: By) -> Result<Review, String> {
         let judged = self.item(&new.item)?;
         filled(&[("by", &new.by), ("why", &new.why)])?;
         if let Some(newer) = &judged.replaced_by {
@@ -474,6 +510,23 @@ impl Case {
                 new.item
             ));
         }
+        // That it may be sent, was done or is given up decides what reaches a device, so nobody but a person says it.
+        if judged.item.facts.contains_key("measure") && new.to != State::Reviewed {
+            if !by.is_a_person() {
+                return Err(BY_A_PERSON.into());
+            }
+            let last = self.last_order(&new.item);
+            let open = last.filter(|s| !s.stage().may_repeat());
+            if new.to == State::Performed && open.is_none() {
+                return Err(format!("`{}` was never sent, or the last try came to nothing, so nobody can say that it was performed", new.item));
+            }
+            // This also ends the order, whatever the system says of it or no longer says.
+            if let Some(sent) =
+                open.filter(|_| judged.state == State::Authorized && new.supports.is_empty())
+            {
+                return Err(format!("`{}` was sent as `{}`, so it needs `supports`: a place that shows how the device stands", new.item, sent.order.id));
+            }
+        }
         if new.to.needs_support() && new.supports.is_empty() {
             return Err(format!(
                 "{} needs `supports`: a place that shows it",
@@ -485,6 +538,137 @@ impl Case {
             .filter(|_| new.to == State::Confirmed)
         {
             return Err(format!("`{}` cannot be confirmed: {why}", new.item));
+        }
+        Ok(new)
+    }
+
+    pub fn order(&self, id: &str) -> Result<&Sent, String> {
+        let found = self.orders.iter().find(|s| s.order.id == id);
+        found.ok_or_else(|| format!("this case has no order `{id}`"))
+    }
+
+    /// The last order that an action led to.
+    pub fn last_order(&self, item: &str) -> Option<&Sent> {
+        self.orders.iter().rev().find(|s| s.order.item == item)
+    }
+
+    /// The measure that an action permits now, to the person who starts it. Somebody else permitted it, and both
+    /// showed who they are.
+    pub fn permits(
+        &self,
+        item: &str,
+        starts: Option<&Who>,
+        now: DateTime<Utc>,
+    ) -> Result<Wanted, String> {
+        let judged = self.item(item)?;
+        let wanted = Wanted::of(&judged.item.facts)?
+            .filter(|_| judged.item.kind == "action")
+            .ok_or_else(|| {
+                format!("`{item}` is no action with a `measure`, so a person carries it out")
+            })?;
+        if let Some(newer) = &judged.replaced_by {
+            return Err(format!("`{item}` was replaced by `{newer}`"));
+        }
+        let permitted = judged
+            .reviews
+            .last()
+            .filter(|_| judged.state == State::Authorized)
+            .ok_or_else(|| {
+                format!(
+                    "`{item}` is {}, and only an authorized measure is sent",
+                    judged.state.word()
+                )
+            })?;
+        match starts {
+            Some(who) if who.kind == Kind::Person => {}
+            _ => {
+                return Err(
+                    "a measure is started by a person who shows a token of their own".into(),
+                )
+            }
+        }
+        let since =
+            DateTime::parse_from_rfc3339(&permitted.at).map(|at| now.signed_duration_since(at));
+        if since.is_ok_and(|age| age > HOLDS) {
+            return Err(format!(
+                "the permission for `{item}` is older than {} hours; propose the action again",
+                HOLDS.num_hours()
+            ));
+        }
+        if judged
+            .item
+            .facts
+            .get("due")
+            .is_some_and(|due| item::is_past(due, now))
+        {
+            return Err(format!("the time that `{item}` has in `due` is over"));
+        }
+        if eyes(permitted.who.as_ref(), starts) != Eyes::Two {
+            return Err("the one who authorized a measure does not start it".into());
+        }
+        if let Some(last) = self.last_order(item).filter(|s| !s.stage().may_repeat()) {
+            return Err(format!(
+                "`{item}` was sent as `{}` and that is {}; ask the system for its state first",
+                last.order.id,
+                last.stage().told()[0]
+            ));
+        }
+        // The same measure under another action would be a second try that nobody called one.
+        if let Some(other) = self.same_open(&wanted) {
+            let (id, item) = (&other.order.id, &other.order.item);
+            return Err(format!("the same was sent as `{id}` for `{item}`, which is still open; finish that one first"));
+        }
+        Ok(wanted)
+    }
+
+    /// An order that did, or may yet do, the same to the same device.
+    pub fn same_open(&self, wanted: &Wanted) -> Option<&Sent> {
+        let same = |s: &&Sent| {
+            let other = self.item(&s.order.item).ok()?;
+            let its = Wanted::of(&other.item.facts).ok()??;
+            (self.holds(s) && its.same_as(wanted)).then_some(())
+        };
+        self.orders.iter().find(|s| same(s).is_some())
+    }
+
+    /// Whether an order still holds back the same measure. A person ends that who closed its action and showed how the
+    /// device stands.
+    fn holds(&self, sent: &Sent) -> bool {
+        let stands = |i: &Judged| i.state == State::Authorized;
+        !sent.stage().may_repeat() && self.item(&sent.order.item).is_ok_and(stands)
+    }
+
+    /// An order of which nobody knows yet what came of it. Without the case nobody would know that either.
+    pub fn in_the_dark(&self) -> Option<&Sent> {
+        let dark = |s: &&Sent| s.stage() != Stage::Confirmed && self.holds(s);
+        self.orders.iter().find(dark)
+    }
+
+    pub(crate) fn order_to_add(
+        &self,
+        mut new: Order,
+        starts: Option<&Who>,
+    ) -> Result<Order, String> {
+        filled(&[("by", &new.by), ("why", &new.why)])?;
+        self.permits(&new.item, starts, Utc::now())?;
+        new.id = next("o", self.orders.iter().map(|s| &s.order.id));
+        // It names nobody and no reason, because the operators of the system read it.
+        new.mark = format!("weapon {} {} {}", self.id, new.id, &self.head[..16]);
+        Ok(new)
+    }
+
+    pub(crate) fn told_to_add(&self, new: Told) -> Result<Told, String> {
+        filled(&[("why", &new.why)])?;
+        let sent = self.order(&new.order)?;
+        let stage = sent.stage();
+        // A system that gave it an id did get it, whatever it says later.
+        let lost = new.stage == Stage::Absent && sent.remote().is_some();
+        if lost || !stage.leads_to(new.stage) {
+            let (is, to) = (stage.word(), new.stage.word());
+            return Err(format!("`{}` is {is} and cannot become {to}", new.order));
+        }
+        if let Some(answer) = &new.answer {
+            self.artifact(answer)?;
         }
         Ok(new)
     }

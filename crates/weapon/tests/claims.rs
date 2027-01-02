@@ -143,6 +143,7 @@ fn facts() -> Value {
         "budget": constant(&held, "BUDGET") });
     let door = read("crates/weapon/src/door.rs");
     all["door"] = json!({ "logged": constant(&door, "LOGGED") });
+    all["measure"] = json!({ "hours": weapon_cases::measure::HOLDS.num_hours() });
     let (keep, flow) = (
         read("crates/weapon-flow/src/keep.rs"),
         read("crates/weapon-flow/src/flow.rs"),

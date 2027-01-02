@@ -16,6 +16,7 @@ use crate::case::{Case, Judged};
 use crate::cite::Cite;
 use crate::item::{Course, Holds, State, KINDS};
 use crate::journal::hash;
+use crate::measure::Stage;
 use crate::outcome::Outcome;
 use crate::pack::{self, End, LACKS};
 use crate::redact::redact;
@@ -183,6 +184,7 @@ pub fn words(language: Language) -> Value {
         "values": of(&NAMED.value),
         "states": states.map(|s| (s.word().to_string(), json!(say.of(s.told())))).collect::<serde_json::Map<_, _>>(),
         "steps": of(&NAMED.step),
+        "stages": Stage::ALL.iter().map(|s| (s.word().to_string(), json!({ "word": say.of(s.told()), "again": s.may_repeat(), "on": Stage::ALL.iter().any(|to| s.leads_to(*to)) }))).collect::<serde_json::Map<_, _>>(),
         "outcomes": outcomes.collect::<serde_json::Map<_, _>>(),
         "ends": serde_json::Map::from_iter(ends),
         "lacks": LACKS.map(|both| (both[0].to_string(), json!(say.of(both)))).into_iter().collect::<serde_json::Map<_, _>>(),
@@ -295,6 +297,34 @@ impl Writer<'_> {
             });
             self.line(&format!("  - {word} {by} ({eyes}): {why}"));
             self.places(["shown by", "prokazuje"], &last.review.supports)?;
+        }
+        for sent in self.case.orders.iter().filter(|s| s.order.item == item.id) {
+            let word = self
+                .say
+                .of(["sent to the system as", "odesláno systému jako"]);
+            let stage = self.say.of(sent.stage().told());
+            let (id, by) = (&sent.order.id, plain(&sent.order.by));
+            let token = self.say.of(["token of", "token patří"]);
+            let who = sent
+                .who
+                .as_ref()
+                .map_or(String::new(), |w| format!(", {token} `{}`", w.id));
+            let mark = self.say.of([", simulated", ", simulovaný"]);
+            let simulated = ["", mark][usize::from(sent.order.simulated)];
+            let system = format!("`{}`{simulated}", plain(&sent.order.system));
+            self.line(&format!(
+                "  - {word} {id}, {system}, {} ({by}{who}): {stage}",
+                sent.at
+            ));
+            for heard in &sent.told {
+                let (stage, why) = (self.say.of(heard.told.stage.told()), plain(&heard.told.why));
+                let answer = heard
+                    .told
+                    .answer
+                    .as_ref()
+                    .map_or(String::new(), |a| format!(" ({a})"));
+                self.line(&format!("    - {} {stage}{answer}: {why}", heard.at));
+            }
         }
         Ok(())
     }

@@ -102,6 +102,8 @@ kinds! {
     Arsenal = "arsenal.run",
     /// A change of a case.
     Case = "case",
+    /// A measure is sent to a management system.
+    Measure = "measure",
     /// A witness is asked to sign how far the log itself stands, or what it signed is taken.
     Witness = "witness",
     /// A follow of a job, with [`After::Follow`].
@@ -371,6 +373,8 @@ pub struct Audit {
     running: Running<Run>,
     /// Whose lines these are, if they showed who they are. The clones that write for them share the rest.
     who: Option<Arc<Who>>,
+    /// Whether a script writes them, and not the one who started it.
+    script: bool,
 }
 
 /// Ends that the log did not take when they came. They are written before the next line.
@@ -416,6 +420,7 @@ impl Audit {
             checks: Arc::default(),
             running: Running::default(),
             who: None,
+            script: false,
         }
     }
 
@@ -426,6 +431,18 @@ impl Audit {
             who,
             ..self.clone()
         }
+    }
+
+    /// The same log for what a script does.
+    pub fn by_a_script(&self) -> Self {
+        Self {
+            script: true,
+            ..self.clone()
+        }
+    }
+
+    pub fn is_a_script(&self) -> bool {
+        self.script
     }
 
     pub fn who(&self) -> Option<&Who> {

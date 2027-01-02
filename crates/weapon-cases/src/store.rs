@@ -1,11 +1,13 @@
 //! The folders of the cases. One folder holds one case, its journal and its objects, and nothing of a case
 //! is ever looked for in another. Only this user may enter them.
 
-use std::fs::{DirBuilder, OpenOptions};
+use std::collections::BTreeSet;
+use std::fs::{DirBuilder, File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, SecondsFormat, Utc};
 
@@ -13,6 +15,7 @@ use crate::case::{Artifact, Case, Entry, Item, Opened, Review, Run};
 use crate::cite::{Cite, Place};
 use crate::custody::{Act, Handling};
 use crate::journal::{hash, Journal};
+use crate::measure::{Order, Sent, Told, Wanted};
 use crate::who::By;
 
 /// The most bytes of one artifact that is handed over as a whole. A larger one is taken over from a file
@@ -151,8 +154,8 @@ impl Cases {
             ));
         }
         let objects = self.folder(id)?.join("objects");
-        let mut journal = self.journal(id)?;
         (new.sha256, new.bytes) = (hash(bytes), bytes.len() as u64);
+        let mut journal = self.journal(id)?;
         match Case::of(id, &journal.lines, &journal.head).artifact_to_add(new)? {
             Err(id) => Ok(Added { id, again: true }),
             Ok(new) => {
@@ -203,11 +206,28 @@ impl Cases {
         cite.excerpt(&self.bytes(case, &cite.artifact)?)
     }
 
+    /// Whether every cited place is there. Each artifact is read once, however often it is named, and nobody waits for
+    /// that at the journal: what was handed over never changes.
     fn cited(&self, case: &Case, places: &[&[Cite]]) -> Result<(), String> {
-        places
+        let all: Vec<&Cite> = places.iter().flat_map(|p| p.iter()).collect();
+        let mut seen = BTreeSet::new();
+        for id in all
             .iter()
-            .flat_map(|p| p.iter())
-            .try_for_each(|cite| self.excerpt(case, cite).map(drop))
+            .map(|c| &c.artifact)
+            .filter(|id| seen.insert(*id))
+        {
+            let mut inside = all
+                .iter()
+                .filter(|c| c.artifact == *id && c.place != Place::Whole)
+                .peekable();
+            if inside.peek().is_none() {
+                self.intact(case, id)?;
+                continue;
+            }
+            let bytes = self.bytes(case, id)?;
+            inside.try_for_each(|cite| cite.excerpt(&bytes).map(drop))?;
+        }
+        Ok(())
     }
 
     pub fn say<'a>(
@@ -216,10 +236,12 @@ impl Cases {
         new: Item,
         caller: impl Into<By<'a>>,
     ) -> Result<String, String> {
+        let caller = caller.into();
+        let case = self.read(id)?;
+        let asked = case.item_to_add(new.clone(), caller)?;
+        self.cited(&case, &[&asked.supports, &asked.contradicts])?;
         let mut journal = self.journal(id)?;
-        let case = Case::of(id, &journal.lines, &journal.head);
-        let new = case.item_to_add(new)?;
-        self.cited(&case, &[&new.supports, &new.contradicts])?;
+        let new = Case::of(id, &journal.lines, &journal.head).item_to_add(new, caller)?;
         let id = new.id.clone();
         journal.append(now(), caller, Entry::Item(new))?;
         Ok(id)
@@ -231,10 +253,12 @@ impl Cases {
         new: Review,
         caller: impl Into<By<'a>>,
     ) -> Result<(), String> {
+        let caller = caller.into();
+        let case = self.read(id)?;
+        let asked = case.review_to_add(new.clone(), caller)?;
+        self.cited(&case, &[&asked.supports])?;
         let mut journal = self.journal(id)?;
-        let case = Case::of(id, &journal.lines, &journal.head);
-        let new = case.review_to_add(new)?;
-        self.cited(&case, &[&new.supports])?;
+        let new = Case::of(id, &journal.lines, &journal.head).review_to_add(new, caller)?;
         journal.append(now(), caller, Entry::Review(new))
     }
 
@@ -246,6 +270,68 @@ impl Cases {
         Ok(id)
     }
 
+    /// Nobody else sends a measure of these cases while this is held: what was asked before must still hold then.
+    pub fn sending(&self, patience: Duration) -> Result<File, String> {
+        let path = self.0.join("sending.lock");
+        let mut how = OpenOptions::new();
+        how.write(true).create(true).truncate(false).mode(0o600);
+        let file = how
+            .open(&path)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let busy = "another measure is being sent right now; try again in a minute";
+        let until = Instant::now() + patience;
+        while file.try_lock().is_err() {
+            if Instant::now() >= until {
+                return Err(busy.into());
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Ok(file)
+    }
+
+    /// Another case in which the same measure is still open, with the order. Nobody can say that
+    /// of a case that cannot be read, so that is an error.
+    pub fn same_open(&self, id: &str, wanted: &Wanted) -> Result<Option<(String, String)>, String> {
+        for (other, case) in self.all()?.into_iter().filter(|(other, _)| other != id) {
+            let unread = |why| {
+                format!("the case `{other}` cannot be read now, and it may hold the same measure: {why}")
+            };
+            if let Some(sent) = case.map_err(unread)?.same_open(wanted) {
+                return Ok(Some((other, sent.order.id.clone())));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Write that a measure is about to be sent. What is permitted is judged on the case as it stands now.
+    pub fn order<'a>(
+        &self,
+        id: &str,
+        new: Order,
+        caller: impl Into<By<'a>>,
+    ) -> Result<Sent, String> {
+        let caller = caller.into();
+        let mut journal = self.journal(id)?;
+        let case = Case::of(id, &journal.lines, &journal.head);
+        let order = case.order_to_add(new, caller.who)?;
+        let (at, who) = (now(), caller.who.cloned());
+        journal.append(at.clone(), caller, Entry::Order(order.clone()))?;
+        let told = Vec::new();
+        Ok(Sent {
+            at,
+            who,
+            order,
+            told,
+        })
+    }
+
+    /// Write what became known of an order.
+    pub fn told<'a>(&self, id: &str, new: Told, caller: impl Into<By<'a>>) -> Result<(), String> {
+        let mut journal = self.journal(id)?;
+        let new = Case::of(id, &journal.lines, &journal.head).told_to_add(new)?;
+        journal.append(now(), caller, Entry::Told(new))
+    }
+
     /// Enter what happened to the material. weapon reads the bytes again before it says that they were verified.
     pub fn handle<'a>(
         &self,
@@ -253,16 +339,22 @@ impl Cases {
         new: Handling,
         caller: impl Into<By<'a>>,
     ) -> Result<String, String> {
+        // Large material takes minutes. Nobody else waits for that, because what was handed over never changes.
+        let case = self.read(id)?;
+        let asked = case.handling_to_add(new.clone())?;
+        let verifies = asked.act == Act::Verified;
+        let all = case.artifacts.iter().filter(|_| verifies);
+        for one in all.filter(|a| asked.artifacts.is_empty() || asked.artifacts.contains(&a.id)) {
+            self.intact(&case, &one.id)?;
+        }
+        let seen = case.artifacts.len();
         let mut journal = self.journal(id)?;
         let case = Case::of(id, &journal.lines, &journal.head);
+        let whole = !verifies || !asked.artifacts.is_empty() || case.artifacts.len() == seen;
+        whole
+            .then_some(())
+            .ok_or("something was added meanwhile, so verify once more")?;
         let new = case.handling_to_add(new)?;
-        if new.act == Act::Verified {
-            let all = case.artifacts.iter();
-            let named = all.filter(|a| new.artifacts.is_empty() || new.artifacts.contains(&a.id));
-            for artifact in named {
-                self.intact(&case, &artifact.id)?;
-            }
-        }
         let id = new.id.clone();
         journal.append(now(), caller, Entry::Handling(new))?;
         Ok(id)
@@ -272,7 +364,11 @@ impl Cases {
     /// What a disk or a backup keeps of deleted files is beyond weapon.
     pub fn forget(&self, id: &str) -> Result<(), String> {
         let folder = self.folder(id)?;
-        let _held = self.journal(id)?;
+        let held = self.journal(id)?;
+        if let Some(sent) = Case::of(id, &held.lines, &held.head).in_the_dark() {
+            let order = &sent.order.id;
+            return Err(format!("nobody knows yet what came of `{order}`; ask for its state, or close its action with a place that shows how the device stands"));
+        }
         let unnamed = self.0.join(format!(".{id}"));
         let gone =
             std::fs::rename(&folder, &unnamed).and_then(|()| std::fs::remove_dir_all(&unnamed));

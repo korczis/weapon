@@ -2065,6 +2065,11 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/who.rs",
      "name": "whoever_shows_their_own_token_is_named_on_every_surface",
      "neighbours": false
@@ -2108,12 +2113,22 @@
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
      "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
     }
    ],
    "rhai": [
     {
      "file": "crates/weapon/tests/cases.rs",
      "name": "every_door_does_the_whole_work",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
      "neighbours": false
     }
    ],
@@ -2388,6 +2403,79 @@
    ]
   },
   {
+   "name": "measure",
+   "command": [
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
+    }
+   ],
+   "http": [
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
+    }
+   ],
+   "mcp": [
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
+    }
+   ],
+   "rhai": [
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
+    }
+   ],
+   "benchmark": [],
+   "theorems": [
+    "Weapon.Measures.two_persons_send",
+    "Weapon.Measures.no_blind_repeat",
+    "Weapon.Measures.at_most_one_may_have_happened"
+   ]
+  },
+  {
+   "name": "measure_state",
+   "command": [
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
+    }
+   ],
+   "http": [
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
+    }
+   ],
+   "mcp": [
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
+    }
+   ],
+   "rhai": [
+    {
+     "file": "crates/weapon/tests/measures.rs",
+     "name": "only_a_person_at_the_command_or_the_browser_starts_one",
+     "neighbours": false
+    }
+   ],
+   "benchmark": [],
+   "theorems": [
+    "Weapon.Measures.accepted_was_there",
+    "Weapon.Measures.an_end_stays"
+   ]
+  },
+  {
    "name": "forget_case",
    "command": [
     {
@@ -2485,6 +2573,14 @@
   "witness.benchmark": {
    "en": "Nearly all of its time is the program of the witness and `ssh-keygen`, which checks the signature. weapon's own share is reading the case, which the benchmark of `case` measures.",
    "cs": "Skoro celý čas zabere program svědka a `ssh-keygen`, který ověří podpis. Vlastní podíl weaponu je čtení případu a to měří benchmark operace `case`."
+  },
+  "measure.benchmark": {
+   "en": "Nearly all of its time is four questions to the management system. weapon's own share is reading and writing the case, which the benchmarks of `case` and `handle` measure.",
+   "cs": "Skoro celý čas zaberou čtyři dotazy do správcovského systému. Vlastní podíl weaponu je čtení a zápis případu a ten měří benchmarky operací `case` a `handle`."
+  },
+  "measure_state.benchmark": {
+   "en": "Nearly all of its time is the questions to the management system. weapon's own share is reading and writing the case, which the benchmarks of `case` and `handle` measure.",
+   "cs": "Skoro celý čas zaberou dotazy do správcovského systému. Vlastní podíl weaponu je čtení a zápis případu a ten měří benchmarky operací `case` a `handle`."
   },
   "forget_case.theorems": {
    "en": "It compares the title and deletes one folder. That the folder is gone is a fact about the disk, and a test looks there.",

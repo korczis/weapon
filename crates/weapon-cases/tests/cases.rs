@@ -956,7 +956,11 @@ fn a_report_tells_whose_eyes_saw_a_finding() {
         acts_for: None,
     };
     let (ann, ben) = (person("ann"), person("ben"));
-    let by = |who| By { door: "cli", who };
+    let by = |who| By {
+        door: "cli",
+        who,
+        script: false,
+    };
     for reviewer in [Some(&ben), Some(&ann), None] {
         let new = item("finding", "It ends in June", &[], &["a1#L2"]);
         let one = shelf.cases.say(&id, new, by(Some(&ann))).unwrap();

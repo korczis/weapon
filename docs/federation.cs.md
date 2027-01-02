@@ -620,6 +620,8 @@ Rhai se odvozují z tohoto seznamu. Příkazy jsou psané ručně a volají tyt�
 | Zapíše, co se s podklady případu stalo: znovu ověřeny, zkopírovány, předány, převzaty, drženy déle, nebo zničena kopie | `weapon case handle` | `POST /handle` | `weapon_handle` | `operate("handle", #{…})` | introspect, orchestrate |
 | Nechá svědka jinde podepsat, kolik má případ nebo auditní log řádků a jaký hash má poslední, nebo přijme, co někdo podepsal. O obsahu se svědek nedozví nic | `weapon case witness` | `POST /witness` | `weapon_witness` | `operate("witness", #{…})` | introspect, orchestrate |
 | Zapíše případ do složky, kterou příjemce ověří bez weaponu. Originály v ní jsou beze změny, se všemi jmény a tajnými údaji; nejdřív se zeptá každého svědka | `weapon case export` | `POST /export_case` | `weapon_export_case` | `operate("export_case", #{…})` | introspect, orchestrate |
+| Odešle autorizovaný zásah do správcovského systému: odpojí zařízení, znovu ho připojí, nebo ukončí jeden proces. Spouští ho člověk a autorizoval ho někdo jiný. Odpověď znamená přijato, ne hotovo | `weapon case measure` | `POST /measure` | `weapon_measure` | `operate("measure", #{…})` | introspect, orchestrate |
+| Zeptá se správcovského systému, jak zásah dopadl, a jeho odpověď uloží do případu. Zásah, na který se odpověď ztratila, tam hledá a sám ho nikdy neodešle znovu | `weapon case measure-state` | `POST /measure_state` | `weapon_measure_state` | `operate("measure_state", #{…})` | introspect, orchestrate |
 | Nadobro smaže případ se vším, co obsahuje. Musíte zopakovat jeho název | `weapon case forget` | `POST /forget_case` | `weapon_forget_case` | `operate("forget_case", #{…})` | introspect, orchestrate |
 <!-- /derived -->
 

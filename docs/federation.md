@@ -617,6 +617,8 @@ four pass the same checks.
 | Enter what happened to the material of a case: verified again, copied, handed over, received, kept longer, or a copy destroyed | `weapon case handle` | `POST /handle` | `weapon_handle` | `operate("handle", #{…})` | introspect, orchestrate |
 | Have a witness elsewhere sign how many lines a case or the audit log has and the hash of the last, or take what somebody signed. A witness learns nothing of what stands in them | `weapon case witness` | `POST /witness` | `weapon_witness` | `operate("witness", #{…})` | introspect, orchestrate |
 | Write a case to a folder that a recipient verifies without weapon. It holds the originals as they are, with every name and secret in them; each witness is asked first | `weapon case export` | `POST /export_case` | `weapon_export_case` | `operate("export_case", #{…})` | introspect, orchestrate |
+| Send an authorized measure to the management system: cut a device off, connect it again, or end one process. A person starts it, and another one authorized it. The answer says accepted, and not done | `weapon case measure` | `POST /measure` | `weapon_measure` | `operate("measure", #{…})` | introspect, orchestrate |
+| Ask the management system what became of a measure, and keep its answer in the case. One whose answer was lost is looked for there, and never sent again by itself | `weapon case measure-state` | `POST /measure_state` | `weapon_measure_state` | `operate("measure_state", #{…})` | introspect, orchestrate |
 | Delete a case with all it holds, for good. The title has to be repeated | `weapon case forget` | `POST /forget_case` | `weapon_forget_case` | `operate("forget_case", #{…})` | introspect, orchestrate |
 <!-- /derived -->
 

@@ -907,7 +907,8 @@
         "statements",
         "runs",
         "timeline",
-        "custody"
+        "custody",
+        "orders"
        ],
        "type": "string"
       }
@@ -1372,12 +1373,29 @@
          "description": "The finding or recommendation it answers (recommendation, action)",
          "type": "string"
         },
+        "before": {
+         "description": "Whether evidence was collected before the measure (action)",
+         "enum": [
+          "collected_first",
+          "measure_first",
+          "nothing_to_collect"
+         ],
+         "type": "string"
+        },
         "catalogue": {
          "description": "The catalogue and its version (requirement)",
          "type": "string"
         },
         "code": {
          "description": "Its number in the catalogue (requirement)",
+         "type": "string"
+        },
+        "device": {
+         "description": "What that system calls the device (action)",
+         "type": "string"
+        },
+        "device_name": {
+         "description": "The name that the device has to carry there (action)",
          "type": "string"
         },
         "does": {
@@ -1408,6 +1426,23 @@
          "description": "The country of the identifier (entity)",
          "type": "string"
         },
+        "keeps": {
+         "description": "Which connections stay, for `isolate` (action)",
+         "enum": [
+          "management_only",
+          "chosen_apps"
+         ],
+         "type": "string"
+        },
+        "measure": {
+         "description": "What weapon is to do to the device. Without it a person carries the action out (action)",
+         "enum": [
+          "isolate",
+          "release",
+          "end_process"
+         ],
+         "type": "string"
+        },
         "object": {
          "description": "What it was done to (event)",
          "type": "string"
@@ -1418,6 +1453,10 @@
         },
         "owner": {
          "description": "Who answers for it (entity, action)",
+         "type": "string"
+        },
+        "pid": {
+         "description": "The number of the process, for `end_process` (action)",
          "type": "string"
         },
         "reach": {
@@ -1459,6 +1498,10 @@
          "description": "Who gives the identifier, such as a register (entity)",
          "type": "string"
         },
+        "sha256": {
+         "description": "The hash of the program that runs in it (action)",
+         "type": "string"
+        },
         "source_id": {
          "description": "The id that the source gives the event (event)",
          "type": "string"
@@ -1475,8 +1518,20 @@
          ],
          "type": "string"
         },
+        "started": {
+         "description": "When that process started, to the fraction of a second (action)",
+         "type": "string"
+        },
+        "system": {
+         "description": "The management system, by its name in the configuration (action)",
+         "type": "string"
+        },
         "to": {
          "description": "The entity it leads to (relation)",
+         "type": "string"
+        },
+        "touches": {
+         "description": "The material that the measure may change or destroy (action)",
          "type": "string"
         },
         "type": {
@@ -1893,6 +1948,92 @@
     ]
    },
    {
+    "about": "Send an authorized measure to the management system: cut a device off, connect it again, or end one process. A person starts it, and another one authorized it. The answer says accepted, and not done",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "action": "m1",
+       "by": "an analyst",
+       "case": "c-1-1",
+       "device": "desk-1",
+       "why": "It still sends"
+      }
+     ],
+     "properties": {
+      "action": {
+       "description": "The authorized action with a `measure`, such as m1. All that is sent stands in it",
+       "pattern": "^m[0-9]+$",
+       "type": "string"
+      },
+      "by": {
+       "description": "Who starts it. That has to be a person who shows a token of their own, and not the one who authorized it",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "device": {
+       "description": "The name of the device once more, as the action has it",
+       "type": "string"
+      },
+      "why": {
+       "description": "The reason to do it now",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "action",
+      "device",
+      "by",
+      "why"
+     ],
+     "type": "object"
+    },
+    "name": "measure",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Ask the management system what became of a measure, and keep its answer in the case. One whose answer was lost is looked for there, and never sent again by itself",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1",
+       "order": "o1"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "order": {
+       "description": "The id that `measure` answered, such as o1",
+       "pattern": "^o[0-9]+$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "order"
+     ],
+     "type": "object"
+    },
+    "name": "measure_state",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
     "about": "Delete a case with all it holds, for good. The title has to be repeated",
     "effect": "change",
     "input": {
@@ -2066,8 +2207,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798833373909,
-      "id": "20270101195613-ee8ff3997f12",
+      "created": 1798875099597,
+      "id": "20270102073139-997d7028e19a",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2085,7 +2226,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20270101195613-ee8ff3997f12",
+    "job": "20270102073139-997d7028e19a",
     "offset": 0
    },
    "status": 200,
@@ -2101,8 +2242,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195613-ee8ff3997f12",
-    "after": "20270101195613-ee8ff3997f12"
+    "before": "20270102073139-997d7028e19a",
+    "after": "20270102073139-997d7028e19a"
    },
    "status": 400,
    "told": {
@@ -2129,11 +2270,11 @@
    "told": {
     "artifacts": [],
     "caller": "mcp",
-    "created": 1798833386929,
+    "created": 1798875112780,
     "events": 1,
     "finished": null,
-    "id": "20270101195626-ee1ba1a6ecd3",
-    "label": "weapon-21382c0ab4fbfd40c28d8413cdfd6a06",
+    "id": "20270102073152-9305cde5a02a",
+    "label": "weapon-01762b051b5805777b73c340e8353494",
     "operation": "scan.start",
     "partial": false,
     "plan": {
@@ -2171,7 +2312,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20270101195626-ee1ba1a6ecd3",
+    "job": "20270102073152-9305cde5a02a",
     "offset": 0
    },
    "status": 200,
@@ -2188,8 +2329,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195613-ee8ff3997f12",
-    "after": "20270101195626-ee1ba1a6ecd3"
+    "before": "20270102073139-997d7028e19a",
+    "after": "20270102073152-9305cde5a02a"
    },
    "status": 200,
    "told": {
@@ -2233,8 +2374,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195626-ee1ba1a6ecd3",
-    "after": "20270101195613-ee8ff3997f12"
+    "before": "20270102073152-9305cde5a02a",
+    "after": "20270102073139-997d7028e19a"
    },
    "status": 200,
    "told": {
@@ -2283,8 +2424,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195626-ee1ba1a6ecd3",
-    "after": "20270101195626-ee1ba1a6ecd3"
+    "before": "20270102073152-9305cde5a02a",
+    "after": "20270102073152-9305cde5a02a"
    },
    "status": 400,
    "told": {
@@ -2301,8 +2442,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798833386929,
-      "id": "20270101195626-ee1ba1a6ecd3",
+      "created": 1798875112780,
+      "id": "20270102073152-9305cde5a02a",
       "open": true,
       "ports": "80,443",
       "ranges": [
@@ -2313,8 +2454,8 @@
       "transmits": false
      },
      {
-      "created": 1798833373909,
-      "id": "20270101195613-ee8ff3997f12",
+      "created": 1798875099597,
+      "id": "20270102073139-997d7028e19a",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2333,7 +2474,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20270101195626-ee1ba1a6ecd3",
+    "job": "20270102073152-9305cde5a02a",
     "offset": 0
    },
    "status": 200,
@@ -2350,8 +2491,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195613-ee8ff3997f12",
-    "after": "20270101195626-ee1ba1a6ecd3"
+    "before": "20270102073139-997d7028e19a",
+    "after": "20270102073152-9305cde5a02a"
    },
    "status": 200,
    "told": {
@@ -2388,8 +2529,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195626-ee1ba1a6ecd3",
-    "after": "20270101195613-ee8ff3997f12"
+    "before": "20270102073152-9305cde5a02a",
+    "after": "20270102073139-997d7028e19a"
    },
    "status": 200,
    "told": {
@@ -2431,8 +2572,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195626-ee1ba1a6ecd3",
-    "after": "20270101195626-ee1ba1a6ecd3"
+    "before": "20270102073152-9305cde5a02a",
+    "after": "20270102073152-9305cde5a02a"
    },
    "status": 400,
    "told": {
@@ -2449,8 +2590,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798833386929,
-      "id": "20270101195626-ee1ba1a6ecd3",
+      "created": 1798875112780,
+      "id": "20270102073152-9305cde5a02a",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -2461,8 +2602,8 @@
       "transmits": false
      },
      {
-      "created": 1798833373909,
-      "id": "20270101195613-ee8ff3997f12",
+      "created": 1798875099597,
+      "id": "20270102073139-997d7028e19a",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2481,11 +2622,11 @@
    "name": "stop",
    "input": {
     "remote": "masscan",
-    "job": "20270101195626-ee1ba1a6ecd3"
+    "job": "20270102073152-9305cde5a02a"
    },
    "status": 200,
    "told": {
-    "job": "20270101195626-ee1ba1a6ecd3",
+    "job": "20270102073152-9305cde5a02a",
     "state": "cancelled"
    }
   },
@@ -2494,7 +2635,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20270101195626-ee1ba1a6ecd3",
+    "job": "20270102073152-9305cde5a02a",
     "offset": 0
    },
    "status": 200,
@@ -2511,8 +2652,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195613-ee8ff3997f12",
-    "after": "20270101195626-ee1ba1a6ecd3"
+    "before": "20270102073139-997d7028e19a",
+    "after": "20270102073152-9305cde5a02a"
    },
    "status": 200,
    "told": {
@@ -2556,8 +2697,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195626-ee1ba1a6ecd3",
-    "after": "20270101195613-ee8ff3997f12"
+    "before": "20270102073152-9305cde5a02a",
+    "after": "20270102073139-997d7028e19a"
    },
    "status": 200,
    "told": {
@@ -2606,8 +2747,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20270101195626-ee1ba1a6ecd3",
-    "after": "20270101195626-ee1ba1a6ecd3"
+    "before": "20270102073152-9305cde5a02a",
+    "after": "20270102073152-9305cde5a02a"
    },
    "status": 400,
    "told": {
@@ -2624,8 +2765,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798833386929,
-      "id": "20270101195626-ee1ba1a6ecd3",
+      "created": 1798875112780,
+      "id": "20270102073152-9305cde5a02a",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -2636,8 +2777,8 @@
       "transmits": false
      },
      {
-      "created": 1798833373909,
-      "id": "20270101195613-ee8ff3997f12",
+      "created": 1798875099597,
+      "id": "20270102073139-997d7028e19a",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2654,12 +2795,12 @@
  ],
  "run": [
   {
-   "ms": 42,
+   "ms": 24,
    "cursor": 2,
    "frames": [
     {
      "data": {
-      "job": "20270101195626-ee1ba1a6ecd3",
+      "job": "20270102073152-9305cde5a02a",
       "partial": false,
       "reason": null,
       "state": "queued"
@@ -2669,7 +2810,7 @@
     },
     {
      "data": {
-      "job": "20270101195626-ee1ba1a6ecd3",
+      "job": "20270102073152-9305cde5a02a",
       "partial": false,
       "reason": null,
       "state": "running"
@@ -2684,20 +2825,20 @@
    ]
   },
   {
-   "ms": 301,
+   "ms": 280,
    "cursor": 6,
    "frames": [
     {
      "data": {
-      "job": "20270101195626-ee1ba1a6ecd3",
-      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2027-01-01 19:56:27 GMT"
+      "job": "20270102073152-9305cde5a02a",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2027-01-02 07:31:52 GMT"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
      "data": {
-      "job": "20270101195626-ee1ba1a6ecd3",
+      "job": "20270102073152-9305cde5a02a",
       "line": "Initiating SYN Stealth Scan"
      },
      "name": "masscan.log",
@@ -2705,7 +2846,7 @@
     },
     {
      "data": {
-      "job": "20270101195626-ee1ba1a6ecd3",
+      "job": "20270102073152-9305cde5a02a",
       "line": "Scanning 16 hosts [2 ports/host]"
      },
      "name": "masscan.log",
@@ -2714,7 +2855,7 @@
     {
      "data": {
       "found": 0,
-      "job": "20270101195626-ee1ba1a6ecd3",
+      "job": "20270102073152-9305cde5a02a",
       "percent": 0,
       "phase": "running",
       "pps": 0,
@@ -2731,13 +2872,13 @@
    ]
   },
   {
-   "ms": 1815,
+   "ms": 1806,
    "cursor": 7,
    "frames": [
     {
      "data": {
       "found": 0,
-      "job": "20270101195626-ee1ba1a6ecd3",
+      "job": "20270102073152-9305cde5a02a",
       "percent": 100,
       "phase": "listening",
       "pps": 0,
@@ -2754,12 +2895,12 @@
    ]
   },
   {
-   "ms": 12670,
+   "ms": 12813,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20270101195626-ee1ba1a6ecd3",
+      "job": "20270102073152-9305cde5a02a",
       "partial": false,
       "reason": null,
       "state": "succeeded"
@@ -2774,12 +2915,12 @@
    ]
   },
   {
-   "ms": 12672,
+   "ms": 12817,
    "cursor": 8,
    "frames": [
     {
      "cursor": 8,
-     "job": "20270101195626-ee1ba1a6ecd3",
+     "job": "20270102073152-9305cde5a02a",
      "lost": false,
      "missed": 0,
      "partial": false,
@@ -2793,7 +2934,7 @@
  ],
  "unfollowed": {
   "cursor": 7,
-  "job": "20270101195626-ee1ba1a6ecd3",
+  "job": "20270102073152-9305cde5a02a",
   "lost": false,
   "missed": 0,
   "partial": false,
@@ -2804,12 +2945,12 @@
  },
  "stopped": [
   {
-   "ms": 1292,
+   "ms": 1277,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20270101195626-ee1ba1a6ecd3",
+      "job": "20270102073152-9305cde5a02a",
       "line": "waiting several seconds to exit..."
      },
      "name": "masscan.log",
@@ -2822,12 +2963,12 @@
    ]
   },
   {
-   "ms": 1859,
+   "ms": 1656,
    "cursor": 9,
    "frames": [
     {
      "data": {
-      "job": "20270101195626-ee1ba1a6ecd3",
+      "job": "20270102073152-9305cde5a02a",
       "partial": true,
       "reason": "cancelled",
       "state": "cancelled"
@@ -2842,12 +2983,12 @@
    ]
   },
   {
-   "ms": 1861,
+   "ms": 1658,
    "cursor": 9,
    "frames": [
     {
      "cursor": 9,
-     "job": "20270101195626-ee1ba1a6ecd3",
+     "job": "20270102073152-9305cde5a02a",
      "lost": false,
      "missed": 0,
      "partial": true,

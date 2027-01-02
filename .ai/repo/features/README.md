@@ -136,12 +136,14 @@ model on those cases, not on all.
 | `take_over` | 2 | 1 | 1 | 1 | `operation_take_over_8_mebibytes` | none: It copies bytes from one folder and hashes them on the way. That no link leads out of the folder and that nothing half written gets a name are facts about the disk, and tests look there. |
 | `working_copy` | 1 | 2 | 1 | 1 | `operation_working_copy_8_mebibytes` | `Weapon.Images.no_part_is_copied`, `Weapon.Images.whole_needs_everything` |
 | `source` | 2 | 1 | 2 | 1 | `operation_source_200_statements` | `Weapon.Cases.a_part_never_becomes_the_whole`, `Weapon.Cases.nothing_needs_all` |
-| `state` | 1 | 2 | 2 | 2 | `operation_state_200_statements` | `Weapon.Cases.accepted_cites_what_is_there`, `Weapon.Cases.a_missing_line_refuses`, `Weapon.Cases.a_missing_artifact_refuses` |
-| `review` | 2 | 1 | 1 | 1 | `operation_review_200_statements` | `Weapon.Cases.a_judgement_stays`, `Weapon.Cases.verified_was_authorized_and_performed`, `Weapon.Evidence.an_agent_is_no_second_person` |
+| `state` | 1 | 2 | 2 | 3 | `operation_state_200_statements` | `Weapon.Cases.accepted_cites_what_is_there`, `Weapon.Cases.a_missing_line_refuses`, `Weapon.Cases.a_missing_artifact_refuses` |
+| `review` | 2 | 1 | 2 | 2 | `operation_review_200_statements` | `Weapon.Cases.a_judgement_stays`, `Weapon.Cases.verified_was_authorized_and_performed`, `Weapon.Evidence.an_agent_is_no_second_person` |
 | `report` | 2 | 3 | 1 | 1 | `operation_report_200_statements` | `Weapon.Cases.a_part_never_becomes_the_whole`, `Weapon.Cases.nothing_needs_all`, `Weapon.Evidence.two_were_verified` |
 | `gather` | 4 | 1 | 1 | 1 | `operation_gather_1000_lines` | `Weapon.Arsenal.a_lookup_sends_nothing`, `Weapon.Tools.open_world_never_runs` |
 | `handle` | 1 | 1 | 1 | 1 | `operation_handle_200_statements` | `Weapon.Handling.a_receipt_follows_its_handover`, `Weapon.Handling.every_entry_is_sound`, `Weapon.Handling.nothing_entered_is_lost` |
 | `witness` | 3 | 1 | 1 | 2 | none: Nearly all of its time is the program of the witness and `ssh-keygen`, which checks the signature. weapon's own share is reading the case, which the benchmark of `case` measures. | `Weapon.Evidence.a_witness_never_signs_two_pasts`, `Weapon.Evidence.a_shorter_case_is_not_signed` |
 | `export_case` | 3 | 1 | 1 | 1 | `operation_export_case_200_statements` | `Weapon.Evidence.holds_is_whole`, `Weapon.Evidence.nothing_holds_by_itself`, `Weapon.Evidence.a_contradiction_shows` |
+| `measure` | 1 | 1 | 1 | 1 | none: Nearly all of its time is four questions to the management system. weapon's own share is reading and writing the case, which the benchmarks of `case` and `handle` measure. | `Weapon.Measures.two_persons_send`, `Weapon.Measures.no_blind_repeat`, `Weapon.Measures.at_most_one_may_have_happened` |
+| `measure_state` | 1 | 1 | 1 | 1 | none: Nearly all of its time is the questions to the management system. weapon's own share is reading and writing the case, which the benchmarks of `case` and `handle` measure. | `Weapon.Measures.accepted_was_there`, `Weapon.Measures.an_end_stays` |
 | `forget_case` | 3 | 2 | 1 | 1 | `operation_forget_case_200_statements` | none: It compares the title and deletes one folder. That the folder is gone is a fact about the disk, and a test looks there. |
 <!-- /operations -->
