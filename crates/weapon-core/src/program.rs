@@ -1479,21 +1479,19 @@ mod tests {
         let live = live(Pid::INIT);
         let log = log("/dev/null");
         let ask = || live.ask("tools/list", json!({}), OWN);
-        // It yields first, so each line runs however late the other thread is.
-        let until_asked = |id| loop {
+        // All of it runs at the first look, however late the other thread is.
+        let asks = |id| {
             std::thread::yield_now();
-            if held(&live.talk).waiting.contains_key(&id) {
-                break;
-            }
+            held(&live.talk).waiting.contains_key(&id)
         };
         std::thread::scope(|all| {
             let asked = all.spawn(ask);
-            until_asked(1);
+            while !asks(1) {}
             live.hear(b"{\"id\":1,\"result\":7}\n", &log).unwrap();
             let (told, sent) = asked.join().unwrap();
             assert_eq!((told.unwrap()["result"].as_u64(), sent), (Some(7), true));
             let asked = all.spawn(ask);
-            until_asked(2);
+            while !asks(2) {}
             live.close("it is over");
             let (told, sent) = asked.join().unwrap();
             assert_eq!(told.unwrap_err(), "tools/list: it is over");
