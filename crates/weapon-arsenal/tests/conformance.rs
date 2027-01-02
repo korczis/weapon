@@ -28,6 +28,7 @@ fn sample(id: &str) -> Sample {
             1,
         ),
         "nmap" => (include_str!("nmap.xml"), 2),
+        "jq" => ("{\"a\":1}\n[1,2]\n", 0),
         _ => panic!("no sample of the output of `{id}`"),
     };
     Sample {
@@ -52,13 +53,16 @@ fn action() -> Action {
 /// A plan of a tool for the first kind it takes.
 fn plan(tool: &dyn Wrapped) -> Plan {
     let Described { takes, mode, .. } = tool.describe();
+    if mode == Mode::Local {
+        return tool.plan(None, &[("filter", ".")], None).unwrap();
+    }
     let target = match takes[0] {
         Kind::Networks => "127.0.0.0/31",
         _ => "example.com",
     };
     let action = (mode == Mode::Active).then(action);
     let target = Target::parse(target).unwrap();
-    tool.plan(&target, &[], action.as_ref()).unwrap()
+    tool.plan(Some(&target), &[], action.as_ref()).unwrap()
 }
 
 /// What is missing in what a tool says of itself.

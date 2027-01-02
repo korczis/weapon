@@ -1,6 +1,6 @@
 lab = "lookup"
 requires = ["command-line"]
-sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md"]
+sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md", "docs/adr/0027-a-local-program-runs-from-the-command-line-only.md"]
 title = { en = "The arsenal: programs on your own machine", cs = "Arzenál: programy na vašem stroji" }
 about = { en = "How weapon runs nmap, whois and other installed programs: what each may do, what a run needs and where the control ends.", cs = "Jak weapon spouští nmap, whois a další nainstalované programy: co který smí, co běh potřebuje a kde kontrola končí." }
 [abstract]
@@ -12,17 +12,33 @@ Velkou část práce testera udělají programy, které už má nainstalované. 
 '''
 [[sections]]
 id = "kinds"
-title = { en = "Two kinds of program", cs = "Dva druhy programů" }
+title = { en = "Three kinds of program", cs = "Tři druhy programů" }
 [sections.text]
 en = '''
 **Passive** programs ask registries, web archives or a name server: `whois`, `dig`, `subfinder`, `gau` and `dnstwist`. The target may still notice them in two cases. A name server on your own machine that resolves by itself asks the target’s name servers. And `whois` follows a registry’s referral to the server that has the record, which the holder of the addresses can run; that follows from how whois works, and we have not tried it. Passive does not mean unseen, because whoever is asked learns the question.
 
 **Active** programs open connections to the target. Today there is one, `nmap`. A run of it has to state its ports, its rate and its longest duration. Finding which services answer is a technique that attackers use as well [@t1046], so it needs permission.
+
+**Local** programs have no target and send nothing. Today there is one, `jq`, which takes JSON apart. It works on a file or on what you pipe into weapon, and only [from the command line](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): nobody asks it over HTTP, MCP or Rhai.
+
+```sh
+weapon arsenal local jq filter=.name input=people.json
+```
+
+The filter may come from somebody else. So it [reads nothing but its input](test:weapon/local::a_filter_reads_nothing_but_its_input), sees none of your variables, and [is stopped](test:weapon/local::a_filter_without_an_end_is_stopped) after a minute or after 16 MiB of output.
 '''
 cs = '''
 **Pasivní** programy se ptají registrů, webových archivů nebo jmenného serveru: `whois`, `dig`, `subfinder`, `gau` a `dnstwist`. Cíl si jich přesto může všimnout ve dvou případech. Jmenný server na vašem stroji, který překládá sám, se ptá jmenných serverů cíle. A `whois` jde za odkazem registru na server, který záznam má, a ten může provozovat držitel adres; plyne to z toho, jak whois funguje, a nezkoušeli jsme to. Pasivní neznamená nepozorovaný, protože ten, koho se ptáte, se dozví, na co.
 
 **Aktivní** programy otevírají spojení na cíl. Dnes je tu jeden, `nmap`. Jeho běh musí uvést porty, rychlost a nejdelší dobu trvání. Zjišťování, které služby odpovídají, používají i útočníci [@t1046], a proto k němu patří povolení.
+
+**Místní** programy nemají cíl a nic neposílají. Dnes je tu jeden, `jq`, který rozebírá JSON. Pracuje se souborem nebo s tím, co do weaponu pošlete rourou, a to jen [z příkazového řádku](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): přes HTTP, MCP ani Rhai se ho nikdo nezeptá.
+
+```sh
+weapon arsenal local jq filter=.name input=people.json
+```
+
+Filtr může napsat někdo jiný. Proto [nečte nic kromě svého vstupu](test:weapon/local::a_filter_reads_nothing_but_its_input), nevidí žádnou z vašich proměnných a po minutě nebo po 16 MiB výstupu se [zastaví](test:weapon/local::a_filter_without_an_end_is_stopped).
 '''
 [[sections]]
 id = "run"

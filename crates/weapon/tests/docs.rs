@@ -472,6 +472,11 @@ fn arsenal_in_czech() -> String {
         ),
         ("| passive |", "| pasivní |"),
         ("| active |", "| aktivní |"),
+        ("| local |", "| místní |"),
+        (
+            "What a filter makes of JSON, one value a line",
+            "Co filtr udělá z JSON, každá hodnota na svém řádku",
+        ),
         (
             "Who registered a domain or an address, from the registry",
             "Kdo si zaregistroval doménu nebo adresu, podle registru",
@@ -502,6 +507,21 @@ fn arsenal_in_czech() -> String {
         assert!(!table.contains(tool.about), "not in Czech: {}", tool.about);
     }
     table.trim_end().into()
+}
+
+/// What a local program takes, in either language.
+fn values(tool: &str, czech: bool) -> String {
+    let tool = weapon_arsenal::catalog::get(tool).expect("the program");
+    let head = [
+        "| Value | Needed | What it is |",
+        "| Hodnota | Nutná | Co to je |",
+    ][czech as usize];
+    let rows = tool.params().into_iter().map(|p| {
+        let help = if czech { p.help.cs } else { p.help.en };
+        format!("| `{}` | {} | {help} |", p.name, yes(p.required, czech))
+    });
+    let rows: Vec<_> = rows.collect();
+    format!("{head}\n| --- | --- | --- |\n{}", rows.join("\n"))
 }
 
 /// A list with its words in Czech.
@@ -905,6 +925,7 @@ fn derived(name: &str) -> String {
         "functions-cs" => functions_in_czech(),
         "arsenal-cs" => arsenal_in_czech(),
         "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
+        "jq" | "jq-cs" => values("jq", name == "jq-cs"),
         "kinds" | "kinds-cs" => kinds(name == "kinds-cs"),
         "acquisitions" | "acquisitions-cs" => acquisitions(name == "acquisitions-cs"),
         "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),

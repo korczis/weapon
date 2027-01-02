@@ -35,6 +35,12 @@ pub enum Kind {
     Int,
     /// Anything a reader may see.
     Text,
+    /// A program in the language of jq, which reads no other file. See [`filter`].
+    Filter,
+    /// The whole path of a file whose content the program gets. It never learns the path.
+    InFile,
+    /// `true` or `false`.
+    Flag,
 }
 
 impl Kind {
@@ -55,6 +61,9 @@ impl Kind {
             Self::Url => url(text),
             Self::Int => text.parse::<u64>().ok().map(|number| number.to_string()),
             Self::Text => Some(text.into()),
+            Self::Filter => filter(text),
+            Self::InFile => Some(std::path::absolute(text).ok()?.to_str()?.into()),
+            Self::Flag => ["true", "false"].contains(&text).then(|| text.into()),
         }
     }
 
@@ -67,8 +76,27 @@ impl Kind {
             Self::Url => "the address of a page, without a user in it",
             Self::Int => "a whole number",
             Self::Text => "a text on one line that does not begin with `-`",
+            Self::Filter => {
+                "a filter on one line, up to 4096 bytes, that does not begin with `-`, `import`, \
+                 `include` or `module`"
+            }
+            Self::InFile => "the path of a file that does not begin with `-`",
+            Self::Flag => "`true` or `false`",
         }
     }
+}
+
+/// The longest filter. It stands on a command line and in the log.
+const LONGEST: usize = 4096;
+
+/// A filter that loads a module reads any file of the user, whatever the command line says:
+/// `import "x" as $x {search: "/folder"}`. The grammar of jq has `module`, `import` and `include`
+/// only before everything else, and a comment ends with a line, which a filter here has one of.
+fn filter(text: &str) -> Option<String> {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let first = text.split(|c| !word(c)).next().unwrap_or_default();
+    let loads = ["module", "import", "include"].contains(&first);
+    (!loads && text.len() <= LONGEST).then(|| text.into())
 }
 
 fn host(text: &str) -> Option<String> {
@@ -107,6 +135,11 @@ pub enum Spelling {
     Flag(&'static str),
     /// By itself.
     Positional,
+    /// This word when the value is `true`, and nothing otherwise.
+    Switch(&'static str),
+    /// Not at all: the program gets the content of this file on its stdin, or what weapon itself
+    /// gets there when none is named.
+    Stdin,
 }
 
 /// A limit that an engagement sets.
@@ -180,10 +213,13 @@ impl Param {
         }
         let mut words = Vec::new();
         for value in values {
-            if let Spelling::Flag(flag) = self.spelling {
-                words.push(flag.into());
+            let value = self.read(tool, value)?;
+            match self.spelling {
+                Spelling::Flag(flag) => words.extend([flag.into(), value]),
+                Spelling::Positional => words.push(value),
+                Spelling::Switch(word) if value == "true" => words.push(word.into()),
+                Spelling::Switch(_) | Spelling::Stdin => {}
             }
-            words.push(self.read(tool, value)?);
         }
         Ok(words)
     }
@@ -252,8 +288,13 @@ pub(crate) fn schema(params: &[&Param]) -> Value {
         let unit = param.unit.map(|unit| format!(" ({unit})"));
         let about = format!("{}{}", param.help.en, unit.unwrap_or_default());
         let number = param.kind == Kind::Int;
-        let mut one = json!({ "type": if number { "integer" } else { "string" } });
-        if !number {
+        let of = match param.kind {
+            Kind::Int => "integer",
+            Kind::Flag => "boolean",
+            _ => "string",
+        };
+        let mut one = json!({ "type": of });
+        if of == "string" {
             one["format"] = json!(param.kind);
         }
         for (key, bound) in [("minimum", param.min), ("maximum", param.max)] {
@@ -307,7 +348,7 @@ pub(crate) fn schema(params: &[&Param]) -> Value {
 mod tests {
     use super::*;
 
-    const EVERY: [Kind; 7] = [
+    const EVERY: [Kind; 10] = [
         Kind::Host,
         Kind::Networks,
         Kind::Target,
@@ -315,6 +356,9 @@ mod tests {
         Kind::Url,
         Kind::Int,
         Kind::Text,
+        Kind::Filter,
+        Kind::InFile,
+        Kind::Flag,
     ];
 
     #[test]
@@ -332,6 +376,14 @@ mod tests {
             ),
             (Kind::Int, "+007", "7"),
             (Kind::Text, "a; rm $(b) | c", "a; rm $(b) | c"),
+            (
+                Kind::Filter,
+                " .import | {module: 1} ",
+                ".import | {module: 1}",
+            ),
+            (Kind::Filter, "importer", "importer"),
+            (Kind::InFile, "/a b.json", "/a b.json"),
+            (Kind::Flag, "true", "true"),
         ] {
             let read = kind.read(text).unwrap();
             assert_eq!(read, wanted);
@@ -390,11 +442,30 @@ mod tests {
                 ],
             ),
             (Kind::Int, &["1.5", "ten", "0x10", "18446744073709551616"]),
+            (
+                Kind::Filter,
+                &[
+                    "import \"a\" as $a {search: \"/\"}; $a",
+                    "import\"a\" as a; 1",
+                    "  include \"a\"; 1",
+                    "module {}; import \"a\" as a; 1",
+                    &".".repeat(4097),
+                ],
+            ),
+            (Kind::Flag, &["yes", "1", "True"]),
         ] {
             for text in texts {
                 assert_eq!(kind.read(text), None, "{kind:?} {text}");
             }
         }
+    }
+
+    #[test]
+    fn a_path_is_told_whole_and_never_to_the_program() {
+        let here = std::env::current_dir().unwrap().join("a.json");
+        let here = here.to_str().unwrap();
+        assert_eq!(Kind::InFile.read("a.json").as_deref(), Some(here));
+        assert_eq!(Kind::Filter.read(&"a".repeat(4096)).unwrap().len(), LONGEST);
     }
 
     /// A refusal says what was wanted and keeps what was given to itself.
