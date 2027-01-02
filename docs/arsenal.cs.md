@@ -1,4 +1,4 @@
-<!-- of: 2c957733 -->
+<!-- of: f7dcfc0f -->
 # Arzenál: programy, které weapon spouští na tomto stroji
 
 *[English](arsenal.md)*
@@ -10,6 +10,7 @@ spouští program nainstalovaný přímo tady, třeba nmap, a průběžně hlás
 weapon arsenal tools                       # tabulka níže
 weapon arsenal run whois example.com       # pasivní program
 weapon arsenal local jq filter=.name input=people.json   # místní program
+weapon arsenal local git-log repo=some/clone              # další
 ```
 
 Aktivní program, tedy takový, který posílá pakety na cíl, od vás nejdřív potřebuje dvě věci: režim elevated
@@ -58,6 +59,12 @@ některý chybí, je to chyba, i s `--plan`.
 | `dnstwist` | pasivní | Registrované domény, které vypadají podobně jako dané jméno | `dnstwist --registered --format csv NAME` |
 | `nmap` | aktivní | Otevřené porty TCP tak, že se na ně připojí | `nmap -sT -n -Pn --disable-arp-ping -p PORTS --max-rate RATE -oX - NETWORKS` |
 | `jq` | místní | Co filtr udělá z JSON, každá hodnota na svém řádku | `jq -c --unbuffered -L . [-r] [-R] [-s] [-n] [-S] [-e] -- FILTER < INPUT` |
+| `git-log` | místní | Commity repozitáře, každý na svém řádku: otisk, čas, autor a předmět | `git --no-lazy-fetch -C REPO log --format=%H%x09%cI%x09%an%x09%s --no-show-signature --fixed-strings --max-count COUNT --author AUTHOR --grep MESSAGE [--first-parent] --end-of-options AT ^WITHOUT -- PATH` |
+| `git-show` | místní | Jeden commit se zprávou a změněnými soubory, nebo jeden soubor, jak tehdy vypadal | `git --no-lazy-fetch -C REPO show --pretty=fuller --date=iso-strict --no-show-signature --no-notes --no-mailmap --diff-merges=dense-combined --no-ext-diff --no-textconv --no-color --submodule=short -O/dev/null --numstat [-p] --end-of-options WHAT -- PATH` |
+| `git-diff` | místní | Co se změnilo mezi dvěma commity, s počtem přidaných a odebraných řádků v každém souboru | `git --no-lazy-fetch -C REPO diff --no-ext-diff --no-textconv --no-color --submodule=short -O/dev/null --numstat [-p] --end-of-options ^FROM TO -- PATH` |
+| `git-files` | místní | Soubory commitu, každý na svém řádku: práva, typ, otisk a cesta | `git --no-lazy-fetch -C REPO ls-tree -r --end-of-options AT PATH` |
+| `git-blame` | místní | Každý řádek souboru s commitem, autorem a časem, ze kterých pochází | `git --no-lazy-fetch -C REPO blame --no-textconv --date=iso-strict AT -- FILE` |
+| `git-refs` | místní | Větve, značky a další odkazy repozitáře, každý na svém řádku: otisk, typ a jméno | `git --no-lazy-fetch -C REPO for-each-ref --format=%(objectname)%09%(objecttype)%09%(refname) --end-of-options UNDER` |
 <!-- /derived -->
 
 Tabulka se odvozuje z `TOOLS` v souboru
@@ -69,7 +76,8 @@ Tabulka se odvozuje z `TOOLS` v souboru
   držitel adres. To druhé plyne z toho, jak whois funguje; nezkoušelo se to.
 - **Aktivní** programy posílají pakety na cíl.
 - **Místní** programy nemají cíl a nic neposílají. Pracují s tím, co jim dáte, a to jen z příkazového řádku:
-  viz [jq nad tím, co mu dáte](#jq-nad-tím-co-mu-dáte).
+  viz [jq nad tím, co mu dáte](#jq-nad-tím-co-mu-dáte) a
+  [git nad repozitářem, kterému nevěříte](#git-nad-repozitářem-kterému-nevěříte).
 
 ## Co běh potřebuje
 
@@ -165,6 +173,61 @@ Každý výsledek jq je událost `line`, jakmile je na světě, i když vstup je
 
 Je potřeba jq 1.7 nebo novější; starší příkaz odmítne. Přes HTTP, MCP ani Rhai se místního programu nikdo nezeptá.
 Proč, a co z jq tu chybí, říká [ADR 0027](adr/0027-a-local-program-runs-from-the-command-line-only.md).
+
+## git nad repozitářem, kterému nevěříte
+
+```sh
+weapon arsenal local git-log repo=some/clone count=20
+weapon arsenal local git-diff repo=some/clone from=v1.0 to=main patch=true
+weapon arsenal local git-show repo=some/clone what=HEAD:README.md
+```
+
+Repozitář, který vám někdo poslal, je vstup jako každý jiný, jenže git od něj bere příkazy: jeho konfigurace a atributy
+mohou jmenovat programy a obyčejný `git log` jeden z nich spustí, aby ověřil podpis. Těchto šest čtení nic nespustí,
+nic nestáhne a nic nezmění.
+
+<!-- derived:git-cs -->
+| Čtení | Hodnota | Nutná | Co to je |
+| --- | --- | --- | --- |
+| všechna | `repo` | ne | Složka repozitáře nebo složka v něm; bez ní ta, ve které jste |
+| `git-log` | `count` | ne | Nejvýš kolik commitů; bez něj 100 |
+| `git-log` | `author` | ne | Jen commity s tímto textem ve jménu nebo adrese autora |
+| `git-log` | `message` | ne | Jen commity s tímto textem ve zprávě |
+| `git-log` | `first-parent` | ne | U sloučení jít jen po prvním rodiči |
+| `git-log` | `at` | ne | Commit, od kterého se začne: otisk, větev, značka nebo `HEAD~2`; bez něj `HEAD` |
+| `git-log` | `without` | ne | Vynechat, co už obsahuje tento commit, třeba `main` |
+| `git-log` | `path` | ne | Jen tento soubor nebo složka, jak je zná repozitář; lze zadat víckrát |
+| `git-show` | `patch` | ne | Ukázat i změněné řádky, nejen kolik jich v kterém souboru je |
+| `git-show` | `what` | ne | Commit nebo značka, nebo soubor v commitu jako `HEAD:README.md`; bez něj `HEAD` |
+| `git-show` | `path` | ne | Jen tento soubor nebo složka, jak je zná repozitář; lze zadat víckrát |
+| `git-diff` | `patch` | ne | Ukázat i změněné řádky, nejen kolik jich v kterém souboru je |
+| `git-diff` | `from` | ano | Commit, se kterým se porovnává, zpravidla ten starší |
+| `git-diff` | `to` | ne | Commit, který se porovnává; bez něj `HEAD` |
+| `git-diff` | `path` | ne | Jen tento soubor nebo složka, jak je zná repozitář; lze zadat víckrát |
+| `git-files` | `at` | ne | Commit, jehož soubory se vypíšou; bez něj `HEAD` |
+| `git-files` | `path` | ne | Jen tento soubor nebo složka, jak je zná repozitář; lze zadat víckrát |
+| `git-blame` | `at` | ne | Commit, ve kterém se soubor čte; bez něj `HEAD` |
+| `git-blame` | `file` | ano | Soubor, jak ho zná repozitář |
+| `git-refs` | `under` | ne | Jen to, co je pod tímto jménem, třeba `refs/tags`; lze zadat víckrát |
+<!-- /derived -->
+
+- **Co je zavřené.** Programy na podpisy, porovnávání, převody a slučování, stránkovač, hooky, hlídač souborů
+  a každá cesta ke vzdálenému repozitáři. Nečte se ani vaše vlastní konfigurace gitu. Co částečnému klonu chybí, to
+  chybět zůstane.
+- **Co tu není.** `status`, `ls-files` a porovnání s pracovní složkou nebo indexem. Nad pracovní složkou git spouští
+  filtry repozitáře a žádný přepínač tomu nezabrání, a už samo čtení rozděleného indexu změní čas jeho souboru. O změnách,
+  které nejsou v commitu, se tu proto nic nedozvíte.
+- **Hodnoty.** Revize jmenuje jeden commit: `main..side`, `^main` a `:file` se odmítnou. Co už obsahuje `main`,
+  vynecháte pomocí `without=main`. Cesta, autor i zpráva jsou texty, ne vzory.
+- **Co zůstává otevřené.** Repozitář může mít objekty, pracovní složku nebo část konfigurace v jiné složce, tak jako
+  připojená pracovní složka. git tam jde a čte vaším jménem; přepínač proti tomu nemá. Repozitář vám tedy může ukázat
+  jiný váš repozitář. Než výstup předáte dál, podívejte se do něj.
+- **Konec** je stejný jako u jq: 60 sekund a 16 MiB.
+- **Návratový kód** je ten od gitu: 0 skončil sám, 128 vzdal to, protože tohle není repozitář, patří jinému uživateli
+  nebo v něm není, co se po něm chtělo, 129 nerozuměl svému příkazu.
+
+Je potřeba git 2.45 nebo novější; starší skončí s kódem 129 dřív, než se na repozitář podívá. Který přepínač co z toho
+zavírá, říká [ADR 0028](adr/0028-git-only-reads-and-trusts-no-repository.md).
 
 ## Kdo ho zastaví
 

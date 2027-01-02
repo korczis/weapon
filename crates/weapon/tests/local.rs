@@ -2,105 +2,13 @@
 //! one. A test that needs the real jq says so and leaves it out where there is none, but not in CI.
 
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 mod common;
-use common::{Weapon, ANY};
-
-/// A folder of its own with a configuration, which goes with the test.
-struct Desk(PathBuf);
-
-impl Drop for Desk {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-/// What a run told, and the exit code and error output of weapon.
-struct Told {
-    events: Vec<Value>,
-    code: Option<i32>,
-    why: String,
-}
-
-impl Told {
-    /// What the program wrote on one of its two ways.
-    fn lines(&self, channel: &str) -> Vec<&str> {
-        let of = self.events.iter().filter(|e| e["channel"] == channel);
-        of.map(|e| e["text"].as_str().unwrap()).collect()
-    }
-
-    fn end(&self) -> &Value {
-        self.events.last().expect(&self.why)
-    }
-}
-
-impl Desk {
-    fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("weapon-local-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        for folder in ["bin", "home", "root", "tmp"] {
-            std::fs::create_dir_all(dir.join(folder)).unwrap();
-        }
-        let config = json!({ "root": dir.join("root"), "bind": ANY, "local_token": "local",
-            "audit_log": dir.join("audit.jsonl") });
-        std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
-        Self(dir)
-    }
-
-    /// With a script in the place of jq. In it `$D` is the folder.
-    fn with(name: &str, script: &str) -> Self {
-        let desk = Self::new(name);
-        let (file, at) = (desk.0.join("bin/jq"), desk.0.display());
-        std::fs::write(&file, format!("#!/bin/sh\nD='{at}'\n{script}\n")).unwrap();
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
-        desk
-    }
-
-    fn command(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_weapon"));
-        command.arg("--config").arg(self.0.join("weapon.toml"));
-        // Its own first, and then wherever the real jq is.
-        let path = std::env::var("PATH").unwrap();
-        command.env("PATH", format!("{}/bin:{path}", self.0.display()));
-        command.env("TMPDIR", self.0.join("tmp"));
-        command.env("HOME", self.0.join("home"));
-        command.env("SECRET", "of-the-user").current_dir(&self.0);
-        command
-    }
-
-    /// `arsenal local jq` with these words and this on its stdin.
-    fn jq(&self, words: &[&str], stdin: &[u8]) -> Told {
-        let mut command = self.command();
-        command.args(["arsenal", "local", "jq"]).args(words);
-        command.stdin(Stdio::piped()).stdout(Stdio::piped());
-        let mut weapon = command.stderr(Stdio::piped()).spawn().unwrap();
-        // One that refuses may be gone before it has read.
-        let _ = weapon.stdin.take().unwrap().write_all(stdin);
-        let out = weapon.wait_with_output().unwrap();
-        let events = String::from_utf8(out.stdout).unwrap();
-        let events = events
-            .lines()
-            .map(|l| serde_json::from_str(l).unwrap_or_default());
-        Told {
-            events: events.collect(),
-            code: out.status.code(),
-            why: String::from_utf8(out.stderr).unwrap(),
-        }
-    }
-
-    fn log(&self) -> Vec<Value> {
-        let text = std::fs::read_to_string(self.0.join("audit.jsonl")).unwrap_or_default();
-        text.lines()
-            .map(|l| serde_json::from_str(l).unwrap())
-            .collect()
-    }
-}
+use common::{desk::Desk, Weapon};
 
 /// Whether the real jq is here. CI installs it, so there its absence is an error.
 fn real_jq(test: &str) -> bool {
@@ -117,6 +25,7 @@ fn real_jq(test: &str) -> bool {
 fn a_program_gets_its_input_and_nothing_of_the_user() {
     let desk = Desk::with(
         "clean",
+        "jq",
         "/usr/bin/env > $D/env; /bin/cat; /bin/ls -A; printf '%s\\n' \"$@\" > $D/words; exit 3",
     );
     std::fs::write(desk.0.join("a b.json"), "[1]\n[2]\n").unwrap();
@@ -124,7 +33,7 @@ fn a_program_gets_its_input_and_nothing_of_the_user() {
         (&["filter=.a = $x"][..], &b"[1]\n[2]\n"[..]),
         (&["filter=.a = $x", "input=a b.json"], b"not this"),
     ] {
-        let told = desk.jq(words, stdin);
+        let told = desk.run("jq", words, stdin);
         assert_eq!(told.lines("stdout"), ["[1]", "[2]"], "{}", told.why);
         // The code is that of the program, and explained.
         assert_eq!(told.code, Some(3));
@@ -157,8 +66,8 @@ fn a_program_gets_its_input_and_nothing_of_the_user() {
 fn a_program_that_writes_without_end_is_stopped_on_both_ways() {
     for way in ["", ">&2"] {
         let script = format!("exec /usr/bin/yes \"$(printf '%0999d' 7)\" {way}");
-        let desk = Desk::with(if way.is_empty() { "out" } else { "err" }, &script);
-        let told = desk.jq(&["filter=."], b"");
+        let desk = Desk::with(if way.is_empty() { "out" } else { "err" }, "jq", &script);
+        let told = desk.run("jq", &["filter=."], b"");
         let why = "stopped, it wrote more than 16 MiB";
         assert_eq!(told.end(), &json!({ "event": "failed", "why": why }));
         assert_eq!(told.code, Some(1));
@@ -170,7 +79,7 @@ fn a_program_that_writes_without_end_is_stopped_on_both_ways() {
 
 #[test]
 fn what_cannot_be_read_or_started_is_told_before_anything_starts() {
-    let desk = Desk::with("refused", ": > $D/started");
+    let desk = Desk::with("refused", "jq", ": > $D/started");
     for (words, wanted) in [
         (&["filter=.", "input=home"][..], "it is a folder"),
         (&["filter=.", "input=gone.json"], "No such file"),
@@ -178,7 +87,7 @@ fn what_cannot_be_read_or_started_is_told_before_anything_starts() {
         (&["filter"], "write NAME=VALUE"),
         (&["filter=.", "--seconds", "61"], "runs 1 to 60 seconds"),
     ] {
-        let told = desk.jq(words, b"");
+        let told = desk.run("jq", words, b"");
         assert!(told.why.contains(wanted), "{} / {wanted}", told.why);
         assert!(told.events.is_empty() && told.code != Some(0));
     }
@@ -208,7 +117,7 @@ fn what_cannot_be_read_or_started_is_told_before_anything_starts() {
 /// It can be opened and not read. The program must not take that for an input that ended.
 #[test]
 fn an_input_that_cannot_be_read_stops_the_program() {
-    let desk = Desk::with("unread", "/bin/cat; echo whole");
+    let desk = Desk::with("unread", "jq", "/bin/cat; echo whole");
     let mut command = desk.command();
     command.args(["arsenal", "local", "jq", "filter=."]);
     // Open for writing only.
@@ -227,7 +136,7 @@ fn an_input_that_cannot_be_read_stops_the_program() {
 /// A guard that somebody starts by hand gets no input, so it starts nothing.
 #[test]
 fn a_guard_without_an_input_starts_nothing() {
-    let desk = Desk::with("hand", ": > $D/started");
+    let desk = Desk::with("hand", "jq", ": > $D/started");
     let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
     // A word, but no file with it.
     (&ours).write_all(b"x").unwrap();
@@ -243,7 +152,7 @@ fn a_guard_without_an_input_starts_nothing() {
 /// ADR 0027: the command line first. Each other door has to be opened by a decision of its own.
 #[test]
 fn a_local_program_is_reached_from_the_command_line_only() {
-    let desk = Desk::with("doors", ": > $D/started");
+    let desk = Desk::with("doors", "jq", ": > $D/started");
     let weapon = Weapon::serve(desk.0.clone());
     let input = json!({ "tool": "jq", "target": "example.com" });
     let doors = weapon.everywhere("lookup", &input, &["lookup", "jq", "example.com"]);
@@ -330,7 +239,7 @@ fn the_real_jq_ends_with_the_codes_that_are_explained() {
         (&["filter=.a | error"], "{\"a\":\"x\"}", 5, "failed on it"),
         (&["filter=halt_error(77)"], "{}", 77, "`halt_error`"),
     ] {
-        let told = desk.jq(words, stdin.as_bytes());
+        let told = desk.run("jq", words, stdin.as_bytes());
         assert_eq!(told.code, Some(code), "{words:?} {}", told.why);
         let said = told.end()["means"].as_str().unwrap();
         assert!(said.contains(means), "{words:?}: {said}");
@@ -377,12 +286,12 @@ fn the_real_jq_takes_every_value_as_it_is_meant() {
             &["\"$(id) `id`; | 2\""],
         ),
     ] {
-        let told = desk.jq(words, stdin.as_bytes());
+        let told = desk.run("jq", words, stdin.as_bytes());
         assert_eq!(told.lines("stdout"), lines, "{words:?} {:?}", told.events);
         assert_eq!(told.code, Some(0));
     }
     // What a filter says about itself comes as a line of its error output.
-    let told = desk.jq(&["filter=debug"], b"1");
+    let told = desk.run("jq", &["filter=debug"], b"1");
     assert_eq!(told.lines("stderr"), ["[\"DEBUG:\",1]"]);
 }
 
@@ -410,7 +319,7 @@ fn a_filter_reads_nothing_but_its_input() {
         "9".repeat(4097),
     ];
     for filter in &refused {
-        let told = desk.jq(&[&format!("filter={filter}")], b"{}");
+        let told = desk.run("jq", &[&format!("filter={filter}")], b"{}");
         assert!(
             told.why.contains("as `filter`") && told.events.is_empty(),
             "{filter}"
@@ -427,7 +336,7 @@ fn a_filter_reads_nothing_but_its_input() {
         format!("\"{at}/m\" | modulemeta"),
         "$__prog_args".into(),
     ] {
-        let told = desk.jq(&[&format!("filter={filter}")], b"{}");
+        let told = desk.run("jq", &[&format!("filter={filter}")], b"{}");
         assert!(
             [Some(3), Some(5)].contains(&told.code),
             "{filter}: {:?}",
@@ -435,10 +344,14 @@ fn a_filter_reads_nothing_but_its_input() {
         );
         assert!(told.lines("stdout").is_empty(), "{filter}");
     }
-    let told = desk.jq(&["filter=[env, $ENV, $ARGS.named]"], b"{}");
+    let told = desk.run("jq", &["filter=[env, $ENV, $ARGS.named]"], b"{}");
     assert_eq!(told.lines("stdout"), ["[{},{},{}]"]);
     let input = format!("input={at}/d.json");
-    let told = desk.jq(&["filter=[input_filename, get_search_list]", &input], b"");
+    let told = desk.run(
+        "jq",
+        &["filter=[input_filename, get_search_list]", &input],
+        b"",
+    );
     assert!(
         !told.lines("stdout")[0].contains("d.json"),
         "{:?}",
@@ -453,11 +366,11 @@ fn a_filter_without_an_end_is_stopped() {
     }
     let desk = Desk::new("loops");
     let started = Instant::now();
-    let told = desk.jq(&["filter=def f: f; f", "--seconds", "1"], b"{}");
+    let told = desk.run("jq", &["filter=def f: f; f", "--seconds", "1"], b"{}");
     let over = json!({ "event": "failed", "why": "stopped, its time is over" });
     assert_eq!((told.end(), told.code), (&over, Some(1)));
     assert!(started.elapsed() < Duration::from_secs(30));
-    let told = desk.jq(&["filter=repeat(\"0123456789\" * 1000)"], b"{}");
+    let told = desk.run("jq", &["filter=repeat(\"0123456789\" * 1000)"], b"{}");
     assert!(told.end()["why"]
         .as_str()
         .unwrap()

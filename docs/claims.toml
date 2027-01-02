@@ -49,6 +49,7 @@ says = [
   "runs at once, {lookup/programs} programs unless set",
   "one line of at most {local/bytes} bytes",
   "The run is stopped after {local/seconds} seconds, or earlier with `--seconds`, and after {local/mib} MiB of output",
+  "is the same as for jq: {local/seconds} seconds and {local/mib} MiB",
 ]
 
 [[claim]]

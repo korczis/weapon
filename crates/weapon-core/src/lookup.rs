@@ -27,7 +27,9 @@ pub struct Lookup {
 
 fn word<'de, D: Deserializer<'de>>(from: D) -> Result<String, D::Error> {
     let text = String::deserialize(from)?;
-    match text.len() <= 32 && text.bytes().all(|b| b.is_ascii_alphanumeric()) {
+    // It may hold a hyphen and not begin with one, as an option would.
+    let known = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
+    match text.len() <= 32 && !text.starts_with('-') && text.bytes().all(known) {
         true => Ok(text),
         false => Err(D::Error::custom("`tool` is not the name of a program")),
     }
@@ -181,7 +183,14 @@ mod tests {
         };
         assert!(read("whois", &"a".repeat(253)).is_ok());
         assert!(read("whois", &"a".repeat(254)).is_err());
-        for tool in ["a".repeat(33), "https://me:secret@example.com".into()] {
+        assert!(read("git-log", "example.com").is_ok());
+        let url = "https://me:secret@example.com";
+        for tool in [
+            "a".repeat(33),
+            url.into(),
+            "-log".into(),
+            "--guarded".into(),
+        ] {
             let why = read(&tool, "example.com").unwrap_err().to_string();
             assert!(why.contains("`tool`") && !why.contains("secret"), "{why}");
         }

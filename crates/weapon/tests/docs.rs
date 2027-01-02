@@ -478,6 +478,30 @@ fn arsenal_in_czech() -> String {
             "Co filtr udělá z JSON, každá hodnota na svém řádku",
         ),
         (
+            "The commits of a repository, one a line: hash, time, author and subject",
+            "Commity repozitáře, každý na svém řádku: otisk, čas, autor a předmět",
+        ),
+        (
+            "One commit with its message and the files it changed, or one file as it was",
+            "Jeden commit se zprávou a změněnými soubory, nebo jeden soubor, jak tehdy vypadal",
+        ),
+        (
+            "What changed between two commits, with the added and removed lines of each file",
+            "Co se změnilo mezi dvěma commity, s počtem přidaných a odebraných řádků v každém souboru",
+        ),
+        (
+            "The files of a commit, one a line: mode, type, hash and path",
+            "Soubory commitu, každý na svém řádku: práva, typ, otisk a cesta",
+        ),
+        (
+            "Each line of a file with the commit, author and time that it comes from",
+            "Každý řádek souboru s commitem, autorem a časem, ze kterých pochází",
+        ),
+        (
+            "The branches, tags and other refs of a repository, one a line: hash, type and name",
+            "Větve, značky a další odkazy repozitáře, každý na svém řádku: otisk, typ a jméno",
+        ),
+        (
             "Who registered a domain or an address, from the registry",
             "Kdo si zaregistroval doménu nebo adresu, podle registru",
         ),
@@ -522,6 +546,35 @@ fn values(tool: &str, czech: bool) -> String {
     });
     let rows: Vec<_> = rows.collect();
     format!("{head}\n| --- | --- | --- |\n{}", rows.join("\n"))
+}
+
+/// What the reads of git take, each by itself. What all of them take stands first and once.
+fn reads(czech: bool) -> String {
+    let reads = weapon_arsenal::TOOLS.iter();
+    let reads: Vec<_> = reads.filter(|t| t.program == "git").collect();
+    let shared = |name: &str| {
+        reads
+            .iter()
+            .all(|t| t.params().iter().any(|p| p.name == name))
+    };
+    let row = |of: &str, p: &weapon_arsenal::Param| {
+        let help = if czech { p.help.cs } else { p.help.en };
+        let (name, needed) = (p.name, yes(p.required, czech));
+        format!("| {of} | `{name}` | {needed} | {help} |")
+    };
+    let first = reads[0].params().into_iter().filter(|p| shared(p.name));
+    let mut rows: Vec<_> = first
+        .map(|p| row(["all", "všechna"][czech as usize], p))
+        .collect();
+    for tool in &reads {
+        let own = tool.params().into_iter().filter(|p| !shared(p.name));
+        rows.extend(own.map(|p| row(&format!("`{}`", tool.id), p)));
+    }
+    let head = [
+        "| Read | Value | Needed | What it is |",
+        "| Čtení | Hodnota | Nutná | Co to je |",
+    ][czech as usize];
+    format!("{head}\n| --- | --- | --- | --- |\n{}", rows.join("\n"))
 }
 
 /// A list with its words in Czech.
@@ -867,6 +920,7 @@ fn derived(name: &str) -> String {
         "arsenal-cs" => arsenal_in_czech(),
         "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
         "jq" | "jq-cs" => values("jq", name == "jq-cs"),
+        "git" | "git-cs" => reads(name == "git-cs"),
         "kinds" | "kinds-cs" => kinds(name == "kinds-cs"),
         "acquisitions" | "acquisitions-cs" => acquisitions(name == "acquisitions-cs"),
         "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),

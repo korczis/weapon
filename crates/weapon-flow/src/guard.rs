@@ -36,8 +36,8 @@ const TICK: Duration = Duration::from_millis(200);
 /// command line is in its arguments, so the shell does not interpret it.
 const GATE: &str = r#"read -r go && exec "$@" </dev/null"#;
 
-/// The same for a local program. What comes after the line is its input, and it gets no environment, not
-/// even what the shell adds.
+/// The same for a local program. What comes after the line is its input, and its
+/// environment is what the catalog says and nothing else, not even what the shell adds.
 const LOCAL: &str = r#"read -r go && exec /usr/bin/env -i "$@""#;
 
 /// Run what was cleared and print what happens. The end is in the log before this returns the
@@ -175,7 +175,9 @@ fn start(
         Mode::Local => LOCAL,
         _ => GATE,
     };
-    command.args(["-c", gate, "sh", &run.plan.program]);
+    command.args(["-c", gate, "sh"]);
+    // `env` of the local gate reads them. No other program has any.
+    command.args(&run.plan.env).arg(&run.plan.program);
     command.args(&run.plan.argv).current_dir(&home.0);
     command
         .env_clear()

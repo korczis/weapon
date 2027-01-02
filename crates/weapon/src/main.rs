@@ -338,9 +338,9 @@ enum Arsenal {
         #[arg(long)]
         plan: bool,
     },
-    /// Run a program that works on what you give it, such as jq, and print what happens, one JSON object
-    /// a line. It gets no network target, no path and no environment, and nobody reaches it over HTTP, MCP
-    /// or Rhai.
+    /// Run a program that works on what you give it, jq or a read of git, and print what happens, one JSON
+    /// object a line. It gets no network target and nothing of your environment, and nobody reaches it over
+    /// HTTP, MCP or Rhai.
     #[command(after_long_help = LOCAL)]
     Local {
         /// The program's name, as `weapon arsenal tools` shows it.
@@ -360,7 +360,11 @@ enum Arsenal {
 /// What the help of `arsenal local` tells last; a test compares it with the catalog.
 const LOCAL: &str = "jq takes filter, and may take input, a file (without it, stdin), and as true or \
 false: raw-output, raw-input, slurp, null-input, sort-keys and exit-status. It is stopped after 16 MiB of output. \
-Its memory has no bound, so a filter can fill that of the machine until its time is over.";
+Its memory has no bound, so a filter can fill that of the machine until its time is over.\n\n\
+The reads of git take repo, a folder (without it, the one you are in), and change nothing in it: git-log \
+may take at, without, path, count, author, message and first-parent; git-show what, path and patch; \
+git-diff needs from and may take to, path and patch; git-files may take at and path; git-blame needs file and \
+may take at; git-refs may take under. They need git 2.45 or newer.";
 
 fn pair(text: &str) -> Result<(String, String), String> {
     let (name, value) = text.split_once('=').ok_or("write NAME=VALUE")?;

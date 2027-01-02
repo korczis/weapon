@@ -29,6 +29,12 @@ fn sample(id: &str) -> Sample {
         ),
         "nmap" => (include_str!("nmap.xml"), 2),
         "jq" => ("{\"a\":1}\n[1,2]\n", 0),
+        "git-log" => ("1f0c\t2030-01-01T00:00:00Z\tA\tfirst\n", 0),
+        "git-show" => ("commit 1f0c\n\n    first\n\n1\t0\ta.txt\n", 0),
+        "git-diff" => ("1\t0\ta.txt\n", 0),
+        "git-files" => ("100644 blob 1f0c\ta.txt\n", 0),
+        "git-blame" => ("^1f0c (A 2030-01-01T00:00:00Z 1) one\n", 0),
+        "git-refs" => ("1f0c\tcommit\trefs/heads/main\n", 0),
         _ => panic!("no sample of the output of `{id}`"),
     };
     Sample {
@@ -52,9 +58,17 @@ fn action() -> Action {
 
 /// A plan of a tool for the first kind it takes.
 fn plan(tool: &dyn Wrapped) -> Plan {
-    let Described { takes, mode, .. } = tool.describe();
+    let Described {
+        id, takes, mode, ..
+    } = tool.describe();
     if mode == Mode::Local {
-        return tool.plan(None, &[("filter", ".")], None).unwrap();
+        let given: &[_] = match id {
+            "jq" => &[("filter", ".")],
+            "git-diff" => &[("from", "HEAD~1")],
+            "git-blame" => &[("file", "a.txt")],
+            _ => &[],
+        };
+        return tool.plan(None, given, None).unwrap();
     }
     let target = match takes[0] {
         Kind::Networks => "127.0.0.0/31",
@@ -99,7 +113,10 @@ fn every_tool_says_what_it_takes_and_gives() {
         let told = tool.describe();
         assert_eq!((told.id, told.mode), (tool.id, tool.mode));
         assert_eq!(told.schema, tool.schema());
-        let argv = plan(tool).argv;
+        let Plan { argv, env, .. } = plan(tool);
+        // The gate of every other program would take a variable for the program.
+        assert!(env.is_empty() || told.mode == Mode::Local, "{}", tool.id);
+        assert!(env.iter().all(|set| set.contains('=')), "{}", tool.id);
         for flag in told.leaves_out.iter().flat_map(|l| l.flags.split(' ')) {
             assert!(!argv.iter().any(|word| word == flag), "{}: {flag}", tool.id);
         }
@@ -115,6 +132,7 @@ fn a_tool_without_its_kinds_or_words_is_refused() {
             mode,
             about,
             args,
+            env,
             gives,
             exits,
             leaves_out,
@@ -126,6 +144,7 @@ fn a_tool_without_its_kinds_or_words_is_refused() {
             mode,
             about,
             args,
+            env,
             gives,
             exits,
             leaves_out,
@@ -198,9 +217,10 @@ fn a_tool_without_its_kinds_or_words_is_refused() {
 fn a_missing_program_is_told() {
     let found = programs([("PATH".into(), "/nowhere".into())]);
     assert_eq!(found.len(), TOOLS.len());
-    for program in found {
+    for (program, tool) in found.into_iter().zip(&TOOLS) {
         let why = program.missing.unwrap();
-        assert!(why.contains(program.name), "{why}");
+        assert_eq!(program.name, tool.id);
+        assert!(why.contains(tool.program), "{why}");
     }
 }
 

@@ -37,7 +37,9 @@ programs whose ports and rate nobody bounded.
 - A passive program is asked over HTTP, MCP and Rhai only through `lookup`, which takes a tool and a target and
   no option, starts `weapon arsenal run` and refuses an active program before anything starts.
 - A local program has no target and sends nothing. It gets its values only from `weapon arsenal local`, its input as
-  bytes and never as a path, and no variable at all. It is refused over HTTP, MCP and Rhai until a decision record
+  bytes and never as a path, and no variable but those its entry of the catalog names. git alone gets the path of a
+  repository, which is untrusted: a new read of git is added only when a test shows that a hostile one starts nothing,
+  reaches no remote and stays as it is (ADR 0028). It is refused over HTTP, MCP and Rhai until a decision record
   opens it there. So is every mode that `Mode::answers_callers` does not name.
 - An active program is asked over HTTP, MCP and Rhai only as a server in `Config.locals`, so the checks of
   a federated scanner hold for it too.
@@ -68,6 +70,7 @@ cargo test -p weapon-arsenal -p weapon-flow -p weapon
     "crates/weapon-arsenal/src/surroundings.rs::little_passes",
     "crates/weapon-arsenal/src/catalog.rs::a_caller_reaches_only_the_passive_mode",
     "crates/weapon/tests/local.rs::a_local_program_is_reached_from_the_command_line_only",
+    "crates/weapon/tests/git.rs::a_hostile_repository_starts_nothing_and_stays_as_it_is",
     "crates/weapon/tests/arsenal.rs::whatever_ends_weapon_ends_the_program",
     "crates/weapon/tests/lookup.rs::a_program_ends_with_a_server_that_is_killed"
   ]
