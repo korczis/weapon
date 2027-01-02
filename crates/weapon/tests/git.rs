@@ -130,7 +130,7 @@ fn read_all(desk: &Desk, repo: &Path) {
     let repo = format!("repo={}", repo.display());
     for (tool, words) in READS {
         let words = [&[&*repo], words].concat();
-        let told = desk.local(tool, &words, b"");
+        let told = desk.run(tool, &words, b"");
         assert_eq!(
             told.code,
             Some(0),
@@ -231,7 +231,7 @@ fn a_hostile_repository_starts_nothing_and_stays_as_it_is() {
     assert_eq!(state(&repo), before);
     // The answers are those of git and not the forms of the repository.
     let at = format!("repo={}", repo.display());
-    let told = desk.local("git-show", &[&at, "patch=true"], b"");
+    let told = desk.run("git-show", &[&at, "patch=true"], b"");
     let lines = told.lines("stdout");
     assert_eq!(lines[0], format!("commit {signed}"));
     assert!(lines.contains(&"++merged"), "{lines:?}");
@@ -264,7 +264,7 @@ fn what_reads_the_work_tree_or_the_index_is_refused_or_left_out() {
     assert_eq!(plain(&["status"]), clean);
     let at = format!("repo={}", repo.display());
     for value in ["at=^HEAD", "at=HEAD^@", "at=HEAD..HEAD", "at="] {
-        let told = desk.local("git-blame", &[&at, "file=a.txt", value], b"");
+        let told = desk.run("git-blame", &[&at, "file=a.txt", value], b"");
         assert!(
             told.why.contains("as `at`") && told.events.is_empty(),
             "{}",
@@ -273,7 +273,7 @@ fn what_reads_the_work_tree_or_the_index_is_refused_or_left_out() {
     }
     // No commit, but one object, which git refuses by itself.
     let tree = format!("at={}", run(&repo, &["rev-parse", "HEAD:"]));
-    let told = desk.local("git-blame", &[&at, "file=a.txt", &tree], b"");
+    let told = desk.run("git-blame", &[&at, "file=a.txt", &tree], b"");
     assert_eq!(told.code, Some(128), "{:?}", told.events);
     assert_eq!(traps.sprung(), BTreeSet::new());
 
@@ -320,13 +320,13 @@ fn a_partial_clone_fetches_nothing() {
         ("git-diff", &["from=side", "patch=true"]),
         ("git-blame", &["file=a.txt"]),
     ] {
-        let told = desk.local(tool, &[&[&*at], words].concat(), b"");
+        let told = desk.run(tool, &[&[&*at], words].concat(), b"");
         assert_eq!(told.code, Some(128), "{tool}: {:?}", told.events);
         assert!(!told.lines("stderr").is_empty());
     }
     // What does not need the file is there.
     for tool in ["git-log", "git-files", "git-refs"] {
-        assert_eq!(desk.local(tool, &[&at], b"").code, Some(0), "{tool}");
+        assert_eq!(desk.run(tool, &[&at], b"").code, Some(0), "{tool}");
     }
     assert_eq!(traps.sprung(), BTreeSet::new());
     assert_eq!(state(&repo), before);
@@ -388,14 +388,14 @@ fn a_repository_that_never_answers_is_stopped() {
         &repo.join(".git/config"),
         &format!("[mailmap]\n file = {pipe}\n"),
     );
-    let told = desk.local("git-blame", &[&at, "file=a.txt"], b"");
+    let told = desk.run("git-blame", &[&at, "file=a.txt"], b"");
     assert_eq!(told.code, Some(0), "{:?}", told.events);
     append(
         &repo.join(".git/config"),
         &format!("[include]\n path = {pipe}\n"),
     );
     let started = Instant::now();
-    let told = desk.local("git-log", &[&at, "--seconds", "1"], b"");
+    let told = desk.run("git-log", &[&at, "--seconds", "1"], b"");
     let over = json!({ "event": "failed", "why": "stopped, its time is over" });
     assert_eq!((told.end(), told.code), (&over, Some(1)));
     assert!(started.elapsed() < Duration::from_secs(30));
@@ -410,7 +410,7 @@ fn a_file_without_an_end_is_cut() {
     run(&repo, &["add", "large"]);
     run(&repo, &["commit", "-q", "-m", "large"]);
     let at = format!("repo={}", repo.display());
-    let told = desk.local("git-show", &[&at, "what=HEAD:large"], b"");
+    let told = desk.run("git-show", &[&at, "what=HEAD:large"], b"");
     let over = json!({ "event": "failed", "why": "stopped, it wrote more than 16 MiB" });
     assert_eq!((told.end(), told.code), (&over, Some(1)));
 }
@@ -483,7 +483,7 @@ fn a_read_tells_what_it_was_asked_for() {
     let hash = |name: &str| run(&repo, &["rev-parse", name]);
     let told = |tool: &str, words: &[&str]| {
         let at = format!("repo={}", repo.display());
-        let told = desk.local(tool, &[&[&*at], words].concat(), b"");
+        let told = desk.run(tool, &[&[&*at], words].concat(), b"");
         assert_eq!(
             told.code,
             Some(0),
@@ -576,7 +576,7 @@ fn what_is_no_repository_or_not_in_it_is_told() {
         (&repo, "git-blame", &["file=nowhere"], 128),
     ] {
         let at = format!("repo={}", at.display());
-        let told = desk.local(tool, &[&[&*at], words].concat(), b"");
+        let told = desk.run(tool, &[&[&*at], words].concat(), b"");
         assert_eq!(told.code, Some(code), "{tool} {words:?}: {:?}", told.events);
         assert!(told.lines("stdout").is_empty(), "{tool} {words:?}");
         assert!(!told.lines("stderr").is_empty(), "{tool} {words:?}");

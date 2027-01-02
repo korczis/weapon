@@ -33,7 +33,7 @@ fn a_program_gets_its_input_and_nothing_of_the_user() {
         (&["filter=.a = $x"][..], &b"[1]\n[2]\n"[..]),
         (&["filter=.a = $x", "input=a b.json"], b"not this"),
     ] {
-        let told = desk.local("jq", words, stdin);
+        let told = desk.run("jq", words, stdin);
         assert_eq!(told.lines("stdout"), ["[1]", "[2]"], "{}", told.why);
         // The code is that of the program, and explained.
         assert_eq!(told.code, Some(3));
@@ -67,7 +67,7 @@ fn a_program_that_writes_without_end_is_stopped_on_both_ways() {
     for way in ["", ">&2"] {
         let script = format!("exec /usr/bin/yes \"$(printf '%0999d' 7)\" {way}");
         let desk = Desk::with(if way.is_empty() { "out" } else { "err" }, "jq", &script);
-        let told = desk.local("jq", &["filter=."], b"");
+        let told = desk.run("jq", &["filter=."], b"");
         let why = "stopped, it wrote more than 16 MiB";
         assert_eq!(told.end(), &json!({ "event": "failed", "why": why }));
         assert_eq!(told.code, Some(1));
@@ -87,7 +87,7 @@ fn what_cannot_be_read_or_started_is_told_before_anything_starts() {
         (&["filter"], "write NAME=VALUE"),
         (&["filter=.", "--seconds", "61"], "runs 1 to 60 seconds"),
     ] {
-        let told = desk.local("jq", words, b"");
+        let told = desk.run("jq", words, b"");
         assert!(told.why.contains(wanted), "{} / {wanted}", told.why);
         assert!(told.events.is_empty() && told.code != Some(0));
     }
@@ -239,7 +239,7 @@ fn the_real_jq_ends_with_the_codes_that_are_explained() {
         (&["filter=.a | error"], "{\"a\":\"x\"}", 5, "failed on it"),
         (&["filter=halt_error(77)"], "{}", 77, "`halt_error`"),
     ] {
-        let told = desk.local("jq", words, stdin.as_bytes());
+        let told = desk.run("jq", words, stdin.as_bytes());
         assert_eq!(told.code, Some(code), "{words:?} {}", told.why);
         let said = told.end()["means"].as_str().unwrap();
         assert!(said.contains(means), "{words:?}: {said}");
@@ -286,12 +286,12 @@ fn the_real_jq_takes_every_value_as_it_is_meant() {
             &["\"$(id) `id`; | 2\""],
         ),
     ] {
-        let told = desk.local("jq", words, stdin.as_bytes());
+        let told = desk.run("jq", words, stdin.as_bytes());
         assert_eq!(told.lines("stdout"), lines, "{words:?} {:?}", told.events);
         assert_eq!(told.code, Some(0));
     }
     // What a filter says about itself comes as a line of its error output.
-    let told = desk.local("jq", &["filter=debug"], b"1");
+    let told = desk.run("jq", &["filter=debug"], b"1");
     assert_eq!(told.lines("stderr"), ["[\"DEBUG:\",1]"]);
 }
 
@@ -319,7 +319,7 @@ fn a_filter_reads_nothing_but_its_input() {
         "9".repeat(4097),
     ];
     for filter in &refused {
-        let told = desk.local("jq", &[&format!("filter={filter}")], b"{}");
+        let told = desk.run("jq", &[&format!("filter={filter}")], b"{}");
         assert!(
             told.why.contains("as `filter`") && told.events.is_empty(),
             "{filter}"
@@ -336,7 +336,7 @@ fn a_filter_reads_nothing_but_its_input() {
         format!("\"{at}/m\" | modulemeta"),
         "$__prog_args".into(),
     ] {
-        let told = desk.local("jq", &[&format!("filter={filter}")], b"{}");
+        let told = desk.run("jq", &[&format!("filter={filter}")], b"{}");
         assert!(
             [Some(3), Some(5)].contains(&told.code),
             "{filter}: {:?}",
@@ -344,10 +344,10 @@ fn a_filter_reads_nothing_but_its_input() {
         );
         assert!(told.lines("stdout").is_empty(), "{filter}");
     }
-    let told = desk.local("jq", &["filter=[env, $ENV, $ARGS.named]"], b"{}");
+    let told = desk.run("jq", &["filter=[env, $ENV, $ARGS.named]"], b"{}");
     assert_eq!(told.lines("stdout"), ["[{},{},{}]"]);
     let input = format!("input={at}/d.json");
-    let told = desk.local(
+    let told = desk.run(
         "jq",
         &["filter=[input_filename, get_search_list]", &input],
         b"",
@@ -366,11 +366,11 @@ fn a_filter_without_an_end_is_stopped() {
     }
     let desk = Desk::new("loops");
     let started = Instant::now();
-    let told = desk.local("jq", &["filter=def f: f; f", "--seconds", "1"], b"{}");
+    let told = desk.run("jq", &["filter=def f: f; f", "--seconds", "1"], b"{}");
     let over = json!({ "event": "failed", "why": "stopped, its time is over" });
     assert_eq!((told.end(), told.code), (&over, Some(1)));
     assert!(started.elapsed() < Duration::from_secs(30));
-    let told = desk.local("jq", &["filter=repeat(\"0123456789\" * 1000)"], b"{}");
+    let told = desk.run("jq", &["filter=repeat(\"0123456789\" * 1000)"], b"{}");
     assert!(told.end()["why"]
         .as_str()
         .unwrap()

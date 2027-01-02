@@ -72,7 +72,7 @@ impl Desk {
     }
 
     /// `arsenal local` of this program with these words and this on its stdin.
-    pub fn local(&self, tool: &str, words: &[&str], stdin: &[u8]) -> Told {
+    pub fn run(&self, tool: &str, words: &[&str], stdin: &[u8]) -> Told {
         let mut command = self.command();
         command.args(["arsenal", "local", tool]).args(words);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
