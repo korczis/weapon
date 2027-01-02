@@ -131,6 +131,7 @@ impl Scan {
                 seconds: self.deadline_seconds,
                 exclude: self.exclude.clone(),
             }),
+            given: None,
         }
     }
 

@@ -1,5 +1,6 @@
 //! The process in front of the guard: the one a person started, or the one that keeps a job.
 
+use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Shutdown;
 use std::os::fd::OwnedFd;
@@ -15,6 +16,7 @@ use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::{json, Value};
 use weapon_core::audit::{After, Audit, Ending};
 
+use crate::input::hand;
 use crate::turn::{started, touch, Turn};
 use crate::{apart, hear_end, hear_signals, line, pass_on, settle, trouble, Rest, Word};
 
@@ -69,14 +71,16 @@ pub(crate) struct Went {
 /// until its guard has killed it, or this process has.
 ///
 /// The output and the words of the guard come on two ways. A reader can hold up the first; the
-/// second says which process group to kill, that it is killed and that the end is logged.
+/// second says which process group to kill, that it is killed and that the end is logged. The `input` of a
+/// local program is handed to the guard.
 pub fn follow(
     guard: Command,
     audit: &Audit,
     caller: &str,
     turn: Option<Turn>,
+    input: Option<File>,
 ) -> Result<i32, String> {
-    watch(guard, audit, caller, turn, Terminal, || false).map(code)
+    watch(guard, audit, caller, turn, input, Terminal, || false).map(code)
 }
 
 /// As [`follow`], for somebody who holds the other end of stdin. The run ends when that end closes,
@@ -97,7 +101,7 @@ pub fn follow_while_asked(
     })
     .map_err(failed)?;
     let stop = move || gone.load(Ordering::SeqCst) || Instant::now() >= until;
-    let went = watch(guard, audit, caller, turn, Terminal, stop)?;
+    let went = watch(guard, audit, caller, turn, None, Terminal, stop)?;
     // The code cannot say it when the program ended with another one than 0.
     tell_cut(&went);
     Ok(code(went))
@@ -132,12 +136,15 @@ pub(crate) fn watch(
     audit: &Audit,
     caller: &str,
     mut turn: Option<Turn>,
+    input: Option<File>,
     mut sink: impl Sink,
     stop: impl Fn() -> bool + Send + 'static,
 ) -> Result<Went, String> {
     let (to, inbox) = channel();
     hear_signals(&to).map_err(failed)?;
     let (wire, theirs) = UnixStream::pair().map_err(failed)?;
+    let handed = input.map_or(Ok(()), |input| hand(&wire, &input));
+    handed.map_err(failed)?;
     guard.stdin(OwnedFd::from(theirs));
     guard.stdout(Stdio::piped()).stderr(Stdio::piped());
     // A group of its own: what a terminal sends, Ctrl-Z among it, reaches this process only. It
@@ -369,7 +376,7 @@ mod tests {
         let mut guard = Command::new("/bin/sh");
         guard.args(["-c", script]);
         let audit = Audit::new("/nowhere/audit");
-        watch(guard, &audit, "test", None, Room(room), || false).unwrap()
+        watch(guard, &audit, "test", None, None, Room(room), || false).unwrap()
     }
 
     #[tokio::test]
@@ -414,7 +421,7 @@ mod tests {
         guard.args(["-c", told]);
         let (held, wait) = channel();
         let audit = Audit::new("/nowhere/audit");
-        let went = watch(guard, &audit, "test", None, Stuck(wait), || true).unwrap();
+        let went = watch(guard, &audit, "test", None, None, Stuck(wait), || true).unwrap();
         assert_eq!(went.cut.as_deref(), Some("not all of the output was read"));
         assert_eq!(went.code, 0);
         drop(held);
@@ -433,7 +440,7 @@ mod tests {
     #[tokio::test]
     async fn a_guard_that_does_not_start_is_told() {
         let guard = Command::new("/nowhere/weapon");
-        let told = follow(guard, &Audit::new("/nowhere/audit"), "test", None);
+        let told = follow(guard, &Audit::new("/nowhere/audit"), "test", None, None);
         assert!(told.unwrap_err().starts_with("the guard: "));
     }
 

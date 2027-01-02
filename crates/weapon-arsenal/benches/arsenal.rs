@@ -53,6 +53,7 @@ fn bench_lookup(c: &mut Criterion) {
         tool: "subfinder".into(),
         target: "example.com".into(),
         limits: None,
+        given: None,
     };
     let lines: Vec<String> = (0..1000).map(|n| format!("h{n}.example.com")).collect();
     c.bench_function("operation_lookup_1000_lines", |b| {

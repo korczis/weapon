@@ -394,14 +394,19 @@ def questions : List Question := [
         | line => throw s!"no line {line}"
       return json% { "answered": $(Seen.last 1 true log.reverse), "failed": $(Seen.last 1 false log.reverse) } },
   { name := "starts"
-    cases := [true, false].flatMap fun active => [true, false].flatMap fun limits => [true, false].flatMap fun granted =>
-      [true, false].flatMap fun orchestrate => [true, false].map fun elevated =>
-        json% { "active": $(active), "limits": $(limits), "granted": $(granted), "orchestrate": $(orchestrate),
-          "elevated": $(elevated) }
+    cases := ["passive", "active", "local"].flatMap fun mode => [true, false].flatMap fun limits =>
+      [true, false].flatMap fun given => [true, false].flatMap fun granted =>
+        [true, false].flatMap fun orchestrate => [true, false].map fun elevated =>
+          json% { "mode": $(mode), "limits": $(limits), "given": $(given), "granted": $(granted),
+            "orchestrate": $(orchestrate), "elevated": $(elevated) }
     answer := fun case => do
       let run : Arsenal.Run := {
-        mode := if ← field Bool case "active" then .active else .passive
-        limits := ← field Bool case "limits", granted := ← field Bool case "granted"
+        mode := ← (match ← field String case "mode" with
+          | "passive" => .ok .passive
+          | "active" => .ok .active
+          | "local" => .ok .byHand
+          | other => throw s!"no mode {other}")
+        limits := ← field Bool case "limits", given := ← field Bool case "given", granted := ← field Bool case "granted"
         modes := { defaultModes with orchestrate := ← field Bool case "orchestrate" }
         elevated := ← field Bool case "elevated" }
       return json% { "starts": $(Arsenal.starts run), "looked_up": $(Arsenal.starts (Arsenal.lookedUp run)) } },

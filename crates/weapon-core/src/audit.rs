@@ -1708,6 +1708,9 @@ mod tests {
         for n in 0..100 {
             let far = Instant::now() + 10 * PATIENCE;
             let held = hold(open(&path).unwrap(), File::try_lock, far, &|| true).unwrap();
+            // The writers loop without a pause, so within this time they have opened the file and wait for
+            // its lock. Moved at once, it may be a file that nobody has open, and no writer has to notice.
+            std::thread::sleep(Duration::from_millis(5));
             let to = path.with_extension(format!("moved{n}"));
             std::fs::rename(&path, &to).unwrap();
             assert!(!stands(&held.0, &path).unwrap());
