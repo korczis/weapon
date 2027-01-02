@@ -85,7 +85,7 @@ const SETUP = [
 const PREPARES = ['bash scripts/site-deps.sh --browser', 'bash scripts/site-deps.sh'];
 const AUDITS = { site: ['node scripts/gates/site-audit.mjs', 'the build'], verify: ['node scripts/gates/production.mjs', 'production'] };
 /** These ask git what was before, so their job needs the whole history. */
-const COMPARES = /^node scripts\/gates\/(existence|site-audit|served|production)\.mjs/;
+const COMPARES = /^(node scripts\/gates\/(existence|site-audit|served|production)\.mjs|bash scripts\/coverage\.sh)/;
 
 /** What a gate of the model may say of itself, and the only one that waits for `majordomus finish`. */
 const SAYS = /^(?:job|stage|runs|summary|on-demand|network|at-finish): \S/;
