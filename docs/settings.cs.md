@@ -147,12 +147,14 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `library.name` | musí být uvedené |
 | `library.output` | nic |
 | `library.path` | musí být uvedené |
+| `library.questions` | `1000` |
 | `library.run` | nic |
 | `library.sha256` | musí být uvedené |
 | `live_origins` | nic |
 | `local_token` | nic |
 | `lookups` | `4` |
 | `max_depth` | `4` |
+| `mcp.jq` | `false` |
 | `modes.elevated` | `false` |
 | `modes.exec` | `false` |
 | `modes.introspect` | `true` |
@@ -169,6 +171,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `root` | `"~/dev"` |
 | `script.items` | `100000` |
 | `script.operations` | `100000000` |
+| `script.reaction_firings` | `500` |
 | `script.reaction_operations` | `1000000` |
 | `script.reaction_seconds` | `120` |
 | `script.seconds` | `3600` |

@@ -64,7 +64,13 @@ fn folder(at: &Path) {
         ("src/main.rs", "fn main(){}\n"),
         ("odd.sh", "test -v 'a[$(git push)]'\n"),
         ("bare", "#!\necho x\n"),
+        ("by-bash", "#!/bin/bash -eu\ngit push\n"),
+        ("by-dash", "#!/bin/dash -eu\ngit push\n"),
+        ("by-ash", "#!/bin/ash -eu\ngit push\n"),
+        ("by-ksh", "#!/bin/ksh -eu\ngit push\n"),
+        ("by-zsh", "#!/bin/zsh -eu\ngit push\n"),
         ("flag.mjs", "#!/usr/bin/env -S node --no-warnings\n1\n"),
+        ("flag.ts", "#!/usr/bin/env -S deno run --allow-read\n1\n"),
     ] {
         fs::write(at.join(name), text).unwrap();
     }

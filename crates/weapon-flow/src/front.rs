@@ -1,6 +1,5 @@
 //! The process in front of the guard: the one a person started, or the one that keeps a job.
 
-use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Shutdown;
 use std::os::fd::OwnedFd;
@@ -14,11 +13,12 @@ use std::time::{Duration, Instant};
 
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::{json, Value};
+use tokio::signal::unix::SignalKind;
 use weapon_core::audit::{After, Audit, Ending};
 
-use crate::input::hand;
+use crate::input::{hand, Input};
 use crate::turn::{started, touch, Turn};
-use crate::{apart, hear_end, hear_signals, line, pass_on, settle, trouble, Rest, Word};
+use crate::{apart, hear_end, hear_one, hear_signals, line, pass_on, settle, trouble, Rest, Word};
 
 /// How long a guard that was told to stop may take. It needs [`crate::LAST_WORDS`] at most,
 /// unless something stopped or stalled it.
@@ -78,7 +78,7 @@ pub fn follow(
     audit: &Audit,
     caller: &str,
     turn: Option<Turn>,
-    input: Option<File>,
+    input: Option<Input>,
 ) -> Result<i32, String> {
     watch(guard, audit, caller, turn, input, Terminal, || false).map(code)
 }
@@ -90,6 +90,7 @@ pub fn follow_while_asked(
     audit: &Audit,
     caller: &str,
     turn: Option<Turn>,
+    input: Option<Input>,
     longest: Duration,
 ) -> Result<i32, String> {
     let until = Instant::now() + longest;
@@ -101,7 +102,7 @@ pub fn follow_while_asked(
     })
     .map_err(failed)?;
     let stop = move || gone.load(Ordering::SeqCst) || Instant::now() >= until;
-    let went = watch(guard, audit, caller, turn, None, Terminal, stop)?;
+    let went = watch(guard, audit, caller, turn, input, Terminal, stop)?;
     // The code cannot say it when the program ended with another one than 0.
     tell_cut(&went);
     Ok(code(went))
@@ -136,15 +137,18 @@ pub(crate) fn watch(
     audit: &Audit,
     caller: &str,
     mut turn: Option<Turn>,
-    input: Option<File>,
+    input: Option<Input>,
     mut sink: impl Sink,
     stop: impl Fn() -> bool + Send + 'static,
 ) -> Result<Went, String> {
     let (to, inbox) = channel();
-    hear_signals(&to).map_err(failed)?;
-    let (wire, theirs) = UnixStream::pair().map_err(failed)?;
-    let handed = input.map_or(Ok(()), |input| hand(&wire, &input));
-    handed.map_err(failed)?;
+    let heard = hear_signals(&to).and_then(|()| hear_one(SignalKind::pipe(), "PIPE", &to));
+    heard.map_err(failed)?;
+    let with = |(wire, theirs)| {
+        let handed = input.map_or(Ok(()), |input| hand(&wire, &input));
+        handed.map(|()| (wire, theirs))
+    };
+    let (wire, theirs) = UnixStream::pair().and_then(with).map_err(failed)?;
     guard.stdin(OwnedFd::from(theirs));
     guard.stdout(Stdio::piped()).stderr(Stdio::piped());
     // A group of its own: what a terminal sends, Ctrl-Z among it, reaches this process only. It

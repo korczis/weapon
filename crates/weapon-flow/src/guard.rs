@@ -1,6 +1,5 @@
 //! The process that owns the program.
 
-use std::fs::File;
 use std::io::{self, BufReader, Read, Write};
 use std::os::fd::AsFd;
 use std::os::unix::fs::DirBuilderExt;
@@ -17,11 +16,13 @@ use chrono::{DateTime, Utc};
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::json;
 use tokio::signal::unix::{signal, SignalKind};
-use weapon_arsenal::{catalog, Cleared, Mode, Parser, Plan, Run};
+use weapon_arsenal::gate::MCP_LONGEST;
+use weapon_arsenal::{catalog, Cleared, Door, Mode, Parser, Plan, Run};
 use weapon_core::audit::{After, Ending};
 
-use crate::input::{feed, take};
-use crate::pipe::{line, Pipe};
+use crate::input::{feed, take, Input};
+use crate::memory;
+use crate::pipe::{self, line, Pipe};
 use crate::turn::{started, Turn};
 use crate::{apart, hear_end, hear_signals, settle, tell, trouble, BoxEvent, Channel, Rest, Word};
 
@@ -40,6 +41,16 @@ const GATE: &str = r#"read -r go && exec "$@" </dev/null"#;
 /// even what the shell adds.
 const LOCAL: &str = r#"read -r go && exec /usr/bin/env -i "$@""#;
 
+/// What stands before [`LOCAL`] for a caller over MCP: a bound on the processor time, and no file with its
+/// memory when it ends badly. A shell that cannot set them ends, and nothing starts.
+fn bounded() -> String {
+    format!("ulimit -c 0 && ulimit -t {MCP_LONGEST} || kill -KILL $$; {LOCAL}")
+}
+
+/// The longest line of a program over MCP. A value that came in two pieces would be read as two, and the
+/// answer holds less than this (`crate::local`).
+const MCP_LINE: u64 = 1 << 19;
+
 /// Run what was cleared and print what happens. The end is in the log before this returns the
 /// exit code. Must be called inside a tokio runtime with threads, and with the wire of
 /// [`crate::follow`] as its input. The turn of an active program is held until
@@ -48,22 +59,27 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
     let fed = cleared.plan().input.is_some();
     let (wire, home, input) = prepare(&to, fed).map_err(|e| format!("not started: {e}"))?;
-    let run = cleared.begin(Utc::now())?;
+    let bytes = input.as_ref().and_then(|input| input.bytes);
+    let run = cleared.fed(bytes).begin(Utc::now())?;
     // Whoever has to write the end in the place of this process names that line.
     say(&wire, &format!("begun {}", run.begun.line()));
     let (over, short) = (Arc::default(), Arc::default());
+    let left = Arc::new(AtomicU64::new(run.most.unwrap_or(u64::MAX)));
     let (mut child, (open, opened)) = (None, channel());
     let started = start(
         &run,
         &home,
         &mut child,
         (opened, input),
-        (&over, &short),
+        (&over, &short, &left),
         (&wire, to),
         turn.as_ref(),
     );
     let early = started.err().as_ref().map(ToString::to_string);
-    let (why, rest) = wait(run.limit, &inbox, Some(open), early);
+    let group = child.as_ref().map(Pid::from_child);
+    let bound = group.zip(run.memory);
+    let look = || bound.and_then(|(group, most)| memory::passed(group, most));
+    let (why, rest) = wait(run.limit, &inbox, Some(open), early, &look);
     let (code, trouble) = child.map_or((None, None), |child| kill(child, &wire));
     if let (None, Some(turn)) = (&trouble, &turn) {
         // Left there, it names a process that is gone, which holds nobody back.
@@ -84,12 +100,20 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
         }
     };
     let line = run.begun.line().clone();
-    run.begun.end(Ending::told(&json!(end)));
+    let mut how = Ending::told(&json!(end));
+    let mut settled = None;
+    if run.door == Door::Mcp {
+        // Its end tells how much it wrote, so all of that is read first, and for a second at most.
+        settled = Some(settle(&inbox, rest.min(Rest::Hurry)));
+        let wrote = run.most.unwrap_or_default() - left.load(Ordering::SeqCst);
+        how = how.count("output_bytes", wrote as i64);
+    }
+    run.begun.end(how);
     // The first process prints it, after the output. The reader may be slow or gone.
     say(&wire, &format!("end {}", json!(end)));
     // The end is told already, so this is a word of its own. Whoever hears neither, because this
     // process is killed now, takes the output for cut.
-    let read = settle(&inbox, rest);
+    let read = settled.unwrap_or_else(|| settle(&inbox, rest));
     // One that failed says why, and that its output is short as well is no news.
     let ended = matches!(end, BoxEvent::Exited { code: Some(0), .. });
     let short = short.get().filter(|_| ended).copied();
@@ -111,9 +135,9 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
 
 /// What the code of a local program means. The others say it by what they found.
 fn means(plan: &Plan, code: Option<i32>) -> Option<&'static str> {
-    let tool = catalog::get(plan.tool).ok()?;
-    code.filter(|_| plan.mode == Mode::Local)
-        .and_then(|code| tool.means(code))
+    let tool = catalog::get(plan.tool).ok();
+    let tool = tool.filter(|_| plan.mode == Mode::Local);
+    tool.zip(code).and_then(|(tool, code)| tool.means(code))
 }
 
 /// Tell the first process something. When it is gone, the wire says so by itself.
@@ -133,7 +157,7 @@ impl Drop for Home {
 /// Everything that can fail before the start is logged: the signals, the wire from the first
 /// process with the input that a program is `fed`, and an empty home for the program, so that it finds no
 /// configuration.
-fn prepare(to: &Sender<Word>, fed: bool) -> io::Result<(UnixStream, Home, Option<File>)> {
+fn prepare(to: &Sender<Word>, fed: bool) -> io::Result<(UnixStream, Home, Option<Input>)> {
     hear_signals(to)?;
     // A guard that stands still would guard nothing. Listening replaces the signal's effect.
     for quiet in [Signal::TSTP, Signal::TTIN, Signal::TTOU] {
@@ -165,17 +189,22 @@ fn start(
     run: &Run,
     home: &Home,
     child: &mut Option<Child>,
-    (opened, input): (Receiver<()>, Option<File>),
-    (over, short): (&Arc<AtomicBool>, &Arc<OnceLock<&'static str>>),
+    (opened, input): (Receiver<()>, Option<Input>),
+    (over, short, left): (
+        &Arc<AtomicBool>,
+        &Arc<OnceLock<&'static str>>,
+        &Arc<AtomicU64>,
+    ),
     (wire, to): (&UnixStream, Sender<Word>),
     turn: Option<&Turn>,
 ) -> io::Result<()> {
     let mut command = Command::new("/bin/sh");
-    let gate = match run.plan.mode {
-        Mode::Local => LOCAL,
-        _ => GATE,
+    let gate = match (run.plan.mode, run.door) {
+        (Mode::Local, Door::Mcp) => bounded(),
+        (Mode::Local, Door::Hand) => LOCAL.into(),
+        _ => GATE.into(),
     };
-    command.args(["-c", gate, "sh", &run.plan.program]);
+    command.args(["-c", &gate, "sh", &run.plan.program]);
     command.args(&run.plan.argv).current_dir(&home.0);
     command
         .env_clear()
@@ -184,13 +213,16 @@ fn start(
     command.stdin(Stdio::piped()).stdout(Stdio::piped());
     let child = child.insert(command.stderr(Stdio::piped()).process_group(0).spawn()?);
     hear_end(child, to.clone())?;
+    // It waits behind the gate, so the program has the bound from its first moment or does not start.
+    let bound = |most| memory::bound(Pid::from_child(child), most);
+    run.memory.map_or(Ok(()), bound)?;
     let (gate, stop) = (child.stdin.take(), to.clone());
     let give = move || {
         // Without the word nothing is written, and the shell reads the end.
         let mut gate = gate.filter(|_| opened.recv().is_ok());
         let fed = gate.as_mut().map_or(Ok(()), |gate| {
             let _ = gate.write_all(b"\n");
-            input.map_or(Ok(()), |mut input| feed(&mut input, gate))
+            input.map_or(Ok(()), |mut input| feed(&mut input.file, input.bytes, gate))
         });
         // Told before the program sees an end that is none.
         let why = fed
@@ -198,16 +230,23 @@ fn start(
             .map(|e| format!("stopped, its input cannot be read: {e}"));
         let _ = why.map(|why| stop.send(Word::Stop(why)));
     };
-    apart(give)?;
-    turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)))?;
+    let tell_turn = |()| turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)));
+    apart(give).and_then(tell_turn)?;
     // With its start: a number can belong to another program by the time somebody reads this.
     let born = started(Pid::from_child(child))?.ok_or(io::ErrorKind::NotFound)?;
     say(wire, &format!("group {} {born}", child.id()));
-    let (plan, pid, log) = (run.plan.clone(), child.id(), run.begun.line().clone());
+    let (mut plan, pid, log) = (run.plan.clone(), child.id(), run.begun.line().clone());
     let (mut parser, short) = (Parser::of(&plan), Arc::clone(short));
+    let mut line = pipe::LONGEST;
+    if run.door == Door::Mcp {
+        // The values of the caller are told to nobody, and the command line is made of them.
+        plan.argv.clear();
+        line = MCP_LINE;
+    }
     let room = Room {
-        left: run.most.unwrap_or(u64::MAX).into(),
+        left: Arc::clone(left),
         most: run.most.unwrap_or(u64::MAX),
+        line,
         to: to.clone(),
     };
     let out = child.stdout.take().map(|out| Pipe::new(out, over));
@@ -242,8 +281,10 @@ type From<T> = Option<Pipe<T>>;
 
 /// How much a program may still write, on both ways together.
 struct Room {
-    left: AtomicU64,
+    left: Arc<AtomicU64>,
     most: u64,
+    /// The longest line.
+    line: u64,
     to: Sender<Word>,
 }
 
@@ -270,7 +311,7 @@ fn results(
     room: &Room,
 ) -> io::Result<()> {
     let mut from = BufReader::new(from.ok_or(io::ErrorKind::NotFound)?);
-    while let Some(text) = line(&mut from)? {
+    while let Some(text) = line(&mut from, room.line)? {
         room.take(&text)?;
         for finding in parser.push(&text) {
             tell(&BoxEvent::Finding { finding })?;
@@ -283,7 +324,7 @@ fn results(
 
 fn remarks(from: From<std::process::ChildStderr>, room: &Room) -> io::Result<()> {
     let mut from = BufReader::new(from.ok_or(io::ErrorKind::NotFound)?);
-    while let Some(text) = line(&mut from)? {
+    while let Some(text) = line(&mut from, room.line)? {
         room.take(&text)?;
         let channel = Channel::Stderr;
         tell(&BoxEvent::Line { channel, text })?;
@@ -293,12 +334,13 @@ fn remarks(from: From<std::process::ChildStderr>, room: &Room) -> io::Result<()>
 
 /// Wait for the end of the program, or for a reason to stop it, unless there is one already. Also
 /// gives back what is to be done about the rest of the output. Nothing is read or written here; a word opens
-/// the gate.
+/// the gate, and `look` says with the clocks why the program has to end.
 fn wait(
     limit: Option<(u64, DateTime<Utc>)>,
     inbox: &Receiver<Word>,
     mut gate: Option<Sender<()>>,
     mut why: Option<String>,
+    look: &dyn Fn() -> Option<String>,
 ) -> (Option<String>, Rest) {
     let failed = why.is_some();
     let mut rest = if failed { Rest::Done } else { Rest::Slow };
@@ -313,7 +355,8 @@ fn wait(
             // Nothing for this loop was said, so it is a look at the clocks.
             _ => {
                 let over = past(limit, started.elapsed(), Utc::now());
-                why = over.then(|| "stopped, its time is over".into());
+                let over = over.then(|| "stopped, its time is over".into());
+                why = over.or_else(look);
             }
         }
     }
@@ -345,6 +388,23 @@ mod tests {
     use super::*;
     use rustix::io::Errno;
 
+    fn wait(
+        limit: Option<(u64, DateTime<Utc>)>,
+        inbox: &Receiver<Word>,
+        gate: Option<Sender<()>>,
+        why: Option<String>,
+    ) -> (Option<String>, Rest) {
+        super::wait(limit, inbox, gate, why, &|| None)
+    }
+
+    #[test]
+    fn a_program_that_took_too_much_is_stopped_at_the_next_look() {
+        let (_to, inbox) = channel();
+        let look = || Some("stopped, too much".into());
+        let (why, rest) = super::wait(None, &inbox, None, None, &look);
+        assert!(why.as_deref() == Some("stopped, too much") && rest == Rest::Slow);
+    }
+
     #[test]
     fn either_clock_ends_a_run() {
         let at = |s: &str| s.parse::<DateTime<Utc>>().unwrap();
@@ -373,6 +433,14 @@ mod tests {
         to.send(Word::Ended).unwrap();
         let (why, rest) = wait(None, &inbox, None, None);
         assert!(why.is_none() && rest == Rest::Done);
+    }
+
+    /// A run that failed before it began waits for no word and leaves the output alone.
+    #[test]
+    fn a_run_that_failed_at_once_is_not_waited_for() {
+        let (_to, inbox) = channel();
+        let (why, rest) = wait(None, &inbox, None, Some("no turn".into()));
+        assert!(why.as_deref() == Some("no turn") && rest == Rest::Done);
     }
 
     /// A real run hears some of these only when they come in time, so all of them are said here.

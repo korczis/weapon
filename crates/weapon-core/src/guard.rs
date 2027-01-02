@@ -16,6 +16,8 @@ pub enum Verdict {
     TooDeep,
     Duplicate,
     RateLimited,
+    /// One event had already led to as many firings as it may. The reactor says so, not the guard.
+    TooMany,
 }
 
 /// One handler's memory.
@@ -27,6 +29,8 @@ pub struct Guard {
     recent: VecDeque<u64>,
     seen: HashSet<String>,
     order: VecDeque<String>,
+    /// How many keys it no longer knows. One that comes again runs again.
+    pub forgotten: usize,
 }
 
 impl Guard {
@@ -38,6 +42,7 @@ impl Guard {
             recent: VecDeque::new(),
             seen: HashSet::new(),
             order: VecDeque::new(),
+            forgotten: 0,
         }
     }
 
@@ -62,6 +67,7 @@ impl Guard {
             if self.order.len() > KEYS {
                 let oldest = self.order.pop_front().unwrap_or_default();
                 self.seen.remove(&oldest);
+                self.forgotten += 1;
             }
         }
         Verdict::Run
@@ -147,8 +153,10 @@ mod tests {
     fn memory_is_bounded() {
         let mut guard = Guard::new(0, usize::MAX, 1);
         for i in 0..=KEYS {
+            assert_eq!(guard.forgotten, 0);
             assert_eq!(guard.admit(0, Some(i.to_string()), 5), Verdict::Run);
         }
+        assert_eq!(guard.forgotten, 1);
         assert_eq!(guard.seen.len(), KEYS);
         // The oldest key was forgotten.
         assert_eq!(guard.admit(0, Some("0".into()), 5), Verdict::Run);

@@ -25,7 +25,8 @@ fn a_faint_or_missing_token_is_refused() {
 
 #[test]
 fn a_colour_outside_the_theme_is_refused() {
-    let text = "a { color: #fff } b { border-color: #1A56DB } '#faq' '#a-1' url(#add_1)";
+    let text =
+        "a { color: #fff } b { border-color: #1A56DB } '#faq' '#a-1' url(#add_1) '#added' '#a'";
     let faults = colours("app.css", text);
     assert_eq!(faults.len(), 2, "{faults:?}");
     assert!(faults[1].contains("#1A56DB"));

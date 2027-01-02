@@ -36,3 +36,6 @@ ureq.workspace = true
 tower = { version = "0.5", features = ["util"] }
 futures-util = { version = "0.3", features = ["sink"] }
 tokio-tungstenite = "0.24"
+
+[lints.rust]
+unsafe_code = "forbid"

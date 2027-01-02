@@ -8,7 +8,7 @@ use std::sync::Arc;
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
 
 /// The longest line; a longer one is told in pieces.
-const LONGEST: u64 = 1 << 16;
+pub(crate) const LONGEST: u64 = 1 << 16;
 /// The most that is read after the end. A pipe holds less.
 const REST: usize = 1 << 20;
 /// How often an idle pipe is asked whether the run is over.
@@ -53,10 +53,10 @@ impl<T: Read + AsFd> Read for Pipe<T> {
 }
 
 /// The next line without its end. Bytes that are no UTF-8 are replaced, since a registry may
-/// answer in any encoding.
-pub fn line(from: &mut dyn BufRead) -> io::Result<Option<String>> {
+/// answer in any encoding. One with more bytes than `longest` comes in pieces.
+pub fn line(from: &mut dyn BufRead, longest: u64) -> io::Result<Option<String>> {
     let mut bytes = Vec::new();
-    if from.take(LONGEST).read_until(b'\n', &mut bytes)? == 0 {
+    if from.take(longest).read_until(b'\n', &mut bytes)? == 0 {
         return Ok(None);
     }
     let text = String::from_utf8_lossy(&bytes);
@@ -88,7 +88,7 @@ mod tests {
     fn a_long_line_comes_in_pieces() {
         let text = format!("{}b\r\n\n", "a".repeat(LONGEST as usize));
         let mut from = text.as_bytes();
-        let mut next = || line(&mut from).unwrap();
+        let mut next = || line(&mut from, LONGEST).unwrap();
         assert_eq!(next().unwrap().len(), LONGEST as usize);
         assert_eq!(next().as_deref(), Some("b"));
         assert_eq!(next().as_deref(), Some(""));

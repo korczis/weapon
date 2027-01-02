@@ -268,7 +268,13 @@ pub fn slug(parts: &[&str]) -> String {
 /// Only this function and [`execute_raw`] start something for one call and wait for its end. The program
 /// gets the environment of weapon without the variables named in `hidden`. That of a joined server stays,
 /// and is started in `crate::program`.
-pub fn execute(
+///
+/// A surface cannot call it, so a capability runs only through [`crate::registry::Registry::judge`]:
+///
+/// ```compile_fail,E0603
+/// use weapon_core::capability::execute;
+/// ```
+pub(crate) fn execute(
     inv: &Invocation,
     extra: &Extra,
     hidden: &[String],

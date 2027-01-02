@@ -423,7 +423,7 @@ fn the_lab_of_the_site_answers_as_the_program_does() {
         ("not a URL", "url"),
         ("`lookups` is 0", "closed"),
         ("sends packets", "active"),
-        ("only from the command line", "local"),
+        ("answers no lookup", "local"),
         ("neither IPv4 addresses nor", "target"),
         ("takes a host name", "name"),
     ];

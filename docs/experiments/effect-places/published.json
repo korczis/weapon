@@ -1,0 +1,46 @@
+{
+  "process": [
+    "crates/weapon/src/main.rs",
+    "crates/weapon-core/src/capability.rs",
+    "crates/weapon-core/src/evidence.rs",
+    "crates/weapon-core/src/program.rs",
+    "crates/weapon-flow/src/document.rs",
+    "crates/weapon-flow/src/guard.rs",
+    "crates/weapon-flow/src/server.rs",
+    "crates/weapon-flow/src/turn.rs",
+    "crates/weapon-verify/src/lib.rs",
+    "crates/weapon-verify/src/witness.rs"
+  ],
+  "connection": [
+    "crates/weapon/src/main.rs",
+    "crates/weapon-core/src/transport.rs"
+  ],
+  "unsafe": [
+    "crates/weapon-core/src/plugin_ffi.rs"
+  ],
+  "takes": {
+    "weapon": [
+      "weapon-arsenal",
+      "weapon-cases",
+      "weapon-core",
+      "weapon-flow"
+    ],
+    "weapon-arsenal": [
+      "weapon-core"
+    ],
+    "weapon-cases": [],
+    "weapon-core": [
+      "weapon-cases",
+      "weapon-verify"
+    ],
+    "weapon-flow": [
+      "weapon-arsenal",
+      "weapon-cases",
+      "weapon-core"
+    ],
+    "weapon-site": [
+      "weapon-core"
+    ],
+    "weapon-verify": []
+  }
+}

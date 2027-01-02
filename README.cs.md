@@ -1,4 +1,4 @@
-<!-- of: 08256cfd -->
+<!-- of: 37527ec2 -->
 # weapon
 
 *[English](README.md)*
@@ -104,9 +104,10 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   požádal, dokud nevyprší jeho čas nebo ho někdo nezastaví. Programy se spouštějí bez vašeho prostředí, konfigurace
   a klíčů k API. Pasivní programy, jako whois a dig, zakázku nepotřebují a s `weapon lookup` se na ně
   dá ptát i přes HTTP, MCP a Rhai. jq žádný cíl nemá: `weapon arsenal local jq filter=.name input=people.json` pracuje
-  s vaším vlastním souborem, jen z příkazového řádku, a nic jiného filtr nepřečte. Vše i s mezemi:
+  s vaším vlastním souborem a nic jiného filtr nepřečte. Agent přes MCP dostane jq, jen když mu ho otevřete,
+  a to nad daty, která sám pošle. Vše i s mezemi:
   [`docs/arsenal.md`](docs/arsenal.cs.md).
-- **Skenery za sebou.** Flow předává hostitele, které najde masscan, nmapu, zatímco masscan ještě běží. Nález nic
+- **Skenery za sebou.** Flow předává hostitele, které najde masscan, nmapu, u velkého rozsahu už zatímco masscan ještě běží. Nález nic
   neotevírá: jen vybírá hostitele z těch, o které jste požádali (`lean/Weapon/Flow.lean`), a každá úloha spotřebuje
   vlastní povolení: [`docs/flows.md`](docs/flows.cs.md).
 - **Případ od podkladů ke zprávě.** `weapon case` ukládá, co klient předal, pod SHA-256 a každý výrok o tom cituje
@@ -181,7 +182,8 @@ nebo obsahuje neznámý klíč, skončí. Relativní cesta v něm vychází ze s
 a `rhai_dir` vycházejí z `root`. git ignoruje `weapon.toml` i `engagement.toml`.
 Z prostředí ho přebíjejí `WEAPON_ROOT`, `WEAPON_MODULES_DIR`, `WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`,
 `WEAPON_EXEC` a `WEAPON_ELEVATED`. Recepty potřebují just 1.36 nebo novější.
-Režim `exec` navíc vyžaduje `WEAPON_EXEC_TOKEN` (nikdy ho neukládejte do verzovaného souboru).
+Režim `exec` navíc vyžaduje `WEAPON_EXEC_TOKEN` (nikdy ho neukládejte do verzovaného souboru) o nejméně 32 znacích;
+vytvoří ho `openssl rand -hex 16`. Po deseti špatných během minuty musí volající počkat.
 `WEAPON_ELEVATED` povolí schopnosti se stupněm `high`. Oba přepínače umějí režim jen zapnout.
 Berou `1`, `true`, `yes` nebo `on`, malými písmeny. Proměnná, kterou weapon nedokáže přečíst, třeba
 `WEAPON_ELEVATED=TRUE`, ho zastaví s chybou, která proměnnou jmenuje.
@@ -208,7 +210,7 @@ Odpověď je 200, když program běžel; jeho vlastní výsledek je v `exit`.
 | Rozhraní | Jak | Vstupní body |
 | --- | --- | --- |
 | Příkazová řádka | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `manifest`, `providers`, `drift`, `rhai`, `tools`, `find-tools`, `read-tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `audit`, `stop`, `events`, `compare`, `lookup`, `correlate`, `react`, `case`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_find_tools`, `weapon_read_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_take_over`, `weapon_working_copy`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_jq`, `weapon_tools`, `weapon_find_tools`, `weapon_read_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_take_over`, `weapon_working_copy`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
 | HTTP a Swagger | `weapon serve` | `/add_evidence`, `/audit`, `/call`, `/capabilities`, `/capabilities/{id}`, `/case`, `/cases`, `/compare`, `/console`, `/correlate`, `/discover`, `/drift`, `/editor`, `/engagement`, `/events`, `/evidence`, `/exec`, `/export_case`, `/find_tools`, `/forget_case`, `/gather`, `/handle`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/lookup`, `/manifest`, `/open_case`, `/providers`, `/react`, `/read_evidence`, `/read_tools`, `/records`, `/report`, `/review`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/source`, `/state`, `/stop`, `/summary`, `/take_over`, `/tools`, `/witness`, `/working_copy`; stránka je `/swagger` a dokument vypíše `weapon openapi` |
 | Prohlížeč | `weapon serve` | `/console` (Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů, případy s důkazy a zprávou; stránka nad operacemi a /live); `/editor` (Editor Rhai, stránka, která mluví s /live) |
 | WebMCP | `/console` v prohlížeči, který ho má | `weapon_tools`, `weapon_find_tools`, `weapon_read_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_lookup`, `weapon_correlate`, `weapon_react`, `weapon_audit`, `weapon_providers`, `weapon_manifest`, `weapon_drift`, `weapon_cases`, `weapon_open_case`, `weapon_case`, `weapon_add_evidence`, `weapon_evidence`, `weapon_read_evidence`, `weapon_take_over`, `weapon_working_copy`, `weapon_source`, `weapon_state`, `weapon_review`, `weapon_report`, `weapon_gather`, `weapon_handle`, `weapon_witness`, `weapon_export_case`, `weapon_forget_case` |
@@ -381,7 +383,7 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   a operace s náhradou za každý program, kterého se ptají). Benchmark knihovny potřebuje `WEAPON_WAVEGLASS_SURVEY`, a když se
   přeskočí, jako v CI, řekne to.
 - **Důkazy v Lean4** — `just lean` sestaví `lean/`. Dokázaná je bezpečnostní brána režimu exec (`execAllowed` neplatí,
-  dokud není přepínač zapnutý *a* token neprázdný). Brána rozsahu skenu (`lean/Weapon/Egress.lean`) dokazuje, že se
+  dokud není přepínač zapnutý *a* token nemá aspoň 32 znaků). Brána rozsahu skenu (`lean/Weapon/Egress.lean`) dokazuje, že se
   požadavek povolí, jen když leží v rozsahu, vejde se do rozpočtu, nevypršel a souhlasí jeho nonce, a že se ve všech
   ostatních případech odmítne. `Exclusion.lean` dokazuje, že program dostane přesně ty adresy cíle, které neobsahuje
   žádná výjimka, a `Flow.lean`, že flow předává jen povolené hostitele a žádného dvakrát. Rozdíl dvou skenů
@@ -390,12 +392,13 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   dokázané je, že spojení podle výrobce a časového okna má strop na nízké důvěře a že ho větší časový odstup nikdy
   nezvýší. `Evidence.lean` dokazuje, že export obstojí jen s údajem
   zvenčí, že svědek nikdy nepodepíše dvě různé minulosti jednoho případu a že agent není druhý posuzující. `Images.lean` dokazuje, že se žádná část obrazu disku nezkopíruje jako celek. `Cases.lean` dokazuje, že žádné opatření v případu není ověřené, aniž ho někdo autorizoval
-  a provedl, a že jediný neúplný běh dělá z celé odpovědi jen část. `Guard.lean` omezuje, jak hluboko a jak často se reakce spouštějí. `Follow.lean` dokazuje, že sledování, které
-  pokračuje od svého kurzoru, uslyší každou událost jednou, dokud si log skeneru zachová svá čísla. `Tools.lean` dokazuje,
+  a provedl, a že jediný neúplný běh dělá z celé odpovědi jen část. `Guard.lean` omezuje, jak hluboko a jak často se reakce spouštějí a ke kolika spuštěním vede jedna událost. `Follow.lean` dokazuje, že sledování, které
+  pokračuje od svého kurzoru, uslyší každou událost jednou, dokud si log skeneru zachová svá čísla, a když ne, dozví se o každé ztrátě ten, kdo
+  s kurzorem vrátí i svůj počet záznamů. `Tools.lean` dokazuje,
   že žádný příznak neotevře nástroj, který o sobě říká, že sahá mimo svůj server, `Catalogue.lean`, že žádné širší slovo neotevře nástroj, který jeho server změnil, `Log.lean`, co řetěz auditního logu
   ukáže a co nemůže, `Danger.lean`, jak se z nalezených podezřelých příkazů určí nebezpečí schopnosti a že se změněná definice
   zase zavře, `Arsenal.lean`, že dotaz nikdy nespustí program, který něco vysílá, `Who.lean`, že oprávnění agenta končí
-  s oprávněním jeho člověka, `Seen.lean`, že se o poskytovateli řekne, že odpověděl, jen když skončil běh, který se ho ptal, `Handling.lean`, že potvrzení následuje až po předání, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
+  s oprávněním jeho člověka, `Tries.lean`, že žádná minuta neobsahuje víc než deset odpovědí na špatný token pro exec, `Seen.lean`, že se o poskytovateli řekne, že odpověděl, jen když skončil běh, který se ho ptal, `Handling.lean`, že potvrzení následuje až po předání, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
 - **Veřejný a čistý** — do repozitáře se neukládají žádná vaše data; `scripts/lockfile-public.sh`
   odmítne každý zdroj mimo crates.io a veřejný registr npm.
 - **Ukázka od začátku do konce, otestovaná** — `just demo` projde celý postup proti vygenerované syntetické laboratoři;

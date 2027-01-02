@@ -13,7 +13,7 @@ use std::path::Path;
 const WAY: [&str; 4] = [
     "proofs/allowed_iff",
     "proofs/default_exec_off",
-    "proofs/empty_token_blocks",
+    "proofs/short_token_blocks",
     "benchmarks/discover_50_crates",
 ];
 

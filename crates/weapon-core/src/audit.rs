@@ -153,7 +153,13 @@ pub struct Ending {
 
 impl Ending {
     /// The beginnings of reasons that are weapon's own words, the longest first.
-    const REASONS: [&str; 2] = ["stopped, its time is over", "stopped"];
+    const REASONS: [&str; 5] = [
+        "stopped, its time is over",
+        "stopped, it took too much memory",
+        "stopped, its memory cannot be read",
+        "stopped, its input cannot be read",
+        "stopped",
+    ];
 
     /// It gave its answer. Only a program has an exit code.
     pub fn done() -> Self {

@@ -617,7 +617,7 @@
 
   const watch = (() => {
     // A page of events waits in `news` for its cursor: what a dropped socket cut off comes again.
-    const now = { job: '', remote: '', scanner: null, cursor: 0, id: 0, news: [], over: true, tries: 0, timer: 0, silent: 0, quiet: 0, mute: false, missed: 0, lost: false, told: 0, turn: 0, state: '', word: '', done: false, transmits: null };
+    const now = { job: '', remote: '', scanner: null, cursor: 0, held: 0, id: 0, news: [], over: true, tries: 0, timer: 0, silent: 0, quiet: 0, mute: false, missed: 0, lost: false, unsure: false, told: 0, turn: 0, state: '', word: '', done: false, transmits: null };
     const title = Object.assign(under(words.no_job), { tabIndex: -1 });
     const said = status('follow');
     const ended = note('', 'end');
@@ -669,7 +669,7 @@
         return;
       }
       now.news = [];
-      now.id = live().send({ type: 'follow', local: key.value, remote: now.remote, job: now.job, after: now.cursor });
+      now.id = live().send({ type: 'follow', local: key.value, remote: now.remote, job: now.job, after: now.cursor, held: now.held });
       if (!now.mute) tell(said, 'following', words.following);
       wait();
     }
@@ -734,7 +734,7 @@
     function choose(remote, job) {
       if (!now.over && live()?.open()) live().send({ type: 'unfollow', id: now.id });
       quiet();
-      Object.assign(now, { remote, scanner: scannerOf(remote), job, cursor: 0, id: 0, tries: 0, missed: 0, lost: false, told: Date.now(), turn: now.turn + 1, mute: false, state: '', word: '', done: false });
+      Object.assign(now, { remote, scanner: scannerOf(remote), job, cursor: 0, held: 0, id: 0, tries: 0, missed: 0, lost: false, unsure: false, told: Date.now(), turn: now.turn + 1, mute: false, state: '', word: '', done: false });
       write(title, say(words.job, { job, scanner: remote }));
       records.clear();
       warning.hidden = true;
@@ -778,6 +778,7 @@
       if (job.partial) parts.push(words.end_partial);
       if (now.missed) parts.push(say(words.end_missed, { n: number(now.missed) }));
       if (now.lost) parts.push(words.end_lost);
+      if (now.unsure) parts.push(words.end_unsure);
       write(ended, parts.join(' '));
       tell(said, 'over', words.over);
     }
@@ -816,7 +817,8 @@
     };
     /** What happened, once its cursor is here. A kind the page does not know shows its last data. */
     function commit(frame) {
-      now.cursor = frame.cursor ?? now.cursor;
+      // A frame that knows its cursor also knows how many records stand before it, or that nobody counted.
+      if (frame.cursor !== undefined) [now.cursor, now.held] = [frame.cursor, frame.held];
       const kinds = Object.entries(now.scanner.places.kinds);
       const heard = Map.groupBy(now.news, (event) => event.name.slice(now.remote.length + 1));
       now.news = [];
@@ -853,11 +855,11 @@
         commit(frame);
         quiet();
         tell(stopped, 'none', '');
-        Object.assign(now, { done: true, lost: frame.lost });
+        Object.assign(now, { done: true, lost: frame.lost, unsure: frame.unsure });
         const mine = now.turn;
         try {
           // What the scanner forgot, or numbered anew, before it was read still stands in its records.
-          if ((now.missed || now.lost) && !await whole()) return;
+          if ((now.missed || now.lost || now.unsure) && !await whole()) return;
           const known = (await jobs.read(now.remote)).find((one) => one.id === frame.job);
           if (mine === now.turn) sum({ ...known, state: frame.state, partial: frame.partial });
         } catch (e) {

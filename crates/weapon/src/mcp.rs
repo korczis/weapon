@@ -9,16 +9,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::sync::Semaphore;
 use tokio::task::{AbortHandle, JoinError, JoinSet};
+use weapon_arsenal::Door;
 use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::registry::unknown;
 use weapon_core::remote::Effect;
 use weapon_core::request::{named, only, take_token, with_token, Exec, Invoke, Request, Script};
+use weapon_flow::server::Again;
 
 use crate::app::AppState;
+use crate::frames::{self, Frame, Frames, Room};
+use crate::jq::{self, Jq};
 
 const PROTOCOL_VERSION: &str = "2024-11-05";
 
@@ -52,23 +56,39 @@ fn answered(
 ///
 /// It ends when the input does and every call has its answer. A script and a joined program
 /// get [`GRACE`] for that.
-pub(crate) async fn run<R, W>(state: AppState, input: R, mut output: W) -> anyhow::Result<()>
+///
+/// `again` starts weapon once more. Nobody else of the server holds it, and nobody else makes [`Door::Mcp`],
+/// so a local program answers here and on no other surface.
+pub(crate) async fn run<R, W>(
+    state: AppState,
+    again: Again,
+    input: R,
+    mut output: W,
+) -> anyhow::Result<()>
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
-    let mut reader = BufReader::new(input).lines();
+    let mut reader = Frames::new(input);
+    let room = Room::new();
     // Dropped on an error of the output, they end every call.
     let mut calls = JoinSet::new();
     let mut running = HashMap::new();
     let turns = Arc::new(Semaphore::new(MOST_CALLS));
+    let jq = Arc::new(Jq::new(state.clone(), again, turns.clone()));
     loop {
         let answer = tokio::select! {
             Some(done) = calls.join_next() => answered(done, &mut running),
-            line = reader.next_line() => {
-                let Some(line) = line? else { break };
-                match serde_json::from_str::<Value>(&line) {
-                    _ if line.trim().is_empty() => None,
+            frame = reader.next() => {
+                let Some(frame) = frame? else { break };
+                let line = if let Frame::Line(line) = &frame { &line[..] } else { b"" };
+                match serde_json::from_slice::<Value>(line) {
+                    // It was not read, so nobody knows the id.
+                    _ if frame == Frame::Large => {
+                        let why = format!("a message has at most {} MiB", frames::MOST >> 20);
+                        Some(err(Value::Null, -32600, &why))
+                    }
+                    _ if line.trim_ascii().is_empty() => None,
                     Err(e) => Some(err(Value::Null, -32700, &format!("parse error: {e}"))),
                     Ok(asked) if asked["method"] == "notifications/cancelled" => {
                         let id = asked["params"]["requestId"].to_string();
@@ -79,13 +99,24 @@ where
                     }
                     Ok(asked) if asked["method"] == "tools/call" => {
                         let id = asked["id"].to_string();
-                        let (state, turns, key) = (state.clone(), turns.clone(), id.clone());
-                        let call = calls.spawn(async move {
-                            let _turn = turns.acquire().await;
-                            (key, handle(&state, &asked).await)
-                        });
-                        running.insert(id, call);
-                        None
+                        match room.enter(line.len()) {
+                            None => busy(&asked),
+                            Some(held) => {
+                                let (state, turns) = (state.clone(), turns.clone());
+                                let (jq, key) = (jq.clone(), id.clone());
+                                let call = calls.spawn(async move {
+                                    let _held = held;
+                                    if asked["params"]["name"] == jq::NAME {
+                                        // It waits for its own place before it takes a turn of the others.
+                                        return (key, through(&jq, &asked, Door::Mcp).await);
+                                    }
+                                    let _turn = turns.acquire().await;
+                                    (key, handle(&state, &asked).await)
+                                });
+                                running.insert(id, call);
+                                None
+                            }
+                        }
                     }
                     Ok(asked) => handle(&state, &asked).await,
                 }
@@ -105,6 +136,28 @@ where
     }
     ending.abort();
     Ok(())
+}
+
+/// The answer to a call that found no room. A notification gets none.
+fn busy(asked: &Value) -> Option<Value> {
+    let why = format!(
+        "busy: weapon takes {} calls at once, of {} MiB together; ask again later",
+        frames::MOST_CALLS,
+        frames::MOST_BYTES >> 20
+    );
+    asked.get("id").map(|id| err(id.clone(), -32000, &why))
+}
+
+/// A call of `weapon_jq` that came through this door. A notification starts nothing, as with every tool.
+async fn through(jq: &Jq, asked: &Value, door: Door) -> Option<Value> {
+    let id = asked.get("id")?.clone();
+    Some(said(id, jq.answer(&asked["params"], door).await))
+}
+
+/// What a tool said, as the answer to a call.
+fn said(id: Value, (text, is_error): (String, bool)) -> Value {
+    let content = json!([{ "type": "text", "text": text }]);
+    ok(id, json!({ "content": content, "isError": is_error }))
 }
 
 /// Write an answer, where there is one.
@@ -155,11 +208,7 @@ pub(crate) async fn handle(state: &AppState, req: &Value) -> Option<Value> {
             }
             let given = params.get("arguments").filter(|a| !a.is_null());
             let args = given.cloned().unwrap_or_else(|| json!({}));
-            let (text, is_error) = call_tool(state, name, &args).await;
-            Some(ok(
-                id,
-                json!({ "content": [{ "type": "text", "text": text }], "isError": is_error }),
-            ))
+            Some(said(id, call_tool(state, name, &args).await))
         }
         other => Some(err(id, -32601, &format!("method not found: {other}"))),
     }
@@ -205,6 +254,9 @@ pub(crate) fn tool_defs() -> Vec<Value> {
           "inputSchema": with_token(Exec::schema(), "Exec token") }
     ]);
     let mut own = own.as_array().cloned().unwrap_or_default();
+    // It reads no more than its own input, and still stands in no list of those that read: weapon that joined
+    // this one would offer it over its own HTTP and to its scripts, and log what was sent.
+    own.push(jq::tool());
     for tool in &mut own {
         let reads = READS.iter().any(|name| tool["name"] == *name);
         tool["annotations"] = json!({ "readOnlyHint": reads, "openWorldHint": !reads });
@@ -245,6 +297,11 @@ fn operation(tool: &str) -> Option<&'static str> {
 
 /// Returns (text payload, is_error).
 pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (String, bool) {
+    if name == jq::NAME {
+        // Whoever comes here did not come through the loop above. What was sent is not logged.
+        let why = state.refuse("jq", "mcp", json!({}), jq::NO_DOOR).await;
+        return (why, true);
+    }
     if let Err(why) = untyped(name).map_or(Ok(()), |schema| named(&schema, args)) {
         // A caller that may not look is told that first, and it is logged.
         let looks = ["discover", "list", "describe"];
@@ -367,10 +424,16 @@ fn pretty(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::tests::TOKEN;
+    use tokio::io::{AsyncBufReadExt, BufReader};
     use weapon_core::Config;
 
     /// Kept from a page, and why. A new tool stands here or is an operation.
-    const NOT_IN_A_PAGE: [(&str, &str); 9] = [
+    const NOT_IN_A_PAGE: [(&str, &str); 10] = [
+        (
+            "weapon_jq",
+            "answers only a caller of `weapon mcp`, by ADR 0030",
+        ),
         ("weapon_exec", "runs any command"),
         ("weapon_rhai", "a script may call sh() and start programs"),
         (
@@ -395,6 +458,16 @@ mod tests {
         }
         let behind = page.iter().map(|t| t["_meta"][OPERATION].as_str().unwrap());
         assert!(behind.eq(OPERATIONS.iter().map(|o| o.name)));
+    }
+
+    /// What starts weapon once more. There is none here, so nothing starts.
+    fn again() -> Again {
+        Again {
+            program: "/nowhere/weapon".into(),
+            args: Vec::new(),
+            vars: Vec::new(),
+            counted: Arc::default(),
+        }
     }
 
     fn state() -> AppState {
@@ -433,7 +506,7 @@ mod tests {
         let req = json!({"jsonrpc":"2.0","id":2,"method":"tools/list"});
         let resp = handle(&state(), &req).await.unwrap();
         let tools = resp["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 9 + OPERATIONS.len());
+        assert_eq!(tools.len(), 10 + OPERATIONS.len());
         let scan = tools.iter().find(|t| t["name"] == "weapon_scan").unwrap();
         assert_eq!(scan["annotations"]["readOnlyHint"], false);
         assert_eq!(scan["annotations"]["openWorldHint"], true);
@@ -520,7 +593,13 @@ mod tests {
         for tool in tool_defs() {
             let name = tool["name"].as_str().unwrap();
             let (why, failed) = call_tool(&s, name, &json!({ "knd": "script" })).await;
-            assert!(failed && why.contains("`knd`"), "{name}: {why}");
+            // This one never repeats a name that its caller made up, and nobody reaches it by this way.
+            let wanted = if name == jq::NAME {
+                jq::NO_DOOR
+            } else {
+                "`knd`"
+            };
+            assert!(failed && why.contains(wanted), "{name}: {why}");
             assert_eq!(tool["inputSchema"]["additionalProperties"], false, "{name}");
             let (why, failed) = call_tool(&s, name, &json!([])).await;
             assert!(failed, "{name}: {why}");
@@ -621,7 +700,7 @@ mod tests {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let (mut client, server) = tokio::io::duplex(8192);
         let (sr, sw) = tokio::io::split(server);
-        let task = tokio::spawn(async move { run(state(), sr, sw).await });
+        let task = tokio::spawn(async move { run(state(), again(), sr, sw).await });
 
         client
             .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}\n")
@@ -680,11 +759,21 @@ mod tests {
     async fn exec_runs_with_the_token() {
         let mut cfg = (*state().cfg).clone();
         cfg.modes.exec = true;
-        cfg.exec_token = "secret".into();
-        let args = json!({"command":"printf ok","token":"secret"});
+        cfg.exec_token = TOKEN.into();
+        let args = json!({"command":"printf ok","token":TOKEN});
         let (text, is_error) = call_tool(&AppState::new(cfg), "weapon_exec", &args).await;
         assert!(!is_error);
         assert!(text.contains("\"ok\""), "got: {text}");
+    }
+
+    #[tokio::test]
+    async fn whoever_guessed_too_often_waits() {
+        use crate::app::tests::{guessed, with_a_recipe, MANY};
+        let state = with_a_recipe();
+        guessed(&state).await;
+        let args = json!({"command":"printf ok","token":TOKEN});
+        let (text, is_error) = call_tool(&state, "weapon_exec", &args).await;
+        assert!(is_error && text.contains(MANY), "{text}");
     }
 
     /// The site's lab answers these lines with its own model of `run` and `handle`.
@@ -702,7 +791,9 @@ mod tests {
             });
             let mut out = Vec::new();
             let line = case["in"].as_str().unwrap();
-            run(state, line.as_bytes(), &mut out).await.unwrap();
+            run(state, again(), line.as_bytes(), &mut out)
+                .await
+                .unwrap();
             let reply: Value = serde_json::from_slice(&out).unwrap_or_default();
             let wanted = &case["out"];
             assert_eq!(reply["id"], wanted["id"], "{line}");
@@ -833,7 +924,7 @@ mod tests {
             Self {
                 to,
                 from: BufReader::new(from).lines(),
-                server: tokio::spawn(run(state, input, output)),
+                server: tokio::spawn(run(state, again(), input, output)),
             }
         }
 
@@ -851,8 +942,7 @@ mod tests {
         async fn answer(&mut self) -> Option<Value> {
             let limit = std::time::Duration::from_secs(20);
             let line = tokio::time::timeout(limit, self.from.next_line()).await;
-            let line = line.ok()?.unwrap()?;
-            Some(serde_json::from_str(&line).unwrap())
+            Some(serde_json::from_str(&line.ok()?.unwrap()?).unwrap())
         }
     }
 
@@ -867,7 +957,19 @@ mod tests {
             .await
             .expect("an answer while the script runs");
         assert_eq!(first["id"], 2);
+        // One that is too large is no end either.
+        client
+            .send(json!({ "id": 4, "method": "x".repeat(frames::MOST) }))
+            .await;
+        assert_eq!(client.answer().await.unwrap()["id"], Value::Null);
         writes(&s).await;
+        // Nobody asked number 9, so nothing ends by its name.
+        client
+            .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 9 } }))
+            .await;
+        client.send(json!({ "id": 2, "method": "ping" })).await;
+        assert_eq!(client.answer().await.unwrap()["id"], 2);
+        assert!(!crate::app::tests::rests(&s).await, "it ended");
         client
             .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 1 } }))
             .await;
@@ -884,19 +986,159 @@ mod tests {
     async fn answers_come_whole_however_many_calls_run() {
         let mut client = Client::new(logged());
         let most = 3 * MOST_CALLS as i64;
+        let mut seen = std::collections::BTreeSet::new();
         for id in 0..most {
             client
                 .script(id, r#"let s = "x"; s.pad(9000, 'x'); s"#)
                 .await;
+            // More than this at once find no room.
+            if id + 1 < frames::MOST_CALLS as i64 {
+                continue;
+            }
+            seen.insert(whole(client.answer().await.unwrap()));
         }
-        let mut seen = std::collections::BTreeSet::new();
-        for _ in 0..most {
-            let told = client.answer().await.unwrap();
-            let text = told["result"]["content"][0]["text"].as_str().unwrap();
-            assert!(text.len() > 9000);
-            seen.insert(told["id"].as_i64().unwrap());
+        while seen.len() < most as usize {
+            seen.insert(whole(client.answer().await.unwrap()));
         }
         assert!(seen.into_iter().eq(0..most));
+    }
+
+    /// The id of an answer that holds all of its text.
+    fn whole(told: Value) -> i64 {
+        let text = told["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.len() > 9000);
+        told["id"].as_i64().unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_call_too_many_is_answered_at_once_and_the_room_is_free_again() {
+        let s = logged();
+        let mut client = Client::new(s.clone());
+        let most = frames::MOST_CALLS as i64;
+        for id in 0..most {
+            client.script(id, crate::app::tests::BUSY).await;
+        }
+        // One more, and one that wants no answer.
+        client.script(most, "1").await;
+        let params = json!({ "name": "weapon_summary" });
+        client
+            .send(json!({ "method": "tools/call", "params": params }))
+            .await;
+        client.send(json!({ "id": 99, "method": "ping" })).await;
+        let told = client.answer().await.unwrap();
+        assert_eq!(
+            (&told["id"], &told["error"]["code"]),
+            (&json!(most), &json!(-32000))
+        );
+        assert!(told["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("32 calls at once"));
+        assert_eq!(client.answer().await.unwrap()["id"], 99);
+        for id in 0..most {
+            let params = json!({ "requestId": id });
+            client
+                .send(json!({ "method": "notifications/cancelled", "params": params }))
+                .await;
+        }
+        assert!(crate::app::tests::rests(&s).await, "the scripts go on");
+        client.script(100, "41 + 1").await;
+        assert_eq!(client.answer().await.unwrap()["id"], 100);
+    }
+
+    /// `weapon_drift` takes a manifest, which is the largest thing that a client has to send.
+    #[tokio::test]
+    async fn a_message_over_the_bound_is_refused_and_the_next_one_is_answered() {
+        let ask = |id: i64, filler: usize| {
+            let args = json!({ "before": "a".repeat(filler) });
+            let params = json!({ "name": "weapon_drift", "arguments": args });
+            json!({ "id": id, "method": "tools/call", "params": params }).to_string()
+        };
+        let around = ask(1, 0).len();
+        let lines = [
+            ask(1, frames::MOST - around),
+            ask(2, frames::MOST - around + 1),
+        ];
+        let text = format!(
+            "{}\n{}\n{{\"id\":3,\"method\":\"ping\"}}\n",
+            lines[0], lines[1]
+        );
+        let mut out = Vec::new();
+        run(state(), again(), text.as_bytes(), &mut out)
+            .await
+            .unwrap();
+        let told: Vec<Value> = String::from_utf8(out)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let of = |id: Value| told.iter().find(|one| one["id"] == id).unwrap();
+        assert_eq!(told.len(), 3);
+        // It was read, and is no manifest.
+        assert_eq!(of(json!(1))["result"]["isError"], true);
+        assert_eq!(of(Value::Null)["error"]["code"], -32600);
+        assert!(of(json!(3))["result"].is_object());
+    }
+
+    /// The door is made where the client of `weapon mcp` is heard, and nowhere else in the program.
+    #[test]
+    fn the_door_over_mcp_is_made_in_one_place() {
+        let sources = [
+            include_str!("app.rs"),
+            include_str!("case.rs"),
+            include_str!("door.rs"),
+            include_str!("follow.rs"),
+            include_str!("frames.rs"),
+            include_str!("http.rs"),
+            include_str!("jq.rs"),
+            include_str!("live.rs"),
+            include_str!("openapi.rs"),
+            include_str!("outbox.rs"),
+            include_str!("pages.rs"),
+            include_str!("routes.rs"),
+            include_str!("token.rs"),
+        ];
+        let made = |text: &str| {
+            let code = text.split("#[cfg(test)]").next().unwrap();
+            let lines = code
+                .lines()
+                .filter(|line| !line.trim_start().starts_with("//"));
+            lines.filter(|line| line.contains("Door::Mcp")).count()
+        };
+        assert!(sources.iter().all(|text| made(text) == 0));
+        let text = include_str!("mcp.rs");
+        let (start, end) = (
+            text.find("async fn run<").unwrap(),
+            text.find("/// The answer to a call that found no").unwrap(),
+        );
+        assert_eq!((made(text), made(&text[start..end])), (1, 1));
+    }
+
+    fn gone(told: Value) {
+        let text = told["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains(jq::NO_DOOR), "{text}");
+    }
+
+    #[tokio::test]
+    async fn whoever_did_not_come_through_the_loop_gets_no_jq() {
+        let s = logged();
+        let params =
+            json!({ "name": jq::NAME, "arguments": { "filter": "s3cret", "input": "s3cret" } });
+        gone(
+            handle(
+                &s,
+                &json!({ "id": 1, "method": "tools/call", "params": params }),
+            )
+            .await
+            .unwrap(),
+        );
+        assert!(!crate::app::tests::keeps(&s, "s3cret"));
+        assert_eq!(crate::app::tests::last_refusal(&s, "jq"), json!({}));
+        // A notification starts nothing and is not answered.
+        let line = json!({ "method": "tools/call", "params": params }).to_string();
+        let mut out = Vec::new();
+        run(s, again(), line.as_bytes(), &mut out).await.unwrap();
+        assert!(out.is_empty());
     }
 
     #[tokio::test]

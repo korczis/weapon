@@ -17,7 +17,7 @@ pub mod surroundings;
 pub mod target;
 
 pub use catalog::{programs, Described, Mode, Plan, Tool, Wrapped, TOOLS};
-pub use gate::{clear, Asked, Cleared, Limits, Run, Values};
+pub use gate::{clear, Asked, Cleared, Door, Limits, Run, Values};
 pub use param::{Kind, Param};
 pub use parse::{Finding, Parser, Reader};
 pub use target::Target;

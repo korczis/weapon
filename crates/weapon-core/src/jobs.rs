@@ -97,18 +97,38 @@ pub struct Heard {
     /// The scanner said that the job has no more events.
     pub whole: bool,
     from: u64,
+    /// The records before `from`, those the scanner no longer had among them; none where nobody counted.
+    before: Option<u64>,
     records: u64,
     /// The last page was empty, so nothing shows that the log still reaches the cursor.
     silent: bool,
 }
 
 impl Heard {
+    /// A reader that goes on from a cursor and does not say what it holds. Before the first event there is
+    /// nothing to say.
     pub fn after(cursor: u64) -> Self {
         Self {
             cursor,
             from: cursor,
+            before: (cursor == 0).then_some(0),
             ..Self::default()
         }
+    }
+
+    /// A reader that goes on from a cursor and holds so many records, as [`Heard::held`] told it. More than
+    /// there are events before the cursor cannot be records.
+    pub fn holding(cursor: u64, held: Option<u64>) -> Self {
+        let heard = Self::after(cursor);
+        let before = held.map(|n| n.min(cursor)).or(heard.before);
+        Self { before, ..heard }
+    }
+
+    /// The records before the cursor, those that the scanner no longer had among them. None for a reader
+    /// that came with a cursor alone, because nobody counted what it heard earlier.
+    pub fn held(&self) -> Option<u64> {
+        let since = self.records.saturating_add(self.missed);
+        self.before.map(|before| before.saturating_add(since))
     }
 }
 
@@ -117,32 +137,36 @@ pub fn follow(
     read: &mut dyn FnMut(u64) -> Result<Page, String>,
     each: &mut dyn FnMut(Event),
 ) -> Result<Heard, String> {
-    let mut all = |events: Vec<Event>, _| {
+    let mut all = |events: Vec<Event>, _: &Heard| {
         events.into_iter().for_each(&mut *each);
         true
     };
-    let mut heard = Heard::default();
+    let mut heard = Heard::after(0);
     follow_from(&mut heard, read, &mut all)?;
     Ok(heard)
 }
 
 /// Follow a job from where `heard` is to its end, or until `tell` takes no page any more. `tell`
-/// gets the events of a page and the cursor behind them. Only a page that was taken counts.
+/// gets the events of a page and how far the follow is behind them. Only a page that was taken counts.
 pub fn follow_from(
     heard: &mut Heard,
     read: &mut dyn FnMut(u64) -> Result<Page, String>,
-    tell: &mut dyn FnMut(Vec<Event>, u64) -> bool,
+    tell: &mut dyn FnMut(Vec<Event>, &Heard) -> bool,
 ) -> Result<(), String> {
     loop {
         let page = read(heard.cursor)?;
-        let silent = page.events.is_empty();
-        if !tell(page.events, page.cursor) {
+        let next = Heard {
+            cursor: page.cursor,
+            missed: heard.missed + page.missed,
+            records: heard.records + page.records,
+            silent: page.events.is_empty(),
+            whole: page.finished,
+            ..*heard
+        };
+        if !tell(page.events, &next) {
             return Ok(());
         }
-        heard.cursor = page.cursor;
-        heard.missed += page.missed;
-        heard.records += page.records;
-        (heard.silent, heard.whole) = (silent, page.finished);
+        *heard = next;
         if page.finished {
             return Ok(());
         }
@@ -165,6 +189,9 @@ pub struct End {
     /// events of a job anew. What the job found is still in its records. A follow that was ended
     /// before the job was does not judge this.
     pub lost: bool,
+    /// Nothing shows a loss, and there may be one all the same: the reader came with a cursor and did not say
+    /// how many records it holds, or the configuration does not name the event that tells a record.
+    pub unsure: bool,
 }
 
 /// Whether the scanner's log still reaches `cursor`: it then has the event right before it.
@@ -195,16 +222,20 @@ pub fn end(
     let part = |place: Option<&String>| place.and_then(|p| told.pointer(p)).cloned();
     let events = cfg.job_events(remote)?;
     let records = part(Some(&at.count)).unwrap_or_default();
-    // Each event before the first one heard may have told a record.
+    // Where nobody counted them, each event before the first one heard may have told a record.
     let most = heard.from.saturating_add(heard.records + heard.missed);
-    let few = events.kinds.record.is_some() && records.as_u64().is_some_and(|n| most < n);
+    let most = heard.held().unwrap_or(most);
+    let all = records.as_u64().filter(|_| events.kinds.record.is_some());
+    let few = all.is_some_and(|n| most < n);
     let gone = heard.silent && !few && !reaches(caller, remote, events, job, heard.cursor)?;
+    let lost = heard.whole && (few || gone);
     Ok(End {
         state: state.into(),
         records,
         partial: part(events.partial.as_ref()).unwrap_or_default(),
         missed: heard.missed,
-        lost: heard.whole && (few || gone),
+        lost,
+        unsure: heard.whole && !lost && (heard.before.is_none() || all.is_none()),
     })
 }
 
@@ -635,7 +666,7 @@ mod tests {
             assert_eq!((cut, at.whole), (Ok(()), pages == 3), "{pages}");
             let mut at = Heard::after(at.cursor);
             let rest = follow_from(&mut at, &mut read, &mut |events, at| {
-                assert!(at <= 8);
+                assert!(at.cursor <= 8);
                 heard.extend(events);
                 true
             });
@@ -657,6 +688,7 @@ mod tests {
         let mut wanted = job.clone();
         // It was let go before the job ended, so nothing is said to be lost.
         (wanted["missed"], wanted["lost"]) = (json!(0), json!(false));
+        wanted["unsure"] = json!(false);
         assert_eq!(json!(told), wanted);
         let why = ask(&cfg, Ok(json!({}))).unwrap_err();
         assert!(why.contains("the state of j"), "{why}");
@@ -700,35 +732,67 @@ mod tests {
     #[test]
     fn events_that_nobody_counts_as_missing_are_told_as_lost() {
         let mut cfg: Config = toml::from_str(include_str!("../../../weapon.example.toml")).unwrap();
-        let ended = |cfg: &Config, mut log: Log, after| {
+        let ended = |cfg: &Config, mut log: Log, (after, held)| {
             let table = cfg.job_events("masscan").unwrap().clone();
-            let mut heard = Heard::after(after);
+            let mut heard = Heard::holding(after, held);
             let mut read = |cursor| page(&mut log, "masscan", &table, "j", cursor);
             follow_from(&mut heard, &mut read, &mut |_, _| true).unwrap();
             let end = end(&mut log, cfg, "masscan", "j", &heard).unwrap();
-            (end.missed, end.lost)
+            (end.missed, end.lost, end.unsure)
         };
         let all = ["state", "record", "record", "record", "state"];
-        for (kinds, forgotten, records, after, wanted) in [
+        // A log as long as the one before it: three of its five events are records that nobody asks for.
+        let anew = ["record", "record", "record", "state", "state"];
+        for (kinds, forgotten, records, from, wanted) in [
             // Nothing is lost: from the start, from the middle, and from behind the last event.
-            (&all[..], 0, 3, 0, (0, false)),
-            (&all[..], 0, 3, 2, (0, false)),
-            (&all[..], 0, 3, 5, (0, false)),
-            (&all[..0], 0, 0, 0, (0, false)),
+            (&all[..], 0, 3, (0, None), (0, false, false)),
+            (&all[..], 0, 3, (2, Some(1)), (0, false, false)),
+            (&all[..], 0, 3, (5, Some(3)), (0, false, false)),
+            (&all[..0], 0, 0, (0, None), (0, false, false)),
+            // The same, heard by a reader that does not say what it holds.
+            (&all[..], 0, 3, (2, None), (0, false, true)),
             // The scanner itself says what it forgot.
-            (&all[..], 2, 3, 0, (2, false)),
+            (&all[..], 2, 3, (0, None), (2, false, false)),
             // Started again: fewer records than the job counts, or a log that ends too early.
-            (&all[..1], 0, 30, 0, (0, true)),
-            (&all[..1], 0, 30, 5, (0, true)),
-            (&all[..1], 0, 3, 5, (0, true)),
+            (&all[..1], 0, 30, (0, None), (0, true, false)),
+            (&all[..1], 0, 30, (5, None), (0, true, false)),
+            (&all[..1], 0, 3, (5, Some(3)), (0, true, false)),
+            // Started again with a log that reaches the cursor: one record before it and three in the new log.
+            (&anew[..], 0, 4, (5, Some(1)), (0, true, false)),
+            (&anew[..], 0, 4, (5, None), (0, false, true)),
         ] {
             let log = Log(kinds.to_vec(), forgotten, records);
-            assert_eq!(ended(&cfg, log, after), wanted, "{records} after {after}");
+            assert_eq!(ended(&cfg, log, from), wanted, "{records} after {from:?}");
         }
         // Without the name of the event that tells a record, there is nothing to count.
         let scan = cfg.federation.iter_mut().find_map(|r| r.scan.as_mut());
         scan.unwrap().events.as_mut().unwrap().kinds.record = None;
-        assert_eq!(ended(&cfg, Log(vec!["state"], 0, 30), 0), (0, false));
+        let log = Log(vec!["state"], 0, 30);
+        assert_eq!(ended(&cfg, log, (0, None)), (0, false, true));
+    }
+
+    #[test]
+    fn a_reader_knows_how_many_records_it_holds_or_that_nobody_counted() {
+        let page = |records, missed| {
+            let cursor = 9;
+            let events = vec![];
+            Ok(Page {
+                events,
+                cursor,
+                finished: true,
+                full: false,
+                records,
+                missed,
+            })
+        };
+        let held = |mut heard: Heard| {
+            follow_from(&mut heard, &mut |_| page(2, 1), &mut |_, _| true).unwrap();
+            heard.held()
+        };
+        assert_eq!(held(Heard::holding(0, None)), Some(3));
+        assert_eq!(held(Heard::holding(6, Some(4))), Some(7));
+        assert_eq!(held(Heard::holding(6, None)), None);
+        assert_eq!(held(Heard::holding(6, Some(40))), Some(9));
     }
 
     /// Answers each call with the next reply, and an error once there are none.

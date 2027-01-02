@@ -2,8 +2,10 @@
 //! a scan, the scanner's plan, the difference of two scans and what it does not know, the reading of their records and the
 //! follow of a job. The unit tests of correlation.rs, guard.rs and door.rs hold the others.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
+use std::rc::Rc;
 use std::time::Instant;
 
 use chrono::DateTime;
@@ -12,14 +14,15 @@ use weapon_cases::who::{Kind, Who};
 use weapon_core::audit::Audit;
 use weapon_core::capability::{Capability, CapabilityKind, Danger};
 use weapon_core::catalogue::{fitting, Decision};
-use weapon_core::config::{Modes, NewTools, RemoteMcp, ScanTools};
+use weapon_core::config::{JobEvents, Modes, NewTools, RemoteMcp, ScanTools};
 use weapon_core::definition::{hash, Definition};
 use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
 use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, read, unanswered, Port, Seen, MOST_TIME};
-use weapon_core::jobs::{follow_from, Heard, Page};
+use weapon_core::guard::Verdict;
+use weapon_core::jobs::{self, follow_from, Heard, Page};
 use weapon_core::operations::{Desk, Needs};
-use weapon_core::reactor::Event;
+use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::registry::Registry;
 use weapon_core::remote::{asks, effect_of, runs, Caller, Effect};
 use weapon_core::request::Invoke;
@@ -476,6 +479,74 @@ fn records_are_read_as_in_the_model() {
     });
 }
 
+/// A handler that causes `each` more for every event that is not too deep, with no other bound in reach.
+#[test]
+fn one_event_leads_to_as_many_firings_as_in_the_model() {
+    let dir = std::env::temp_dir().join(format!("weapon-cascade-{}", std::process::id()));
+    asked("cascade", |case| {
+        let (deep, each) = (number(case, "deep"), number(case, "each"));
+        let script = format!(
+            r#"on("*", |event| {{
+                if event.depth < {deep} {{ for i in 0..{each} {{ emit("again", i); }} }}
+            }});"#
+        );
+        let limits = Limits {
+            depth: u32::MAX,
+            per_minute: usize::MAX,
+            cascade: number(case, "most") as usize,
+            ..Limits::default()
+        };
+        let caller = Rc::new(RefCell::new(Scanner(&Value::Null)));
+        let caller: Rc<RefCell<dyn Caller>> = caller;
+        let audit = Audit::new(dir.join("audit.jsonl"));
+        let mut reactor = Reactor::load(&script, caller, limits, false, audit).unwrap();
+        let firings = reactor.dispatch(Event::new("scan", "record", Value::Null), 0);
+        let (refused, made): (Vec<_>, Vec<_>) =
+            firings.iter().partition(|f| f.verdict == Verdict::TooMany);
+        let left: usize = refused.iter().map(|f| f.dropped).sum();
+        json!({ "firings": made.len(), "left": left })
+    });
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A scanner that is started again between two pages: the old list, then the new one behind the same cursor.
+#[test]
+fn a_loss_is_told_as_in_the_model() {
+    struct Again(Vec<bool>, Vec<bool>, bool);
+    impl Caller for Again {
+        fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
+            Ok((Effect::Read, Danger::Low))
+        }
+        fn call(&mut self, _: &str, _: &str, args: &Value) -> Result<Value, String> {
+            let all = self.0.iter().chain(&self.1).filter(|record| **record);
+            let Some(after) = args["after"].as_u64() else {
+                return Ok(json!({ "state": "succeeded", "records": all.count() }));
+            };
+            let log = if self.2 { &self.1 } else { &self.0 };
+            let of = |record: &bool| json!({ "type": if *record { "record" } else { "state" } });
+            let told: Vec<_> = log.iter().skip(after as usize).map(of).collect();
+            let finished = std::mem::replace(&mut self.2, true);
+            let cursor = after + told.len() as u64;
+            Ok(json!({ "cursor": cursor, "missed": 0, "finished": finished, "events": told }))
+        }
+    }
+    let cfg: Config = toml::from_str(include_str!("../../../weapon.example.toml")).unwrap();
+    // A page that is called full is followed by the next one at once.
+    let page = 0;
+    let table = cfg.job_events("masscan").unwrap().clone();
+    let table = JobEvents { page, ..table };
+    asked("loss", |case| {
+        let list =
+            |name: &str| -> Vec<bool> { serde_json::from_value(case[name].clone()).unwrap() };
+        let mut scanner = Again(list("old"), list("new"), false);
+        let mut heard = Heard::holding(number(case, "start"), Some(number(case, "held")));
+        let mut read = |from| jobs::page(&mut scanner, "masscan", &table, "j", from);
+        follow_from(&mut heard, &mut read, &mut |_, _| true).unwrap();
+        let end = jobs::end(&mut scanner, &cfg, "masscan", "j", &heard).unwrap();
+        end.lost.into()
+    });
+}
+
 #[test]
 fn a_job_is_followed_as_in_the_model() {
     asked("follow", |case| {
@@ -498,7 +569,7 @@ fn a_job_is_followed_as_in_the_model() {
                 missed: 0,
             })
         };
-        let mut tell = |events: Vec<Event>, _| {
+        let mut tell = |events: Vec<Event>, _: &Heard| {
             taken += 1;
             let whole = taken <= pages.len();
             kept.extend(events.into_iter().filter(|_| whole).map(|e| e.data));

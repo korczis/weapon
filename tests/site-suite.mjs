@@ -252,9 +252,14 @@ async function landing(browser, l, env) {
   await steps('holds', 'fails', 'waits');
   await page.locator('#gate-token').fill('secret');
   await says('403');
+  await steps('holds', 'fails', 'waits');
+  await page.locator('[data-gate-make]').click();
+  const token = await page.locator('#gate-token').inputValue();
+  assert.match(token, /^[0-9a-f]{32}$/);
+  await says('403');
   await steps('holds', 'holds', 'fails');
   await gone(page.locator('[data-gate-record]'));
-  await page.locator('#gate-sent').fill('secret');
+  await page.locator('#gate-sent').fill(token);
   await says('200');
   await steps('holds', 'holds', 'holds');
   await shown(page.locator('[data-gate-record]'));
@@ -262,7 +267,8 @@ async function landing(browser, l, env) {
   const doors = await page.locator('#gate [x-data=gate]').evaluate((el, cases) => {
     const gate = window.Alpine.$data(el);
     return cases.map(({ in: { on, set, sent } }) => {
-      Object.assign(gate, { on, token: set ? 't' : '', sent: sent ? 't' : '' });
+      const long = 't'.repeat(32);
+      Object.assign(gate, { on, token: set ? long : '', sent: sent ? long : '' });
       return gate.answer === 'ok';
     });
   }, VECTORS.doors);
@@ -1828,6 +1834,11 @@ const LABS = {
     await page.waitForSelector('[data-verdict=duplicate]');
     await page.locator('#lab-once').fill('ip');
     await count(page.locator('[data-verdict=duplicate]'), 2);
+    await count(page.locator('[data-without]:visible'), 0);
+    // A misspelt field makes no event the duplicate of another, and the lab names it.
+    await page.locator('#lab-once').fill('ipp');
+    await count(page.locator('[data-verdict=duplicate]'), 0);
+    await page.locator('[data-without]:visible', { hasText: 'ipp' }).first().waitFor();
     await page.locator('#lab-events').fill('masscan.record {');
     await count(page.locator('[data-verdict=invalid]'), 1);
   },
@@ -1862,6 +1873,9 @@ const LABS = {
     await says(page, '[data-ran]', '60');
     await page.locator('#lab-fanout').fill('20');
     await says(page, '[data-cascade]', (168421).toLocaleString(await page.getAttribute('html', 'lang')).replace(/\s/g, ''));
+    await says(page, '[data-counted]', '500');
+    await page.locator('#lab-fanout').fill('2');
+    await says(page, '[data-counted]', '31');
   },
   async audit(page) {
     for (const [name, lines] of [['invoke', 2], ['script', 4], ['exec_bad', 5], ['list', 5], ['exec_ok', 7]]) {

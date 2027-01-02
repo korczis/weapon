@@ -4,7 +4,9 @@ mod app;
 mod case;
 mod door;
 mod follow;
+mod frames;
 mod http;
+mod jq;
 mod live;
 mod mcp;
 mod openapi;
@@ -17,12 +19,12 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
 use serde_json::json;
-use weapon_arsenal::{catalog, Asked, Mode};
+use weapon_arsenal::{catalog, Asked, Door, Mode};
 use weapon_core::audit::{Audit, Start};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::catalogue::to_approve;
@@ -31,7 +33,7 @@ use weapon_core::engagement::Engagement;
 use weapon_core::jobs;
 use weapon_core::lookup::Lookups;
 use weapon_core::operations::Desk;
-use weapon_core::reactor::{Event, Limits, Reactor};
+use weapon_core::reactor::{Event, Limits, Reactor, Told};
 use weapon_core::registry::{unknown, Call};
 use weapon_core::remote::Hub;
 use weapon_core::request::Invoke;
@@ -39,6 +41,7 @@ use weapon_core::rhai_engine;
 use weapon_core::transport::Transport;
 use weapon_core::{Config, Registry};
 use weapon_flow::document;
+use weapon_flow::local;
 use weapon_flow::lookup;
 use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server, What};
 use weapon_flow::store::Request;
@@ -246,6 +249,10 @@ enum Command {
         /// Go on until the job is over.
         #[arg(long)]
         follow: bool,
+        /// How many records you hold from before the cursor, as the command told it when it broke off. Without
+        /// it a loss before the cursor may stay unseen, and the end says so.
+        #[arg(long, requires = "follow")]
+        held: Option<u64>,
     },
     /// What opened, closed or gave no answer between two scans, and which hosts of the later answered alike
     /// (their texts are untrusted).
@@ -339,8 +346,8 @@ enum Arsenal {
         plan: bool,
     },
     /// Run a program that works on what you give it, such as jq, and print what happens, one JSON object
-    /// a line. It gets no network target, no path and no environment, and nobody reaches it over HTTP, MCP
-    /// or Rhai.
+    /// a line. It gets no network target, no path and no environment, and nobody reaches it over HTTP or
+    /// Rhai. Over MCP jq answers once the configuration opens it, on data that the call carries.
     #[command(after_long_help = LOCAL)]
     Local {
         /// The program's name, as `weapon arsenal tools` shows it.
@@ -377,8 +384,15 @@ fn arsenal(
     kept: Option<&Keeping>,
 ) -> anyhow::Result<()> {
     let audit = log(cfg);
-    let word = kept.filter(|_| !guarded).map(|_| Go::awaited(&audit));
-    let word = word.transpose().map_err(anyhow::Error::msg)?;
+    let door = asked.given.as_ref().map(|given| given.door);
+    let over_mcp = door == Some(Door::Mcp) && kept.is_some_and(|k| k.waits);
+    let word = match kept.filter(|_| !guarded) {
+        // On its stdin comes the input, and no word.
+        Some(_) if over_mcp => weapon_flow::leave_session().map(|()| None),
+        Some(_) => Go::awaited(&audit).map(Some),
+        None => Ok(None),
+    };
+    let word = word.map_err(anyhow::Error::msg)?;
     let caller = kept.map_or("cli", |k| &k.caller);
     let judge = || {
         let (now, vars) = (chrono::Utc::now(), std::env::vars_os());
@@ -389,13 +403,13 @@ fn arsenal(
             None => with_file(cfg, why),
         })
     };
-    let refuse = |why: &str| audit.refuse("arsenal", caller, json!(asked), why);
+    let refuse = |why: &str| audit.refuse("arsenal", caller, asked.logged(), why);
     if only_plan {
         let cleared = judge().map_err(anyhow::Error::msg)?;
         say(&serde_json::to_string_pretty(cleared.plan())?);
         return Ok(());
     }
-    if asked.given.is_some() && kept.is_some() {
+    if asked.given.is_some() && kept.is_some() && !over_mcp {
         let why = refuse("a local program runs for nobody but the one at the command line");
         return Err(anyhow::Error::msg(why));
     }
@@ -412,7 +426,11 @@ fn arsenal(
     }
     if guarded {
         let cleared = judge().map_err(anyhow::Error::msg)?;
-        let exit = weapon_flow::guard(cleared, turn(Turn::guard)?).map_err(anyhow::Error::msg)?;
+        let turn = match over_mcp {
+            true => Some(Turn::placed().map_err(|why| anyhow::Error::msg(refuse(&why)))?),
+            false => turn(Turn::guard)?,
+        };
+        let exit = weapon_flow::guard(cleared, turn).map_err(anyhow::Error::msg)?;
         std::process::exit(exit);
     }
     let mut guard = std::process::Command::new(std::env::current_exe()?);
@@ -446,14 +464,24 @@ fn arsenal(
             let cleared = judge().map_err(anyhow::Error::msg)?;
             let plan = cleared.plan();
             let input = plan.input.as_ref();
-            let input = input.map(|named| weapon_flow::input(plan.tool, named));
+            let input = input.map(|named| match over_mcp {
+                true => weapon_flow::handed(),
+                false => weapon_flow::input(plan.tool, named),
+            });
             input.transpose().map_err(anyhow::Error::msg)?
         }
         false => None,
     };
     let turn = turn(Turn::first)?;
     let exit = match kept {
-        Some(_) => weapon_flow::follow_while_asked(guard, &audit, caller, turn, lookup::AT_LAST),
+        Some(_) => {
+            let longest = if over_mcp {
+                local::AT_LAST
+            } else {
+                lookup::AT_LAST
+            };
+            weapon_flow::follow_while_asked(guard, &audit, caller, turn, input, longest)
+        }
         None => weapon_flow::follow(guard, &audit, caller, turn, input),
     };
     let exit = exit.map_err(anyhow::Error::msg)?;
@@ -558,12 +586,12 @@ fn answer(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result<
 }
 
 /// Print each event as a line of JSON until the job is over; how it ended goes to stderr.
-fn follow(cfg: &Config, remote: &str, job: &str, after: u64) -> anyhow::Result<()> {
+fn follow(cfg: &Config, remote: &str, job: &str, from: jobs::Heard) -> anyhow::Result<()> {
     let mut hub = Hub::new(cfg, log(cfg), "cli");
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
-    let mut heard = jobs::Heard::after(after);
+    let mut heard = from;
     let mut read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
-    let mut tell = |events: Vec<Event>, _| {
+    let mut tell = |events: Vec<Event>, _: &jobs::Heard| {
         let mut out = std::io::stdout().lock();
         events
             .iter()
@@ -571,8 +599,11 @@ fn follow(cfg: &Config, remote: &str, job: &str, after: u64) -> anyhow::Result<(
     };
     let told = jobs::follow_from(&mut heard, &mut read, &mut tell);
     let told = told.and_then(|()| jobs::end(&mut hub, cfg, remote, job, &heard));
-    let after = heard.cursor;
-    let end = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
+    let mut on = format!("--after {}", heard.cursor);
+    if let Some(held) = heard.held() {
+        on += &format!(" --held {held}");
+    }
+    let end = told.map_err(|why| anyhow::anyhow!("{why}; go on with {on}"))?;
     if heard.whole {
         say_end(remote, job, &end);
     }
@@ -584,6 +615,20 @@ fn say_end(remote: &str, job: &str, end: &jobs::End) {
     eprint!("{}", weapon_flow::line(&json!(end).to_string()));
     if end.lost || end.missed > 0 {
         eprintln!("events were lost; `weapon records {remote} {job}` has what the job found");
+    } else if end.unsure {
+        eprintln!("whether events were lost cannot be known here; `weapon records {remote} {job}` has what the job found");
+    }
+}
+
+/// What the handlers of this run have come to. A watch has no end but a signal, and that is heard
+/// elsewhere.
+static REACTED: OnceLock<Told> = OnceLock::new();
+
+/// How many events ran and how many each rule refused, on stderr, once the reaction is over.
+fn say_sum() {
+    if let Some(told) = REACTED.get() {
+        let sum = json!({ "sum": told.sum() }).to_string();
+        eprint!("{}", weapon_flow::line(&sum));
     }
 }
 
@@ -599,6 +644,7 @@ fn react(
     let hub = Rc::new(RefCell::new(Hub::new(cfg, audit.clone(), "cli")));
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
     let mut reactor = Reactor::load(script, hub.clone(), Limits::of(&cfg.script), live, audit)?;
+    REACTED.get_or_init(|| reactor.told.clone());
     reactor.loaded.iter().for_each(|text| eprintln!("{text}"));
     let started = Instant::now();
     let Some(job) = job else {
@@ -610,6 +656,7 @@ fn react(
             true
         };
         let done = watch.react(&*hub, &mut reactor, &mut tell, &mut rest);
+        say_sum();
         return done.map_err(anyhow::Error::msg);
     };
     let mut read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
@@ -618,6 +665,7 @@ fn react(
             say(&json!(firing).to_string());
         }
     });
+    say_sum();
     let end = heard.and_then(|h| jobs::end(&mut *hub.borrow_mut(), cfg, remote, job, &h));
     say_end(remote, job, &end.map_err(anyhow::Error::msg)?);
     Ok(())
@@ -638,7 +686,7 @@ fn keeping(text: &str) -> Result<Keeping, serde_json::Error> {
 }
 
 /// Every active program of the arsenal is a server that a `[[federation]]` entry may name.
-fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
+fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<Again> {
     let mut args = Vec::new();
     for (name, path) in [("--config", &cli.config), ("--root", &cli.root)] {
         if let Some(path) = path {
@@ -674,7 +722,7 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
         cfg.locals.add(tool.id, Arc::new(open));
     }
     // It starts the others, so it is made of a configuration that knows them.
-    let own = cfg.clone();
+    let (own, first) = (cfg.clone(), again.clone());
     let open = move |entry: &RemoteMcp, caller: &str, audit: &Audit| {
         let (name, steps) = (entry.name.clone(), entry.steps.clone());
         let server = Server::new(
@@ -687,7 +735,7 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
         Ok(Box::new(server) as Box<dyn Transport>)
     };
     cfg.locals.add("flow", Arc::new(open));
-    Ok(())
+    Ok(first)
 }
 
 fn load_config(cli: &Cli) -> anyhow::Result<Config> {
@@ -716,7 +764,7 @@ async fn main() -> anyhow::Result<()> {
     if !matches!(cli.command, Command::Serve) {
         cfg.me = cfg.myself().map_err(anyhow::Error::msg)?;
     }
-    add_locals(&mut cfg, &cli)?;
+    let again = add_locals(&mut cfg, &cli)?;
     let programs = cfg.programs.clone();
     #[cfg(unix)]
     {
@@ -726,17 +774,19 @@ async fn main() -> anyhow::Result<()> {
             cli.command,
             Command::Arsenal { .. } | Command::Serve | Command::Mcp
         );
-        if !hears && cli.kept.is_none() && cfg.federation.iter().any(|e| !e.command.is_empty()) {
+        let joined = cfg.federation.iter().any(|e| !e.command.is_empty());
+        let has_to_end = joined || matches!(cli.command, Command::React { .. });
+        if !hears && cli.kept.is_none() && has_to_end {
             end_when_told(&programs)?;
         }
     }
-    let done = work(cli, cfg).await;
+    let done = work(cli, cfg, again).await;
     tokio::task::block_in_place(|| programs.end());
     done
 }
 
 /// A signal ends weapon as it always does, but its joined programs end first, each with its line in the
-/// log. SIGHUP is left alone, because `nohup` says by it that weapon stays.
+/// log, and a reaction says what it came to. SIGHUP is left alone, because `nohup` says by it that weapon stays.
 #[cfg(unix)]
 fn end_when_told(programs: &weapon_core::program::Programs) -> std::io::Result<()> {
     use tokio::signal::unix::{signal, SignalKind};
@@ -745,13 +795,14 @@ fn end_when_told(programs: &weapon_core::program::Programs) -> std::io::Result<(
         tokio::spawn(async move {
             told.recv().await;
             tokio::task::block_in_place(|| programs.end());
+            say_sum();
             std::process::exit(128 + kind.as_raw_value());
         });
     }
     Ok(())
 }
 
-async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
+async fn work(cli: Cli, cfg: Config, again: Again) -> anyhow::Result<()> {
     // What writes nothing to the log needs no safe place for it. A refusal is written.
     let silent = match &cli.command {
         Command::Discover | Command::List { .. } | Command::Describe { .. } => {
@@ -987,7 +1038,11 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             job,
             after,
             follow: true,
-        } => tokio::task::block_in_place(|| follow(&cfg, &remote, &job, after))?,
+            held,
+        } => {
+            let from = jobs::Heard::holding(after, held);
+            tokio::task::block_in_place(|| follow(&cfg, &remote, &job, from))?
+        }
         Command::Events {
             remote, job, after, ..
         } => {
@@ -1078,7 +1133,12 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                     tool,
                     target: String::new(),
                     limits: None,
-                    given: Some(weapon_arsenal::Values { values, seconds }),
+                    given: Some(weapon_arsenal::Values {
+                        values,
+                        seconds,
+                        door: cli.kept.as_ref().map_or(Door::Hand, |kept| kept.door),
+                        bytes: None,
+                    }),
                 };
                 arsenal(&cfg, &asked, plan, cli.guarded, cli.kept.as_ref())?;
             }
@@ -1100,7 +1160,8 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                 "MCP stdio ready"
             );
             let work = async {
-                let done = mcp::run(state.clone(), tokio::io::stdin(), tokio::io::stdout()).await;
+                let (input, output) = (tokio::io::stdin(), tokio::io::stdout());
+                let done = mcp::run(state.clone(), again, input, output).await;
                 // What was cancelled, or lost its reader, may still run, and has its end before weapon goes.
                 state.idle().await;
                 done

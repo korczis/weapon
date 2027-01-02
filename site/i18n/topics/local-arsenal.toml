@@ -1,47 +1,158 @@
+# The numbers of the example are calculated by docs/experiments/topic-local-arsenal/run.mjs.
+
 lab = "lookup"
 requires = ["command-line"]
-sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md", "docs/adr/0027-a-local-program-runs-from-the-command-line-only.md"]
+sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md", "docs/adr/0027-a-local-program-runs-from-the-command-line-only.md", "docs/adr/0030-jq-answers-over-mcp-on-data-that-the-caller-sends.md"]
 title = { en = "The arsenal: programs on your own machine", cs = "Arzenál: programy na vašem stroji" }
 about = { en = "How weapon runs nmap, whois and other installed programs: what each may do, what a run needs and where the control ends.", cs = "Jak weapon spouští nmap, whois a další nainstalované programy: co který smí, co běh potřebuje a kde kontrola končí." }
+keywords = { en = "external programs, engagement, process supervision, rate limiting, untrusted search path, retransmission", cs = "cizí programy, rozsah zakázky, dohled nad procesy, omezení rychlosti, nedůvěryhodná vyhledávací cesta, opakované pakety" }
+
 [abstract]
 en = '''
-Much of a tester’s work is done by programs that are already installed. `weapon arsenal` starts them one at a time, judges each run before it begins and reports what the program finds while it is still running. Programs that only ask public sources run freely. The arsenal runs those that send packets to the target only inside the engagement, the same file that governs a scan. The page shows the difference and names the limits.
+Much of a tester's work is done by programs that somebody else wrote. weapon starts a few of them, and lets one that sends packets run only inside the engagement, the file that says what the client agreed to. But what weapon judges is a command line, and what reaches the client is packets. This paper asks how far the first decides the second. We separate what weapon holds itself (the start, the time, the surroundings of the program and its end) from what it only passes on, above all the rate. For the rate we calculate the gap: a program that counts connections can send several times as many opening packets, because the operating system repeats each one that nobody answers. We say where the program escapes the guard, and what a tester should agree with the client because of it.
 '''
 cs = '''
-Velkou část práce testera udělají programy, které už má nainstalované. `weapon arsenal` je spouští po jednom, každý běh předem posoudí a nálezy hlásí ještě za běhu. Programy, které se jen ptají veřejných zdrojů, běží volně. Ty, které posílají pakety na cíl, spustí arzenál jen v rozsahu zakázky, tedy podle téhož souboru, který řídí skeny. Stránka ukazuje rozdíl mezi nimi a uvádí meze.
+Velkou část práce testera odvedou programy, které napsal někdo jiný. weapon jich pár spouští a ten, který vysílá pakety, nechá běžet jen v rozsahu zakázky, tedy podle souboru, kde stojí, s čím klient souhlasil. Posuzuje ale příkaz, kdežto ke klientovi dorazí pakety. Text se ptá, nakolik to první rozhoduje o druhém. Oddělujeme, co drží sám weapon (začátek, čas, prostředí programu a jeho konec), od toho, co jen předává dál, především rychlost. U té rozdíl počítáme: program, který počítá spojení, může poslat několikrát víc úvodních paketů, protože operační systém opakuje každý, na který nikdo neodpoví. Říkáme, kde program hlídači unikne a na čem by se kvůli tomu měl tester s klientem dohodnout.
 '''
+
+[question]
+en = '''
+Does a program stay inside the engagement because weapon judged its command line?
+'''
+cs = '''
+Zůstane program v rozsahu zakázky proto, že weapon posoudil jeho příkaz?
+'''
+
+[[contributions]]
+en = "A division of each limit by who holds it: weapon, the program, or nobody ([tab:checks])."
+cs = "Rozdělení všech omezení podle toho, kdo je drží: weapon, program, nebo nikdo ([tab:checks])."
+[[contributions]]
+en = "A description of two processes that watch one program, and of the ways past them ([fig:guard])."
+cs = "Popis dvou procesů, které hlídají jeden program, a cest, kterými se jim dá uniknout ([fig:guard])."
+[[contributions]]
+en = "An equation and an exact count of the opening packets that a rate in connections does not show ([eq:rate], [tab:burst])."
+cs = "Rovnice a přesný výpočet úvodních paketů, které rychlost v počtu spojení neukáže ([eq:rate], [tab:burst])."
+
+[evidence]
+en = '''
+What is said about weapon rests on its source, its tests and a model in Lean. Most tests put a script in the place of nmap; [one reads the real one](src:docs/arsenal.md) against the same machine. The example of the packets is constructed: [a script counts them and compares the numbers with this text](test:experiments/topic-local-arsenal). It sends nothing, and nobody measured nmap for it.
+'''
+cs = '''
+Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a modelu v Leanu. Většina testů dává na místo nmapu skript, [jeden čte skutečný nmap](src:docs/arsenal.md) proti témuž stroji. Příklad s pakety je sestavený: [počítá je skript a čísla porovnává s tímto textem](test:experiments/topic-local-arsenal). Nic neposílá a nmap kvůli němu nikdo neměřil.
+'''
+
+[situation]
+en = '''
+A client has agreed to a test: these addresses, these ports, at most so many packets per second, until Friday. The tester has nmap. It knows nothing of the agreement and takes whatever stands on its command line, in its environment and in its configuration files.
+
+Usually the agreement is held by the tester's attention. One digit in an address, a copied command from the last job, a laptop that slept and went on scanning after the weekend, and the attention was not enough.
+
+`weapon arsenal` puts a check between the two. It compares the run with the [engagement](topic:scoped-recon) and builds the command line itself. The uncomfortable question comes after that. The program is foreign code with your rights, and it does its work after the check is over. What of the agreement still holds then?
+'''
+cs = '''
+Klient souhlasil s testem: tyhle adresy, tyhle porty, nejvýš tolik paketů za sekundu, do pátku. Tester má nmap. Ten o dohodě nic neví a vezme všechno, co stojí v příkazu, v prostředí a v konfiguračních souborech.
+
+Obvykle dohodu drží testerova pozornost. Stačí jedna číslice v adrese, příkaz zkopírovaný z minulé zakázky nebo notebook, který usnul a po víkendu skenoval dál, a pozornost nestačila.
+
+`weapon arsenal` dává mezi ně kontrolu. Porovná běh se [zakázkou](topic:scoped-recon) a příkaz sestaví sám. Nepříjemná otázka přichází potom. Program je cizí kód s vašimi právy a svou práci dělá, až když je po kontrole. Co z dohody platí i pak?
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Rules before technique.** Guidance for security testing asks for agreed rules of engagement before any technique is used [@nist-testing]. Such rules are a document. A program reads no documents, so somebody has to translate them.
+
+**A check that is always asked.** Anderson describes the component that decides about access: it cannot be tampered with, it is always invoked, and it is small enough to be analysed [@anderson]. It stands between the program and every single access. weapon stands only between the tester and the start of the program, which is a weaker place, and the rest of this paper is about the difference.
+
+**Ways into a foreign program.** CWE-88 covers a command whose arguments are not kept apart as they were meant [@cwe88]. CWE-426 covers a program that is looked up along a path which somebody else can influence [@cwe426]. Hardy's confused deputy has rights of its own and can be led to use them for another [@hardy]; a scanner that takes options from its environment is a good candidate.
+
+**What a scan is.** Finding which services answer is a technique that attackers use as well [@t1046]. A TCP connection begins with a packet that asks for it. When no answer comes, the system repeats it, in the standard algorithm first after about one second and then after waits that double [@rfc6298].
+'''
+cs = '''
+**Nejdřív pravidla, pak technika.** Doporučení pro bezpečnostní testování žádají dohodnutá pravidla ještě před použitím jakékoli techniky [@nist-testing]. Taková pravidla jsou dokument. Program dokumenty nečte, takže je někdo musí převést.
+
+**Kontrola, která se volá pokaždé.** Anderson popisuje součást, která rozhoduje o přístupu: nedá se s ní manipulovat, volá se pokaždé a je dost malá na to, aby šla rozebrat [@anderson]. Stojí mezi programem a každým jednotlivým přístupem. weapon stojí jen mezi testerem a spuštěním programu, což je slabší místo, a o tom rozdílu je zbytek textu.
+
+**Cesty do cizího programu.** CWE-88 popisuje příkaz, jehož argumenty nezůstanou oddělené tak, jak měly [@cwe88]. CWE-426 popisuje program, který se hledá podle cesty, do níž může zasáhnout někdo jiný [@cwe426]. Hardyho zmatený zástupce má vlastní práva a dá se svést k tomu, aby je použil pro cizí věc [@hardy]; skener, který bere volby z prostředí, se na to dobře hodí.
+
+**Co je sken.** Zjišťování, které služby odpovídají, je technika, kterou používají i útočníci [@t1046]. Spojení TCP začíná paketem, který o něj žádá. Když odpověď nepřijde, systém ho zopakuje, podle standardního algoritmu poprvé asi po jedné sekundě a pak po čekáních, která se zdvojnásobují [@rfc6298].
+'''
+
 [[sections]]
 id = "kinds"
+role = "model"
 title = { en = "Three kinds of program", cs = "Tři druhy programů" }
 [sections.text]
 en = '''
-**Passive** programs ask registries, web archives or a name server: `whois`, `dig`, `subfinder`, `gau` and `dnstwist`. The target may still notice them in two cases. A name server on your own machine that resolves by itself asks the target’s name servers. And `whois` follows a registry’s referral to the server that has the record, which the holder of the addresses can run; that follows from how whois works, and we have not tried it. Passive does not mean unseen, because whoever is asked learns the question.
+**Passive** programs ask registries, web archives or a name server: `whois`, `dig`, `subfinder`, `gau` and `dnstwist`. The target may still notice them in two cases. A name server on your own machine that resolves by itself asks the target's name servers. And `whois` follows a registry's referral to the server that has the record, which the holder of the addresses can run; that follows from how whois works, and we have not tried it. Passive does not mean unseen: whoever is asked learns the question, and the whois protocol offers no confidentiality on the way [@rfc3912].
 
-**Active** programs open connections to the target. Today there is one, `nmap`. A run of it has to state its ports, its rate and its longest duration. Finding which services answer is a technique that attackers use as well [@t1046], so it needs permission.
+**Active** programs open connections to the target. Today there is one, `nmap`. A run of it has to state its ports, its rate and its longest duration, and needs permission.
 
-**Local** programs have no target and send nothing. Today there is one, `jq`, which takes JSON apart. It works on a file or on what you pipe into weapon, and only [from the command line](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): nobody asks it over HTTP, MCP or Rhai.
+**Local** programs have no target and send nothing. Today there is one, `jq`, which takes JSON apart. It works on a file or on what you pipe into weapon, [from the command line](test:weapon/local::a_local_program_is_reached_from_the_command_line_only). Nobody asks it over HTTP or Rhai.
 
 ```sh
 weapon arsenal local jq filter=.name input=people.json
 ```
 
 The filter may come from somebody else. So it [reads nothing but its input](test:weapon/local::a_filter_reads_nothing_but_its_input), sees none of your variables, and [is stopped](test:weapon/local::a_filter_without_an_end_is_stopped) after a minute or after 16 MiB of output.
+
+An agent over [MCP](topic:mcp-server) may run jq too, but [only when you write](test:weapon/jq_over_mcp::nothing_starts_until_the_operator_opens_it_and_lets_the_caller_start_something) `jq = true` under `[mcp]` of your configuration, and [by no other way](test:weapon/jq_over_mcp::no_other_door_reaches_jq_with_the_key_set). It sends the data in the call and has no field for a file. Such runs are smaller: 10 seconds, 256 KiB in and out, 1 GiB of memory, and [one at a time on the machine](test:weapon/jq_over_mcp::one_runs_at_a_time_on_the_machine_and_the_others_wait_or_are_told_so). The [audit log](topic:audit-log) keeps [neither the filter nor the data](test:weapon/jq_over_mcp::nothing_is_read_and_nothing_of_the_caller_is_kept). The model in Lean says the same about the start: a local program runs because [a hand started it, or because it is jq and that door is open](test:proofs/Arsenal.a_local_one_has_a_hand_or_the_open_door).
+
+Some of it stays open. jq runs as you and without a sandbox, so a hole in jq is a hole for the agent too. On macOS weapon can only look at the memory a few times a second, and a fast filter passes the limit before it is stopped. Other users of the machine see the filter in the list of processes. [The decision record](src:docs/adr/0030-jq-answers-over-mcp-on-data-that-the-caller-sends.md) has the measurements.
+
+Which of the three a program is stands in [a table in the source](src:crates/weapon-arsenal/src/catalog.rs). It is a statement about the program that somebody made after reading its manual, and no test can derive it. Everything below depends on it. Given that table, a model in Lean proves for the operation [`lookup`](op:lookup), which opens the passive programs to agents, that [it starts nothing that sends to its target](test:proofs/Arsenal.a_lookup_sends_nothing), and that [elevated mode and an engagement open nothing more there](test:proofs/Arsenal.nothing_more_opens_a_lookup).
 '''
 cs = '''
-**Pasivní** programy se ptají registrů, webových archivů nebo jmenného serveru: `whois`, `dig`, `subfinder`, `gau` a `dnstwist`. Cíl si jich přesto může všimnout ve dvou případech. Jmenný server na vašem stroji, který překládá sám, se ptá jmenných serverů cíle. A `whois` jde za odkazem registru na server, který záznam má, a ten může provozovat držitel adres; plyne to z toho, jak whois funguje, a nezkoušeli jsme to. Pasivní neznamená nepozorovaný, protože ten, koho se ptáte, se dozví, na co.
+**Pasivní** programy se ptají registrů, webových archivů nebo jmenného serveru: `whois`, `dig`, `subfinder`, `gau` a `dnstwist`. Cíl si jich přesto může všimnout ve dvou případech. Jmenný server na vašem stroji, který překládá sám, se ptá jmenných serverů cíle. A `whois` jde za odkazem registru na server, který záznam má, a ten může provozovat držitel adres; plyne to z toho, jak whois funguje, a nezkoušeli jsme to. Pasivní neznamená nepozorovaný: ten, koho se ptáte, se dozví, na co, a protokol whois cestou nic neutajuje [@rfc3912].
 
-**Aktivní** programy otevírají spojení na cíl. Dnes je tu jeden, `nmap`. Jeho běh musí uvést porty, rychlost a nejdelší dobu trvání. Zjišťování, které služby odpovídají, používají i útočníci [@t1046], a proto k němu patří povolení.
+**Aktivní** programy otevírají spojení na cíl. Dnes je tu jeden, `nmap`. Jeho běh musí uvést porty, rychlost a nejdelší dobu trvání a patří k němu povolení.
 
-**Místní** programy nemají cíl a nic neposílají. Dnes je tu jeden, `jq`, který rozebírá JSON. Pracuje se souborem nebo s tím, co do weaponu pošlete rourou, a to jen [z příkazového řádku](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): přes HTTP, MCP ani Rhai se ho nikdo nezeptá.
+**Místní** programy nemají cíl a nic neposílají. Dnes je tu jeden, `jq`, který rozebírá JSON. Pracuje se souborem nebo s tím, co do weaponu pošlete rourou, a to [z příkazového řádku](test:weapon/local::a_local_program_is_reached_from_the_command_line_only). Přes HTTP ani Rhai se ho nikdo nezeptá.
 
 ```sh
 weapon arsenal local jq filter=.name input=people.json
 ```
 
 Filtr může napsat někdo jiný. Proto [nečte nic kromě svého vstupu](test:weapon/local::a_filter_reads_nothing_but_its_input), nevidí žádnou z vašich proměnných a po minutě nebo po 16 MiB výstupu se [zastaví](test:weapon/local::a_filter_without_an_end_is_stopped).
+
+Spustit jq může i agent přes [MCP](topic:mcp-server), ale [jen když si napíšete](test:weapon/jq_over_mcp::nothing_starts_until_the_operator_opens_it_and_lets_the_caller_start_something) `jq = true` do části `[mcp]` své konfigurace, a [žádnou jinou cestou](test:weapon/jq_over_mcp::no_other_door_reaches_jq_with_the_key_set). Data posílá přímo ve volání a pole pro soubor nemá. Takové běhy jsou menší: 10 sekund, 256 KiB dovnitř i ven, 1 GiB paměti a [na celém stroji vždy jen jeden](test:weapon/jq_over_mcp::one_runs_at_a_time_on_the_machine_and_the_others_wait_or_are_told_so). V [auditním logu](topic:audit-log) není [ani filtr, ani data](test:weapon/jq_over_mcp::nothing_is_read_and_nothing_of_the_caller_is_kept). O spuštění říká totéž i model v Leanu: místní program běží, protože [ho někdo spustil vlastní rukou, nebo protože je to jq a tyto dveře jsou otevřené](test:proofs/Arsenal.a_local_one_has_a_hand_or_the_open_door).
+
+Něco zůstává nevyřešené. jq běží pod vaším účtem a bez sandboxu, takže chyba v jq je chybou i pro agenta. Na macOS se weapon může na paměť jen několikrát za sekundu podívat a rychlý filtr mez překročí dřív, než se zastaví. Filtr také vidí v seznamu procesů jiní uživatelé stroje. Měření jsou v [záznamu o rozhodnutí](src:docs/adr/0030-jq-answers-over-mcp-on-data-that-the-caller-sends.md).
+
+Kam který program patří, stojí v [tabulce ve zdrojovém kódu](src:crates/weapon-arsenal/src/catalog.rs). Je to tvrzení o programu, které někdo zapsal po přečtení návodu, a žádný test ho neodvodí. Všechno další na něm závisí. S touto tabulkou dokazuje model v Leanu o operaci [`lookup`](op:lookup), která pasivní programy zpřístupňuje agentům, že [nespustí nic, co posílá pakety na cíl](test:proofs/Arsenal.a_lookup_sends_nothing), a že [jí režim `elevated` ani zakázka nic dalšího neotevřou](test:proofs/Arsenal.nothing_more_opens_a_lookup).
 '''
+
+[[sections]]
+id = "rate"
+role = "model"
+title = { en = "What a rate counts", cs = "Co počítá rychlost" }
+formula = "sent = rate · ( 1 + silent · ⌊ log₂( held + 1 ) ⌋ )"
+[sections.text]
+en = '''
+The engagement speaks of packets per second. weapon hands the number to nmap as `--max-rate`, and with a connect scan nmap counts connections. The packets are made by the operating system.
+
+Let *rate* be the number of connections opened per second, *silent* the share of ports from which nothing comes back, and *held* the number of seconds for which the program keeps an unanswered connection open. The system repeats the opening packet after one second, then after three, seven and so on, counted from the first. The number of repeats that fit into *held* is the rounded-down logarithm, so [eq:rate] gives the opening packets per second once the run is under way.
+
+Two things are left out. Ports that answer cause packets of their own, and a scanner may try a silent port again, which its own rate does count.
+
+For a client the unpleasant property of the equation is the word *silent*. The more a firewall drops, the more packets come. The rate is exceeded most where the network is protected best.
+'''
+cs = '''
+Zakázka mluví o paketech za sekundu. weapon to číslo předá nmapu jako `--max-rate` a ten u skenu přes spojení počítá spojení. Pakety vyrábí operační systém.
+
+*rate* ať je počet spojení otevřených za sekundu, *silent* podíl portů, ze kterých se nic nevrátí, a *held* počet sekund, po které program drží otevřené spojení bez odpovědi. Systém úvodní paket opakuje po jedné sekundě, pak po třech, sedmi a tak dál, počítáno od prvního. Kolik opakování se do *held* vejde, udává logaritmus zaokrouhlený dolů, takže [eq:rate] dává počet úvodních paketů za sekundu v ustáleném běhu.
+
+Dvě věci tu chybějí. Porty, které odpovídají, způsobují další pakety a skener může mlčící port zkusit znovu, což už jeho vlastní rychlost započítá.
+
+Pro klienta je na rovnici nepříjemné slovo *silent*, tedy mlčící. Čím víc firewall zahazuje, tím víc paketů přijde. Rychlost se nejvíc překračuje tam, kde je síť nejlépe chráněná.
+'''
+
 [[sections]]
 id = "run"
+role = "method"
 title = { en = "One run", cs = "Jeden běh" }
 [sections.text]
 en = '''
@@ -51,7 +162,16 @@ Start with `--plan`. It judges the run and prints the exact command line, and no
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 
-Without `--plan` the program starts, and every event is one JSON object on a line: that it started, each finding, each line it wrote, and how it ended. weapon does not install the programs; `weapon arsenal tools` lists those it knows.
+Without `--plan` the program starts, and every event is one JSON object on a line: that it started, each finding, each line it wrote, and how it ended. weapon does not install the programs; `weapon arsenal tools` lists those it knows. [How the switches and the engagement are set up](src:docs/arsenal.md) is described in the repository.
+
+Before the start, an active run has to pass four checks, in this order:
+
+1. **The switches.** Orchestration must be on, and [so must elevated mode](test:weapon-arsenal/gate::tests::each_switch_of_the_configuration_holds), because these programs are [marked `high`](topic:capability-contract).
+2. **The engagement.** Addresses, ports, rate and duration [must lie inside it](test:weapon-arsenal/gate::tests::every_refusal_says_why_and_is_logged). The decision is the same as for [`weapon scan`](op:scan), and no option names another file.
+3. **Addresses only.** A host name is refused, since whoever holds the name decides where it leads. Excluded addresses are [cut out before the program sees the target](test:weapon-arsenal/target::tests::an_exclusion_is_cut_out).
+4. **The log.** The start is written to the [audit log](topic:audit-log) first. [If that fails, nothing starts](test:weapon/arsenal::a_program_that_cannot_start_and_a_log_that_cannot_be_written_are_failures). Refusals and ends are written too.
+
+The passive programs need only the first switch and the log. They are also open to HTTP, MCP and Rhai. An active one [is refused there](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started); nmap is asked as a scanner, alone or as a step of a [flow](topic:scan-flows).
 '''
 cs = '''
 Začněte s `--plan`. Běh se posoudí, vypíše se přesný příkaz a nic se nespustí:
@@ -60,51 +180,189 @@ Začněte s `--plan`. Běh se posoudí, vypíše se přesný příkaz a nic se n
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 
-Bez `--plan` se program spustí a každá událost je jeden objekt JSON na řádku: že začal, každý nález, každý řádek, který vypsal, a jak skončil. Programy weapon neinstaluje; ty, které zná, vypíše `weapon arsenal tools`.
-'''
-[[sections]]
-id = "checks"
-title = { en = "What an active run has to pass", cs = "Čím musí aktivní běh projít" }
-[sections.text]
-en = '''
-1. **The switches.** Orchestration must be on, and [so must elevated mode](test:weapon-arsenal/gate::tests::each_switch_of_the_configuration_holds), because these programs are [marked `high`](topic:capability-contract).
-2. **The engagement.** Addresses, ports, rate and duration [must lie inside it](test:weapon-arsenal/gate::tests::every_refusal_says_why_and_is_logged). The [decision](topic:scoped-recon) is the same as for `weapon scan`, and no option names another file.
-3. **Addresses only.** A host name is refused, since whoever holds the name decides where it leads. Excluded addresses are [cut out before the program sees the target](test:weapon-arsenal/target::tests::an_exclusion_is_cut_out).
-4. **The log.** The start is written to the [audit log](topic:audit-log) first. [If that fails, nothing starts](test:weapon/arsenal::a_program_that_cannot_start_and_a_log_that_cannot_be_written_are_failures). Refusals and ends are written too.
+Bez `--plan` se program spustí a každá událost je jeden objekt JSON na řádku: že začal, každý nález, každý řádek, který vypsal, a jak skončil. Programy weapon neinstaluje; ty, které zná, vypíše `weapon arsenal tools`. [Jak nastavit přepínače a zakázku](src:docs/arsenal.md), popisuje repozitář.
 
-The program then [starts without your environment](test:weapon/arsenal::the_program_gets_a_clean_environment), your configuration files and your API keys, because any of them could add a target or an option. subfinder and gau therefore ask only sources that need no key.
+Než začne, musí aktivní běh projít čtyřmi kontrolami, v tomto pořadí:
 
-A second process of weapon guards the run. It kills the program and what the program started when the time is over, when the program ends and [when weapon itself ends, even by force](test:weapon/arsenal::whatever_ends_weapon_ends_the_program). It also does so [while nobody reads the output](test:weapon/arsenal::a_stalled_reader_costs_no_time_and_little_memory).
-'''
-cs = '''
 1. **Přepínače.** Musí být zapnuté řízení schopností a také [režim `elevated`](test:weapon-arsenal/gate::tests::each_switch_of_the_configuration_holds), protože tyto programy mají [stupeň `high`](topic:capability-contract).
-2. **Zakázka.** Adresy, porty, rychlost i doba [musí ležet v jejím rozsahu](test:weapon-arsenal/gate::tests::every_refusal_says_why_and_is_logged). [Rozhoduje se](topic:scoped-recon) stejně jako u `weapon scan` a žádná volba neukáže na jiný soubor.
+2. **Zakázka.** Adresy, porty, rychlost i doba [musí ležet v jejím rozsahu](test:weapon-arsenal/gate::tests::every_refusal_says_why_and_is_logged). Rozhoduje se stejně jako u [`weapon scan`](op:scan) a žádná volba neukáže na jiný soubor.
 3. **Jen adresy.** Jméno stroje weapon odmítne, protože o tom, kam vede, rozhoduje jeho držitel. Vyloučené adresy se z cíle [odečtou dřív, než ho program uvidí](test:weapon-arsenal/target::tests::an_exclusion_is_cut_out).
 4. **Záznam.** Začátek se nejdřív zapíše do [auditního logu](topic:audit-log). [Když to nejde, nic se nespustí](test:weapon/arsenal::a_program_that_cannot_start_and_a_log_that_cannot_be_written_are_failures). Zapisují se i odmítnutí a konce.
 
-Program se pak spustí [bez vašeho prostředí](test:weapon/arsenal::the_program_gets_a_clean_environment), konfiguračních souborů a klíčů k API, protože kterákoli z těch věcí by mohla přidat cíl nebo volbu. subfinder a gau se proto ptají jen zdrojů, které klíč nechtějí.
-
-Běh hlídá druhý proces weaponu. Program i s tím, co spustil, ukončí, když vyprší čas, když program skončí a [když skončí sám weapon, třeba i násilně](test:weapon/arsenal::whatever_ends_weapon_ends_the_program). Udělá to i tehdy, [když výstup nikdo nečte](test:weapon/arsenal::a_stalled_reader_costs_no_time_and_little_memory).
+Pasivním programům stačí první přepínač a záznam. Jsou dostupné i přes HTTP, MCP a Rhai. Aktivní program [tam weapon odmítne](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started); nmap lze použít jako skener, samostatně nebo jako krok [flow](topic:scan-flows).
 '''
+
 [[sections]]
-id = "limits"
-title = { en = "Where the control ends", cs = "Kde kontrola končí" }
+id = "guard"
+role = "method"
+title = { en = "Two processes watch one program", cs = "Jeden program hlídají dva procesy" }
 [sections.text]
 en = '''
-- The program itself has to hold the rate. [weapon hands it over](test:weapon-arsenal/catalog::tests::a_scan_names_only_what_was_permitted) and does not count packets. nmap counts connections, and the kernel repeats the first packet of one that gets no answer, so more packets leave than the rate says.
-- One active run at a time is allowed in an engagement, and [a second one is refused](test:weapon-flow/turn::tests::the_next_run_waits_for_both_processes), so two do not share the rate. A copy of the file and another user of the machine count separately, and scans that masscan runs for `weapon scan` are not covered.
-- weapon trusts the program that `PATH` finds under that name.
-- A program that starts a session of its own escapes the guard. The program also goes on if both processes of weapon are killed by force at the same moment.
-- Scanners of web applications are not included. The engagement speaks of addresses, ports and packets, and it cannot bound what they do.
-- The passive programs are also open to HTTP, MCP and Rhai, as the operation `lookup`. An active one [is refused there](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started); nmap is asked as a scanner, alone or as a step of a [flow](topic:scan-flows).
-- Whoever a passive program asks, a registry, a name server or an archive, learns the target and your address. weapon cannot take that back.
+A check before the start says nothing about Friday evening. So the run has a guard, a second process of weapon that [judges the run itself](test:weapon/arsenal::the_guard_judges_too) and owns the group of processes to which the program belongs ([fig:guard]). It kills that group when the time is over, when the program ends, and [when weapon itself ends, even by force](test:weapon/arsenal::whatever_ends_weapon_ends_the_program). It also does so [while nobody reads the output](test:weapon/arsenal::a_stalled_reader_costs_no_time_and_little_memory).
+
+Time is measured twice, by the clock of the machine and by the time the run has taken, and [whichever ends first ends the run](test:weapon-flow/guard::tests::either_clock_ends_a_run). That is what stops the laptop that slept over the weekend.
+
+The program [starts without your environment](test:weapon/arsenal::the_program_gets_a_clean_environment), your configuration files and your API keys, because any of them could add a target or an option. subfinder and gau therefore ask only sources that need no key. The gain is that the command line in the log is the whole of what the program was told.
 '''
 cs = '''
-- Rychlost musí dodržet sám program. [weapon mu ji předá](test:weapon-arsenal/catalog::tests::a_scan_names_only_what_was_permitted), ale pakety nepočítá. nmap počítá spojení a jádro systému opakuje první paket toho, na které nikdo neodpoví, takže paketů odejde víc, než říká rychlost.
-- V jedné zakázce smí běžet jen jeden aktivní běh a [druhý weapon odmítne](test:weapon-flow/turn::tests::the_next_run_waits_for_both_processes), takže se o rychlost nedělí dva. Kopie souboru a jiný uživatel počítače se počítají zvlášť a na skeny, které pro `weapon scan` provádí masscan, se to nevztahuje.
-- weapon věří programu, který pod daným jménem najde `PATH`.
+Kontrola před začátkem neříká nic o pátečním večeru. Běh má proto hlídače, druhý proces weaponu, který [běh sám posoudí](test:weapon/arsenal::the_guard_judges_too) a drží skupinu procesů, do níž program patří ([fig:guard]). Skupinu ukončí, když vyprší čas, když program skončí a [když skončí sám weapon, třeba i násilně](test:weapon/arsenal::whatever_ends_weapon_ends_the_program). Udělá to i tehdy, [když výstup nikdo nečte](test:weapon/arsenal::a_stalled_reader_costs_no_time_and_little_memory).
+
+Čas se měří dvakrát, hodinami stroje a dobou, po kterou běh trvá, a [běh ukončí to, co vyprší dřív](test:weapon-flow/guard::tests::either_clock_ends_a_run). Právě to zastaví notebook, který přes víkend spal.
+
+Program se spustí [bez vašeho prostředí](test:weapon/arsenal::the_program_gets_a_clean_environment), konfiguračních souborů a klíčů k API, protože kterákoli z těch věcí by mohla přidat cíl nebo volbu. subfinder a gau se proto ptají jen zdrojů, které klíč nechtějí. Získá se tím, že příkaz v logu je všechno, co program dostal.
+'''
+[sections.figure]
+caption = { en = "One active run. What leaves the program is no longer seen by weapon", cs = "Jeden aktivní běh. Co z programu odejde, weapon už nevidí" }
+nodes = [
+  { id = "ask", kind = "surface", label = { same = "Tester" } },
+  { id = "front", kind = "core", label = { en = "First process", cs = "První proces" } },
+  { id = "guard", kind = "defense", label = { en = "Guard: judges, logs, ends", cs = "Hlídač: posoudí, zapíše, ukončí" } },
+  { id = "program", kind = "offense", label = { same = "nmap" } },
+  { id = "kernel", kind = "core", label = { en = "Operating system", cs = "Operační systém" } },
+  { id = "target", kind = "peer", label = { en = "Target", cs = "Cíl" } },
+]
+edges = [
+  ["ask", "front", "default"],
+  ["front", "guard", "defense"],
+  ["guard", "program", "defense"],
+  ["program", "kernel", "default"],
+  ["kernel", "target", "offense"],
+]
+legend.defense = { en = "starts and can end", cs = "spouští a může ukončit" }
+legend.offense = { en = "packets, repeated ones too", cs = "pakety, i opakované" }
+
+[[sections]]
+id = "checks"
+role = "evaluation"
+title = { en = "Who holds what", cs = "Kdo co drží" }
+[sections.text]
+en = '''
+[tab:checks] goes through the agreement and asks of each part what would happen if the program were faulty or hostile. Three parts hold against such a program. The addresses, ports and rate hold only if it does what its command line says.
+
+The command line itself is well covered. [It names only what was permitted](test:weapon-arsenal/catalog::tests::a_scan_names_only_what_was_permitted). For a model of the decision it is proven that [a permitted plan stays in the engagement](test:proofs/plan_stays_in_engagement), and [an experiment compares that model with the program and plants faults in it](test:experiments/scope-gate). None of this speaks about nmap.
+
+Cutting out exclusions is the part with the most arithmetic, so [a benchmark follows its cost](test:benchmarks/cut_100_addresses_out_of_a_slash_15).
+'''
+cs = '''
+[tab:checks] prochází dohodu a u každé části se ptá, co by se stalo, kdyby byl program vadný nebo nepřátelský. Tři části vydrží i proti takovému. Adresy, porty a rychlost platí, jen když program dělá, co stojí v jeho příkazu.
+
+Příkaz sám je doložený dobře. [Jmenuje jen to, co bylo povolené](test:weapon-arsenal/catalog::tests::a_scan_names_only_what_was_permitted). O modelu rozhodování je dokázáno, že [povolený plán zůstává v zakázce](test:proofs/plan_stays_in_engagement), a [experiment tento model porovnává s programem a zanáší do něj chyby](test:experiments/scope-gate). O nmapu nic z toho nemluví.
+
+Nejvíc počítání je v odečítání výjimek, a proto [jeho cenu sleduje benchmark](test:benchmarks/cut_100_addresses_out_of_a_slash_15).
+'''
+[sections.table]
+caption = { en = "Each part of the agreement and who holds it during the run", cs = "Jednotlivé části dohody a kdo je za běhu drží" }
+[sections.table.body]
+en = '''
+| Part of the agreement | Checked before the start | Held during the run by |
+|---|---|---|
+| Whether it may start at all | yes | weapon |
+| Longest duration and the end of the engagement | yes | weapon, the guard |
+| No settings from elsewhere | yes | weapon, an empty environment and home |
+| Addresses and exclusions | yes | the program |
+| Ports | yes | the program |
+| Rate | yes, as a number | the program, in connections |
+| Repeated packets | no | nobody here; the operating system makes them |
+| One active run at a time | yes | weapon, for one file and one user |
+'''
+cs = '''
+| Část dohody | Kontrola před začátkem | Za běhu drží |
+|---|---|---|
+| Zda smí vůbec začít | ano | weapon |
+| Nejdelší doba a konec zakázky | ano | weapon, hlídač |
+| Žádné nastavení odjinud | ano | weapon, prázdné prostředí a domovská složka |
+| Adresy a výjimky | ano | program |
+| Porty | ano | program |
+| Rychlost | ano, jako číslo | program, v počtu spojení |
+| Opakované pakety | ne | tady nikdo, vyrábí je operační systém |
+| Jen jeden aktivní běh | ano | weapon, pro jeden soubor a jednoho uživatele |
+'''
+
+[[sections]]
+id = "burst"
+role = "evaluation"
+title = { en = "Constructed example: connections and packets", cs = "Sestavený příklad: spojení a pakety" }
+[sections.text]
+en = '''
+[tab:burst] takes a rate of 100 connections per second. Each packet of a minute was counted, and the count agrees with [eq:rate].
+
+The first row is the good case: a program that gives up on a connection before the first repeat sends what it was told. Each further row lets one more repeat in. In the last column of the last row, a fully silent network gets four times the agreed number.
+
+Two runs that share nothing would double all of it, which is why [a second active run in the same engagement is refused](test:weapon-flow/turn::tests::the_next_run_waits_for_both_processes).
+'''
+cs = '''
+[tab:burst] počítá s rychlostí 100 spojení za sekundu. Spočítaný je každý paket jedné minuty a výsledek souhlasí s [eq:rate].
+
+První řádek je dobrý případ: program, který spojení vzdá před prvním opakováním, pošle tolik, kolik měl. Každý další řádek pustí o jedno opakování víc. V posledním sloupci posledního řádku dostane zcela mlčící síť čtyřnásobek dohodnutého počtu.
+
+Dva běhy, které o sobě nevědí, by to všechno zdvojnásobily, a proto weapon [druhý aktivní běh v téže zakázce odmítne](test:weapon-flow/turn::tests::the_next_run_waits_for_both_processes).
+'''
+[sections.table]
+caption = { en = "Opening packets per second, by the time a connection is held and the share of silent ports", cs = "Úvodní pakety za sekundu podle doby držení spojení a podílu mlčících portů" }
+[sections.table.body]
+en = '''
+| Held, seconds | None silent | Half silent | Nine in ten | All silent |
+|---:|---:|---:|---:|---:|
+| 0.5 | 100 | 100 | 100 | 100 |
+| 1.5 | 100 | 150 | 190 | 200 |
+| 4 | 100 | 200 | 280 | 300 |
+| 8 | 100 | 250 | 370 | 400 |
+'''
+cs = '''
+| Drženo, sekundy | Žádný nemlčí | Polovina mlčí | Devět z deseti | Všechny mlčí |
+|---:|---:|---:|---:|---:|
+| 0,5 | 100 | 100 | 100 | 100 |
+| 1,5 | 100 | 150 | 190 | 200 |
+| 4 | 100 | 200 | 280 | 300 |
+| 8 | 100 | 250 | 370 | 400 |
+'''
+
+[[sections]]
+id = "limits"
+role = "discussion"
+title = { en = "The objection, and what would refute this", cs = "Námitka a co by text vyvrátilo" }
+[sections.text]
+en = '''
+**The best objection.** If addresses, ports and rate rest on the program, the whole gate is theatre, and a packet filter would do more. A filter in front of the machine does hold addresses and packets against any program, and where a client insists on hard limits it belongs there. weapon sets none up and does not check whether there is one.
+
+The gate answers a different failure. Testers rarely run a hostile nmap. They mistype an address, use yesterday's file or forget a run. Against those the check of the command line, the clock and the log work, and a filter would not know that the engagement ended on Friday.
+
+**What was turned away.** [The documentation names scanners that were left out, with the reason](src:docs/arsenal.md). One of them read options from its own configuration file whatever it was told, so judging its command line would have said little. A program belongs in the arsenal only when its command line decides what it does, and that is a judgement about each program and each of its versions.
+
+**What would refute this paper.** An active run that starts outside its engagement or without a line in the log. Or a program that lives on after its time although it stayed in its group, and at least one of the two processes of weapon was alive.
+'''
+cs = '''
+**Nejlepší námitka.** Pokud adresy, porty a rychlost stojí na programu, je celá brána divadlo a víc by udělal paketový filtr. Filtr před strojem adresy a pakety opravdu udrží proti kterémukoli programu, a kde klient trvá na tvrdých mezích, patří tam. weapon žádný nenastavuje a nekontroluje, zda nějaký je.
+
+Brána odpovídá na jiné selhání. Nepřátelský nmap testeři spouštějí zřídka. Přepíšou se v adrese, použijí včerejší soubor nebo na běh zapomenou. Proti tomu kontrola příkazu, hodiny a záznam fungují a filtr by nevěděl, že zakázka skončila v pátek.
+
+**Co jsme odmítli.** [Dokumentace jmenuje skenery, které tu nejsou, i s důvodem](src:docs/arsenal.md). Jeden z nich četl volby z vlastního konfiguračního souboru bez ohledu na to, co dostal, takže posouzení jeho příkazu by říkalo málo. Program patří do arzenálu, jen když o jeho činnosti rozhoduje příkaz, a to je úsudek o každém programu a o každé jeho verzi.
+
+**Co by tento text vyvrátilo.** Aktivní běh, který začne mimo svou zakázku nebo bez řádku v logu. Nebo program, který žije po svém čase, ačkoli zůstal ve své skupině a aspoň jeden z obou procesů weaponu běžel.
+'''
+
+[boundary]
+en = '''
+- weapon trusts the program that `PATH` finds under that name. It takes only absolute folders and [refuses a program that would run as another user](test:weapon-arsenal/surroundings::tests::a_program_is_found_as_itself), and it does not check what the program is.
+- A program that starts a session of its own escapes the guard. The program also goes on if both processes of weapon are killed by force at the same moment.
+- A copy of the engagement file and another user of the machine count as separate engagements, and scans that masscan runs for `weapon scan` are not covered. Together they can exceed the rate.
+- Scanners of web applications are not included. The engagement speaks of addresses, ports and packets, and it cannot bound what they do.
+- Whoever a passive program asks, a registry, a name server or an archive, learns the target and your address. weapon cannot take that back.
+- How long nmap holds a connection was not measured, so which row of [tab:burst] applies to your scan is open.
+'''
+cs = '''
+- weapon věří programu, který pod daným jménem najde `PATH`. Bere jen absolutní složky a [odmítne program, který by běžel pod jiným uživatelem](test:weapon-arsenal/surroundings::tests::a_program_is_found_as_itself), ale co je program zač, nekontroluje.
 - Program, který si založí vlastní relaci, hlídači unikne. Poběží dál i tehdy, když někdo násilně ukončí oba procesy weaponu naráz.
+- Kopie souboru se zakázkou a jiný uživatel stroje se počítají jako samostatné zakázky a na skeny, které pro `weapon scan` provádí masscan, se to nevztahuje. Dohromady mohou rychlost překročit.
 - Skenery webových aplikací tu nejsou. Zakázka mluví o adresách, portech a paketech a jejich činnost omezit neumí.
-- Pasivní programy jsou dostupné i přes HTTP, MCP a Rhai jako operace `lookup`. Aktivní program [tam weapon odmítne](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started); nmap lze použít jako skener, samostatně nebo jako [krok flow](topic:scan-flows).
 - Koho se pasivní program zeptá, ať je to registr, jmenný server nebo archiv, ten se dozví cíl i vaši adresu. weapon to nemůže vzít zpět.
+- Jak dlouho drží spojení nmap, nikdo neměřil, takže není jasné, který řádek [tab:burst] platí pro váš sken.
+'''
+
+[outcome]
+en = '''
+No. The judgement holds the start, the time and the surroundings. Addresses, ports and rate are then in the hands of the program, and repeated packets in those of the operating system. Agree with the client on a rate that leaves room for the repeats, and where the limit must not be passed, put a packet filter in front of the scanner.
+'''
+cs = '''
+Ne. Posouzení drží začátek, čas a prostředí. Adresy, porty a rychlost má pak v rukou program a opakované pakety operační systém. Dohodněte se s klientem na rychlosti, ve které zbude místo na opakování, a kde se mez překročit nesmí, postavte před skener paketový filtr.
 '''

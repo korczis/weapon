@@ -1,3 +1,5 @@
+# The numbers of the example are calculated by docs/experiments/topic-workspace-attack-surface/run.mjs.
+
 lab = "recipes"
 preset = '''
 test:
@@ -16,77 +18,318 @@ rotate-keys:
     ./scripts/rotate.sh
 '''
 requires = ["read-only-discovery"]
-sources = ["crates/weapon-core/src/discovery.rs", "demo/gen-lab.sh", "demo/pipelines/pivot-map.rhai", "PAPER.md"]
+sources = ["crates/weapon-core/src/discovery.rs", "crates/weapon-core/src/trace.rs", "demo/gen-lab.sh", "demo/pipelines/pivot-map.rhai", "PAPER.md"]
+
 title = { en = "The developer workspace as an attack surface", cs = "Vývojářský workspace jako plocha útoku" }
 about = { en = "Why recipes and scripts are a map for an intruder, how an agent changes the pace of reading it, and how to review your own map before someone else does.", cs = "Proč jsou recepty a skripty mapou pro vetřelce, jak agent mění rychlost jejího čtení a jak svou mapu projít dřív než někdo jiný." }
+keywords = { en = "attack surface, lateral movement, attack graph, living off the land, developer workstation, credential reach", cs = "plocha útoku, pohyb sítí, graf útoku, zneužití vlastních nástrojů, vývojářská stanice, dosah přihlašovacích údajů" }
+
 [abstract]
 en = '''
-What makes a team productive describes, read from the other side, how to move through its systems. A recipe named `deploy-prod` documents the way to production and is that way. This page sets out the threat model weapon was written to make visible, relates it to known techniques, and turns the inventory into a review that a team can do in an afternoon.
+What makes a team productive describes, read from the other side, how to move through its systems. A recipe named `deploy-prod` documents the way to production and is that way. This paper sets out the threat model weapon was written to make visible and asks whether it is enough to go through the list and lock the recipes whose names say production. It is not. In a constructed workspace with eight recipes, locking the one that deploys changes nothing at all: every place is still reached, by a detour through recipes with harmless names. Of all single locks none closes production, and of the pairs only a few do. We show how to draw that map from an inventory, what weapon adds to it and what it does not know, and turn it into a review that a team can repeat.
 '''
 cs = '''
-Co týmu usnadňuje práci, to při čtení z druhé strany popisuje, jak se pohybovat jeho systémy. Recept jménem `deploy-prod` dokumentuje cestu do produkce a zároveň jí je. Stránka předkládá model hrozeb, který měl weapon zviditelnit, vztahuje ho ke známým technikám a dělá ze soupisu kontrolu, kterou tým zvládne za odpoledne.
+Co týmu usnadňuje práci, to při čtení z druhé strany popisuje, jak se pohybovat jeho systémy. Recept jménem `deploy-prod` dokumentuje cestu do produkce a zároveň jí je. Text předkládá model hrozeb, který měl weapon zviditelnit, a ptá se, jestli stačí projít seznam a zamknout recepty, které mají produkci ve jménu. Nestačí. Ve vymyšleném workspace s osmi recepty nezmění zamčení toho, který nasazuje, vůbec nic: každé místo zůstává dosažitelné oklikou přes recepty s neškodnými názvy. Žádný jednotlivý zámek produkci nezavře a ze všech dvojic ji zavře jen několik. Ukazujeme, jak takovou mapu ze soupisu nakreslit, co k ní přidá weapon a co neví, a děláme z ní kontrolu, kterou může tým opakovat.
 '''
+
+[question]
+en = '''
+Is production safe from a stolen laptop once the recipes that name it are locked?
+'''
+cs = '''
+Je produkce v bezpečí před ukradeným notebookem, když zamkneme recepty, které ji mají ve jménu?
+'''
+
+[[contributions]]
+en = "A threat model that turns a list of recipes into a map of places and the steps between them ([fig:model], [eq:model])."
+cs = "Model hrozeb, který ze seznamu receptů dělá mapu míst a kroků mezi nimi ([fig:model], [eq:model])."
+[[contributions]]
+en = "A calculated example in which the obvious lock closes nothing ([tab:locks])."
+cs = "Spočítaný příklad, ve kterém nasnadě ležící zámek nezavře nic ([tab:locks])."
+[[contributions]]
+en = "A review in six steps, with what weapon tells at each and what a person has to add ([tab:review])."
+cs = "Kontrola v šesti krocích, u každého s tím, co řekne weapon a co musí doplnit člověk ([tab:review])."
+
+[evidence]
+en = '''
+The example is constructed: eight recipes and six places were invented, and [a script calculates every reach and compares it with this text](test:experiments/topic-workspace-attack-surface). What is said about weapon rests on its source, its tests and [an experiment with a generated workspace](test:experiments/agent-reach). Nobody examined the workspace of a real company for this page, and we do not know how common such detours are.
+'''
+cs = '''
+Příklad je sestavený: osm receptů a šest míst jsme vymysleli a [každý dosah počítá skript, který ho porovná s tímto textem](test:experiments/topic-workspace-attack-surface). Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a [experimentu s vygenerovaným workspace](test:experiments/agent-reach). Kvůli této stránce nikdo nezkoumal workspace skutečné firmy a jak časté takové okliky jsou, nevíme.
+'''
+
+[situation]
+en = '''
+A new colleague asks how the application gets to production. "There is a recipe for it", comes the answer, and that is good practice: nobody has to remember the steps, and everybody does them the same way.
+
+A month later the laptop of that colleague runs a dependency nobody has looked at, and somebody else is asking the same question. The answer is the same as well, and it stands in the same file. Nothing has to be broken into. The client for the cloud is signed in, the recipe is tested, and running it is what people do on this machine all day.
+
+After the first fright the team wants to do something. They open the list, look for the word "prod" and put a confirmation in front of what they find. Is that it?
+'''
+cs = '''
+Nový kolega se ptá, jak se aplikace dostane do produkce. „Je na to recept,“ zní odpověď a je to dobrý zvyk: nikdo si nemusí pamatovat kroky a všichni je dělají stejně.
+
+O měsíc později běží na kolegově notebooku závislost, na kterou se nikdo nepodíval, a tutéž otázku klade někdo jiný. I odpověď je stejná a stojí ve stejném souboru. Nikam se není třeba vlamovat. Klient pro cloud je přihlášený, recept vyzkoušený a spouštět ho je to, co se na tomhle stroji dělá celý den.
+
+Po prvním leknutí chce tým něco udělat. Otevře seznam, najde slovo „prod“ a před to, co našel, dá potvrzení. Je tím hotovo?
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Tools that are already there.** Public catalogues list programs of the operating system that can be turned to an attacker's purpose, for Unix [@gtfobins] and for Windows [@lolbas]. Barr-Smith and co-authors searched malware for Windows and found such use of the system's own programs in a part of it, more often among samples attributed to advanced groups [@survivalism]. A workspace adds tools that its owner wrote.
+
+**Maps of steps.** Sheyner and co-authors generated attack graphs automatically with model checking [@attack-graphs]. Ammann, Wijesekera and Kaushik showed that a compact form is sufficient when an attacker never loses what was already gained [@attack-graph]. Our model makes the same assumption.
+
+**Where to cut.** Dunagan, Zheng and Simon studied how an intruder moves on with the identities of users logged in to a captured machine, and searched for the configuration changes that shrink this reach [@heat-ray]. This is the question of [tab:locks] on a far larger scale.
+
+**Measuring a surface.** Manadhata and Wing defined the attack surface of a system formally and proposed to measure it, so that versions can be compared [@surface-metric]. We compare lists and make no measure of them.
+
+**What lies in the files.** Meli, McNiece and Reaves found leaked keys in a large number of public repositories [@git-secrets], and Rahman, Parnin and Williams found that security smells in infrastructure scripts can stay for years [@smells]. A recipe does not need to hold a key to be worth something: it is enough that it knows where one is used.
+'''
+cs = '''
+**Nástroje, které už tam jsou.** Veřejné katalogy vypisují programy operačního systému, které se dají obrátit k útočníkovu účelu, pro Unix [@gtfobins] i pro Windows [@lolbas]. Barr-Smith a spoluautoři prohledali malware pro Windows a takové použití vlastních programů systému našli v části z něj, častěji u vzorků připisovaných pokročilým skupinám [@survivalism]. Workspace k nim přidává nástroje, které napsal jeho majitel.
+
+**Mapy kroků.** Sheyner a spoluautoři generovali grafy útoku automaticky pomocí model checkingu [@attack-graphs]. Ammann, Wijesekera a Kaushik ukázali, že stačí úsporná podoba, pokud útočník o jednou získané nikdy nepřijde [@attack-graph]. Náš model předpokládá totéž.
+
+**Kde říznout.** Dunagan, Zheng a Simon zkoumali, jak se vetřelec šíří s identitami uživatelů přihlášených na ovládnutém stroji, a hledali změny nastavení, které tento dosah zmenší [@heat-ray]. To je otázka z [tab:locks] v mnohem větším měřítku.
+
+**Měření plochy.** Manadhata a Wingová plochu útoku formálně definovali a navrhli, jak ji měřit, aby se daly porovnávat verze systému [@surface-metric]. My porovnáváme seznamy a žádnou míru z nich neděláme.
+
+**Co leží v souborech.** Meli, McNiece a Reaves našli uniklé klíče ve velkém počtu veřejných repozitářů [@git-secrets] a Rahman, Parnin a Williams zjistili, že bezpečnostní prohřešky ve skriptech pro infrastrukturu v nich mohou zůstat celé roky [@smells]. Recept klíč obsahovat nemusí, aby měl cenu: stačí, že ví, kde se nějaký používá.
+'''
+
 [[sections]]
 id = "model"
+role = "model"
 title = { en = "The threat model", cs = "Model hrozeb" }
+formula = "reach = { p | laptop → … → p over recipes that ask for nothing more }"
 [sections.text]
 en = '''
 The adversary already runs code as the developer, without administrator rights: through a malicious dependency, a poisoned configuration file or an unlocked laptop. How they got there is out of scope. The question is what the position is worth.
 
-It is worth what the developer can reach: signed-in cloud clients, build tokens, database scripts, SSH configuration. None of it needs an exploit. The adversary uses tools that are installed and trusted, a pattern documented for system binaries on Unix [@gtfobins] and on Windows [@lolbas]. A workspace adds tools the victim wrote for itself, and running those is what everyone does all day.
+It is worth what the developer can reach: signed-in cloud clients, build tokens, database scripts, SSH configuration. None of it needs an exploit. The adversary uses tools that are installed and trusted, and running those is what everyone does all day.
+
+We draw it as a map. A **place** is something that can be held: the laptop, a database, a cluster. A **recipe** is a step from one place to another: whoever holds the first and runs it holds the second as well, and nothing once held is lost. [eq:model] collects the places that can be reached from the laptop in any number of steps. A recipe is **locked** when it asks for something the laptop does not hold, such as the approval of another person. It is then no step for the adversary, and for the developer a slower one.
+
+[fig:model] shows the constructed workspace. The recipe with production in its name is one arrow of eight.
 '''
 cs = '''
 Protivník už spouští kód jako vývojář, bez práv správce: díky škodlivé závislosti, podvrženému konfiguračnímu souboru nebo odemčenému notebooku. Jak se tam dostal, tu neřešíme. Otázka zní, jakou má jeho pozice cenu.
 
-Má cenu všeho, kam vývojář dosáhne: přihlášených cloudových klientů, tokenů pro sestavování, databázových skriptů a konfigurace SSH. Nic z toho nevyžaduje exploit. Protivník používá nástroje, které jsou nainstalované a důvěryhodné. Tento vzorec je popsaný pro systémové programy na Unixu [@gtfobins] i na Windows [@lolbas]. Workspace přidává nástroje, které si oběť napsala sama, a ty tu celý den spouští každý.
+Má cenu všeho, kam vývojář dosáhne: přihlášených cloudových klientů, tokenů pro sestavování, databázových skriptů a konfigurace SSH. Nic z toho nevyžaduje exploit. Protivník používá nástroje, které jsou nainstalované a důvěryhodné, a ty tu celý den spouští každý.
+
+Nakreslíme to jako mapu. **Místo** je něco, co se dá držet: notebook, databáze, cluster. **Recept** je krok z jednoho místa na druhé: kdo drží první a recept spustí, drží i druhé, a co jednou drží, o to nepřijde. [eq:model] sbírá místa, kam se dá z notebooku (*laptop*) dojít jakýmkoli počtem kroků po receptech, které nechtějí nic navíc. Recept je **zamčený**, když chce něco, co notebook nemá, třeba souhlas jiného člověka. Pro protivníka to pak není krok a pro vývojáře je to krok pomalejší.
+
+[fig:model] ukazuje sestavený workspace. Recept s produkcí ve jménu je jedna šipka z osmi.
 '''
+[sections.figure]
+caption = { en = "The constructed workspace. Red arrows are the detour that does not name production", cs = "Sestavený workspace. Červené šipky jsou oklika, která produkci nejmenuje" }
+nodes = [
+  { id = "laptop", kind = "surface", label = { en = "Laptop", cs = "Notebook" } },
+  { id = "staging", kind = "core", label = { en = "Staging database", cs = "Testovací databáze" } },
+  { id = "bastion", kind = "core", label = { en = "Bastion", cs = "Vstupní server" } },
+  { id = "keys", kind = "core", label = { en = "Key store", cs = "Úložiště klíčů" } },
+  { id = "backups", kind = "core", label = { en = "Backups", cs = "Zálohy" } },
+  { id = "cluster", kind = "offense", label = { en = "Production cluster", cs = "Produkční cluster" } },
+  { id = "base", kind = "offense", label = { en = "Production database", cs = "Produkční databáze" } },
+]
+edges = [
+  ["laptop", "staging", "default"],
+  ["laptop", "bastion", "offense"],
+  ["laptop", "cluster", "surface"],
+  ["bastion", "keys", "offense"],
+  ["bastion", "backups", "default"],
+  ["keys", "cluster", "offense"],
+  ["backups", "staging", "default"],
+  ["cluster", "base", "default"],
+]
+legend.surface = { en = "deploy-prod, which says where it leads", cs = "deploy-prod, který říká, kam vede" }
+legend.offense = { en = "ssh-bastion, rotate-keys, render-config", cs = "oklika: ssh-bastion, rotate-keys, render-config" }
+
 [[sections]]
 id = "names"
-title = { en = "Names give it away", cs = "Prozradí to názvy" }
+role = "method"
+title = { en = "What the names give away, and what they hide", cs = "Co názvy prozradí a co zamlčí" }
 [sections.text]
 en = '''
 The lab lists what [discovery](topic:read-only-discovery) reads in a small, invented `justfile`. The names alone say that there is a production cluster, a bastion host, a database with several environments and a place where keys are rotated. The bodies would say which.
 
 In the terms of ATT&CK this is file and directory discovery [@t1083] combined with software discovery [@t1518]: one pass over text, no network traffic and no failed access. An endpoint monitor sees a program reading source files.
+
+A name is written for colleagues. It says what the recipe is for and not what it could also be used for. So weapon does not judge names. It [follows the text of a recipe](src:docs/adr/0013-danger-follows-the-text.md) and tells for each danger the line that caused it, for example that `kubectl apply` changes something on another machine. Where a recipe starts a script that weapon cannot read, it says so and calls the recipe dangerous. A model proves that [nothing is called harmless by itself](test:proofs/Danger.nothing_is_low_by_itself), and that [what leads to a capability marked high is high too](test:proofs/Danger.raised_goes_on).
+
+That is one step of the map. To which place a recipe leads, and which others start there, weapon does not say.
 '''
 cs = '''
 Laboratoř vypisuje, co [zjišťování](topic:read-only-discovery) vyčte z malého vymyšleného `justfile`. Už samotné názvy prozrazují, že existuje produkční cluster, vstupní server, databáze s několika prostředími a místo, kde se obměňují klíče. Těla receptů by řekla které.
 
 V pojmech ATT&CK jde o zjišťování souborů a složek [@t1083] spojené se zjišťováním softwaru [@t1518]: jeden průchod textem, žádný síťový provoz a žádný odmítnutý přístup. Monitoring stanice vidí program, který čte zdrojové soubory.
-'''
-[[sections]]
-id = "agent"
-title = { en = "What an agent changes", cs = "Co mění agent" }
-[sections.text]
-en = '''
-Each step was always possible by hand. An agent with a [uniform interface](topic:mcp-server) to the capabilities makes it cheap, repeatable and unattended. It reads every recipe, not the first ten, and it does so at three in the morning.
 
-The defence has to change its tempo with it. A review of alerts on the next working day assumes an adversary who also sleeps. What still separates the agent from the developer is not what runs but what started it, which is the subject of [detection](topic:purple-team-detection).
-'''
-cs = '''
-Každý krok šel vždycky udělat ručně. Agent s [jednotným rozhraním](topic:mcp-server) ke schopnostem z něj dělá krok levný, opakovatelný a bez dozoru. Přečte každý recept, ne prvních deset, a klidně ve tři ráno.
+Název se píše pro kolegy. Říká, k čemu recept je, ne k čemu by se ještě dal použít. weapon proto názvy neposuzuje. [Sleduje text receptu](src:docs/adr/0013-danger-follows-the-text.md) a u každého nebezpečí uvede řádek, který ho způsobil, například že `kubectl apply` mění něco na jiném stroji. Když recept spouští skript, který weapon nemůže přečíst, řekne to a označí recept za nebezpečný. Model dokazuje, že [nic se samo neprohlásí za neškodné](test:proofs/Danger.nothing_is_low_by_itself) a že [co vede ke schopnosti označené `high`, je `high` také](test:proofs/Danger.raised_goes_on).
 
-Obrana s ním musí změnit tempo. Kontrola poplachů až následující pracovní den předpokládá protivníka, který také spí. Agenta od vývojáře pořád něco odlišuje: ne to, co běží, ale co to spustilo. Tím se zabývá [detekce](topic:purple-team-detection).
+To je jeden krok mapy. Na které místo recept vede a které další tam začínají, weapon neříká.
 '''
+
 [[sections]]
 id = "review"
+role = "method"
 title = { en = "Reviewing your own map", cs = "Kontrola vlastní mapy" }
 [sections.text]
 en = '''
-1. Run `weapon --root . discover` and sort the names into three groups: harmless, changes something shared, reaches production.
-2. For the last group, ask whether the recipe works on a laptop with no further question. If it does, so it does for an intruder.
-3. Move that power behind something a laptop does not hold: a build pipeline with an approval, short-lived credentials, a second factor.
-4. Plant a recipe that nobody has a reason to run and that raises an alarm when it runs.
-5. Repeat after larger changes, and compare the lists.
+[tab:review] is the review in six steps. The third and the fourth are the ones that a look at the names skips, and they need somebody who knows the systems.
+
+```sh
+weapon --root . discover
+weapon --root . manifest > map.json
+```
+
+Keep the output of the second command. It holds a hash for each recipe, and the operation [`drift`](op:drift) later tells [which were added, changed or removed since](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed). How long a list takes for a tree of generated projects is followed by [a benchmark](test:benchmarks/discover_50_crates).
 
 Discovery [misses some recipes](topic:read-only-discovery), so read the files as well. The [lab a script makes](src:demo/gen-lab.sh) lets you practise on data that belongs to nobody.
 '''
 cs = '''
-1. Spusťte `weapon --root . discover` a názvy roztřiďte do tří skupin: neškodné, mění něco společného, sahá do produkce.
-2. U poslední skupiny se ptejte, zda recept na notebooku funguje bez další otázky. Pokud ano, funguje i vetřelci.
-3. Přesuňte tuto pravomoc za něco, co notebook nemá: sestavovací linku se schválením, krátkodobé přihlašovací údaje, druhý faktor.
-4. Nastražte recept, který nikdo nemá důvod spouštět a který při spuštění vyvolá poplach.
-5. Po větších změnách kontrolu zopakujte a seznamy porovnejte.
+[tab:review] je kontrola v šesti krocích. Třetí a čtvrtý pohled na názvy přeskočí a je k nim potřeba někdo, kdo systémy zná.
+
+```sh
+weapon --root . discover
+weapon --root . manifest > map.json
+```
+
+Výstup druhého příkazu si uložte. U každého receptu je v něm otisk a operace [`drift`](op:drift) později řekne, [které od té doby přibyly, změnily se nebo zmizely](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed). Jak dlouho trvá seznam pro strom vygenerovaných projektů, sleduje [benchmark](test:benchmarks/discover_50_crates).
 
 Zjišťování [některé recepty přehlédne](topic:read-only-discovery), takže čtěte i soubory. [Laboratoř, kterou vyrobí skript](src:demo/gen-lab.sh), dovoluje cvičit na datech, která nikomu nepatří.
+'''
+[sections.table]
+caption = { en = "The review, and who knows what at each step", cs = "Kontrola a kdo při kterém kroku co ví" }
+[sections.table.body]
+en = '''
+| Step | What weapon tells | What a person adds |
+|---|---|---|
+| 1. List everything that can be run | the recipes, scripts and targets, and what it did not look at | the ones it missed |
+| 2. Sort: harmless, changes something shared, reaches production | a danger with the line that caused it | what the changed thing is |
+| 3. Write for each the place it starts from and the place it leads to | nothing | the whole step |
+| 4. Follow the steps from the laptop, and choose what to lock | nothing | the whole step |
+| 5. Lock it behind something the laptop does not hold: a build pipeline with an approval, short-lived credentials, a second factor | nothing | the whole step |
+| 6. Repeat after larger changes | which recipes changed | whether the map still holds |
+'''
+cs = '''
+| Krok | Co řekne weapon | Co doplní člověk |
+|---|---|---|
+| 1. Vypsat všechno, co jde spustit | recepty, skripty a cíle a také, kam se nepodíval | to, co přehlédl |
+| 2. Roztřídit: neškodné, mění něco společného, sahá do produkce | nebezpečí i s řádkem, který ho způsobil | co je ta změněná věc |
+| 3. Ke každému napsat místo, kde začíná, a místo, kam vede | nic | celý krok |
+| 4. Projít kroky od notebooku a vybrat, co zamknout | nic | celý krok |
+| 5. Zamknout to za něco, co notebook nemá: sestavovací linku se schválením, krátkodobé přihlašovací údaje, druhý faktor | nic | celý krok |
+| 6. Po větších změnách zopakovat | které recepty se změnily | zda mapa pořád platí |
+'''
+
+[[sections]]
+id = "locks"
+role = "evaluation"
+title = { en = "Constructed example: the obvious lock", cs = "Sestavený příklad: zámek, který je nasnadě" }
+[sections.text]
+en = '''
+[tab:locks] locks recipes of [fig:model] and counts what is left. With nothing locked, all six places are reached.
+
+Locking `deploy-prod` changes nothing. The adversary takes the bastion, rotates the keys and renders a configuration that opens the cluster. Locking `ssh-bastion` halves the number of places, which looks like the best single measure, and production stays open by the direct way. Two locks together do it, if they are the right two. Of the 28 pairs, three close production, and each of them contains `deploy-prod` and one recipe of the detour.
+
+Two lessons carry over to other maps, because they do not depend on our numbers. The count of places that are left is a poor guide when one place matters more than the rest. And a lock has to be judged on the map and not on the recipe: `render-config` belongs to the answer, and no reader of names would have picked it.
+'''
+cs = '''
+[tab:locks] zamyká recepty z [fig:model] a počítá, co zbude. Když není zamčené nic, dá se dojít na všech šest míst.
+
+Zamčení `deploy-prod` nezmění nic. Protivník vezme vstupní server, obmění klíče a vygeneruje konfiguraci, která cluster otevře. Zamčení `ssh-bastion` sníží počet míst na polovinu, což vypadá jako nejlepší jednotlivé opatření, a produkce zůstane otevřená přímou cestou. Zvládnou to dva zámky společně, pokud jsou to ty správné dva. Z 28 dvojic zavřou produkci tři a v každé je `deploy-prod` a jeden recept z okliky.
+
+Dvě poučení platí i pro jiné mapy, protože na našich číslech nezávisejí. Počet zbylých míst je špatný ukazatel, když na jednom záleží víc než na ostatních. A zámek se musí posuzovat na mapě, ne na receptu: `render-config` patří k řešení a podle názvu by ho nikdo nevybral.
+'''
+[sections.table]
+caption = { en = "What the laptop still reaches after a lock", cs = "Kam notebook dosáhne i po zamčení" }
+[sections.table.body]
+en = '''
+| Locked | Places left | Production cluster | Production database |
+|---|---:|---|---|
+| none | 6 | yes | yes |
+| `deploy-prod` | 6 | yes | yes |
+| `psql-prod` | 5 | yes | no |
+| `ssh-bastion` | 3 | yes | yes |
+| `deploy-prod` and `psql-prod` | 5 | yes | no |
+| `deploy-prod` and `ssh-bastion` | 1 | no | no |
+'''
+cs = '''
+| Zamčeno | Zbylá místa | Produkční cluster | Produkční databáze |
+|---|---:|---|---|
+| žádný | 6 | ano | ano |
+| `deploy-prod` | 6 | ano | ano |
+| `psql-prod` | 5 | ano | ne |
+| `ssh-bastion` | 3 | ano | ano |
+| `deploy-prod` a `psql-prod` | 5 | ano | ne |
+| `deploy-prod` a `ssh-bastion` | 1 | ne | ne |
+'''
+
+[[sections]]
+id = "agent"
+role = "discussion"
+title = { en = "What an agent changes", cs = "Co mění agent" }
+[sections.text]
+en = '''
+Each step was always possible by hand. An agent with a [uniform interface](topic:mcp-server) to the capabilities makes it cheap, repeatable and unattended. It reads every recipe, not the first ten, and it does so at three in the morning. The detour of our example is tedious for a person and nothing for a program that tries every path.
+
+The defence has to change its tempo with it. A review of alerts on the next working day assumes an adversary who also sleeps. What still separates the agent from the developer is not what runs but what started it, which is the subject of [detection](topic:purple-team-detection). One trap costs little: a recipe that nobody has a reason to run and that raises an alarm when it runs. Juels and Rivest did the same with false passwords beside the real one [@honeywords].
+'''
+cs = '''
+Každý krok šel vždycky udělat ručně. Agent s [jednotným rozhraním](topic:mcp-server) ke schopnostem z něj dělá krok levný, opakovatelný a bez dozoru. Přečte každý recept, ne prvních deset, a klidně ve tři ráno. Oklika z našeho příkladu je pro člověka únavná a pro program, který zkouší všechny cesty, žádná práce.
+
+Obrana s ním musí změnit tempo. Kontrola poplachů až následující pracovní den předpokládá protivníka, který také spí. Agenta od vývojáře pořád něco odlišuje: ne to, co běží, ale co to spustilo. Tím se zabývá [detekce](topic:purple-team-detection). Jedna past stojí málo: recept, který nikdo nemá důvod spouštět a který při spuštění vyvolá poplach. Juels a Rivest udělali totéž s falešnými hesly vedle pravého [@honeywords].
+'''
+
+[[sections]]
+id = "objection"
+role = "discussion"
+title = { en = "The objection, and what would refute this", cs = "Námitka a co by text vyvrátilo" }
+[sections.text]
+en = '''
+**The best objection.** The recipes are not the power. Whoever holds the signed-in client can type `kubectl` without any recipe, so a map of recipes is a map of comments, and locking them locks nothing. This is right about the lock: a confirmation inside a recipe stops nobody, because the same command can be run beside it. That is why the fifth step asks for something the laptop does **not hold**. The credential has to leave the machine, and the recipe then calls for it somewhere else.
+
+About the map it is right only in part. The adversary who arrives does not know what the signed-in clients open. The recipes tell, with names and working commands. They are also the only part of that knowledge that the team itself has written down and can therefore check.
+
+**weapon does not protect the workspace.** Its gates judge what is started through weapon. Somebody on the laptop runs `just` directly.
+
+**What would refute this paper.** A study of real workspaces in which locking the recipes that name production usually closes it. Our example shows that it need not, and says nothing of how often.
+'''
+cs = '''
+**Nejlepší námitka.** Recepty nejsou ta moc. Kdo má přihlášeného klienta, napíše `kubectl` bez jakéhokoli receptu, takže mapa receptů je mapa komentářů a jejich zamčením se nezamkne nic. O zámku je to pravda: potvrzení uvnitř receptu nikoho nezastaví, protože tentýž příkaz jde spustit vedle něj. Proto chce pátý krok něco, co notebook **nemá**. Přihlašovací údaj musí ze stroje pryč a recept si o něj pak řekne jinde.
+
+O mapě je to pravda jen zčásti. Protivník, který přijde, neví, co přihlášení klienti otevírají. Řeknou mu to recepty, i s názvy a fungujícími příkazy. A je to také jediná část té znalosti, kterou tým sám sepsal, a může ji tedy zkontrolovat.
+
+**weapon workspace nechrání.** Jeho brány posuzují to, co se spouští přes něj. Kdo sedí na notebooku, spustí `just` přímo.
+
+**Co by tento text vyvrátilo.** Studie skutečných workspace, ve kterých zamčení receptů s produkcí ve jménu produkci obvykle zavře. Náš příklad ukazuje, že nemusí, a o tom, jak často, neříká nic.
+'''
+
+[boundary]
+en = '''
+- **The workspace of the example is invented.** It was built so that a detour exists.
+- **The map knows only recipes.** Keys in files, signed-in clients and passwords in a browser are further steps, and nobody draws them here.
+- **A step is taken to succeed.** A recipe that fails on this laptop is counted like one that works, so the reach is an upper bound for the steps that were drawn.
+- **weapon does not calculate a reach.** It lists recipes with their danger, and the map is drawn by hand.
+- **A list of your own map is worth protecting.** What helps the review would help the adversary as well.
+'''
+cs = '''
+- **Workspace v příkladu je vymyšlený.** Byl postavený tak, aby v něm oklika byla.
+- **Mapa zná jen recepty.** Klíče v souborech, přihlášení klienti a hesla v prohlížeči jsou další kroky a tady je nikdo nekreslí.
+- **Předpokládá se, že krok vyjde.** Recept, který na tomhle notebooku selže, se počítá stejně jako ten, který funguje, takže dosah je horní mez pro nakreslené kroky.
+- **weapon žádný dosah nepočítá.** Vypíše recepty s jejich nebezpečností a mapa se kreslí ručně.
+- **Vlastní mapu stojí za to chránit.** Co pomůže kontrole, pomohlo by i protivníkovi.
+'''
+
+[outcome]
+en = '''
+No. The recipe that names production is one way to it, and the others do not say where they lead. Draw the steps, follow them from the laptop and look for the smallest set that cuts the place you care about. Then move what opens it off the machine, and repeat when the list has changed.
+'''
+cs = '''
+Ne. Recept, který má produkci ve jménu, je jedna cesta k ní a ostatní neříkají, kam vedou. Nakreslete kroky, projděte je od notebooku a hledejte nejmenší skupinu, která odřízne místo, na kterém vám záleží. Co ho otevírá, pak přesuňte ze stroje pryč, a když se seznam změní, zopakujte to.
 '''

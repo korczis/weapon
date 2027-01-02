@@ -1675,6 +1675,11 @@ fn far(path: &str) -> bool {
     path.contains(':') && !path.starts_with(['/', '.'])
 }
 
+/// Whether a copy takes something from another machine. The last of its paths is where it goes.
+fn from_far(plain: &[&str]) -> bool {
+    plain.iter().rev().skip(1).any(|p| far(p))
+}
+
 /// The settings of `git` that a command may carry. Many others name a program that it starts.
 const TOLD: [&str; 16] = [
     "color.",
@@ -1948,10 +1953,10 @@ impl<'a> Known<'a> {
                 let to = call.operands.get(1).map_or(".", String::as_str);
                 return self.lands(run, &[to]);
             }
-            "rsync" | "scp" if plain.iter().rev().skip(1).any(|p| far(p)) => {
+            name if ["rsync", "scp"].contains(&name) && from_far(&plain) => {
                 vec![last(plain.len() - 1)]
             }
-            "cp" | "mv" | "ln" | "install" if saved => vec![last(plain.len() - 1)],
+            "cp" | "mv" | "ln" | "install" | "rsync" if saved => vec![last(plain.len() - 1)],
             "gh" if verb("release download") || verb("run download") => vec!["."],
             _ => return false,
         };

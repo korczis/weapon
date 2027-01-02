@@ -2,9 +2,10 @@
 //! and holds the gates every surface passes.
 //!
 //! The crate is deliberately data-only about the host: discovery reads files,
-//! it never executes anything. Execution happens through [`capability::execute`], gated by the
-//! server layer, and in [`program`], which starts a joined server that the configuration names. Nothing here embeds host-specific data, so the
-//! published engine stays generic and safe for a public repository.
+//! it never executes anything. Execution happens through [`registry::Program::run`], whose value only
+//! [`registry::Registry::judge`] hands out, and in [`program`], which starts a joined server that the
+//! configuration names. Nothing here embeds host-specific data, so the published engine stays generic
+//! and safe for a public repository.
 
 pub mod audit;
 pub mod capability;
@@ -36,6 +37,7 @@ pub mod manifest;
 pub mod observation;
 pub mod operations;
 pub mod plugin;
+#[allow(unsafe_code)] // the one file that may, see `[lints.rust]` in Cargo.toml
 pub mod plugin_ffi;
 #[cfg(unix)]
 pub mod program;

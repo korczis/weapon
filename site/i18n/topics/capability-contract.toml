@@ -1,72 +1,380 @@
+# The numbers of the example are calculated by docs/experiments/topic-capability-contract/run.mjs.
+
 lab = "calls"
-sources = ["crates/weapon-core/src/capability.rs", "crates/weapon-core/src/registry.rs", "crates/weapon/src/app.rs"]
+sources = ["crates/weapon-core/src/capability.rs", "crates/weapon-core/src/registry.rs", "crates/weapon-core/src/risk.rs", "crates/weapon/src/app.rs", "lean/Weapon/Danger.lean", "docs/adr/0013-danger-follows-the-text.md"]
+
 title = { en = "One contract for every capability", cs = "Jeden kontrakt pro každou schopnost" }
 about = { en = "The record that describes a recipe, a binary, a script or a server in the same terms, and which of its guarantees every surface has to repeat.", cs = "Záznam, který stejnými pojmy popisuje recept, binárku, skript i server, a které jeho záruky musí každé rozhraní zopakovat." }
+keywords = { en = "reference monitor, complete mediation, command runner, argument injection, definition hash, tool calling", cs = "referenční monitor, úplné zprostředkování, spouštěč příkazů, podvržení argumentů, otisk definice, volání nástrojů" }
+
 [abstract]
 en = '''
-A workspace holds things that are started in different ways. weapon describes each of them by one record and keeps the records in one registry, so a caller needs to learn a single operation: invoke an identifier with arguments. The page defines the record, follows an invocation to the process it starts, and shows which guarantees belong to the registry and which to the surface in front of it.
+A workspace holds things that are started in different ways: recipes, binaries, scripts, plugins. weapon describes each of them by one record and keeps the records in one registry, so a caller learns a single operation: invoke an identifier with arguments. This paper asks what such a contract can promise. It defines the record, writes the condition under which a call begins as seven checks, and follows a call to the process it starts. Five checks stand in the registry, and its way to a process leads through them. Two stand in front of it, and every surface has to repeat them. A calculated example takes one check away at a time and shows that none follows from the others. The contract unifies how things are called. It does not make them safe, because its danger label is read from a text and can be wrong.
 '''
 cs = '''
-Ve workspace jsou věci, které se spouštějí různě. weapon každou z nich popisuje jedním záznamem a záznamy drží v jednom registru, takže volajícímu stačí jediná operace: zavolat identifikátor s argumenty. Stránka záznam definuje, sleduje volání až k procesu, který spustí, a ukazuje, které záruky dává registr a které až rozhraní před ním.
+Ve workspace jsou věci, které se spouštějí různě: recepty, binárky, skripty, pluginy. weapon každou z nich popisuje jedním záznamem a záznamy drží v jednom registru, takže volajícímu stačí jediná operace: zavolat identifikátor s argumenty. Text se ptá, co takový kontrakt může slíbit. Definuje záznam, podmínku, za které volání začne, zapisuje jako sedm kontrol a sleduje volání až k procesu, který spustí. Pět kontrol má na starosti registr a jeho cesta k procesu vede přes ně. Dvě stojí před ním a každé rozhraní je musí zopakovat. Spočítaný příklad vynechává vždy jednu kontrolu a ukazuje, že žádná neplyne z ostatních. Kontrakt sjednocuje způsob volání. Bezpečí z něj neplyne, protože stupeň nebezpečnosti se čte z textu a může být špatně.
 '''
+
+[question]
+en = '''
+Can things that are started in different ways be described by one record, so that a caller needs one operation and no surface can forget a check?
+'''
+cs = '''
+Dají se věci, které se spouštějí různě, popsat jedním záznamem tak, aby volajícímu stačila jedna operace a žádné rozhraní nemohlo na některou kontrolu zapomenout?
+'''
+
+[[contributions]]
+en = "A record that separates \"can be described\" from \"can be run\", with what it says of each of seven kinds ([eq:record], [tab:record])."
+cs = "Záznam, který odlišuje „lze popsat“ od „lze spustit“, a co říká o každém ze sedmi druhů ([eq:record], [tab:record])."
+[[contributions]]
+en = "The condition under which a call begins, as seven checks, each with the place where it stands ([eq:begins], [fig:path])."
+cs = "Podmínka, za které volání začne, zapsaná jako sedm kontrol, každá s místem, kde stojí ([eq:begins], [fig:path])."
+[[contributions]]
+en = "A calculated example in which each check is left out once, and what a new surface can and cannot break ([tab:forgotten])."
+cs = "Spočítaný příklad, ve kterém se každá kontrola jednou vynechá, a co nové rozhraní může a nemůže pokazit ([tab:forgotten])."
+
+[evidence]
+en = '''
+The example is constructed: [a script counts the combinations of a small model and compares them with this text](test:experiments/topic-capability-contract). It imitates the rules of weapon and does not run it. What is said about weapon rests on its source, its tests, its proofs and two experiments with the real program, at the revision that this page names.
+'''
+cs = '''
+Příklad je sestavený: [skript spočítá kombinace malého modelu a porovná je s tímto textem](test:experiments/topic-capability-contract). Pravidla weaponu jen napodobuje, sám ho nespouští. Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech, důkazech a dvou experimentech se skutečným programem, vše v revizi, kterou uvádí tato stránka.
+'''
+
+[situation]
+en = '''
+A repository can be built by `just`, tested by a script and released by a binary that lives in it. Each has its own way to be started, its own arguments and its own surprises. A person who works there knows them. A program that is to start them on somebody's behalf, or a language model that is given them as tools, does not.
+
+The usual answer is a wrapper for each. Then each wrapper decides for itself whether the call is logged, how an argument is passed on and who may start it. The answers differ, and the weakest one counts.
+
+weapon goes the other way: one record, one registry, one operation. The gain is plain. This paper is about its price, and about the part of the promise that a single record cannot keep.
+'''
+cs = '''
+Repozitář se může sestavovat přes `just`, testovat skriptem a vydávat binárkou, která v něm leží. Každá z těch věcí se spouští jinak, má jiné argumenty a jiná překvapení. Kdo v repozitáři pracuje, ten je zná. Program, který je má spouštět za někoho, nebo jazykový model, který je dostane jako nástroje, je nezná.
+
+Obvykle se pro každou napíše obal. Každý obal pak sám rozhoduje, zda se volání zapíše, jak se předá argument a kdo smí co spustit. Odpovědi se liší a platí ta nejslabší.
+
+weapon na to jde opačně: jeden záznam, jeden registr, jedna operace. Co se tím získá, je zřejmé. Tento text je o tom, co to stojí a kterou část slibu jeden záznam dodržet nemůže.
+'''
+
 [[sections]]
-id = "record"
-title = { en = "The record", cs = "Záznam" }
-formula = "Capability = ⟨id, kind, name, description, source, module?, tags, danger, invocation?⟩"
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
 [sections.text]
 en = '''
-The **identifier** is a slug: letters and digits in lower case, everything else collapsed into single hyphens. It is stable as long as the files keep their names, so a script can refer to it. The **source** says which file the record was read from. The **invocation** holds a program, its arguments, a working directory and, for a recipe, how many arguments a call may add.
+**One place for a decision.** Saltzer and Schroeder ask that every access be checked and that the default be a refusal [@saltzer]. Anderson describes the component that does it: it cannot be tampered with, it is always invoked, and it is small enough to be analysed [@anderson]. The second demand is the hard one here. A check that stands beside the path is avoided by another path, and CWE-288 names that weakness [@cwe288]. Edwards, Jaeger and Zhang looked for it in Linux by watching at run time whether the hooks of its security framework are placed consistently [@hooks].
 
-The invocation is optional, and that is a design decision. A federated server has none: it is listed so that a reader sees it, and an attempt to invoke it is answered with an error. The type makes “can be described” and “can be run” two different facts. A saved Rhai script has none either, but weapon runs it in its script engine; its kind says so.
+**Types that hold an order.** In typestate, which operations a value permits depends on the state it is in, and the compiler refuses one that comes too early [@typestate]. weapon uses a small part of the idea: only the judgement can make a program that is ready to run.
+
+**Arguments that become something else.** CWE-88 covers a command whose arguments are not kept apart as they were meant [@cwe88]. The manual of `just` shows the mild form of it: a value with a space is put into the text of a recipe, and the shell reads two words [@just].
+
+**Acting for somebody.** Hardy's compiler wrote where its caller could not, because it used its own rights [@hardy]. A registry that runs things for an agent is in the same position. The Model Context Protocol lets a server describe its tools, and tells the client to distrust those descriptions unless it trusts the server [@mcp-tools].
 '''
 cs = '''
-**Identifikátor** je zjednodušený název: písmena a číslice malými písmeny, vše ostatní stažené do jednotlivých pomlček. Nemění se, dokud soubory nezmění jméno, takže se na něj může odkázat skript. **Zdroj** říká, ze kterého souboru se záznam přečetl. **Volání** obsahuje program, jeho argumenty, pracovní složku a u receptu i to, kolik argumentů smí volání přidat.
+**Jedno místo pro rozhodnutí.** Saltzer a Schroeder chtějí, aby se kontroloval každý přístup a aby výchozí odpovědí bylo odmítnutí [@saltzer]. Anderson popisuje součást, která to dělá: nedá se s ní manipulovat, volá se pokaždé a je dost malá na to, aby šla rozebrat [@anderson]. Těžký je tu druhý požadavek. Kontrole, která stojí vedle cesty, se vyhne jiná cesta a tuto slabinu pojmenovává CWE-288 [@cwe288]. Edwards, Jaeger a Zhang ji hledali v Linuxu: za běhu sledovali, zda jsou kontrolní body jeho bezpečnostního rámce rozmístěné důsledně [@hooks].
 
-Volání je nepovinné, a to záměrně. Propojený server žádné nemá: je v seznamu, aby ho čtenář viděl, a pokus ho zavolat skončí chybou. Typ tak odlišuje „lze popsat“ od „lze spustit“. Nemá ho ani uložený skript v Rhai, ten ale weapon spustí ve svém skriptovacím enginu; pozná se podle druhu.
+**Typy, které drží pořadí.** U typestate závisí povolené operace na stavu, ve kterém hodnota je, a překladač odmítne tu, která přijde příliš brzy [@typestate]. weapon z té myšlenky používá malý kus: program připravený ke spuštění umí vyrobit jen posouzení.
+
+**Argumenty, které se změní v něco jiného.** CWE-88 popisuje příkaz, jehož argumenty nezůstanou oddělené tak, jak měly [@cwe88]. Mírnou podobu ukazuje příručka `just`: hodnota s mezerou se vepíše do textu receptu a shell z ní přečte dvě slova [@just].
+
+**Jednání za někoho.** Hardyho překladač zapsal tam, kam jeho volající nesměl, protože použil vlastní práva [@hardy]. Registr, který spouští věci za agenta, je ve stejném postavení. Model Context Protocol dovoluje serveru popsat své nástroje a klientovi říká, aby těm popisům nevěřil, pokud nevěří serveru [@mcp-tools].
 '''
+
+[[sections]]
+id = "record"
+role = "model"
+title = { en = "The record", cs = "Záznam" }
+formula = "Capability = ⟨id, kind, name, description, source, module?, tags, danger, why, unread_code, invocation?⟩"
+[sections.text]
+en = '''
+[eq:record] lists what a caller sees; a question mark stands by what may be missing. The **identifier** is a slug of where the thing lies and what it is called: lower case, everything but letters and digits collapsed into single hyphens. It stays the same while the files and their folders keep their names, so a script can refer to it. The **source** says which file the record was read from.
+
+The **invocation** holds a program, its arguments, a working directory and, for a recipe, how many arguments a call may add. It is optional by design. A federated server has none: it is listed so that a reader sees it, and [a call of it is refused](test:weapon-core/federation::tests::a_federated_program_is_listed_and_not_run). "Can be described" and "can be run" are two facts. A saved Rhai script has no invocation either, and weapon runs it in its own engine; the kind says so.
+
+**Danger** comes with its reasons in `why`, and `unread_code` names code that weapon did not read. Beside the record, the registry keeps its **definition**: a SHA-256 of the text that decides what will run. The hash tells two states of a recipe apart when the identifier does not, and [`manifest`](op:manifest) prints it for each.
+
+There are seven kinds ([tab:record]), and [each has one name on every surface](test:weapon/surfaces::a_kind_has_one_name_on_every_surface). The third column is a question [that the source asks of every kind](src:crates/weapon-core/src/capability.rs) with no answer by default: does its runner give the arguments to a shell? A new kind does not compile until somebody has answered.
+'''
+cs = '''
+[eq:record] vypisuje, co vidí volající; otazník stojí u toho, co může chybět. **Identifikátor** je zjednodušený název podle toho, kde věc leží a jak se jmenuje: malá písmena a všechno kromě písmen a číslic stažené do jednotlivých pomlček. Nemění se, dokud soubory a jejich složky nezmění jméno, takže se na něj může odkázat skript. **Zdroj** říká, ze kterého souboru se záznam přečetl.
+
+**Volání** obsahuje program, jeho argumenty, pracovní složku a u receptu i to, kolik argumentů smí volání přidat. Je nepovinné, a to záměrně. Propojený server žádné nemá: je v seznamu, aby ho čtenář viděl, a [pokus ho zavolat weapon odmítne](test:weapon-core/federation::tests::a_federated_program_is_listed_and_not_run). „Lze popsat“ a „lze spustit“ jsou dvě různá fakta. Volání nemá ani uložený skript v Rhai, ten ale weapon spustí ve vlastním enginu; pozná se podle druhu.
+
+**Stupeň nebezpečnosti** má vedle sebe důvody v poli `why` a pole `unread_code` jmenuje kód, který weapon nečetl. K záznamu si registr drží i **definici**: SHA-256 textu, který rozhoduje o tom, co se spustí. Podle otisku se dají rozlišit dva stavy receptu, které mají stejný identifikátor, a [`manifest`](op:manifest) ho vypíše u každé schopnosti.
+
+Druhů je sedm ([tab:record]) a [každý má na všech rozhraních jedno jméno](test:weapon/surfaces::a_kind_has_one_name_on_every_surface). Třetí sloupec je otázka, [kterou zdrojový kód klade každému druhu](src:crates/weapon-core/src/capability.rs) a na kterou nemá výchozí odpověď: předává spouštěč argumenty shellu? Nový druh se nepřeloží, dokud na ni někdo neodpoví.
+'''
+[sections.table]
+caption = { en = "The seven kinds of a capability and what a call of each means", cs = "Sedm druhů schopnosti a co znamená zavolat každý z nich" }
+[sections.table.body]
+en = '''
+| Kind | What a call does | A shell reads the arguments |
+|---|---|---|
+| `just_recipe` | starts `just` with the recipe | yes |
+| `cargo_bin` | starts the binary through Cargo | no |
+| `script` | starts the file with its interpreter | no |
+| `plugin` | opens the library, then starts the program it names | no, unless that program is a shell |
+| `rhai_pipeline` | runs the text in the engine of weapon | it takes no arguments |
+| `mcp_server` | nothing, it is only described | no |
+| `exec` | nothing is listed under it; a raw command has [a gate of its own](topic:exec-gate) | yes |
+'''
+cs = '''
+| Druh | Co udělá volání | Argumenty čte shell |
+|---|---|---|
+| `just_recipe` | spustí `just` s receptem | ano |
+| `cargo_bin` | spustí binárku přes Cargo | ne |
+| `script` | spustí soubor jeho interpretem | ne |
+| `plugin` | otevře knihovnu a spustí program, který uvádí | ne, pokud ten program sám není shell |
+| `rhai_pipeline` | provede text v enginu weaponu | argumenty nebere |
+| `mcp_server` | nic, je jen popsaný | ne |
+| `exec` | v seznamu takový záznam není; přímý příkaz má [vlastní bránu](topic:exec-gate) | ano |
+'''
+
+[[sections]]
+id = "begins"
+role = "model"
+title = { en = "When a call begins", cs = "Kdy volání začne" }
+formula = "begins(c) = O(c) ∧ L(c) ∧ E(c) ∧ ¬F(c) ∧ (¬H(c) ∨ V(c)) ∧ N(c) ∧ P(c)"
+[sections.text]
+en = '''
+Take a call *c* of a capability that is listed and can be run. By [eq:begins] it begins when all of this holds:
+
+- *O*: orchestration is on, and the caller's right has not ended;
+- *L*: the line of the audit log that announces the call was written;
+- *E*: the definition is the one that the caller expects, if the caller named one;
+- *F* is false: the capability does not belong to a joined server, which would have to be asked instead;
+- *H* is false, or *V* is true: its danger is not `high`, or the operator turned elevated mode on;
+- *N*: the call adds no more arguments than the capability takes;
+- *P*: where a shell reads the arguments, each is a plain word, or the caller may use a shell.
+
+Lean proves of a model of *E* and *H* that [with elevated mode off, nothing high begins](test:proofs/Danger.high_is_closed), and that [a definition changed after the operator lowered it is closed again](test:proofs/Danger.a_change_closes_again). The functions in Rust [answer as the model does](test:weapon-core/proof_cases::a_call_begins_as_its_model_says). The other checks are held by tests and not by a proof.
+'''
+cs = '''
+Vezměme volání *c* schopnosti, která je v seznamu a dá se spustit. Podle [eq:begins] začne, když platí všechno z tohoto:
+
+- *O*: řízení schopností je zapnuté a oprávnění volajícího neskončilo;
+- *L*: řádek auditního logu, který volání ohlašuje, se podařilo zapsat;
+- *E*: definice je ta, kterou volající očekává, pokud nějakou uvedl;
+- *F* neplatí: schopnost nepatří připojenému serveru, kterého by se bylo potřeba zeptat místo ní;
+- *H* neplatí, nebo platí *V*: její stupeň není `high`, nebo správce zapnul režim elevated;
+- *N*: volání nepřidává víc argumentů, než schopnost bere;
+- *P*: kde argumenty čte shell, je každý z nich prosté slovo, nebo volající smí používat shell.
+
+Lean o modelu podmínek *E* a *H* dokazuje, že [bez režimu elevated nezačne nic se stupněm high](test:proofs/Danger.high_is_closed) a že [definice, která se změnila poté, co jí správce stupeň snížil, je zase zavřená](test:proofs/Danger.a_change_closes_again). Funkce v Rustu [odpovídají stejně jako model](test:weapon-core/proof_cases::a_call_begins_as_its_model_says). Ostatní kontroly drží testy, ne důkaz.
+'''
+
 [[sections]]
 id = "path"
+role = "method"
 title = { en = "One path to a process", cs = "Jediná cesta k procesu" }
 [sections.text]
 en = '''
-Every invocation of a discovered recipe, binary, script file or plugin capability, by `weapon invoke`, `POST /invoke`, `weapon_invoke` or `invoke(id)` in a script, ends in one function, `execute`. A saved Rhai script is the exception: it runs in the script engine. `execute` starts the program directly with a list of arguments. weapon puts no shell between, so a space or a semicolon in an argument of a script or a binary [stays a character](test:weapon-core/capability::tests::execute_captures_output) and does not become syntax.
+A call arrives by `weapon invoke`, by `POST /invoke`, by the MCP tool `weapon_invoke` or by `invoke(id)` in a [Rhai script](topic:rhai-pipelines). All of them are the operation [`invoke`](op:invoke) and take the way of [fig:path].
 
-A recipe is different. `just` writes the argument into the text of the recipe and gives that text to a shell. Every kind of capability therefore [says whether its runner does so](src:crates/weapon-core/src/capability.rs), and one that does gets **plain words** only: ASCII letters and digits and the characters `_-.,:/@+`, not empty and with no dash first. [A shell reads such a word as itself](test:weapon-core/capability::tests::a_plain_word_means_itself_in_a_shell). Any other word [is refused with a reason](test:weapon/http::tests::a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one), unless [exec mode](topic:exec-gate) is on and the caller shows its token; on the command line it is enough that the token is set. Whoever has that may run any command anyway. A program that a [native plugin](topic:native-plugins) names may itself be a shell; weapon cannot see that, and such a capability is marked `high`.
+1. **The surface asks** whether orchestration is on. A refusal [goes into the log](topic:audit-log).
+2. **The registry judges.** It [reads the files of the capability again](test:weapon-core/registry::tests::a_call_is_judged_by_the_file_of_now), so the danger, the arguments and the hash are those of now and not those of the list. Then come the five checks of the registry.
+3. **The surface writes the line.** [What cannot be logged does not start](test:weapon/log_first::what_cannot_be_logged_does_not_start).
+4. **The process starts** with a list of arguments and no shell between, so a semicolon in an argument of a script or a binary [stays a character](test:weapon-core/capability::tests::execute_captures_output). [Variables that hold secrets of weapon are taken out of its environment](test:weapon-core/capability::tests::a_program_does_not_get_a_hidden_variable).
+5. **A second line** says how it ended.
 
-The result has four fields: the exit code, standard output, standard error and the duration. The exit code is empty when a signal ended the process. The caller waits for the end; the output is not streamed and there is no time limit. A saved Rhai script answers with what it printed and its result instead, and the time and step limits of `[script]` apply to it.
+The order is held by types as well as by tests. The judgement returns a program that is ready to run, and a surface cannot make one itself; nor can it make the list of added arguments. The function that starts the process is [closed to every other crate](src:crates/weapon-core/src/capability.rs): a surface that names it does not compile, and a documentation test holds the compiler to that. What stays open is the standard library of Rust. Whoever writes a surface can take the program of a listed record and start it with their own code.
+
+**A recipe is the awkward case.** `just` writes the arguments into the text of the recipe and gives that text to a shell. A recipe therefore gets **plain words** only: ASCII letters and digits and the characters `_-.,:/@+`, not empty and with no dash first. [A shell reads such a word as itself](test:weapon-core/capability::tests::a_plain_word_means_itself_in_a_shell). Any other word [is refused with a reason](test:weapon/http::tests::a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one), unless [exec mode](topic:exec-gate) is on and the caller shows its token; on the command line it is enough that the token is set. Whoever has that may run any command anyway.
+
+**To repeat it**, list what is there, note the hash and ask for exactly that:
+
+```sh
+weapon manifest > before.json
+weapon invoke local-root-just-test
+weapon invoke --expect <sha256> local-root-just-test
+weapon drift before.json
+```
+
+With `--expect`, [another definition is not run](test:weapon/manifest::another_definition_than_the_expected_one_is_not_run). [`drift`](op:drift) says which capability changed and in which part. Building the manifest means reading every definition, and [a benchmark follows that on a workspace of fifty crates](test:benchmarks/operation_manifest_50_crates).
+
+The result has four fields: the exit code, standard output, standard error and the duration. The exit code is empty when a signal ended the process. The caller waits for the end; the output is not streamed and there is no time limit. A saved Rhai script answers with what it printed and its result instead, and the limits of `[script]` apply to it.
 '''
 cs = '''
-Každé volání nalezeného receptu, binárky, souboru se skriptem nebo schopnosti pluginu, ať přes `weapon invoke`, `POST /invoke`, `weapon_invoke` nebo `invoke(id)` ve skriptu, končí v jediné funkci `execute`. Výjimkou je uložený skript v Rhai: ten běží ve skriptovacím enginu. `execute` spustí program přímo se seznamem argumentů. weapon mezi ně žádný shell nevkládá, takže mezera nebo středník v argumentu skriptu či binárky [zůstane znakem](test:weapon-core/capability::tests::execute_captures_output) a nestane se syntaxí.
+Volání přijde přes `weapon invoke`, `POST /invoke`, nástroj MCP `weapon_invoke` nebo `invoke(id)` ve [skriptu v Rhai](topic:rhai-pipelines). Všechno je to operace [`invoke`](op:invoke) a jde cestou, kterou ukazuje [fig:path].
 
-S receptem je to jinak. `just` vepíše argument do textu receptu a ten předá shellu. Každý druh schopnosti proto [říká, zda to jeho spouštěč dělá](src:crates/weapon-core/src/capability.rs), a pokud ano, dostane jen **prostá slova**: písmena a číslice ASCII a znaky `_-.,:/@+`, nikdy prázdné a bez pomlčky na začátku. [Shell takové slovo přečte přesně tak, jak je](test:weapon-core/capability::tests::a_plain_word_means_itself_in_a_shell). Každé jiné weapon [odmítne a řekne proč](test:weapon/http::tests::a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one), pokud není zapnutý [režim exec](topic:exec-gate) a volající nepředloží jeho token; na příkazové řádce stačí, že je token nastavený. Kdo ho má, smí stejně spustit libovolný příkaz. Program, který uvádí [plugin](topic:native-plugins), může být sám shell. To weapon nepozná a taková schopnost má stupeň `high`.
+1. **Rozhraní se zeptá**, zda je zapnuté řízení schopností. Odmítnutí [zapíše do logu](topic:audit-log).
+2. **Registr posuzuje.** [Znovu přečte soubory schopnosti](test:weapon-core/registry::tests::a_call_is_judged_by_the_file_of_now), takže stupeň, argumenty i otisk odpovídají současnému stavu, a ne seznamu. Pak přijde na řadu pět kontrol registru.
+3. **Rozhraní zapíše řádek.** [Co se nepodaří zapsat, nezačne](test:weapon/log_first::what_cannot_be_logged_does_not_start).
+4. **Proces se spustí** se seznamem argumentů a bez shellu mezi nimi, takže středník v argumentu skriptu či binárky [zůstane znakem](test:weapon-core/capability::tests::execute_captures_output). [Proměnné s tajnými údaji weaponu se do jeho prostředí nedostanou](test:weapon-core/capability::tests::a_program_does_not_get_a_hidden_variable).
+5. **Druhý řádek** řekne, jak to skončilo.
 
-Výsledek má čtyři pole: návratový kód, standardní výstup, chybový výstup a dobu běhu. Návratový kód je prázdný, když proces ukončil signál. Volající čeká na konec, výstup se nepředává průběžně a časový limit neexistuje. Uložený skript v Rhai místo toho odpoví tím, co vypsal, a svým výsledkem a platí pro něj meze času a kroků z oddílu `[script]`.
+Pořadí drží vedle testů i typy. Posouzení vrací program připravený ke spuštění a rozhraní ho samo vyrobit nemůže, stejně jako seznam přidaných argumentů. Funkce, která proces spouští, je [zavřená pro všechny ostatní knihovny](src:crates/weapon-core/src/capability.rs): rozhraní, které ji pojmenuje, se nepřeloží, a hlídá to test v dokumentaci kódu. Otevřená zůstává standardní knihovna Rustu. Kdo píše rozhraní, může vzít program ze záznamu v seznamu a spustit ho vlastním kódem.
+
+**Potíž je s receptem.** `just` vepíše argumenty do textu receptu a ten předá shellu. Recept proto dostane jen **prostá slova**: písmena a číslice ASCII a znaky `_-.,:/@+`, nikdy prázdné a bez pomlčky na začátku. [Shell takové slovo přečte přesně tak, jak je](test:weapon-core/capability::tests::a_plain_word_means_itself_in_a_shell). Každé jiné weapon [odmítne a řekne proč](test:weapon/http::tests::a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one), pokud není zapnutý [režim exec](topic:exec-gate) a volající nepředloží jeho token; na příkazové řádce stačí, že je token nastavený. Kdo ho má, smí stejně spustit libovolný příkaz.
+
+**Kdo si to chce zopakovat**, vypíše si, co tu je, poznamená si otisk a požádá přesně o něj:
+
+```sh
+weapon manifest > before.json
+weapon invoke local-root-just-test
+weapon invoke --expect <sha256> local-root-just-test
+weapon drift before.json
+```
+
+S `--expect` se [jiná definice nespustí](test:weapon/manifest::another_definition_than_the_expected_one_is_not_run). [`drift`](op:drift) řekne, která schopnost se změnila a v které části. Aby vznikl manifest, musí se přečíst každá definice, a [na workspace s padesáti crates to sleduje benchmark](test:benchmarks/operation_manifest_50_crates).
+
+Výsledek má čtyři pole: návratový kód, standardní výstup, chybový výstup a dobu běhu. Návratový kód je prázdný, když proces ukončil signál. Volající čeká na konec, výstup se nepředává průběžně a časový limit neexistuje. Uložený skript v Rhai místo toho odpoví tím, co vypsal, a svým výsledkem a platí pro něj meze z oddílu `[script]`.
 '''
+[sections.figure]
+caption = { en = "The way of a call. Two checks stand in the surface, five in the registry, and each of them can end the call", cs = "Cesta volání. Dvě kontroly jsou v rozhraní, pět v registru a každá z nich může volání ukončit" }
+nodes = [
+  { id = "caller", kind = "peer", label = { en = "Caller", cs = "Volající" } },
+  { id = "surface", kind = "surface", label = { en = "Surface: is orchestration on?", cs = "Rozhraní: je řízení zapnuté?" } },
+  { id = "files", kind = "core", label = { en = "Files of the workspace", cs = "Soubory workspace" } },
+  { id = "judge", kind = "defense", label = { en = "Registry: five checks", cs = "Registr: pět kontrol" } },
+  { id = "line", kind = "surface", label = { en = "Surface: a line before the start", cs = "Rozhraní: řádek před startem" } },
+  { id = "process", kind = "core", label = { en = "Process", cs = "Proces" } },
+  { id = "refused", kind = "defense", label = { en = "Refused, with a line in the log", cs = "Odmítnuto, s řádkem v logu" } },
+]
+edges = [
+  ["caller", "surface", "default"],
+  ["surface", "judge", "default"],
+  ["files", "judge", "surface"],
+  ["judge", "line", "default"],
+  ["line", "process", "default"],
+  ["surface", "refused", "defense"],
+  ["judge", "refused", "defense"],
+]
+legend.defense = { en = "the call ends here", cs = "volání tu končí" }
+legend.surface = { en = "read again for each call", cs = "čte se znovu při každém volání" }
+
 [[sections]]
-id = "surfaces"
-title = { en = "One registry, checks in two places", cs = "Jeden registr, kontroly na dvou místech" }
+id = "forgotten"
+role = "evaluation"
+title = { en = "Constructed example: a forgotten check", cs = "Sestavený příklad: zapomenutá kontrola" }
 [sections.text]
 en = '''
-[MCP](topic:mcp-server) and [HTTP](topic:http-openapi) share one state object. Both therefore [refuse an invocation when orchestration is switched off](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai). The [command line](topic:command-line) builds its own registry and asks the same question before it calls it. All three write the call to the [audit log](topic:audit-log) before it starts, or its refusal, and all three refuse a capability marked `high`, because [that check sits in the registry itself](test:weapon-core/registry::tests::invoke_echo_capability).
+Is one of the seven checks superfluous? The example takes the facts that [eq:begins] depends on. Orchestration, the log, the right to a shell, elevated mode, the danger and the ownership by a server have two values each. The expected hash has three: none, the same, another. The thing called is a recipe, a program or a saved script, and the arguments are none, plain, not plain or too many. That makes 2,304 combinations. A call begins in 90 of them.
 
-The place of a check matters to whoever relies on it. The checks of danger and of the arguments are in the registry, which hands out nothing to run without them, so a new surface has them for free. The question about orchestration stands in front of it, so a new surface has to ask it, and a test holds each one to that. No switch stops a person at a shell from starting the recipe without weapon.
+[tab:forgotten] leaves out one check at a time and counts the combinations that begin only then. No row is zero, so no check follows from the others. The numbers say nothing about how often a case occurs or how bad it is. The smallest belongs to plain words, and that is the check whose absence lets an argument become a command.
+
+Now let somebody write a new surface and forget both checks that stand there. Calls then begin in 360 combinations instead of 90: with orchestration off, or with no line in the log. In none of them is a check of the registry broken. Three callers stand before the registry today: the state that HTTP and MCP share, the command line, and the host of scripts. If each had to make all seven checks, they would stand in 21 places.
+
+So the checks stand in 11 places instead of 21. Six of the eleven remain in the surfaces, and there the promise "no surface can forget" does not hold by construction.
 '''
 cs = '''
-[MCP](topic:mcp-server) a [HTTP](topic:http-openapi) sdílejí jeden stavový objekt. Obě proto [volání odmítnou, když je řízení schopností vypnuté](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai). [Příkazová řádka](topic:command-line) si sestaví vlastní registr a před voláním se ptá na totéž. Všechna tři rozhraní volání zapíší do [auditního logu](topic:audit-log) dřív, než začne, nebo tam zapíší jeho odmítnutí. Všechna také odmítnou schopnost se stupněm `high`, protože [tato kontrola je přímo v registru](test:weapon-core/registry::tests::invoke_echo_capability).
+Není některá ze sedmi kontrol zbytečná? Příklad bere fakta, na kterých závisí [eq:begins]. Řízení schopností, log, právo na shell, režim elevated, stupeň nebezpečnosti a příslušnost k serveru mají po dvou hodnotách. Očekávaný otisk má tři: žádný, stejný, jiný. Volá se recept, program nebo uložený skript a argumenty nejsou žádné, jsou prosté, nejsou prosté, nebo je jich příliš. To dává 2 304 kombinací. Volání začne v 90 z nich.
 
-Kdo na kontrolu spoléhá, měl by vědět, kde je. Stupeň nebezpečnosti a argumenty hlídá registr a bez toho nevydá nic, co by šlo spustit, takže obě kontroly dostane nové rozhraní samo. Otázka na řízení schopností stojí před registrem, takže ji nové rozhraní musí položit samo, a každé k tomu drží test. Člověku u shellu žádný přepínač nezabrání spustit recept bez weaponu.
+[tab:forgotten] vynechává vždy jednu kontrolu a počítá kombinace, které začnou jen kvůli tomu. Žádný řádek není nulový, takže žádná kontrola neplyne z ostatních. O tom, jak často případ nastane nebo jak je zlý, čísla neříkají nic. Nejmenší z nich patří prostým slovům, a právě bez této kontroly se z argumentu může stát příkaz.
+
+Teď ať někdo napíše nové rozhraní a zapomene na obě kontroly, které v něm mají být. Volání pak začne v 360 kombinacích místo 90: s vypnutým řízením nebo bez řádku v logu. V žádné z nich není porušená kontrola registru. Před registrem dnes stojí tři volající: stav, který sdílejí HTTP a MCP, příkazová řádka a hostitel skriptů. Kdyby měl každý dělat všech sedm kontrol, stály by na 21 místech.
+
+Kontroly tak stojí na 11 místech místo 21. Šest z těch jedenácti zůstává v rozhraních a tam slib, že žádné rozhraní nemůže zapomenout, z konstrukce neplyne.
 '''
+[sections.table]
+caption = { en = "Combinations in which a call begins only because one check was left out", cs = "Kombinace, ve kterých volání začne jen proto, že jedna kontrola chybí" }
+[sections.table.body]
+en = '''
+| Check | Where it stands | Begin only without it |
+|---|---|---:|
+| Orchestration is on | surface | 90 |
+| The line of the log is written | surface | 90 |
+| The definition is the expected one | registry | 45 |
+| No joined server owns it | registry | 90 |
+| It is not high, or elevated mode is on | registry | 30 |
+| It takes that many arguments | registry | 48 |
+| A recipe gets plain words | registry | 6 |
+'''
+cs = '''
+| Kontrola | Kde stojí | Začnou jen bez ní |
+|---|---|---:|
+| Řízení schopností je zapnuté | rozhraní | 90 |
+| Řádek logu je zapsaný | rozhraní | 90 |
+| Definice je ta očekávaná | registr | 45 |
+| Nepatří připojenému serveru | registr | 90 |
+| Nemá `high`, nebo je zapnutý režim elevated | registr | 30 |
+| Tolik argumentů bere | registr | 48 |
+| Recept dostane prostá slova | registr | 6 |
+'''
+
+[[sections]]
+id = "observed"
+role = "evaluation"
+title = { en = "What the real program does", cs = "Co dělá skutečný program" }
+[sections.text]
+en = '''
+The model above is arithmetic. Four kinds of evidence concern the program itself.
+
+**The checks of the surfaces.** One test turns orchestration off and [asks the shared state of HTTP and MCP for a call and a script](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai); both are refused. Another does so [inside a script](test:weapon-core/rhai_engine::tests::invoke_is_refused_when_orchestration_is_off), and a third ends [the right of a caller](test:weapon/app::tests::a_right_that_ended_opens_no_command_and_no_capability). These tests carry what construction does not.
+
+**The checks of the registry.** A capability marked `high` [waits for elevated mode](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode), and [a call that cannot be made is turned down before it is one](test:weapon-core/registry::tests::a_call_that_cannot_be_made_is_turned_down_before_it_is_one).
+
+**The number of arguments.** [An experiment that probes weapon as an agent would](test:experiments/agent-reach) calls the recipe `staging` with the argument `prod`, which is the name of another recipe. An early revision ran both, because `just` takes a word too many for the next recipe. Today the call is refused, and the refusal leaves a line.
+
+**The log.** [A second experiment](test:experiments/invocation-log-requests) sends requests with a log that cannot be written. Every invocation is refused. Requests that only read go through, since they start nothing.
+'''
+cs = '''
+Model výše je jen počítání. Samotného programu se týká čtvero důkazů.
+
+**Kontroly v rozhraních.** Jeden test vypne řízení schopností a [společný stav HTTP a MCP požádá o volání a o skript](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai); obojí je odmítnuto. Druhý udělá totéž [uvnitř skriptu](test:weapon-core/rhai_engine::tests::invoke_is_refused_when_orchestration_is_off) a třetí nechá skončit [oprávnění volajícího](test:weapon/app::tests::a_right_that_ended_opens_no_command_and_no_capability). Na těchto testech stojí to, co neplyne z konstrukce.
+
+**Kontroly v registru.** Schopnost se stupněm `high` [čeká na režim elevated](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode) a [volání, které nejde provést, je odmítnuto dřív, než se jím stane](test:weapon-core/registry::tests::a_call_that_cannot_be_made_is_turned_down_before_it_is_one).
+
+**Počet argumentů.** [Experiment, který weapon zkouší tak, jak by to dělal agent](test:experiments/agent-reach), volá recept `staging` s argumentem `prod`, což je jméno jiného receptu. Dřívější revize spustila oba, protože `just` považuje přebytečné slovo za další recept. Dnes je volání odmítnuto a zůstane po něm řádek.
+
+**Log.** [Druhý experiment](test:experiments/invocation-log-requests) posílá požadavky, když se do logu nedá zapisovat. Každé volání je odmítnuto. Požadavky, které jen čtou, projdou, protože nic nespouštějí.
+'''
+
 [[sections]]
 id = "danger"
-title = { en = "One level that is a control", cs = "Jeden stupeň, který je kontrolou" }
+role = "discussion"
+title = { en = "The objection: the label is a guess", cs = "Námitka: stupeň je odhad" }
 [sections.text]
 en = '''
-Each record carries a level of danger. A recipe or script found by [discovery](topic:read-only-discovery) is `high` when its text, or a file of the workspace that it runs, shows a listed sign such as `git push`, or holds something weapon does not understand. Otherwise it is `medium`, which is no proof that it does no harm. A Cargo binary is normally `medium` and is named as code that weapon does not read. Capabilities from [plugins](topic:native-plugins) are `high`. weapon [refuses to invoke one marked `high`](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode) unless the operator turned on `modes.elevated`, and the refusal is logged. Until December 2026 nothing consulted the level; the paper listed that as finding F4.
+The best objection is aimed at *H*. Six of the seven checks ask about facts. The seventh asks about a label that [discovery](topic:read-only-discovery) read from a text. A recipe or script is `high` when its text shows a listed sign such as `git push`, or holds something that weapon does not understand. Otherwise it is `medium`, which is no proof that it does no harm. A strict check on a weak label can look like more than it is.
 
-The control is as good as the label, and the label is help read from the text, not a boundary. weapon can miss a script that does harm, and it often marks a harmless one `high` because it could not follow it. Elevated mode is also one switch for the whole configuration, not a question before each call. A tool of a [federated server](topic:mcp-federation) is judged separately, by its declared effect and the allow list.
+We accept the objection and draw two consequences. The first is the direction of the error. Livshits and co-authors ask those who build an analysis to say openly what it leaves out [@soundiness]. weapon says it in the record: `why` gives the reasons, `unread_code` names what was not read, and [one rule closes everything with unread code](test:proofs/Danger.unread_code_is_closed_by_one_rule). The second is who decides. `modes.elevated` opens everything that is high at once. The [rule `[danger."<id>"]`](src:docs/adr/0013-danger-follows-the-text.md) opens a single definition by its hash, and [the log keeps the reason](test:weapon-core/registry::tests::the_configuration_opens_one_capability_and_the_log_keeps_the_reason). It cannot open a [native plugin](topic:native-plugins).
+
+Until December 2026 nothing consulted the level at all, and [the security review](src:PAPER.md) listed that as finding F4. A label that no check reads is decoration.
+
+**A gap in time.** The files are read again for each call, and then the process is started, which reads them once more. Whoever can write to the workspace between the two reads changes what runs. This is the race of CWE-367 [@cwe367]. Only a saved Rhai script escapes it, because [the text that was judged is the text that runs](test:weapon-core/registry::tests::a_script_runs_as_it_was_read_when_it_was_judged). For everything else the gap is short and real.
+
+**What nothing proves.** The theorems speak of the danger level and of the expected definition. That every surface asks its two checks is shown by tests of the surfaces that exist. That no surface starts a listed capability with code of its own was found by reading. The compiler refuses only the function that weapon has for it.
+
+**What would refute this paper.** A call through the registry that begins although one of the seven conditions fails, or a surface that starts a listed capability without the registry.
 '''
 cs = '''
-Každý záznam nese stupeň nebezpečnosti. Recept nebo skript, který našlo [zjišťování](topic:read-only-discovery), má `high`, když je v jeho textu nebo v souboru z workspace, který spouští, příkaz ze seznamu, třeba `git push`, nebo něco, čemu weapon nerozumí. Jinak má `medium`, a to není důkaz, že neuškodí. Binárka Cargo má zpravidla `medium` a uvede se jako kód, který weapon nečte. Schopnosti z [pluginů](topic:native-plugins) mají `high`. Schopnost [se stupněm `high` weapon odmítne zavolat](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode), dokud správce nezapne `modes.elevated`, a odmítnutí zapíše do logu. Do prosince 2026 na stupeň nic nehledělo a článek to uváděl jako nález F4.
+Nejlepší námitka míří na *H*. Šest ze sedmi kontrol se ptá na fakta. Sedmá se ptá na stupeň, který [zjišťování](topic:read-only-discovery) vyčetlo z textu. Recept nebo skript má `high`, když je v jeho textu příkaz ze seznamu, třeba `git push`, nebo něco, čemu weapon nerozumí. Jinak má `medium`, a to není důkaz, že neuškodí. Přísná kontrola slabého označení může vypadat jako víc, než je.
 
-Kontrola je jen tak dobrá jako označení. Označení je pomůcka odvozená z textu, ne hranice. Škodlivý skript může weapon přehlédnout a neškodný často označí `high`, protože ho nedokázal sledovat. Režim `elevated` je také jeden přepínač pro celou konfiguraci, ne otázka před každým voláním. Nástroj [propojeného serveru](topic:mcp-federation) se posuzuje zvlášť, podle deklarovaného účinku a seznamu povolených.
+Námitku přijímáme a plynou z ní dvě věci. První je směr chyby. Livshits a spoluautoři chtějí po tvůrcích analýz, aby otevřeně řekli, co vynechávají [@soundiness]. weapon to říká v záznamu: `why` uvádí důvody, `unread_code` jmenuje, co nečetl, a [jediné pravidlo zavře všechno s nečteným kódem](test:proofs/Danger.unread_code_is_closed_by_one_rule). Druhá věc je, kdo rozhoduje. `modes.elevated` otevře naráz všechno, co má `high`. [Pravidlo `[danger."<id>"]`](src:docs/adr/0013-danger-follows-the-text.md) otevře jedinou definici podle jejího otisku a [log si uloží důvod](test:weapon-core/registry::tests::the_configuration_opens_one_capability_and_the_log_keeps_the_reason). [Plugin](topic:native-plugins) otevřít neumí.
+
+Do prosince 2026 se na stupeň neptalo nic a [bezpečnostní rozbor](src:PAPER.md) to uváděl jako nález F4. Označení, které žádná kontrola nečte, je ozdoba.
+
+**Mezera v čase.** Soubory se při každém volání čtou znovu a pak se spustí proces, který je přečte ještě jednou. Kdo může mezi oběma čteními do workspace zapisovat, změní, co poběží. Je to souběh z CWE-367 [@cwe367]. Vyhne se mu jen uložený skript v Rhai, protože [běží přesně ten text, který byl posouzen](test:weapon-core/registry::tests::a_script_runs_as_it_was_read_when_it_was_judged). U všeho ostatního je mezera krátká, ale skutečná.
+
+**Co nedokazuje nic.** Věty mluví o stupni nebezpečnosti a o očekávané definici. Že každé rozhraní provede své dvě kontroly, ukazují testy těch rozhraní, která existují. Že žádné nespouští schopnost ze seznamu vlastním kódem, jsme zjistili čtením. Překladač odmítá jen tu funkci, kterou na to weapon má.
+
+**Co by tento text vyvrátilo.** Volání přes registr, které začne, ačkoli jedna ze sedmi podmínek neplatí, nebo rozhraní, které schopnost ze seznamu spustí bez registru.
+'''
+
+[boundary]
+en = '''
+- **The registry is a gate for those who use it.** No switch stops a person at a shell from starting the recipe without weapon.
+- **A contract about calling says nothing about effects.** The record does not tell what a capability writes, sends or deletes.
+- **A program that a plugin names may itself be a shell.** weapon cannot see that; the capability is `high` for being a plugin.
+- **Checks in the surfaces rest on tests.** A new surface that nobody tests can forget them, and one that starts a process with its own code avoids the registry too. The compiler cannot see that.
+- **The tools of a [joined server](topic:mcp-federation) have no such record.** They are judged by their declared effect and the operator's list.
+- **The example counts combinations, not events.** Nobody measured how often each check refuses a call in practice. Who is allowed what in an engagement is a question of its own, treated in [the paper on agents](use-case:audit-mcp-agent-reach).
+'''
+cs = '''
+- **Registr je brána pro ty, kdo jí chodí.** Člověku u shellu žádný přepínač nezabrání spustit recept bez weaponu.
+- **Kontrakt o volání neříká nic o účincích.** Ze záznamu se nedozvíte, co schopnost zapíše, odešle nebo smaže.
+- **Program, který uvádí plugin, může být sám shell.** To weapon nepozná; schopnost má `high` už proto, že je z pluginu.
+- **Kontroly v rozhraních stojí na testech.** Nové rozhraní, které nikdo netestuje, na ně může zapomenout, a to, které spustí proces vlastním kódem, obejde i registr. Překladač to nepozná.
+- **Nástroje [připojeného serveru](topic:mcp-federation) takový záznam nemají.** Posuzují se podle deklarovaného účinku a seznamu správce.
+- **Příklad počítá kombinace, ne události.** Jak často která kontrola v praxi volání odmítne, nikdo neměřil. Kdo smí co v rámci zakázky, je samostatná otázka a věnuje se jí [článek o agentech](use-case:audit-mcp-agent-reach).
+'''
+
+[outcome]
+en = '''
+The first half of the question gets a yes: an identifier and arguments start a recipe, a binary, a script or a plugin. The second half gets a no. The five that depend on the capability stand in the registry, and a surface that calls through it cannot forget them. The two that depend on the caller and on the log stand in front of it, and only tests keep a surface from forgetting them. Whoever adds one should start there. Whoever relies on the danger level should read its reasons first.
+'''
+cs = '''
+Na první polovinu otázky odpovídáme ano: identifikátor a argumenty spustí recept, binárku, skript i plugin. Na druhou ne. Pět těch, které závisejí na schopnosti, má registr a rozhraní, které volá přes něj, na ně zapomenout nemůže. Dvě, které závisejí na volajícím a na logu, stojí před ním a před zapomenutím je chrání jen testy. Kdo přidává nové rozhraní, měl by začít u nich. Kdo spoléhá na stupeň nebezpečnosti, měl by si nejdřív přečíst jeho důvody.
 '''

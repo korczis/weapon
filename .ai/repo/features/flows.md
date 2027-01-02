@@ -5,7 +5,7 @@ kind: feature
 title: Flows, one scanner after the other
 short_title: Flows
 weight: 74
-headline: masscan finds the machines, and nmap starts on them while masscan still runs.
+headline: masscan finds the machines, and nmap starts on them, in a wide range while masscan still runs.
 summary: A flow joins scanners in a line and hands on only addresses that were asked for and permitted.
 status: stable
 docs: [docs/flows.md]

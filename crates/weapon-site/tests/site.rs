@@ -397,7 +397,8 @@ fn files_in(
 ) -> Result<BTreeMap<String, String>, String> {
     let about = model::load(about).unwrap();
     let more = TOPIC.replace("First topic", "Second topic");
-    let topics = [("one".into(), TOPIC.into()), ("two".into(), more)];
+    let one = format!("letter = {{ same = \"nonce\" }}\n{TOPIC}");
+    let topics = [("one".into(), one), ("two".into(), more)];
     let topics = topics::load(WORKS, &topics).unwrap();
     let cases = cases::load(
         WORKS,
@@ -558,7 +559,14 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
     assert_eq!(
         same,
-        ["Rhai", "Shell", "desk@example.org", "{n} test", "peer"]
+        [
+            "Rhai",
+            "Shell",
+            "desk@example.org",
+            "{n} test",
+            "nonce",
+            "peer"
+        ]
     );
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
     let found = |url: &str| -> Vec<&Value> {
@@ -1134,6 +1142,16 @@ fn each_fault_is_refused() {
     }
     let found = check::faults(&site, &["MCP".into()]).join("\n");
     assert!(!found.contains("15 min"), "{found}");
+    // The text below a graph joins names; one that is no name is still found.
+    for (joined, faulty) in [("MCP, MCP", false), ("MCP, Hello", true)] {
+        let mut site = built();
+        for file in ["index.html", cs] {
+            let text = site[file].replace("</h1>", &format!("</h1><p>{joined}</p>"));
+            site.insert(file.into(), text);
+        }
+        let found = check::faults(&site, &["MCP".into()]).join("\n");
+        assert_eq!(found.contains(joined), faulty, "{found}");
+    }
     for (file, from, to, why) in [
         (
             cs,

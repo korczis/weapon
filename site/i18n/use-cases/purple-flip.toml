@@ -126,7 +126,7 @@ title = { en = "Paired design", cs = "Párové uspořádání" }
 en = '''
 The recipe under test writes the name of the process that started `just` and the terminal attached to it to a file of results. It has no other effect, so every start is comparable. [fig:design] shows the arrangement.
 
-1. **Hold constant.** The recipe, the folder, the user, the machine and the version of `just` stay the same in every condition.
+1. **Hold constant.** The recipe, the folder, the user, the machine and the version of `just` stay the same in every condition. In a repetition [`drift`](op:drift) can show it for the recipe: in its model a definition is called the same [only if its hash is equal and all of it was read](test:proofs/Danger.same_is_equal).
 2. **Vary the caller.** Ordinary callers are two shells, `make`, a shell script in the role of a hook, and a `node` program that starts `just` directly or through a shell. Callers through [weapon](topic:command-line) are its command line, a [pipeline](topic:rhai-pipelines), the [MCP server](topic:mcp-server) and the HTTP server.
 3. **Vary the terminal separately.** Where the table has both rows, a caller is tested with and without a terminal. This keeps the terminal from being mistaken for the caller. The two servers were started only in the background. A server started from a terminal would keep that terminal, and we expect the two rules that require its absence to miss its calls.
 4. **Name the source of each rule.** The list of names is fixed in advance; it is the one in the [Linux probe](src:demo/detect/weapon-lotl.bt): `weapon`, `node`, `python3` and `sh`. The other two rules require the absence of a terminal, alone or together with the list. We added them after seeing what the list reported, so they are exploratory and need a fresh trial.
@@ -137,7 +137,7 @@ Each condition was started twenty times by a script. Where the table says that a
 cs = '''
 Zkoušený recept zapíše do souboru s výsledky jméno procesu, který spustil `just`, a terminál, ke kterému je připojený. Nic jiného nedělá, takže jsou všechna spuštění srovnatelná. Uspořádání ukazuje [fig:design].
 
-1. **Co zůstává.** Recept, složka, uživatel, stroj i verze `just` jsou ve všech podmínkách stejné.
+1. **Co zůstává.** Recept, složka, uživatel, stroj i verze `just` jsou ve všech podmínkách stejné. Při opakování to u receptu doloží operace [`drift`](op:drift): v jejím modelu platí definice za stejnou, [jen když se shoduje její otisk a přečetla se celá](test:proofs/Danger.same_is_equal).
 2. **Mění se volající.** Běžnými volajícími jsou dva shelly, `make`, skript pro shell v roli háčku a program v `node`, který `just` spouští přímo nebo přes shell. Přes [weapon](topic:command-line) volá jeho příkazová řádka, [pipeline](topic:rhai-pipelines), [server MCP](topic:mcp-server) a server HTTP.
 3. **Terminál se mění zvlášť.** Kde má tabulka oba řádky, zkouší se volající s terminálem i bez něj. Terminál se pak nesplete s volajícím. Oba servery jsme spouštěli jen na pozadí. Server spuštěný z terminálu by si ho ponechal a čekáme, že obě pravidla, která vyžadují, aby terminál chyběl, by jeho volání přehlédla.
 4. **U každého pravidla se uvede původ.** Seznam jmen je daný předem, je převzatý ze [sondy pro Linux](src:demo/detect/weapon-lotl.bt): `weapon`, `node`, `python3` a `sh`. Další dvě pravidla vyžadují, aby chyběl terminál, buď samostatně, nebo spolu se seznamem. Přidali jsme je, až když bylo vidět, co seznam ohlásil, takže jsou průzkumná a potřebují novou zkoušku.
@@ -313,3 +313,7 @@ Rodičovský proces rozlišuje volající. V patnácti podmínkách našel sezna
 
 Dál je třeba spustit tytéž podmínky na Linuxu přímo se sondou, opravit její zacházení se jmény vláken a místo deseti vybraných podmínek změřit týden skutečné práce.
 '''
+
+# What it leads nowhere for, and why.
+[without]
+benchmarks = { en = "Each start is one observation of a parent and a terminal, and the rules look at nothing else. How fast weapon starts a recipe would change no verdict in the results.", cs = "Každé spuštění je jedno pozorování rodiče a terminálu a pravidla se na nic jiného nedívají. Jak rychle weapon recept spustí, by ve výsledcích nezměnilo jediný verdikt." }

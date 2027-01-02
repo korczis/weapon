@@ -113,6 +113,15 @@ fn real_jq(test: &str) -> bool {
     here
 }
 
+/// What weapon still writes to it breaks the pipe, and the system tells weapon so by a signal.
+#[test]
+fn a_program_that_closes_its_input_early_is_not_stopped() {
+    let desk = Desk::with("early", "exec <&-; /bin/sleep 1; echo done");
+    let told = desk.jq(&["filter=."], &[b' '; 1 << 20]);
+    assert_eq!(told.end()["event"], "exited", "{:?}", told.events);
+    assert_eq!((told.lines("stdout"), told.code), (vec!["done"], Some(0)));
+}
+
 #[test]
 fn a_program_gets_its_input_and_nothing_of_the_user() {
     let desk = Desk::with(
@@ -240,7 +249,8 @@ fn a_guard_without_an_input_starts_nothing() {
     assert!(!desk.0.join("started").exists());
 }
 
-/// ADR 0027: the command line first. Each other door has to be opened by a decision of its own.
+/// ADR 0027: the command line first. Each other door has to be opened by a decision of its own. That of
+/// `weapon_jq` over MCP is in `jq_over_mcp.rs` (ADR 0030), and it is closed here.
 #[test]
 fn a_local_program_is_reached_from_the_command_line_only() {
     let desk = Desk::with("doors", ": > $D/started");
@@ -252,10 +262,7 @@ fn a_local_program_is_reached_from_the_command_line_only() {
         .zip(doors)
     {
         let why = told.expect_err(door);
-        assert!(
-            why.contains("`jq` runs only from the command line"),
-            "{door}: {why}"
-        );
+        assert!(why.contains("`jq` answers no lookup"), "{door}: {why}");
     }
     // No value can be smuggled in beside the target.
     let more =
@@ -272,7 +279,7 @@ fn a_local_program_is_reached_from_the_command_line_only() {
     for (words, wanted) in [
         (
             &["arsenal", "run", "jq", "example.com"][..],
-            "only from the command line",
+            "nothing came with it",
         ),
         (
             &[

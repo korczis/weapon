@@ -1,0 +1,11 @@
+{
+  "own page": 101,
+  "foreign page": 403,
+  "foreign name for this machine": 403,
+  "listed page": 101,
+  "another page of the listed host": 101,
+  "no origin": 101,
+  "check without the token": "diagnostics",
+  "run without the token": "refused",
+  "run with the token": "result"
+}

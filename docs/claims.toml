@@ -1,12 +1,12 @@
 # Sentences that state a number the repository knows. `crates/weapon/tests/claims.rs` fills each
 # `{fact}` in and looks for the sentence in the file, so a number that changes makes its text wrong
 # where a test sees it. A file of the site states each claim in both languages. `{fact:w}` is the
-# number in words.
+# number in words, and `{fact=403?refused|opened}` the first word when the fact is 403, the second otherwise.
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
 # `script/`, `program/`, `door/` and `catalogue/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs, door.rs and catalogue.rs, and the
-# defaults of `[script]`; `arsenal/`, `local/`, `lookup/`, `reader/` and `flows/` from those of their crates and
+# defaults of `[script]`; `arsenal/`, `jq/`, `local/`, `lookup/`, `reader/` and `flows/` from those of their crates and
 # the default of `lookups`; `rehearsal/` from those of
 # operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
@@ -21,6 +21,8 @@ file = "docs/reactions.md"
 says = [
   "Events cause events at most {limits/depth} deep, and a handler fires at most {limits/per_minute} times a minute",
   "makes at most {limits/calls} calls and emits at most {limits/calls} events, within {limits/seconds} seconds of script time and {limits/steps} script steps",
+  "One event leads to at most {limits/cascade} firings",
+  "may lead to {limits/cascade} firings of its own",
   "{rehearsal/seconds} seconds, tells at most {rehearsal/firings} firings and gives each {rehearsal/each} seconds",
 ]
 
@@ -30,14 +32,114 @@ en = [
   "deeper than the bound, {limits/depth} by default, are refused",
   "at the permitted {limits/calls} events per firing and one handler for each event, depth {limits/depth} alone would allow {limits/burst} firings",
   "once the count reaches its limit, {limits/per_minute} by default",
+  "and after {limits/cascade} firings",
   "It may make {limits/calls} tool calls, emit {limits/calls} events, take a million script steps and run for {limits/seconds} seconds",
 ]
 cs = [
   "hlubší než mez, ve výchozím stavu {limits/depth}, se odmítnou",
   "při povolených {limits/calls} událostech na spuštění a jediné obsluze pro každou událost by samotná hloubka {limits/depth} dovolila {limits/burst} spuštění",
   "dosáhne jejího limitu, ve výchozím stavu {limits/per_minute}, odmítá",
+  "a po {limits/cascade} spuštěních",
   "Smí provést {limits/calls} volání nástrojů, vyvolat {limits/calls} událostí, udělat milion kroků skriptu a běžet {limits/seconds} sekund",
 ]
+
+[[claim]]
+file = "README.md"
+says = [
+  "of at least {token/shortest} characters;",
+  "the token has at least {token/shortest} characters",
+]
+
+[[claim]]
+file = "site/i18n/site.toml"
+en = [
+  "At least {token/shortest} characters. Empty",
+  "shorter than {token/shortest} characters, so it opens nothing",
+  "a token of at least {token/shortest} characters",
+]
+cs = [
+  "Nejméně {token/shortest} znaků. Prázdné",
+  "kratší než {token/shortest} znaků, takže nic neotevře",
+  "token o nejméně {token/shortest} znacích",
+]
+
+[[claim]]
+file = "site/i18n/topics/native-plugins.toml"
+en = [
+  "| The list | {refused-library/list/accepted=true?answers|refuses} | {refused-library/list/library=true?yes|no} | {refused-library/list/program=true?yes|no} |",
+  "| Call without elevated mode | {refused-library/closed/accepted=true?runs|refuses} | {refused-library/closed/library=true?yes|no} | {refused-library/closed/program=true?yes|no} |",
+  "| Call in elevated mode | {refused-library/same/accepted=true?runs|refuses} | {refused-library/same/library=true?yes|no} | {refused-library/same/program=true?yes|no} |",
+  "| The same, the file beside it says something else | {refused-library/another/accepted=true?runs|refuses} | {refused-library/another/library=true?yes|no} | {refused-library/another/program=true?yes|no} |",
+  "| The same, another interface version | {refused-library/version/accepted=true?runs|refuses} | {refused-library/version/library=true?yes|no} | {refused-library/version/program=true?yes|no} |",
+]
+cs = [
+  "| Seznam | {refused-library/list/accepted=true?odpoví|odmítne} | {refused-library/list/library=true?ano|ne} | {refused-library/list/program=true?ano|ne} |",
+  "| Volání bez režimu `elevated` | {refused-library/closed/accepted=true?spustí|odmítne} | {refused-library/closed/library=true?ano|ne} | {refused-library/closed/program=true?ano|ne} |",
+  "| Volání v režimu `elevated` | {refused-library/same/accepted=true?spustí|odmítne} | {refused-library/same/library=true?ano|ne} | {refused-library/same/program=true?ano|ne} |",
+  "| Totéž, vedle knihovny leží jiný popis | {refused-library/another/accepted=true?spustí|odmítne} | {refused-library/another/library=true?ano|ne} | {refused-library/another/program=true?ano|ne} |",
+  "| Totéž, jiná verze rozhraní | {refused-library/version/accepted=true?spustí|odmítne} | {refused-library/version/library=true?ano|ne} | {refused-library/version/program=true?ano|ne} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/rhai-editor.toml"
+en = [
+  "| The server's own page | its own | loopback | {socket-origins/own page=101?opened|refused} |",
+  "| A foreign page | foreign | loopback | {socket-origins/foreign page=101?opened|refused} |",
+  "| A foreign name that leads here | the same foreign name | foreign | {socket-origins/foreign name for this machine=101?opened|refused} |",
+  "| A listed page | listed | loopback | {socket-origins/listed page=101?opened|refused} |",
+  "| Another page of the listed host | listed | loopback | {socket-origins/another page of the listed host=101?opened|refused} |",
+  "| A program | none | loopback | {socket-origins/no origin=101?opened|refused} |",
+]
+cs = [
+  "| Vlastní stránka serveru | vlastní | loopback | {socket-origins/own page=101?otevřeno|odmítnuto} |",
+  "| Cizí stránka | cizí | loopback | {socket-origins/foreign page=101?otevřeno|odmítnuto} |",
+  "| Cizí jméno, které vede sem | totéž cizí jméno | cizí | {socket-origins/foreign name for this machine=101?otevřeno|odmítnuto} |",
+  "| Povolená stránka | povolená | loopback | {socket-origins/listed page=101?otevřeno|odmítnuto} |",
+  "| Jiná stránka povoleného hostitele | povolená | loopback | {socket-origins/another page of the listed host=101?otevřeno|odmítnuto} |",
+  "| Program | žádná | loopback | {socket-origins/no origin=101?otevřeno|odmítnuto} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/libraries.toml"
+en = [
+  "| honest | {contained-library/honest/sum=5?handed over the sum|failed}",
+  "| asks for `env.socket` | {contained-library/import=refused?did not load it|loaded it}",
+  "| another file under the same hash | {contained-library/exchanged=refused?did not load it|loaded it}",
+  "| never ends | {contained-library/endless=refused?stopped it|waited for it}",
+  "| wants more memory than it may hold | {contained-library/hungry=refused?did not load it|loaded it}",
+  "| answers a wrong sum | {contained-library/false/sum=6?handed over the wrong sum|refused it}",
+]
+cs = [
+  "| poctivý | {contained-library/honest/sum=5?předal součet|selhal}",
+  "| žádá o `env.socket` | {contained-library/import=refused?nenačetl ho|načetl ho}",
+  "| jiný soubor pod týmž hashem | {contained-library/exchanged=refused?nenačetl ho|načetl ho}",
+  "| nikdy neskončí | {contained-library/endless=refused?zastavil ho|čekal na něj}",
+  "| chce víc paměti, než smí mít | {contained-library/hungry=refused?nenačetl ho|načetl ho}",
+  "| odpoví špatným součtem | {contained-library/false/sum=6?předal špatný součet|odmítl ho}",
+]
+
+[[claim]]
+file = "site/i18n/topics/rust-architecture.toml"
+en = [
+  "and find {effect-places/files:w} files that",
+]
+cs = [
+  "a nacházíme {effect-places/files:w} souborů",
+]
+
+[[claim]]
+file = "site/i18n/topics/read-only-discovery.toml"
+en = [
+  "prints the names of its recipes, imported ones included, and weapon {imported-recipes/weapon=[\"local-root-just-own\"]?does not list|lists} the imported ones, although it {imported-recipes/notices=true?notices|does not notice}",
+]
+cs = [
+  "a ty weapon v seznamu {imported-recipes/weapon=[\"local-root-just-own\"]?nemá|má}, i když si {imported-recipes/notices=true?všimne|nevšimne}",
+]
+
+[[claim]]
+file = "site/i18n/topics/rhai-pipelines.toml"
+en = ["exec mode, a token of at least {token/shortest} characters,"]
+cs = ["režim exec, token o nejméně {token/shortest} znacích"]
 
 [[claim]]
 file = "docs/arsenal.md"
@@ -49,17 +151,39 @@ says = [
   "runs at once, {lookup/programs} programs unless set",
   "one line of at most {local/bytes} bytes",
   "The run is stopped after {local/seconds} seconds, or earlier with `--seconds`, and after {local/mib} MiB of output",
+  "At most {jq/input} KiB in and {jq/answer} KiB out, {jq/seconds} seconds, and {jq/gib} GiB of memory",
+  "two more wait, for at most {jq/wait} seconds",
+  "a fast filter can pass {jq/gib} GiB for a moment",
 ]
 
 [[claim]]
 file = "site/i18n/topics/local-arsenal.toml"
-en = ["is stopped after a minute or after {local/mib} MiB of output"]
-cs = ["po minutě nebo po {local/mib} MiB výstupu se zastaví"]
+en = [
+  "is stopped after a minute or after {local/mib} MiB of output",
+  "Such runs are smaller: {jq/seconds} seconds, {jq/input} KiB in and out, {jq/gib} GiB of memory",
+]
+cs = [
+  "po minutě nebo po {local/mib} MiB výstupu se zastaví",
+  "Takové běhy jsou menší: {jq/seconds} sekund, {jq/input} KiB dovnitř i ven, {jq/gib} GiB paměti",
+]
+
+[[claim]]
+file = "site/i18n/topics/mcp-server.toml"
+en = [
+  "When {jq/calls} are running or waiting",
+  "A message has at most {jq/frame} MiB",
+]
+cs = [
+  "Když jich běží nebo čeká {jq/calls}",
+  "Zpráva má nejvýš {jq/frame} MiB",
+]
 
 [[claim]]
 file = "docs/flows.md"
 says = [
   "A step after the first takes at most {flows/hosts} hosts at once",
+  "at least {flows/slice} seconds of work at its rate",
+  "gets at most {flows/ranges} ranges at once",
   "cannot be asked** for {flows/patience} seconds ends the flow",
 ]
 
@@ -173,6 +297,25 @@ cs = [
   "je to {reproduce-finding/lines_differ} řádků ze {reproduce-finding/lines}.",
   "| Katalog | {reproduce-finding/distinct/catalog/0} | {reproduce-finding/distinct/catalog/1} |",
   "| Auditní log | {reproduce-finding/distinct/log/0} | {reproduce-finding/distinct/log/1} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/read-only-discovery.toml"
+en = [
+  "weapon found {host-inventory/weapon} of {host-inventory/present} entry points",
+  "builds a tree with {host-inventory/present} entry points",
+  "weapon reported {host-inventory/weapon}, all of them real. With a depth of six it reported {host-inventory/depth6}.",
+  "give {host-inventory/second}, of which {host-inventory/both} are in both lists",
+  "In all {quiet-reading/discover/entries} entries",
+  "did move {quiet-reading/discover/atime} access times",
+]
+cs = [
+  "našel weapon {host-inventory/weapon} z {host-inventory/present} vstupních bodů",
+  "postaví strom s {host-inventory/present} vstupními body",
+  "weapon jich uvedl {host-inventory/weapon}, všechny skutečné. S hloubkou šest jich uvedl {host-inventory/depth6}.",
+  "dávají {host-inventory/second} položek a {host-inventory/both} z nich je v obou seznamech",
+  "U všech {quiet-reading/discover/entries} položek",
+  "posunulo {quiet-reading/discover/atime} časů přístupu",
 ]
 
 [[claim]]
@@ -347,6 +490,7 @@ Arsenal = { en = "a program of the arsenal](topic:local-arsenal) starts", cs = "
 Handling = { en = "what may be entered of", cs = "co se smí zapsat o" }
 Seen = { en = "what the log tells of a provider", cs = "co log říká o poskytovateli" }
 Who = { en = "whose right is in force", cs = "čí oprávnění platí" }
+Tries = { en = "who [guesses the exec token]", cs = "kdo [hádá token pro exec]" }
 Cases = { en = "where the review of a case may lead", cs = "kam smí vést revize případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scope gate", cs = "bráně rozsahu" }
@@ -373,6 +517,7 @@ Arsenal = { en = "a program of the arsenal begins", cs = "nebo program arzenálu
 Handling = { en = "what may be entered of", cs = "co se smí zapsat o" }
 Seen = { en = "what the log tells of a provider", cs = "co log říká o poskytovateli" }
 Who = { en = "whose right is in force", cs = "čí oprávnění platí" }
+Tries = { en = "guesses the exec token", cs = "hádá token pro exec" }
 Cases = { en = "the review of a case", cs = "revizi případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scan scope", cs = "rozsahu skenu" }
@@ -548,6 +693,7 @@ of = "proofs"
 Arsenal = "when a program of the arsenal starts"
 Seen = "what the log tells of a provider"
 Who = "whose right is in force"
+Tries = "guesses the exec token"
 Basic = "the exec gate"
 Egress = "the scan scope"
 Exclusion = "once the excluded ones are cut out"

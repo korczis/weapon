@@ -149,6 +149,17 @@ def walk (g : Guard) (events : List (Nat × Nat)) :
       ⟨(last + wait, stepLog g depth (last + wait) state), .event reached (Nat.le_add_right ..)⟩)
     ⟨(0, [], []), .start⟩
 
+/-- What a caller hears who shows these tokens, each so long after the one before, with the proof that
+`Tries.Shown` speaks of the memory. What is answered is a wait, or whether the token was right. -/
+def heard (g : Guard) (shown : List (Bool × Nat)) : List Json :=
+  let start : { at_ : Nat × List Nat × List Nat // Tries.Shown g at_.1 at_.2 } := ⟨(0, [], []), .start⟩
+  (shown.foldl (init := (start, [])) fun (⟨(last, state), h⟩, told) (right, later) =>
+    let now := last + later
+    let hears := match Tries.answer g now right state.1 with
+      | some right => toJson right
+      | none => toJson (Tries.wait g now state.1)
+    (⟨(now, Tries.after g now right state), .token right h (Nat.le_add_right _ _)⟩, told ++ [hears])).2
+
 /-- The chain after some tries to make it one longer, with the proof that it is a `Chain`. -/
 def grow (g : Guard) : Nat → { at_ : Nat × Nat // Chain g at_.1 at_.2 }
   | 0 => ⟨(0, 1), .first⟩
@@ -273,7 +284,8 @@ def questions : List Question := [
       | "orchestrate" => return toJson defaultModes.orchestrate
       | _ => return toJson defaultModes.exec },
   { name := "exec"
-    cases := [true, false].flatMap fun on => ["", " ", "secret"].map fun token =>
+    cases := [true, false].flatMap fun on =>
+      ["", " ", "secret", "exec-token-of-thirty-one-letter", "exec-token-of-thirty-two-letters"].map fun token =>
       json% { "on": $(on), "token": $(token) }
     answer := fun case => do
       let modes := { defaultModes with exec := ← field Bool case "on" }
@@ -387,18 +399,27 @@ def questions : List Question := [
       return json% { "answered": $(Seen.last 1 true log.reverse), "failed": $(Seen.last 1 false log.reverse) } },
   { name := "starts"
     cases := ["passive", "active", "local"].flatMap fun mode => [true, false].flatMap fun limits =>
-      [true, false].flatMap fun given => [true, false].flatMap fun granted =>
-        [true, false].flatMap fun orchestrate => [true, false].map fun elevated =>
-          json% { "mode": $(mode), "limits": $(limits), "given": $(given), "granted": $(granted),
-            "orchestrate": $(orchestrate), "elevated": $(elevated) }
+      [("none", false), ("hand", false), ("mcp", false), ("mcp", true)].flatMap fun (given, opened) =>
+        [true, false].flatMap fun granted => [true, false].flatMap fun orchestrate =>
+          [true, false].map fun elevated =>
+            json% { "mode": $(mode), "limits": $(limits), "given": $(given), "opened": $(opened),
+              "granted": $(granted), "orchestrate": $(orchestrate), "elevated": $(elevated) }
     answer := fun case => do
+      -- The one local program that there is.
+      let jq := (← field String case "mode") == "local"
       let run : Arsenal.Run := {
+        jq, opened := ← field Bool case "opened"
         mode := ← (match ← field String case "mode" with
           | "passive" => .ok .passive
           | "active" => .ok .active
           | "local" => .ok .byHand
           | other => throw s!"no mode {other}")
-        limits := ← field Bool case "limits", given := ← field Bool case "given", granted := ← field Bool case "granted"
+        limits := ← field Bool case "limits", granted := ← field Bool case "granted"
+        given := ← (match ← field String case "given" with
+          | "none" => .ok none
+          | "hand" => .ok (some .hand)
+          | "mcp" => .ok (some .mcp)
+          | other => throw s!"no door {other}")
         modes := { defaultModes with orchestrate := ← field Bool case "orchestrate" }
         elevated := ← field Bool case "elevated" }
       return json% { "starts": $(Arsenal.starts run), "looked_up": $(Arsenal.starts (Arsenal.lookedUp run)) } },
@@ -553,12 +574,33 @@ def questions : List Question := [
       let g : Guard := ⟨← field Nat case "most", ← field Nat case "limit", ← field Nat case "window"⟩
       let ⟨(last, _, log), _⟩ := walk g (← ranges case "events")
       return json% { "log": $(log), "inside": $((kept g last log).length) } },
+  { name := "tries"
+    cases :=
+      let wrong := fun n later => List.replicate n (false, later)
+      let histories : List (List (Bool × Nat)) := [[], [(true, 0)], wrong 9 0 ++ [(true, 0), (false, 0), (true, 5)],
+        wrong 10 0 ++ [(true, 0), (true, 59999), (true, 1)], wrong 12 1000 ++ [(false, 48000), (true, 1000), (true, 0)],
+        wrong 10 6000 ++ [(true, 5999), (false, 1), (true, 0), (true, 6000)]]
+      histories.map toJson
+    answer := fun case => do
+      let shown : List (Bool × Nat) ← fromJson? case
+      let g : Guard := ⟨0, 10, 60000⟩
+      return toJson (heard g shown) },
   { name := "chain"
     cases := [0, 1, 4].flatMap fun most => [0, 1, 3, 4, 5, 9].map fun tries =>
       json% { "most": $(most), "tries": $(tries) }
     answer := fun case => do
       let g : Guard := ⟨← field Nat case "most", 1, 1⟩
       return toJson (grow g (← field Nat case "tries")).1.2 },
+  { name := "cascade"
+    cases := [0, 1, 2, 7, 30].flatMap fun most => [0, 1, 2, 3].flatMap fun each => [0, 1, 2].map fun deep =>
+      json% { "most": $(most), "each": $(each), "deep": $(deep) }
+    answer := fun case => do
+      let each ← field Nat case "each"
+      let deep ← field Nat case "deep"
+      -- What is due is the depth of an event. One that is not too deep causes `each` more.
+      let causes := fun (_ depth : Nat) => if depth < deep then List.replicate each (depth + 1) else []
+      let (firings, left) := cascade causes (← field Nat case "most") [0]
+      return json% { "firings": $(firings.length), "left": $(left) } },
   { name := "door"
     cases := [
         ("", "x", false, false),
@@ -665,6 +707,15 @@ def questions : List Question := [
       let log := List.range (← field Nat case "log")
       let (kept, cursor) := Follow.follow log (← field Nat case "cursor") (← field (List Nat) case "pages")
       return json% { "kept": $(kept), "cursor": $(cursor) } },
+  { name := "loss"
+    cases :=
+      let logs : List (List Bool) := [[], [false], [true], [false, true], [true, false, true]]
+      logs.flatMap fun old => (logs ++ [[true, true, false, false]]).flatMap fun new =>
+        (List.range (old.length + 1)).flatMap fun start =>
+          (List.range (start + 1)).map fun held =>
+            json% { "old": $(old), "new": $(new), "start": $(start), "held": $(held) }
+    answer := fun case => return toJson (Follow.toldLost (← field (List Bool) case "old")
+      (← field (List Bool) case "new") (← field Nat case "start") (← field Nat case "held")) },
   { name := "joined"
     cases := ([[], [(5, 9)], [(1, 2), (3, 4)], [(1, 2), (4, 5)], [(1, 9), (2, 3), (11, 12)],
         [(1, 4), (1, 6), (7, 7)], [(0, most32), (3, 4)], [(0, most32 - 1), (most32, most32)],
@@ -697,6 +748,50 @@ def questions : List Question := [
       let begun := line.begun.map (·.mergeSort)
       return json% { "begun": $(begun), "waiting": $(line.waiting.length),
         "known": $(line.known.length) } },
+  -- The rates of the open jobs after each thing that happens. Every step begins without work.
+  { name := "lent"
+    cases :=
+      let all (steps : List (String × Nat)) : List Json := steps.map fun (what, n) => json% [$(what), $(n)]
+      ([(100, 2, [("start", 0), ("work", 0), ("start", 0), ("work", 1), ("start", 1), ("end", 0), ("start", 1),
+            ("start", 0), ("start", 0), ("rest", 1), ("end", 1), ("start", 1), ("end", 0), ("start", 0)]),
+        (100, 2, [("work", 0), ("work", 1), ("start", 0), ("start", 1), ("rest", 0), ("end", 0), ("end", 1), ("start", 1)]),
+        (100, 3, [("work", 0), ("start", 0), ("work", 1), ("work", 2), ("start", 2), ("end", 0), ("start", 2),
+            ("start", 1), ("start", 0), ("end", 1), ("start", 1), ("start", 0)]),
+        (100, 3, [("work", 1), ("work", 0), ("start", 0), ("work", 2), ("start", 2), ("start", 1), ("end", 0),
+            ("start", 1), ("start", 9), ("end", 9), ("start", 0)]),
+        (3, 2, [("work", 0), ("work", 1), ("start", 1), ("start", 0), ("end", 1), ("start", 1)]),
+        (1, 2, [("work", 0), ("start", 0)])] : List (Nat × Nat × List (String × Nat))).map
+        fun (rate, steps, happens) =>
+          -- A step that is not there is none of the code's.
+          let here := happens.filter (·.2 < steps)
+          json% { "rate": $(rate), "steps": $(steps), "all": $(all here) }
+    answer := fun case => do
+      let (rate, steps) := (← field Nat case "rate", ← field Nat case "steps")
+      let all ← (← field (List Json) case "all").mapM fun one => do
+        let (what, n) ← fromJson? (α := String × Nat) one
+        match what with
+        | "work" => return Turns.work n true
+        | "rest" => return Turns.work n false
+        | "start" => return Turns.starts n
+        | _ => return Turns.ends n
+      let after := (List.range all.length).map fun n => turns rate steps (all.take (n + 1))
+      unless after.all (inUse · ≤ rate) do throw "more than the rate"
+      return toJson (after.map fun steps => steps.map (·.rate)) },
+  -- The jobs of a first step that gets these rates one after another.
+  { name := "slices"
+    cases := ([([(10, 20), (30, 30)], [(15, 16)], 2, [1, 1]), ([(0, 255)], [(9, 9)], 2, [4, 2, 2, 4]),
+        ([(0, 255)], [(9, 9)], 2, [100, 100]), ([(0, 99)], [], 1000, [50, 100, 1]),
+        ([(5, 9), (20, 29)], [(0, 7), (22, 22)], 60, [3, 1, 0, 2, 1]), ([(1, 3)], [(0, 9)], 1, [1]),
+        ([(0, 239)], [], 1, [2, 2]), ([(0, 238)], [], 1, [2]),
+        -- More ranges than one program takes.
+        ([(0, 599)], (List.range 300).map fun n => (2 * n + 1, 2 * n + 1), 1, [100, 100])] :
+        List (Ranges × Ranges × Nat × List Nat)).map fun (of, without, ports, rates) =>
+      json% { "of": $(pairs of), "without": $(pairs without), "ports": $(ports), "rates": $(rates) }
+    answer := fun case => do
+      let rs := without (← ranges case "of") (← ranges case "without")
+      let (jobs, left) := slices (← field Nat case "ports") (← field (List Nat) case "rates") rs
+      let jobs := Json.arr (jobs.map pairs).toArray
+      return json% { "jobs": $(jobs), "waiting": $((addresses left).length) } },
   { name := "sealed"
     cases :=
       let edits := ["none", "change", "number", "prev", "twice", "remove", "repeat", "insert", "begin", "swap", "cut", "rewrite"]

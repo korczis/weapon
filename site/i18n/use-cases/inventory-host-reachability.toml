@@ -258,7 +258,7 @@ title = { en = "Discussion", cs = "Diskuse" }
 en = '''
 **Reachable is not used.** The inventory says which actions stood ready. Which of them ran, by whom and when, is a matter for shell history, process accounting and the logs of the systems at the other end. weapon's [audit log](topic:audit-log) helps only with actions started through weapon itself. A report should keep the two statements in separate paragraphs.
 
-**The list has a date.** Recipes change with every commit. An inventory describes the tree at the moment of the walk, and an intruder may have edited that tree. Comparing the inventory with one made from the last trusted commit shows entries that were added, which is often more telling than the full list.
+**The list has a date.** Recipes change with every commit. An inventory describes the tree at the moment of the walk, and an intruder may have edited that tree. Comparing the inventory with one made from the last trusted commit shows entries that were added, which is often more telling than the full list. weapon does this with [`drift`](op:drift), and in its model [nothing that came, went or changed is left out](test:proofs/Danger.nothing_is_left_out). It can compare only what discovery found in the two trees. [A tree of fifty small crates](test:benchmarks/operation_drift_50_crates) is compared in every build, with the time shown.
 
 **The list is sensitive.** Combined with the analyst's marks it is a plan of movement through the organisation. It should be stored and shared as such, and the hosts it names should be kept separate from the credentials that open them.
 
@@ -267,7 +267,7 @@ en = '''
 cs = '''
 **Dosažitelné neznamená použité.** Soupis říká, které akce byly připravené. Které z nich proběhly, kdo je spustil a kdy, to patří historii shellu, evidenci procesů a záznamům systémů na druhém konci. [Auditní log](topic:audit-log) weaponu pomůže jen u akcí spuštěných přes weapon. Zpráva má obě tvrzení držet v oddělených odstavcích.
 
-**Seznam má datum.** Recepty se mění s každým commitem. Soupis popisuje strom v okamžiku průchodu a vetřelec ho mohl upravit. Srovnání se soupisem z posledního důvěryhodného commitu ukáže přidané položky a to často prozradí víc než celý seznam.
+**Seznam má datum.** Recepty se mění s každým commitem. Soupis popisuje strom v okamžiku průchodu a vetřelec ho mohl upravit. Srovnání se soupisem z posledního důvěryhodného commitu ukáže přidané položky a to často prozradí víc než celý seznam. weapon k tomu má operaci [`drift`](op:drift) a v jejím modelu platí, že [nic, co přibylo, zmizelo nebo se změnilo, nevynechá](test:proofs/Danger.nothing_is_left_out). Porovnat umí jen to, co discovery v obou stromech našla. [Strom s padesáti malými balíčky](test:benchmarks/operation_drift_50_crates) se porovnává při každém sestavení a u výsledku je i čas.
 
 **Seznam je citlivý.** Spolu se značkami analytika je to plán pohybu po organizaci. Tak se má ukládat i sdílet a stroje, které jmenuje, se mají držet odděleně od přihlašovacích údajů, jež je otevírají.
 
@@ -276,12 +276,12 @@ cs = '''
 
 [boundary]
 en = '''
-weapon walks one directory tree and parses the formats of [tab:model]. It does not look at scheduled jobs, SSH configuration, cloud profiles, browser sessions, running services or programs on the search path, all of which belong to a full assessment. It does not determine whether an entry was used or whether it is malicious, and it does not acquire evidence or contain the host.
+weapon walks one directory tree and parses the formats of [tab:model]. [A script with an unknown ending or in another folder is not listed](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found). It does not look at scheduled jobs, SSH configuration, cloud profiles, browser sessions, running services or programs on the search path, all of which belong to a full assessment. It does not determine whether an entry was used or whether it is malicious, and it does not acquire evidence or contain the host.
 
 Files of the tree are only parsed. [Native plugins](topic:native-plugins) would run code, so an inventory opens none: it reads the description beside a library, and only in a folder outside the tree that the configuration names. The assessment presumes the consent of the owner of the host.
 '''
 cs = '''
-weapon projde jeden adresářový strom a rozebere formáty z [tab:model]. Nedívá se na plánované úlohy, nastavení SSH, cloudové profily, relace prohlížeče, běžící služby ani programy na vyhledávací cestě, a to vše k úplnému posouzení patří. Neurčí, zda se položka použila nebo zda je škodlivá, nezajišťuje důkazy a stroj neizoluje.
+weapon projde jeden adresářový strom a rozebere formáty z [tab:model]. [Skript s neznámou příponou nebo v jiné složce nevypíše](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found). Nedívá se na plánované úlohy, nastavení SSH, cloudové profily, relace prohlížeče, běžící služby ani programy na vyhledávací cestě, a to vše k úplnému posouzení patří. Neurčí, zda se položka použila nebo zda je škodlivá, nezajišťuje důkazy a stroj neizoluje.
 
 Soubory stromu se jen rozebírají. [Nativní pluginy](topic:native-plugins) by spustily kód, proto soupis žádný neotevře: čte jen popis vedle knihovny, a to ve složce mimo strom, kterou uvede konfigurace. Posouzení předpokládá souhlas vlastníka stroje.
 '''

@@ -821,7 +821,7 @@ pub fn programs(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<Pro
             Mode::Passive => {
                 "the name or address asked about, to registries, archives or name servers"
             }
-            Mode::Local => "nothing; it works on what you give it, on the command line only",
+            Mode::Local => "nothing; it works on what you give it",
         },
         danger: tool.danger(),
         missing: find(tool.program, &env).err(),
@@ -947,11 +947,11 @@ impl Wrapped for Tool {
                         Source::Caller => param::given(param, &params, given),
                         Source::Permit(which) => limit(which)?,
                     };
-                    argv.extend(param.spell(self.id, &values)?);
                     if param.spelling == Spelling::Stdin {
                         let named = values.first().map(|value| param.read(self.id, value));
                         input = Some(named.transpose()?.unwrap_or(STDIN.into()));
                     }
+                    argv.extend(param.spell(self.id, &values)?);
                 }
             }
         }

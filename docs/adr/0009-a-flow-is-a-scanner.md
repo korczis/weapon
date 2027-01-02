@@ -78,6 +78,7 @@ days; weapon then deletes older jobs that have ended and writes that into the au
    that is too short from the start is refused at the plan.
 4. **The rate is divided.** Each step gets an even share, rounded down, and has one job at a time. A rate
    below the number of steps is refused. One flow runs at a time in an engagement.
+   Changed on 2027-01-01, see [below](#changed-on-2027-01-01-a-step-without-work-lends-its-share).
 5. **Records are the truth, events the wake-up.** A lost event delays a host and loses none. The records
    are read to the number that the finished job tells.
 6. **At most once.** A batch is written down before it starts, and nothing is repeated by itself. While a
@@ -92,7 +93,29 @@ days; weapon then deletes older jobs that have ended and writes that into the au
 
 [`Flow.lean`](../../lean/Weapon/Flow.lean) proves for every history of findings: a batch stays in the targets
 and the engagement and out of the exclusions, no host is taken twice, none is forgotten once nothing waits,
-and the shares add up to at most the rate.
+and the shares add up to at most the rate. Since the change below it proves the last point of the rates of
+the open jobs, after every history of starts and ends.
+
+## Changed on 2027-01-01: a step without work lends its share
+
+Point 4 gave each step an even share from the beginning to the end. The paper on flows did the sum: where one
+step does nearly all of the work, the share of the other lay idle and the flow took nearly twice as long as two
+scans in succession ([issue 114](https://github.com/korczis/weaponized/issues/114)). What holds now:
+
+- **The rate is decided at each start**, since the rate of a running job cannot change. With the rate *R* and
+  the share *s*, which is *R* divided by the number of steps and rounded down, a job gets *R* without the rates of
+  all open jobs and without *s* for each other step that has work and no open job, and at least *s*. When less
+  than *s* is free, it waits. A job is open until its end was read, so one that was lost sight of still counts.
+- **A job takes a slice**, at least a minute of work at its rate and less than two. Otherwise the first step would hold the
+  whole rate until its range is done, and the early first result, the reason for a flow, would be gone.
+  The later steps take slices too while another step may still need the rate: a job of 256 hosts at a share
+  would leave the rest of the rate idle long after the first step is done.
+- **The plan** tells for each step the most and the least that a job of it gets, and is judged with *R*.
+
+What it costs: masscan waits some ten seconds at the end of each job, so every slice wastes that much. The next
+step no longer begins while the first job runs, but after its first slice, and a range of less than two minutes is
+one job. Longer slices, or some that grow with the time a flow has taken, would waste less and make the
+first result later. Nobody has measured that yet.
 
 ## What it does not do yet
 
