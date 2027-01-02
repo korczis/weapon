@@ -1,0 +1,113 @@
+{
+  "faults": 16,
+  "unit_tests": 3,
+  "statements": 6,
+  "cases": 11,
+  "units": 15,
+  "none": 1,
+  "kinds": {
+    "lets too much through": {
+      "faults": 6,
+      "statements": 6,
+      "cases": 6,
+      "units": 6,
+      "none": 0
+    },
+    "refuses too much": {
+      "faults": 5,
+      "statements": 0,
+      "cases": 5,
+      "units": 5,
+      "none": 0
+    },
+    "is outside the model": {
+      "faults": 5,
+      "statements": 0,
+      "cases": 0,
+      "units": 4,
+      "none": 1
+    }
+  },
+  "each": {
+    "the depth is not asked": {
+      "statements": true,
+      "cases": true,
+      "units": true
+    },
+    "one level deeper": {
+      "statements": true,
+      "cases": true,
+      "units": true
+    },
+    "the limit is not asked": {
+      "statements": true,
+      "cases": true,
+      "units": true
+    },
+    "one firing more": {
+      "statements": true,
+      "cases": true,
+      "units": true
+    },
+    "the window is forgotten": {
+      "statements": true,
+      "cases": true,
+      "units": true
+    },
+    "a firing is not written down": {
+      "statements": true,
+      "cases": true,
+      "units": true
+    },
+    "nothing runs at all": {
+      "statements": false,
+      "cases": true,
+      "units": true
+    },
+    "one level less": {
+      "statements": false,
+      "cases": true,
+      "units": true
+    },
+    "one firing less": {
+      "statements": false,
+      "cases": true,
+      "units": true
+    },
+    "the window lasts a moment longer": {
+      "statements": false,
+      "cases": true,
+      "units": true
+    },
+    "a refused firing counts as well": {
+      "statements": false,
+      "cases": true,
+      "units": true
+    },
+    "a key runs twice": {
+      "statements": false,
+      "cases": false,
+      "units": true
+    },
+    "the newest key is forgotten": {
+      "statements": false,
+      "cases": false,
+      "units": true
+    },
+    "no key is ever forgotten": {
+      "statements": false,
+      "cases": false,
+      "units": true
+    },
+    "the refusal names another reason": {
+      "statements": false,
+      "cases": false,
+      "units": true
+    },
+    "the time wraps at its end": {
+      "statements": false,
+      "cases": false,
+      "units": false
+    }
+  }
+}

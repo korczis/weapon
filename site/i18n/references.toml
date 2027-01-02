@@ -1770,3 +1770,8 @@ by = "X. Wei, L. Gomez, I. Neamtiu, M. Faloutsos, 2012"
 work = "Permission evolution in the Android ecosystem"
 venue = "ACSAC"
 href = "https://doi.org/10.1145/2420950.2420956"
+[mutants-real]
+by = "R. Just, D. Jalali, L. Inozemtseva, M. D. Ernst, R. Holmes, G. Fraser, 2014"
+work = "Are mutants a valid substitute for real faults in software testing?"
+venue = "ACM FSE"
+href = "https://doi.org/10.1145/2635868.2635929"

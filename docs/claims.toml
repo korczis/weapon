@@ -300,6 +300,27 @@ cs = [
 ]
 
 [[claim]]
+file = "site/i18n/topics/proofs-and-measurements.toml"
+en = [
+  "| lets too much through | {topic-proofs-and-measurements/kinds/lets too much through/faults} | {topic-proofs-and-measurements/kinds/lets too much through/statements} | {topic-proofs-and-measurements/kinds/lets too much through/cases} | {topic-proofs-and-measurements/kinds/lets too much through/units} | {topic-proofs-and-measurements/kinds/lets too much through/none} |",
+  "| refuses too much | {topic-proofs-and-measurements/kinds/refuses too much/faults} | {topic-proofs-and-measurements/kinds/refuses too much/statements} | {topic-proofs-and-measurements/kinds/refuses too much/cases} | {topic-proofs-and-measurements/kinds/refuses too much/units} | {topic-proofs-and-measurements/kinds/refuses too much/none} |",
+  "| is outside the model | {topic-proofs-and-measurements/kinds/is outside the model/faults} | {topic-proofs-and-measurements/kinds/is outside the model/statements} | {topic-proofs-and-measurements/kinds/is outside the model/cases} | {topic-proofs-and-measurements/kinds/is outside the model/units} | {topic-proofs-and-measurements/kinds/is outside the model/none} |",
+  "| all | {topic-proofs-and-measurements/faults} | {topic-proofs-and-measurements/statements} | {topic-proofs-and-measurements/cases} | {topic-proofs-and-measurements/units} | {topic-proofs-and-measurements/none} |",
+  "plant {topic-proofs-and-measurements/faults:w} faults in copies of it",
+  "The unit tests noticed {topic-proofs-and-measurements/units} of the {topic-proofs-and-measurements/faults}",
+  "notice the {topic-proofs-and-measurements/statements:w} faults that let too much through",
+]
+cs = [
+  "| propustí příliš mnoho | {topic-proofs-and-measurements/kinds/lets too much through/faults} | {topic-proofs-and-measurements/kinds/lets too much through/statements} | {topic-proofs-and-measurements/kinds/lets too much through/cases} | {topic-proofs-and-measurements/kinds/lets too much through/units} | {topic-proofs-and-measurements/kinds/lets too much through/none} |",
+  "| odmítá příliš mnoho | {topic-proofs-and-measurements/kinds/refuses too much/faults} | {topic-proofs-and-measurements/kinds/refuses too much/statements} | {topic-proofs-and-measurements/kinds/refuses too much/cases} | {topic-proofs-and-measurements/kinds/refuses too much/units} | {topic-proofs-and-measurements/kinds/refuses too much/none} |",
+  "| leží mimo model | {topic-proofs-and-measurements/kinds/is outside the model/faults} | {topic-proofs-and-measurements/kinds/is outside the model/statements} | {topic-proofs-and-measurements/kinds/is outside the model/cases} | {topic-proofs-and-measurements/kinds/is outside the model/units} | {topic-proofs-and-measurements/kinds/is outside the model/none} |",
+  "| všechny | {topic-proofs-and-measurements/faults} | {topic-proofs-and-measurements/statements} | {topic-proofs-and-measurements/cases} | {topic-proofs-and-measurements/units} | {topic-proofs-and-measurements/none} |",
+  "nasazujeme {topic-proofs-and-measurements/faults:w} chyb",
+  "Jednotkové testy zachytily {topic-proofs-and-measurements/units} z {topic-proofs-and-measurements/faults}",
+  "zachytí {topic-proofs-and-measurements/statements:w} chyb, které propustí příliš mnoho",
+]
+
+[[claim]]
 file = "docs/arsenal.md"
 says = [
   "Up to {arsenal/targets} addresses, networks and ranges can be given",
