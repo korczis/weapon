@@ -21,7 +21,9 @@ mod front;
 mod guard;
 mod input;
 mod keep;
+pub mod local;
 pub mod lookup;
+mod memory;
 mod pipe;
 pub mod server;
 pub mod steps;
@@ -41,8 +43,8 @@ use weapon_arsenal::{Finding, Plan};
 
 pub use front::{follow, follow_while_asked};
 pub use guard::guard;
-pub use input::input;
-pub use keep::{ask, keep, Go};
+pub use input::{hand, handed, input, Input};
+pub use keep::{ask, keep, leave_session, Go};
 
 /// How long a run that was told to stop still passes on what is left.
 const LAST_WORDS: Duration = Duration::from_secs(1);

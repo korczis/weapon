@@ -9,14 +9,15 @@
 use std::ffi::OsString;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use serde::{Serialize, Serializer};
-use serde_json::json;
+use serde::{Deserialize, Serialize, Serializer};
+use serde_json::{json, Map, Value};
 use weapon_core::audit::{Audit, Begun, Start};
 use weapon_core::config::ELEVATE;
 use weapon_core::engagement::{Action, Engagement, Permit, Planned};
 use weapon_core::Config;
 
 use crate::catalog::{get, none_excluded, Mode, Plan, Tool, Wrapped};
+use crate::param::Kind;
 use crate::surroundings::{find, passed};
 use crate::target::{written, Target};
 
@@ -28,21 +29,37 @@ pub struct Asked {
     pub target: String,
     /// What an active program may do at most. A passive one takes none.
     pub limits: Option<Limits>,
-    /// What a local program works on. Only the command `arsenal local` hands it over, so nobody else
-    /// reaches such a program.
+    /// What a local program works on. Only the command `arsenal local` hands it over, for a hand at the
+    /// command line or for the door of [`Door::Mcp`], so nobody else reaches such a program.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub given: Option<Values>,
 }
 
-/// What the one at the command line gives a local program.
+/// By which way the values of a local program came. The server over MCP makes the second one in one place,
+/// and no text of a caller decides it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Door {
+    /// Somebody at the command line of this machine.
+    #[default]
+    Hand,
+    /// A caller over MCP, which the configuration has to let in ([`opened`]).
+    Mcp,
+}
+
+/// What a caller gives a local program.
 #[derive(Debug, Clone, Serialize)]
 pub struct Values {
     /// Each with its name. The log of a refusal holds the names alone, because a value can hold a
     /// password.
     #[serde(serialize_with = "names")]
     pub values: Vec<(String, String)>,
-    /// The run is stopped after this long, and never later than after [`LONGEST`].
+    /// The run is stopped after this long, and never later than after [`LONGEST`], over MCP [`MCP_LONGEST`].
     pub seconds: u64,
+    pub door: Door,
+    /// How many bytes of input come over MCP, once that is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<u64>,
 }
 
 fn names<S: Serializer>(values: &[(String, String)], to: S) -> Result<S::Ok, S::Error> {
@@ -53,6 +70,16 @@ fn names<S: Serializer>(values: &[(String, String)], to: S) -> Result<S::Ok, S::
 pub const LONGEST: u64 = 60;
 /// The most bytes it may write.
 const LARGEST: u64 = 16 << 20;
+/// The longest a run over MCP lasts, in seconds, and the most processor time it gets.
+pub const MCP_LONGEST: u64 = 10;
+/// The most bytes it may write. The answer holds less (`weapon_flow::local`) and is cut before that.
+const MCP_LARGEST: u64 = 1 << 20;
+/// The most bytes of memory its program may have.
+const MCP_MEMORY: u64 = 1 << 30;
+/// Why a caller over MCP starts nothing until the operator says so. weapon never writes that line.
+pub const CLOSED: &str = "`jq` is closed over MCP; the operator opens it with `jq = true` under `[mcp]` of the configuration";
+/// The answer to a name that a caller made up. It is not repeated, since anything can stand there.
+pub const UNKNOWN: &str = "unknown field";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Limits {
@@ -77,6 +104,9 @@ pub struct Cleared {
     env: Vec<(String, String)>,
     audit: Audit,
     caller: String,
+    door: Door,
+    /// What the log holds of a run over MCP in the place of its plan, which holds the values.
+    told: Option<Value>,
 }
 
 /// A run whose start is in the log. Whoever runs it logs the end.
@@ -89,6 +119,9 @@ pub struct Run {
     pub limit: Option<(u64, DateTime<Utc>)>,
     /// The most bytes it may write.
     pub most: Option<u64>,
+    /// The most bytes of memory its program may have.
+    pub memory: Option<u64>,
+    pub door: Door,
     pub audit: Audit,
     pub caller: String,
     /// Its line in the log, which waits for its end.
@@ -102,20 +135,63 @@ fn allowed(cfg: &Config, tool: &Tool) -> Result<(), String> {
     permitted.map_err(|why| format!("{why}. {ELEVATE}"))
 }
 
+impl Asked {
+    /// What the log holds of it. Of a run over MCP it is the door, those names that the program declares
+    /// and how many bytes came with each: no value, no hash of one, and no name that the caller made up.
+    pub fn logged(&self) -> Value {
+        let over = self.given.as_ref().filter(|g| g.door == Door::Mcp);
+        let Some(given) = over else {
+            return json!(self);
+        };
+        let params = get(&self.tool).map(Tool::params).unwrap_or_default();
+        let known = |(name, _): &&(String, String)| params.iter().any(|p| p.name == name);
+        let bytes = given.values.iter().filter(known);
+        let bytes: Map<_, _> = bytes.map(|(n, v)| (n.clone(), v.len().into())).collect();
+        json!({ "tool": self.tool, "door": given.door, "value_bytes": bytes,
+            "input_bytes": given.bytes, "seconds": given.seconds })
+    }
+}
+
+/// Whether a caller over MCP may start this program at all. Each has a key of its own in the configuration,
+/// so that none comes with the key of another.
+pub fn opened(cfg: &Config, tool: &Tool) -> Result<(), String> {
+    match tool.id {
+        "jq" if cfg.mcp.jq => Ok(()),
+        "jq" => Err(CLOSED.into()),
+        _ => Err(format!("`{}` does not answer over MCP", tool.id)),
+    }
+}
+
+/// A caller over MCP gives the switches and the filter. The path of an input is none of its values.
+fn over_mcp(cfg: &Config, tool: &Tool, given: &Values) -> Result<(), String> {
+    opened(cfg, tool)?;
+    let params = tool.params();
+    let open = |name: &str| {
+        let mut all = params.iter();
+        all.any(|p| p.name == name && p.kind != Kind::InFile)
+    };
+    let known = given.values.iter().all(|(name, _)| open(name));
+    known.then_some(()).ok_or_else(|| UNKNOWN.into())
+}
+
 /// A local program has no target, no network and no permit: what it works on comes with the command.
 fn local(cfg: &Config, tool: &Tool, asked: &Asked) -> Result<Plan, String> {
     allowed(cfg, tool)?;
     let given = asked.given.as_ref().ok_or_else(|| {
         format!(
-            "`{0}` runs only from the command line of this machine: weapon arsenal local {0} NAME=VALUE",
+            "`{0}` works on what you give it, and nothing came with it: weapon arsenal local {0} NAME=VALUE",
             tool.id
         )
     })?;
     if !asked.target.is_empty() || asked.limits.is_some() {
         return Err(format!("`{}` takes no target and no limits", tool.id));
     }
-    if !(1..=LONGEST).contains(&given.seconds) {
-        return Err(format!("`{}` runs 1 to {LONGEST} seconds", tool.id));
+    let longest = match given.door {
+        Door::Hand => LONGEST,
+        Door::Mcp => over_mcp(cfg, tool, given).map(|()| MCP_LONGEST)?,
+    };
+    if !(1..=longest).contains(&given.seconds) {
+        return Err(format!("`{}` runs 1 to {longest} seconds", tool.id));
     }
     let given: Vec<_> = given
         .values
@@ -218,12 +294,17 @@ pub fn clear(
         }
     };
     let (mut plan, permit) =
-        judged.map_err(|why| audit.refuse("arsenal", caller, json!(asked), why))?;
+        judged.map_err(|why| audit.refuse("arsenal", caller, asked.logged(), why))?;
     let mut env = passed(vars);
     plan.program = find(tool.program, &env)?;
     if tool.mode == Mode::Local {
         // A filter of jq can read every variable, and whoever wrote it may be somebody else.
         env.clear();
+    }
+    let door = asked.given.as_ref().map_or(Door::Hand, |given| given.door);
+    let mut told = (door == Door::Mcp).then(|| asked.logged());
+    if let Some(told) = &mut told {
+        told["program"] = json!(plan.program);
     }
     Ok(Cleared {
         plan,
@@ -232,6 +313,8 @@ pub fn clear(
         env,
         audit,
         caller: caller.into(),
+        door,
+        told,
     })
 }
 
@@ -240,17 +323,30 @@ impl Cleared {
         &self.plan
     }
 
+    pub fn door(&self) -> Door {
+        self.door
+    }
+
+    /// How many bytes of input come, for the log of a run over MCP.
+    pub fn fed(mut self, bytes: Option<u64>) -> Self {
+        if let Some(told) = &mut self.told {
+            told["input_bytes"] = json!(bytes);
+        }
+        self
+    }
+
     /// Spend it. The clock is asked again, since time may have passed, and a run that cannot
     /// be logged does not start.
     pub fn begin(self, now: DateTime<Utc>) -> Result<Run, String> {
         let permit = self.permit.as_ref();
+        let plan = self.told.clone().unwrap_or_else(|| json!(self.plan));
         permit.map_or(Ok(()), |p| p.in_time(now)).map_err(|why| {
             self.audit
-                .refuse("arsenal", &self.caller, json!(self.plan), why)
+                .refuse("arsenal", &self.caller, plan.clone(), why)
         })?;
         let seconds = permit.map(|p| p.action().seconds).or(self.seconds);
         let detail = json!({
-            "plan": self.plan,
+            "plan": plan,
             "engagement": permit.map(Permit::reference),
             "seconds": seconds,
         });
@@ -260,7 +356,12 @@ impl Cleared {
         Ok(Run {
             // The permit was asked just now, so the sum is a time and before the engagement ends.
             limit: seconds.map(|s| (s, now + TimeDelta::seconds(s as i64))),
-            most: self.seconds.map(|_| LARGEST),
+            most: self.seconds.map(|_| match self.door {
+                Door::Hand => LARGEST,
+                Door::Mcp => MCP_LARGEST,
+            }),
+            memory: (self.door == Door::Mcp).then_some(MCP_MEMORY),
+            door: self.door,
             plan: self.plan,
             env: self.env,
             audit: self.audit,
@@ -273,7 +374,6 @@ impl Cleared {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::Value;
     use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
 
@@ -336,6 +436,10 @@ mod tests {
     }
 
     fn jq(given: &[(&str, &str)]) -> Asked {
+        over(Door::Hand, given)
+    }
+
+    fn over(door: Door, given: &[(&str, &str)]) -> Asked {
         let given = given.iter().map(|(n, v)| (n.to_string(), v.to_string()));
         Asked {
             tool: "jq".into(),
@@ -343,7 +447,13 @@ mod tests {
             limits: None,
             given: Some(Values {
                 values: given.collect(),
-                seconds: LONGEST,
+                seconds: if door == Door::Mcp {
+                    MCP_LONGEST
+                } else {
+                    LONGEST
+                },
+                door,
+                bytes: None,
             }),
         }
     }
@@ -364,6 +474,50 @@ mod tests {
     /// One program of each mode is asked with the limits and values of the case, and then as a lookup asks
     /// it: without any.
     #[test]
+    fn a_caller_over_mcp_needs_the_key_and_gives_only_what_the_program_declares() {
+        let (dir, mut cfg) = desk("over-mcp");
+        let filter = ("filter", ".a");
+        let why = |cfg: &Config, asked: &Asked| ask(cfg, asked).map(drop).unwrap_err();
+        assert_eq!(why(&cfg, &over(Door::Mcp, &[filter])), CLOSED);
+        cfg.mcp.jq = true;
+        // The key of one program is not that of another.
+        let nmap = get("nmap").unwrap();
+        let told = opened(&cfg, nmap).unwrap_err();
+        assert_eq!(told, "`nmap` does not answer over MCP");
+        for name in ["s3cret", "input", "-L"] {
+            let asked = over(Door::Mcp, &[filter, (name, "s3cret")]);
+            assert_eq!(why(&cfg, &asked), UNKNOWN);
+        }
+        let mut long = over(Door::Mcp, &[filter]);
+        long.given.as_mut().unwrap().seconds = MCP_LONGEST + 1;
+        assert!(why(&cfg, &long).contains("runs 1 to 10 seconds"));
+        let refused = log(&cfg).pop().unwrap()["detail"]["request"].take();
+        let wanted = json!({ "tool": "jq", "door": "mcp", "value_bytes": { "filter": 2 },
+            "input_bytes": null, "seconds": 11 });
+        assert_eq!(refused, wanted);
+
+        let cleared = ask(&cfg, &over(Door::Mcp, &[filter, ("slurp", "true")])).unwrap();
+        assert_eq!(cleared.door(), Door::Mcp);
+        let run = cleared.fed(Some(7)).begin(at(NOW)).unwrap();
+        assert_eq!((run.most, run.memory), (Some(1 << 20), Some(1 << 30)));
+        let plan = log(&cfg).pop().unwrap()["detail"]["plan"].take();
+        assert_eq!(
+            (&plan["tool"], &plan["input_bytes"]),
+            (&json!("jq"), &json!(7))
+        );
+        assert_eq!(plan["value_bytes"], json!({ "filter": 2, "slurp": 4 }));
+        assert!(plan["program"].as_str().unwrap().ends_with("/jq"));
+        // Somebody at the command line has the log of everything, as before.
+        let run = ask(&cfg, &jq(&[filter])).unwrap().fed(Some(7));
+        let run = run.begin(at(NOW)).unwrap();
+        assert_eq!((run.most, run.memory), (Some(16 << 20), None));
+        let text = json!(log(&cfg)).to_string();
+        assert!(!text.contains("s3cret"), "{text}");
+        assert_eq!(text.matches(".a").count(), 1, "{text}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn a_program_starts_as_its_model_says() {
         let all = include_str!("../../../tests/proof-cases.json");
         let all: Value = serde_json::from_str(all).unwrap();
@@ -383,7 +537,13 @@ mod tests {
                 _ => {}
             }
             asked.limits = asked.limits.filter(|_| is("limits"));
-            asked.given = jq(&[("filter", ".")]).given.filter(|_| is("given"));
+            let door = match case["in"]["given"].as_str().unwrap() {
+                "hand" => Some(Door::Hand),
+                "mcp" => Some(Door::Mcp),
+                _ => None,
+            };
+            asked.given = door.and_then(|door| over(door, &[("filter", ".")]).given);
+            cfg.mcp.jq = is("opened");
             let starts = ask(&cfg, &asked).is_ok();
             (asked.limits, asked.given) = (None, None);
             let told = json!({ "starts": starts, "looked_up": ask(&cfg, &asked).is_ok() });
@@ -431,7 +591,7 @@ mod tests {
         for (asked, wanted) in [
             (timed(0), "runs 1 to 60 seconds"),
             (timed(61), "runs 1 to 60 seconds"),
-            (as_others, "only from the command line"),
+            (as_others, "nothing came with it"),
             (with_target, "no target and no limits"),
             (passive, "takes a target"),
             (jq(&secret[..1]), "as `filter`"),

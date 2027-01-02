@@ -821,7 +821,7 @@ pub fn programs(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<Pro
             Mode::Passive => {
                 "the name or address asked about, to registries, archives or name servers"
             }
-            Mode::Local => "nothing; it works on what you give it, on the command line only",
+            Mode::Local => "nothing; it works on what you give it",
         },
         danger: tool.danger(),
         missing: find(tool.program, &env).err(),

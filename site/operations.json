@@ -31,6 +31,11 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/jq_over_mcp.rs",
+     "name": "no_other_door_reaches_jq_with_the_key_set",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",
      "neighbours": false
@@ -1103,6 +1108,11 @@
    "name": "lookup",
    "command": [
     {
+     "file": "crates/weapon/tests/jq_over_mcp.rs",
+     "name": "no_other_door_reaches_jq_with_the_key_set",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",
      "neighbours": false
@@ -1125,6 +1135,11 @@
    ],
    "http": [
     {
+     "file": "crates/weapon/tests/jq_over_mcp.rs",
+     "name": "no_other_door_reaches_jq_with_the_key_set",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",
      "neighbours": false
@@ -1137,6 +1152,11 @@
    ],
    "mcp": [
     {
+     "file": "crates/weapon/tests/jq_over_mcp.rs",
+     "name": "no_other_door_reaches_jq_with_the_key_set",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",
      "neighbours": false
@@ -1148,6 +1168,11 @@
     }
    ],
    "rhai": [
+    {
+     "file": "crates/weapon/tests/jq_over_mcp.rs",
+     "name": "no_other_door_reaches_jq_with_the_key_set",
+     "neighbours": false
+    },
     {
      "file": "crates/weapon/tests/local.rs",
      "name": "a_local_program_is_reached_from_the_command_line_only",
@@ -1482,6 +1507,11 @@
     {
      "file": "crates/weapon/src/mcp.rs",
      "name": "tools_call_wraps_the_answer_of_a_tool",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/src/mcp.rs",
+     "name": "a_message_over_the_bound_is_refused_and_the_next_one_is_answered",
      "neighbours": false
     },
     {

@@ -160,6 +160,13 @@ fn facts() -> Value {
         "mib": constant(&keep, "LARGEST") });
     let gate = read("crates/weapon-arsenal/src/gate.rs");
     let param = read("crates/weapon-arsenal/src/param.rs");
+    let local = read("crates/weapon-flow/src/local.rs");
+    let frames = read("crates/weapon/src/frames.rs");
+    all["jq"] = json!({ "seconds": constant(&gate, "MCP_LONGEST"),
+        "gib": constant(&gate, "MCP_MEMORY"), "input": constant(&local, "MOST_INPUT"),
+        "answer": constant(&local, "MOST_ANSWER"), "frame": constant(&frames, "MOST"),
+        "calls": constant(&frames, "MOST_CALLS"),
+        "wait": constant(&read("crates/weapon/src/jq.rs"), "LONGEST_WAIT") });
     all["local"] = json!({ "seconds": constant(&gate, "LONGEST"),
         "mib": constant(&gate, "LARGEST"), "bytes": constant(&param, "LONGEST") });
     let lookup = read("crates/weapon-flow/src/lookup.rs");

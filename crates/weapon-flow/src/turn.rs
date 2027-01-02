@@ -22,6 +22,10 @@
 //! The locks lie in `/tmp`, which systems clean. So a lock counts only while its file is the one that
 //! others would open, and a long run touches both files now and then. A service that has a `/tmp` of
 //! its own has turns of its own.
+//!
+//! The runs of local programs over MCP have a turn too, one for each user of the machine, because a model
+//! can ask often and many servers run side by side ([`Turn::place`]). It is held in the same way, by the server
+//! and by the guard. Nobody at the command line takes it.
 
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io::{self, ErrorKind};
@@ -51,6 +55,9 @@ pub struct Turn {
 
 /// Which lock is that of the flows.
 const FLOW: usize = 2;
+
+/// The name of the locks of the runs over MCP. Those of an engagement are hashes.
+const PLACE: &str = "over-mcp";
 
 /// A file whose lock this process holds, until the value goes.
 ///
@@ -278,28 +285,30 @@ fn take(locks: &Path, engagement: &Path, whose: usize) -> Result<Turn, String> {
 
 /// Hold the locks with these names, or none.
 fn hold_all(locks: &Path, names: &[String], whose: usize) -> Result<Turn, String> {
+    let why = "a run inside this engagement is not over yet, and one runs at a time";
+    hold_free(locks, names, whose)?.ok_or_else(|| why.into())
+}
+
+/// The same; nothing when somebody else holds one of them.
+fn hold_free(locks: &Path, names: &[String], whose: usize) -> Result<Option<Turn>, String> {
     let kinds = ["turn", "guard", "flow"];
     let files = names
         .iter()
         .map(|name| kinds.map(|kind| locks.join(format!("{name}.{kind}"))));
     let files: Vec<_> = files.collect();
-    let why = "a run inside this engagement is not over yet, and one runs at a time";
     let lock = |files: &[PathBuf; 3]| {
         let lock = own_folder(locks).and_then(|()| hold(&files[whose], &open));
-        let lock = lock.map_err(|e| format!("no lock in {}: {e}", locks.display()))?;
-        lock.ok_or(why.to_string())
+        lock.map_err(|e| format!("no lock in {}: {e}", locks.display()))
     };
     let held: Result<Vec<_>, _> = files.iter().map(lock).collect();
+    let held: Option<Vec<_>> = held?.into_iter().collect();
     // A flow is one process, and the jobs it starts take turns of their own.
     let files = files
         .into_iter()
         .flat_map(|files| files.into_iter().enumerate());
     let files = files.filter(|(n, _)| (*n == FLOW) == (whose == FLOW));
     let files = files.map(|(_, file)| file).collect();
-    Ok(Turn {
-        locks: held?,
-        files,
-    })
+    Ok(held.map(|locks| Turn { locks, files }))
 }
 
 impl Turn {
@@ -320,6 +329,32 @@ impl Turn {
             )),
             None => Ok(guard),
         }
+    }
+
+    /// The one place of the runs over MCP, for the server that asks. Nothing while another run has it: its
+    /// server, its guard, or its program when both were killed.
+    pub fn place() -> Result<Option<Self>, String> {
+        Self::place_in(&locks())
+    }
+
+    fn place_in(locks: &Path) -> Result<Option<Self>, String> {
+        let name = [PLACE.to_string()];
+        let Some(mine) = hold_free(locks, &name, 0)? else {
+            return Ok(None);
+        };
+        let free = |guard: &Self| guard.program().is_none();
+        let guard = hold_free(locks, &name, 1);
+        guard.map(|guard| guard.filter(free).map(|_| mine))
+    }
+
+    /// The same place for the guard, which the server has asked for and left free.
+    pub fn placed() -> Result<Self, String> {
+        Self::placed_in(&locks())
+    }
+
+    fn placed_in(locks: &Path) -> Result<Self, String> {
+        let guard = hold_free(locks, &[PLACE.to_string()], 1)?;
+        guard.ok_or_else(|| "another run over MCP is not over yet".into())
     }
 
     /// The program that one of the locks names, when it lives.
@@ -407,6 +442,34 @@ mod tests {
         let _one = Turn::first(&file).unwrap();
         drop(Turn::first(&copy).unwrap());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_run_over_mcp_has_the_place_until_its_server_its_guard_and_its_program_are_gone() {
+        let dir = folder("place").join("locks");
+        let free = || Turn::place_in(&dir).unwrap().is_some();
+        let server = Turn::place_in(&dir).unwrap().unwrap();
+        assert!(!free());
+        let guard = Turn::placed_in(&dir).unwrap();
+        refused(Turn::placed_in(&dir), "another run over MCP");
+        drop(server);
+        assert!(!free(), "the guard goes on");
+        // Killed at once with its server, it leaves the program.
+        let mut program = std::process::Command::new("/bin/sleep");
+        let program = std::os::unix::process::CommandExt::process_group(&mut program, 0);
+        let mut program = program.arg("60").spawn().unwrap();
+        guard.tell(Pid::from_child(&program)).unwrap();
+        drop(guard);
+        assert!(!free(), "the program goes on");
+        program.kill().unwrap();
+        program.wait().unwrap();
+        assert!(free());
+        // A folder that somebody else may write to gives no place.
+        let open = std::fs::Permissions::from_mode(0o777);
+        std::fs::set_permissions(&dir, open).unwrap();
+        refused(Turn::place_in(&dir), "only you may write to");
+        refused(Turn::placed_in(&dir), "only you may write to");
+        std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
 
     /// What a process has of a file between its start and the start of its program.

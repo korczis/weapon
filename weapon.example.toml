@@ -74,6 +74,14 @@ orchestrate = true   # run capabilities, Rhai and the arsenal, work with a neigh
 exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on
 elevated = false     # start what is marked high danger: native plugins, nmap, all with a sign; WEAPON_ELEVATED=1 turns it on
 
+# Programs of this machine that an agent over `weapon mcp` may run besides the passive ones, each by its own line.
+# `jq` opens the tool `weapon_jq`: a filter that the agent writes, on JSON that it sends, at most 256 KiB. The
+# filter reads no file, but jq runs as you and without a sandbox. HTTP, a page and Rhai stay closed.
+# docs/arsenal.md says what that means.
+# [mcp]
+# Default: false.
+# jq = true
+
 # The danger of one capability by its identifier, where you know better than the signs weapon finds in
 # its text (`git push`, `sudo`, …). `level` is low, medium or high; only high waits for elevated mode.
 # `why` may not be empty; callers see it and the log keeps it with each call, so write no secret there.

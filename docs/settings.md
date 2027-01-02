@@ -153,6 +153,7 @@ change, so to fill a very long list entry by entry takes long.
 | `local_token` | none |
 | `lookups` | `4` |
 | `max_depth` | `4` |
+| `mcp.jq` | `false` |
 | `modes.elevated` | `false` |
 | `modes.exec` | `false` |
 | `modes.introspect` | `true` |

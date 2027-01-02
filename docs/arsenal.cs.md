@@ -1,4 +1,4 @@
-<!-- of: 2c957733 -->
+<!-- of: 266ce5fd -->
 # Arzenál: programy, které weapon spouští na tomto stroji
 
 *[English](arsenal.md)*
@@ -68,8 +68,9 @@ Tabulka se odvozuje z `TOOLS` v souboru
   jmenných serverů cíle, a `whois` jde za odkazem registru na server se záznamem, který může provozovat
   držitel adres. To druhé plyne z toho, jak whois funguje; nezkoušelo se to.
 - **Aktivní** programy posílají pakety na cíl.
-- **Místní** programy nemají cíl a nic neposílají. Pracují s tím, co jim dáte, a to jen z příkazového řádku:
-  viz [jq nad tím, co mu dáte](#jq-nad-tím-co-mu-dáte).
+- **Místní** programy nemají cíl a nic neposílají. Pracují s tím, co jim dáte na příkazovém řádku:
+  viz [jq nad tím, co mu dáte](#jq-nad-tím-co-mu-dáte). K jq se dostane i agent, když mu ho
+  [otevřete](#jq-přes-mcp).
 
 ## Co běh potřebuje
 
@@ -163,8 +164,33 @@ Každý výsledek jq je událost `line`, jakmile je na světě, i když vstup je
   Když běh zastavil weapon, je kód 1 a událost je `failed`.
 - **Log** obsahuje filtr a seznam procesů ho ukáže i jiným uživatelům tohoto stroje. Heslo do něj nepatří.
 
-Je potřeba jq 1.7 nebo novější; starší příkaz odmítne. Přes HTTP, MCP ani Rhai se místního programu nikdo nezeptá.
+Je potřeba jq 1.7 nebo novější; starší příkaz odmítne. Přes HTTP ani Rhai se místního programu nikdo nezeptá.
 Proč, a co z jq tu chybí, říká [ADR 0027](adr/0027-a-local-program-runs-from-the-command-line-only.md).
+
+### jq přes MCP
+
+Agent, který mluví s `weapon mcp`, může jq spustit také, nástrojem `weapon_jq` a nad JSON, který pošle přímo ve volání. Zavřené to
+je, dokud si do `weapon.toml` nenapíšete:
+
+```toml
+[mcp]
+jq = true
+```
+
+Agent pošle `filter` a `input`, tedy samotný text JSON, a může zapnout šest přepínačů uvedených výše. V odpovědi jsou řádky ze
+`stdout` a `stderr`, návratový kód `code` a jeho význam `means`. Když něco chybí, `cut` řekne proč. Kromě `means` a
+`cut` je to všechno text, který jq udělal z dat, takže ho berte jako nedůvěryhodný.
+
+- **Žádný soubor.** Pro cestu tu není pole a název souboru v `input` je jen text, který není JSON.
+- **Málo místa.** Nejvýš 256 KiB dovnitř a 256 KiB ven, 10 sekund a 1 GiB paměti.
+- **Vždy jen jeden** pro váš účet na tomto stroji, ať je agentů kolik chce. V každém serveru čekají nejvýš dva další, a to nejdéle
+  10 sekund; ostatní se dozvědí, že mají přijít později. Váš vlastní `weapon arsenal local` na ně nečeká.
+- **Log** říká, že jq běžel, kolik bajtů přišlo a odešlo a jak skončil. Filtr, vstup ani výstup v něm nejsou.
+- **Jiný weapon, který se k tomuto připojil,** nástroj odmítne, i když jste ho tam schválili.
+
+Co to neřeší: jq běží pod vaším účtem a bez sandboxu. macOS nemá omezení paměti, které by mu weapon mohl nastavit, takže
+rychlý filtr může 1 GiB na okamžik překročit, než se zastaví. A filtr vidí v seznamu procesů i jiní
+uživatelé stroje. Důvody a měření má [ADR 0030](adr/0030-jq-answers-over-mcp-on-data-that-the-caller-sends.md).
 
 ## Kdo ho zastaví
 

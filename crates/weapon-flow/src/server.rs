@@ -19,7 +19,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use weapon_arsenal::{clear, Asked, Limits, Mode, Plan, Tool};
+use weapon_arsenal::{clear, Asked, Door, Limits, Mode, Plan, Tool};
 use weapon_core::audit::{After, Audit, Ending};
 use weapon_core::config::Step;
 use weapon_core::engagement::Action;
@@ -60,6 +60,9 @@ pub struct Keeping {
     /// The one that asked waits for the events itself, so no job is made ([`crate::lookup`]).
     #[serde(default)]
     pub waits: bool,
+    /// By which way the values of a local program came ([`crate::local`]).
+    #[serde(default)]
+    pub door: Door,
 }
 
 impl Again {
@@ -458,6 +461,7 @@ impl Server {
             label: scan.idempotency_key.clone(),
             config: fingerprint(&self.cfg),
             waits: false,
+            door: Door::Hand,
         };
         let mut keeper = self.again.command(&keeping);
         keeper.args(self.again(scan));

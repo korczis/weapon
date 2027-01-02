@@ -68,8 +68,9 @@ The table is derived from `TOOLS` in
   the record, which the holder of the addresses can run. The second follows from how whois works; it was
   not tried.
 - **Active** programs send packets to the target.
-- **Local** programs have no target and send nothing. They work on what you give them, on the command line only:
-  see [jq, on what you give it](#jq-on-what-you-give-it).
+- **Local** programs have no target and send nothing. They work on what you give them, on the command line:
+  see [jq, on what you give it](#jq-on-what-you-give-it). An agent reaches jq as well, once you
+  [open it](#jq-over-mcp).
 
 ## What a run needs
 
@@ -166,8 +167,35 @@ Each result of jq is an event `line` as soon as it is there, also while the inpu
   filter can choose its own with `halt_error`. When weapon stopped the run, the code is 1 and the event is `failed`.
 - **The log** holds the filter, and the list of processes shows it to other users of this machine. Put no password into it.
 
-jq 1.7 or newer is needed; an older one refuses the command line. Nobody asks a local program over HTTP, MCP or Rhai.
+jq 1.7 or newer is needed; an older one refuses the command line. Nobody asks a local program over HTTP or Rhai.
 [ADR 0027](adr/0027-a-local-program-runs-from-the-command-line-only.md) says why, and what of jq is left out.
+
+### jq over MCP
+
+An agent that talks to `weapon mcp` may run jq too, with the tool `weapon_jq`, on JSON that it sends in the call. It is closed
+until you write this into your `weapon.toml`:
+
+```toml
+[mcp]
+jq = true
+```
+
+The agent sends `filter` and `input`, the JSON text itself, and may set the six switches above. The answer has the lines of
+`stdout` and `stderr`, the exit `code` and what it `means`. When something is missing, `cut` says why. All of it but
+`means` and `cut` is text that jq made of the data, so read it as untrusted.
+
+- **No file.** There is no field for a path, and a file name as `input` is a text that is no JSON.
+- **Small.** At most 256 KiB in and 256 KiB out, 10 seconds, and 1 GiB of memory.
+- **One at a time** for your account on this machine, whatever number of agents there is. In each server two more wait, for at most 10
+  seconds; any other is told to come later. Your own `weapon arsenal local` does not wait for them.
+- **The log** says that jq ran, how many bytes came and went and how it ended. The filter, the input and the
+  output are not in it.
+- **A weapon that joined this one** refuses the tool, also when you approved it there.
+
+What this does not solve: jq runs as you and without a sandbox. macOS has no bound on memory that weapon could set, so a
+fast filter can pass 1 GiB for a moment before it is stopped. And other users of the machine see the filter in the
+list of processes. [ADR 0030](adr/0030-jq-answers-over-mcp-on-data-that-the-caller-sends.md) has the reasons and the
+measurements.
 
 ## Who stops it
 

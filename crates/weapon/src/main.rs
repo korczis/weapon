@@ -4,7 +4,9 @@ mod app;
 mod case;
 mod door;
 mod follow;
+mod frames;
 mod http;
+mod jq;
 mod live;
 mod mcp;
 mod openapi;
@@ -22,7 +24,7 @@ use std::time::Instant;
 
 use clap::{Parser, Subcommand};
 use serde_json::json;
-use weapon_arsenal::{catalog, Asked, Mode};
+use weapon_arsenal::{catalog, Asked, Door, Mode};
 use weapon_core::audit::{Audit, Start};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::catalogue::to_approve;
@@ -39,6 +41,7 @@ use weapon_core::rhai_engine;
 use weapon_core::transport::Transport;
 use weapon_core::{Config, Registry};
 use weapon_flow::document;
+use weapon_flow::local;
 use weapon_flow::lookup;
 use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server, What};
 use weapon_flow::store::Request;
@@ -343,8 +346,8 @@ enum Arsenal {
         plan: bool,
     },
     /// Run a program that works on what you give it, such as jq, and print what happens, one JSON object
-    /// a line. It gets no network target, no path and no environment, and nobody reaches it over HTTP, MCP
-    /// or Rhai.
+    /// a line. It gets no network target, no path and no environment, and nobody reaches it over HTTP or
+    /// Rhai. Over MCP jq answers once the configuration opens it, on data that the call carries.
     #[command(after_long_help = LOCAL)]
     Local {
         /// The program's name, as `weapon arsenal tools` shows it.
@@ -381,8 +384,15 @@ fn arsenal(
     kept: Option<&Keeping>,
 ) -> anyhow::Result<()> {
     let audit = log(cfg);
-    let word = kept.filter(|_| !guarded).map(|_| Go::awaited(&audit));
-    let word = word.transpose().map_err(anyhow::Error::msg)?;
+    let door = asked.given.as_ref().map(|given| given.door);
+    let over_mcp = door == Some(Door::Mcp) && kept.is_some_and(|k| k.waits);
+    let word = match kept.filter(|_| !guarded) {
+        // On its stdin comes the input, and no word.
+        Some(_) if over_mcp => weapon_flow::leave_session().map(|()| None),
+        Some(_) => Go::awaited(&audit).map(Some),
+        None => Ok(None),
+    };
+    let word = word.map_err(anyhow::Error::msg)?;
     let caller = kept.map_or("cli", |k| &k.caller);
     let judge = || {
         let (now, vars) = (chrono::Utc::now(), std::env::vars_os());
@@ -393,13 +403,13 @@ fn arsenal(
             None => with_file(cfg, why),
         })
     };
-    let refuse = |why: &str| audit.refuse("arsenal", caller, json!(asked), why);
+    let refuse = |why: &str| audit.refuse("arsenal", caller, asked.logged(), why);
     if only_plan {
         let cleared = judge().map_err(anyhow::Error::msg)?;
         say(&serde_json::to_string_pretty(cleared.plan())?);
         return Ok(());
     }
-    if asked.given.is_some() && kept.is_some() {
+    if asked.given.is_some() && kept.is_some() && !over_mcp {
         let why = refuse("a local program runs for nobody but the one at the command line");
         return Err(anyhow::Error::msg(why));
     }
@@ -416,7 +426,11 @@ fn arsenal(
     }
     if guarded {
         let cleared = judge().map_err(anyhow::Error::msg)?;
-        let exit = weapon_flow::guard(cleared, turn(Turn::guard)?).map_err(anyhow::Error::msg)?;
+        let turn = match over_mcp {
+            true => Some(Turn::placed().map_err(|why| anyhow::Error::msg(refuse(&why)))?),
+            false => turn(Turn::guard)?,
+        };
+        let exit = weapon_flow::guard(cleared, turn).map_err(anyhow::Error::msg)?;
         std::process::exit(exit);
     }
     let mut guard = std::process::Command::new(std::env::current_exe()?);
@@ -450,14 +464,24 @@ fn arsenal(
             let cleared = judge().map_err(anyhow::Error::msg)?;
             let plan = cleared.plan();
             let input = plan.input.as_ref();
-            let input = input.map(|named| weapon_flow::input(plan.tool, named));
+            let input = input.map(|named| match over_mcp {
+                true => weapon_flow::handed(),
+                false => weapon_flow::input(plan.tool, named),
+            });
             input.transpose().map_err(anyhow::Error::msg)?
         }
         false => None,
     };
     let turn = turn(Turn::first)?;
     let exit = match kept {
-        Some(_) => weapon_flow::follow_while_asked(guard, &audit, caller, turn, lookup::AT_LAST),
+        Some(_) => {
+            let longest = if over_mcp {
+                local::AT_LAST
+            } else {
+                lookup::AT_LAST
+            };
+            weapon_flow::follow_while_asked(guard, &audit, caller, turn, input, longest)
+        }
         None => weapon_flow::follow(guard, &audit, caller, turn, input),
     };
     let exit = exit.map_err(anyhow::Error::msg)?;
@@ -662,7 +686,7 @@ fn keeping(text: &str) -> Result<Keeping, serde_json::Error> {
 }
 
 /// Every active program of the arsenal is a server that a `[[federation]]` entry may name.
-fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
+fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<Again> {
     let mut args = Vec::new();
     for (name, path) in [("--config", &cli.config), ("--root", &cli.root)] {
         if let Some(path) = path {
@@ -698,7 +722,7 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
         cfg.locals.add(tool.id, Arc::new(open));
     }
     // It starts the others, so it is made of a configuration that knows them.
-    let own = cfg.clone();
+    let (own, first) = (cfg.clone(), again.clone());
     let open = move |entry: &RemoteMcp, caller: &str, audit: &Audit| {
         let (name, steps) = (entry.name.clone(), entry.steps.clone());
         let server = Server::new(
@@ -711,7 +735,7 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
         Ok(Box::new(server) as Box<dyn Transport>)
     };
     cfg.locals.add("flow", Arc::new(open));
-    Ok(())
+    Ok(first)
 }
 
 fn load_config(cli: &Cli) -> anyhow::Result<Config> {
@@ -740,7 +764,7 @@ async fn main() -> anyhow::Result<()> {
     if !matches!(cli.command, Command::Serve) {
         cfg.me = cfg.myself().map_err(anyhow::Error::msg)?;
     }
-    add_locals(&mut cfg, &cli)?;
+    let again = add_locals(&mut cfg, &cli)?;
     let programs = cfg.programs.clone();
     #[cfg(unix)]
     {
@@ -756,7 +780,7 @@ async fn main() -> anyhow::Result<()> {
             end_when_told(&programs)?;
         }
     }
-    let done = work(cli, cfg).await;
+    let done = work(cli, cfg, again).await;
     tokio::task::block_in_place(|| programs.end());
     done
 }
@@ -778,7 +802,7 @@ fn end_when_told(programs: &weapon_core::program::Programs) -> std::io::Result<(
     Ok(())
 }
 
-async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
+async fn work(cli: Cli, cfg: Config, again: Again) -> anyhow::Result<()> {
     // What writes nothing to the log needs no safe place for it. A refusal is written.
     let silent = match &cli.command {
         Command::Discover | Command::List { .. } | Command::Describe { .. } => {
@@ -1109,7 +1133,12 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                     tool,
                     target: String::new(),
                     limits: None,
-                    given: Some(weapon_arsenal::Values { values, seconds }),
+                    given: Some(weapon_arsenal::Values {
+                        values,
+                        seconds,
+                        door: cli.kept.as_ref().map_or(Door::Hand, |kept| kept.door),
+                        bytes: None,
+                    }),
                 };
                 arsenal(&cfg, &asked, plan, cli.guarded, cli.kept.as_ref())?;
             }
@@ -1131,7 +1160,8 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                 "MCP stdio ready"
             );
             let work = async {
-                let done = mcp::run(state.clone(), tokio::io::stdin(), tokio::io::stdout()).await;
+                let (input, output) = (tokio::io::stdin(), tokio::io::stdout());
+                let done = mcp::run(state.clone(), again, input, output).await;
                 // What was cancelled, or lost its reader, may still run, and has its end before weapon goes.
                 state.idle().await;
                 done

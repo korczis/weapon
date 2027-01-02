@@ -1,11 +1,15 @@
+Weapon.Arsenal.a_local_one_has_a_hand_or_the_open_door: propext
+    Weapon.Arsenal.a_local_one_has_a_hand_or_the_open_door (r : Arsenal.Run) (mode : r.mode = Arsenal.Mode.byHand) (h : Arsenal.starts r = true) : r.given = some Arsenal.Door.hand ∨ r.given = some Arsenal.Door.mcp ∧ r.opened = true ∧ r.jq = true
 Weapon.Arsenal.a_lookup_sends_nothing: propext
     Weapon.Arsenal.a_lookup_sends_nothing (r : Arsenal.Run) (h : Arsenal.starts (Arsenal.lookedUp r) = true) : r.mode = Arsenal.Mode.passive
 Weapon.Arsenal.nothing_granted_opens_a_local_one: propext
-    Weapon.Arsenal.nothing_granted_opens_a_local_one (r : Arsenal.Run) (mode : r.mode = Arsenal.Mode.byHand) (granted elevated : Bool) : Arsenal.starts { mode := r.mode, limits := r.limits, given := r.given, granted := granted, modes := r.modes, elevated := elevated } = Arsenal.starts r
+    Weapon.Arsenal.nothing_granted_opens_a_local_one (r : Arsenal.Run) (mode : r.mode = Arsenal.Mode.byHand) (granted elevated : Bool) : Arsenal.starts { mode := r.mode, jq := r.jq, opened := r.opened, limits := r.limits, given := r.given, granted := granted, modes := r.modes, elevated := elevated } = Arsenal.starts r
 Weapon.Arsenal.nothing_more_opens_a_lookup: propext
-    Weapon.Arsenal.nothing_more_opens_a_lookup (r : Arsenal.Run) (granted elevated : Bool) : Arsenal.starts (Arsenal.lookedUp { mode := r.mode, limits := r.limits, given := r.given, granted := granted, modes := r.modes, elevated := elevated }) = Arsenal.starts (Arsenal.lookedUp r)
+    Weapon.Arsenal.nothing_more_opens_a_lookup (r : Arsenal.Run) (granted elevated : Bool) : Arsenal.starts (Arsenal.lookedUp { mode := r.mode, jq := r.jq, opened := r.opened, limits := r.limits, given := r.given, granted := granted, modes := r.modes, elevated := elevated }) = Arsenal.starts (Arsenal.lookedUp r)
+Weapon.Arsenal.the_key_opens_one_door: propext
+    Weapon.Arsenal.the_key_opens_one_door (r : Arsenal.Run) (other : r.given ≠ some Arsenal.Door.mcp) (opened : Bool) : Arsenal.starts { mode := r.mode, jq := r.jq, opened := opened, limits := r.limits, given := r.given, granted := r.granted, modes := r.modes, elevated := r.elevated } = Arsenal.starts r
 Weapon.Arsenal.without_values_nothing_local_starts: propext
-    Weapon.Arsenal.without_values_nothing_local_starts (r : Arsenal.Run) (none_ : r.given = false) (h : Arsenal.starts r = true) : r.mode ≠ Arsenal.Mode.byHand
+    Weapon.Arsenal.without_values_nothing_local_starts (r : Arsenal.Run) (none_ : r.given = none) (h : Arsenal.starts r = true) : r.mode ≠ Arsenal.Mode.byHand
 Weapon.Cases.a_judgement_stays: propext
     Weapon.Cases.a_judgement_stays (t : Cases.State) : Cases.judges Cases.State.confirmed t = false ∧ Cases.judges Cases.State.rejected t = false
 Weapon.Cases.a_missing_artifact_refuses: Quot.sound, propext

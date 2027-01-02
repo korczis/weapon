@@ -154,6 +154,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `local_token` | nic |
 | `lookups` | `4` |
 | `max_depth` | `4` |
+| `mcp.jq` | `false` |
 | `modes.elevated` | `false` |
 | `modes.exec` | `false` |
 | `modes.introspect` | `true` |

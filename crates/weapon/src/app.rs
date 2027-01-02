@@ -41,7 +41,14 @@ struct Awaited {
 
 /// Held by the one who waits for a script or an operation. When the caller goes, the wait is dropped;
 /// the script stops, a program that `lookup` asks is stopped, and an operation starts no scan any more.
-struct Wait(Arc<AtomicBool>);
+pub(crate) struct Wait(Arc<AtomicBool>);
+
+impl Wait {
+    /// What is set when the caller goes.
+    pub(crate) fn stop(&self) -> Arc<AtomicBool> {
+        self.0.clone()
+    }
+}
 
 impl Drop for Wait {
     fn drop(&mut self) {
@@ -147,7 +154,7 @@ impl AppState {
         self.turn_down(asked, caller, detail, why, turn).await
     }
 
-    fn wait(&self) -> Wait {
+    pub(crate) fn wait(&self) -> Wait {
         let mut awaited = self.awaited.lock().unwrap_or_else(PoisonError::into_inner);
         let stop = Arc::new(AtomicBool::new(awaited.over));
         awaited.stops.retain(|s| s.strong_count() > 0);
@@ -643,7 +650,7 @@ pub(crate) mod tests {
         assert_eq!(told.unwrap().result, "7");
     }
 
-    fn empty_root() -> std::path::PathBuf {
+    pub(crate) fn empty_root() -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "weapon-app-{}-{:?}",
             std::process::id(),

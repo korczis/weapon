@@ -14,6 +14,10 @@ provenance:
 
 # ADR 0027: a local program runs from the command line only
 
+> 2027-01-02: [ADR 0030](0030-jq-answers-over-mcp-on-data-that-the-caller-sends.md) replaces one sentence of this record,
+> that no caller reaches a local program, for jq and for MCP only, once the configuration opens it. HTTP,
+> Rhai and every other local program stay closed.
+
 The arsenal had two modes. A passive program asks registries, an active one sends packets to its target. jq does
 neither: it has no target and no network, and works on what it is given. The owner decided on 2027-01-01,
 through the question dialog, in which order such programs come. Issue #107 records the answer:

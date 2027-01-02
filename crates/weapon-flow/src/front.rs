@@ -1,6 +1,5 @@
 //! The process in front of the guard: the one a person started, or the one that keeps a job.
 
-use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Shutdown;
 use std::os::fd::OwnedFd;
@@ -17,7 +16,7 @@ use serde_json::{json, Value};
 use tokio::signal::unix::SignalKind;
 use weapon_core::audit::{After, Audit, Ending};
 
-use crate::input::hand;
+use crate::input::{hand, Input};
 use crate::turn::{started, touch, Turn};
 use crate::{apart, hear_end, hear_one, hear_signals, line, pass_on, settle, trouble, Rest, Word};
 
@@ -79,7 +78,7 @@ pub fn follow(
     audit: &Audit,
     caller: &str,
     turn: Option<Turn>,
-    input: Option<File>,
+    input: Option<Input>,
 ) -> Result<i32, String> {
     watch(guard, audit, caller, turn, input, Terminal, || false).map(code)
 }
@@ -91,6 +90,7 @@ pub fn follow_while_asked(
     audit: &Audit,
     caller: &str,
     turn: Option<Turn>,
+    input: Option<Input>,
     longest: Duration,
 ) -> Result<i32, String> {
     let until = Instant::now() + longest;
@@ -102,7 +102,7 @@ pub fn follow_while_asked(
     })
     .map_err(failed)?;
     let stop = move || gone.load(Ordering::SeqCst) || Instant::now() >= until;
-    let went = watch(guard, audit, caller, turn, None, Terminal, stop)?;
+    let went = watch(guard, audit, caller, turn, input, Terminal, stop)?;
     // The code cannot say it when the program ended with another one than 0.
     tell_cut(&went);
     Ok(code(went))
@@ -137,7 +137,7 @@ pub(crate) fn watch(
     audit: &Audit,
     caller: &str,
     mut turn: Option<Turn>,
-    input: Option<File>,
+    input: Option<Input>,
     mut sink: impl Sink,
     stop: impl Fn() -> bool + Send + 'static,
 ) -> Result<Went, String> {

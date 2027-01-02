@@ -1,6 +1,6 @@
 lab = "rpc"
 requires = ["capability-contract", "http-openapi"]
-sources = ["crates/weapon/src/mcp.rs", "crates/weapon/assets/webmcp.js", "crates/weapon-core/src/operations.rs", "crates/weapon/src/app.rs"]
+sources = ["crates/weapon/src/mcp.rs", "crates/weapon/src/frames.rs", "crates/weapon/src/jq.rs", "crates/weapon/assets/webmcp.js", "crates/weapon-core/src/operations.rs", "crates/weapon/src/app.rs"]
 title = { en = "The MCP server: capabilities for an agent", cs = "Server MCP: schopnosti pro agenta" }
 about = { en = "How weapon speaks the Model Context Protocol over standard input and output: framing, the two kinds of failure, its tools and their gaps.", cs = "Jak weapon mluví protokolem Model Context Protocol přes standardní vstup a výstup: rámce, dva druhy selhání, jeho nástroje a jejich mezery." }
 [abstract]
@@ -60,6 +60,7 @@ en = '''
 - `weapon_providers` tells the state of each program, library and joined server, and asks none of them.
 - `weapon_manifest` lists every capability with the hash of what defines it, and `weapon_drift` says what changed since.
 - `weapon_exec` runs any command and stands behind the [exec gate](topic:exec-gate).
+- `weapon_jq` runs a [jq filter](topic:local-arsenal) on JSON that the agent sends. It is listed and [refuses](test:weapon/jq_over_mcp::nothing_starts_until_the_operator_opens_it_and_lets_the_caller_start_something) until `jq = true` stands under `[mcp]` of the configuration. No other surface has it, and [a weapon that joined this one](test:weapon/jq_over_mcp::no_other_door_reaches_jq_with_the_key_set) may not call it.
 
 A request that one of these rules turns down leaves a `refused` line in the [audit log](topic:audit-log). Reading weapon's own registry leaves none when it succeeds. A call to a joined server or a library always leaves one, even when it only reads.
 
@@ -75,6 +76,7 @@ cs = '''
 - `weapon_providers` řekne, jak je na tom každý program, knihovna a připojený server, a žádného se neptá.
 - `weapon_manifest` vypíše každou schopnost s hashem toho, co ji určuje, a `weapon_drift` řekne, co se od té doby změnilo.
 - `weapon_exec` spustí libovolný příkaz a stojí za [bránou exec](topic:exec-gate).
+- `weapon_jq` spustí [filtr jq](topic:local-arsenal) nad JSON, který agent pošle. V seznamu je, ale [odmítá](test:weapon/jq_over_mcp::nothing_starts_until_the_operator_opens_it_and_lets_the_caller_start_something), dokud v části `[mcp]` konfigurace nestojí `jq = true`. Žádné jiné rozhraní ho nemá a [weapon, který se k tomuto připojil](test:weapon/jq_over_mcp::no_other_door_reaches_jq_with_the_key_set), ho volat nesmí.
 
 Požadavek, který některé z těchto pravidel odmítne, zanechá v [auditním logu](topic:audit-log) řádek `refused`. Čtení vlastního registru weaponu, které projde, žádný. Volání připojeného serveru nebo knihovny ho zanechá vždy, i když jen čte.
 
@@ -119,10 +121,12 @@ id = "gaps"
 title = { en = "Where it is narrower than the protocol", cs = "Kde je užší než protokol" }
 [sections.text]
 en = '''
-- A bounded number of tool calls runs at a time, and a further one waits for a free place. A `ping` never waits.
+- A bounded number of tool calls runs at a time, and a further one waits for a free place. When 32 are running or waiting, [one more is told at once](test:weapon/mcp::tests::a_call_too_many_is_answered_at_once_and_the_room_is_free_again) to come later, with the code -32000. A `ping` never waits.
+- A message has at most 2 MiB. weapon reads over a longer one without keeping it, so it does not know the id, and [answers with the code -32600 and the id `null`](test:weapon/mcp::tests::a_message_over_the_bound_is_refused_and_the_next_one_is_answered).
 - The server does not check that `initialize` came first.
 '''
 cs = '''
-- Najednou běží jen omezený počet volání nástrojů a další čeká na volné místo. `ping` nečeká nikdy.
+- Najednou běží jen omezený počet volání nástrojů a další čeká na volné místo. Když jich běží nebo čeká 32, [další se hned dozví](test:weapon/mcp::tests::a_call_too_many_is_answered_at_once_and_the_room_is_free_again), že má přijít později, s kódem -32000. `ping` nečeká nikdy.
+- Zpráva má nejvýš 2 MiB. Delší weapon přečte, ale neuchová, takže nezná její `id` a [odpoví kódem -32600 a `id` s hodnotou `null`](test:weapon/mcp::tests::a_message_over_the_bound_is_refused_and_the_next_one_is_answered).
 - Server nekontroluje, zda jako první přišlo `initialize`.
 '''

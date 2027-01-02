@@ -5,15 +5,15 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, Stdio};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use rustix::process::{kill_process, Pid, Signal};
 use serde_json::{json, Value};
-use weapon_arsenal::{catalog, clear, Asked, Mode};
-use weapon_core::audit::Own;
+use weapon_arsenal::{catalog, clear, Asked, Door, Mode};
+use weapon_core::audit::{Audit, Own};
 use weapon_core::lookup::Question;
 
 use crate::apart;
@@ -22,13 +22,13 @@ use crate::server::{fingerprint, Again, Keeping};
 /// The longest a caller waits for a program.
 pub const LONGEST: Duration = Duration::from_secs(60);
 /// The most bytes of its events that are read. An answer is held in memory, and an archive can know very many pages.
-const LARGEST: u64 = 1 << 20;
+pub(crate) const LARGEST: u64 = 1 << 20;
 /// The most bytes of stderr that are passed on when a run ends without its last event.
 const REASON: u64 = 2048;
 /// How often it is asked whether somebody still waits.
-const LOOK: Duration = Duration::from_millis(100);
+pub(crate) const LOOK: Duration = Duration::from_millis(100);
 /// How long a run has to end, by itself after its last event or when it was told to stop.
-const TO_STOP: Duration = Duration::from_secs(5);
+pub(crate) const TO_STOP: Duration = Duration::from_secs(5);
 /// When a run ends by itself, should the one that asked neither wait nor go.
 pub const AT_LAST: Duration = Duration::from_secs(LONGEST.as_secs() + TO_STOP.as_secs());
 
@@ -54,7 +54,7 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
     if !tool.mode.answers_callers() {
         let why = match tool.mode {
             Mode::Active => "sends packets to its target; a scan runs it, inside the engagement",
-            _ => "runs only from the command line of this machine",
+            _ => "answers no lookup; it works on what you give it, with `weapon arsenal local`",
         };
         let why = format!("`{}` {why}", tool.id);
         return Err(audit.refuse("lookup", caller, json!(asked), why));
@@ -73,6 +73,7 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
         label: None,
         config: fingerprint(cfg),
         waits: true,
+        door: Door::Hand,
     });
     // As it was judged, and not as it was written.
     let target = cleared.plan().target.iter().map(ToString::to_string);
@@ -83,9 +84,25 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
     waits()?;
     let failed = |e: std::io::Error| format!("`{}` was not started: {e}", tool.id);
     let (mut child, own) = audit.own(run.stderr(Stdio::piped())).map_err(failed)?;
-    let answer = listen(&mut child)
+    let listener = Listener {
+        tool: &question.asked.tool,
+        detail: json!(question.asked),
+        audit,
+        caller,
+        gone: question.gone,
+        longest,
+        room: usize::MAX,
+        loud: true,
+    };
+    let answer = listen(&mut child, LARGEST)
         .map_err(failed)
-        .and_then(|heard| gather(&heard, question, longest));
+        .and_then(|heard| listener.gather(&heard))
+        .map(|told| {
+            json!({
+                "tool": question.asked.tool, "findings": told.findings, "lines": told.lines,
+                "code": told.code, "cut": told.cut,
+            })
+        });
     let whole = matches!(&answer, Ok(answer) if answer["cut"].is_null());
     let ended = end(&mut child, &own, whole);
     let mut answer = answer?;
@@ -95,14 +112,14 @@ pub fn look_up(again: &Again, question: &Question, longest: Duration) -> Result<
 }
 
 /// Killed after the last event of the program, the run had no time to say whether that was all.
-fn doubted(answer: &mut Value, ended: bool) {
+pub(crate) fn doubted(answer: &mut Value, ended: bool) {
     if !ended && answer["cut"].is_null() {
         answer["cut"] = json!("not all of the output was read");
     }
 }
 
 /// What the run says.
-enum Heard {
+pub(crate) enum Heard {
     Event(String),
     /// There was no room for more.
     Full,
@@ -110,8 +127,9 @@ enum Heard {
     Over(String),
 }
 
-/// Read its output in threads, so that a pipe nobody reads never holds it up.
-fn listen(child: &mut Child) -> std::io::Result<Receiver<Heard>> {
+/// Read its output in threads, so that a pipe nobody reads never holds it up. Of its events at most so many
+/// bytes are read.
+pub(crate) fn listen(child: &mut Child, largest: u64) -> std::io::Result<Receiver<Heard>> {
     let out = child.stdout.take().expect("it is piped");
     let err = child.stderr.take().expect("it is piped");
     let (to, heard) = channel();
@@ -123,7 +141,7 @@ fn listen(child: &mut Child) -> std::io::Result<Receiver<Heard>> {
         let _ = std::io::copy(&mut err, &mut std::io::sink());
     });
     let second = apart(move || {
-        let mut out = BufReader::new(out.take(LARGEST));
+        let mut out = BufReader::new(out.take(largest));
         let whole = out.by_ref().lines().map_while(Result::ok);
         for line in whole {
             if to.send(Heard::Event(line)).is_err() {
@@ -139,71 +157,113 @@ fn listen(child: &mut Child) -> std::io::Result<Receiver<Heard>> {
     first.and(second).map(|_| heard)
 }
 
-/// Read events until the last one, the end of the time or of the room.
-fn gather(
-    heard: &Receiver<Heard>,
-    question: &Question,
-    longest: Duration,
-) -> Result<Value, String> {
-    let until = Instant::now() + longest;
-    let (mut findings, mut lines) = (Vec::new(), Vec::new());
-    let (asked, mut code) = (question.asked, None);
-    // The log would only say that the run was told to stop.
-    let stopped = |why: String| {
-        let detail = json!({ "tool": asked.tool, "target": asked.target, "why": why });
-        question
-            .audit
-            .record("arsenal.cut", question.caller, detail);
-        why
-    };
-    let cut = loop {
-        if question.gone.load(Ordering::SeqCst) {
-            return Err(stopped("nobody waits for the answer any more".into()));
-        }
-        if Instant::now() >= until {
-            let why = format!("it took longer than {} seconds", longest.as_secs());
-            break Some(stopped(why));
-        }
-        let line = match heard.recv_timeout(LOOK) {
-            Ok(Heard::Event(line)) => line,
-            Ok(Heard::Full) => break Some(stopped("it said more than one answer holds".into())),
-            Ok(Heard::Over(_)) if code.is_some() => break None,
-            Ok(Heard::Over(why)) => return Err(refused(&asked.tool, &why)),
-            Err(_) => continue,
+/// Who waits for what a run says, and how much of it.
+pub(crate) struct Listener<'a> {
+    pub tool: &'a str,
+    /// What the log says of the run when it is cut, besides the reason.
+    pub detail: Value,
+    pub audit: &'a Audit,
+    pub caller: &'a str,
+    /// Set when nobody waits any more.
+    pub gone: &'a AtomicBool,
+    pub longest: Duration,
+    /// The most bytes of lines, as [`weight`] counts them.
+    pub room: usize,
+    /// Whether the error output of weapon is passed on. Over MCP it is not: a client may keep it in a file.
+    pub loud: bool,
+}
+
+/// What a run said. All of it but `means` and `cut` is untrusted text.
+#[derive(Debug, Default)]
+pub(crate) struct Told {
+    pub findings: Vec<Value>,
+    pub lines: Vec<Value>,
+    pub code: Value,
+    pub means: Value,
+    pub cut: Option<String>,
+}
+
+/// How many bytes a line takes in an answer over MCP: a JSON text inside of a JSON text, with its comma.
+pub(crate) fn weight(text: &str) -> usize {
+    let inside = format!("{},", json!(text));
+    json!(inside).to_string().len() - 2
+}
+
+impl Listener<'_> {
+    /// Read events until the last one, the end of the time or of the room.
+    pub(crate) fn gather(&self, heard: &Receiver<Heard>) -> Result<Told, String> {
+        let until = Instant::now() + self.longest;
+        let (mut told, mut left, mut ended) = (Told::default(), self.room, false);
+        // The log would only say that the run was told to stop.
+        let stopped = |why: String| {
+            let mut detail = self.detail.clone();
+            detail["why"] = json!(why);
+            self.audit.record("arsenal.cut", self.caller, detail);
+            why
         };
-        // The last line that fits may be a part of one.
-        let mut event: Value = serde_json::from_str(&line).unwrap_or_default();
-        match event["event"].as_str() {
-            Some("finding") => findings.push(event["finding"].take()),
-            Some("line") => {
-                lines.push(json!({ "channel": event["channel"], "text": event["text"] }))
+        told.cut = loop {
+            if self.gone.load(Ordering::SeqCst) {
+                return Err(stopped("nobody waits for the answer any more".into()));
             }
-            // Whether that was all comes after it.
-            Some("exited") => code = Some(event["code"].take()),
-            Some("cut") => break event["why"].as_str().map(String::from),
-            Some("failed") => {
-                let why = event["why"].as_str().unwrap_or_default();
-                return Err(format!("`{}`: {why}", asked.tool));
+            if Instant::now() >= until {
+                let why = format!("it took longer than {} seconds", self.longest.as_secs());
+                break Some(stopped(why));
             }
-            _ => {}
-        }
-    };
-    Ok(json!({
-        "tool": asked.tool, "findings": findings, "lines": lines,
-        "code": code, "cut": cut,
-    }))
+            let line = match heard.recv_timeout(LOOK) {
+                Ok(Heard::Event(line)) => line,
+                Ok(Heard::Full) => {
+                    break Some(stopped("it said more than one answer holds".into()))
+                }
+                Ok(Heard::Over(_)) if ended => break None,
+                Ok(Heard::Over(why)) => return Err(refused(self.tool, &why, self.loud)),
+                Err(_) => continue,
+            };
+            // The last line that fits may be a part of one.
+            let mut event: Value = serde_json::from_str(&line).unwrap_or_default();
+            match event["event"].as_str() {
+                Some("finding") => told.findings.push(event["finding"].take()),
+                Some("line") => {
+                    let takes = weight(event["text"].as_str().unwrap_or_default());
+                    let Some(rest) = left.checked_sub(takes) else {
+                        let why = "the answer has no room for more, and the rest is left out";
+                        break Some(stopped(why.into()));
+                    };
+                    left = rest;
+                    let line = json!({ "channel": event["channel"], "text": event["text"] });
+                    told.lines.push(line);
+                }
+                // Whether that was all comes after it.
+                Some("exited") => {
+                    (told.code, told.means) = (event["code"].take(), event["means"].take());
+                    ended = true;
+                }
+                Some("cut") => break event["why"].as_str().map(String::from),
+                Some("failed") => {
+                    let why = event["why"].as_str().unwrap_or_default();
+                    return Err(format!("`{}`: {why}", self.tool));
+                }
+                _ => {}
+            }
+        };
+        Ok(told)
+    }
 }
 
 /// The error output of weapon can quote its configuration, and a token stands there. So it goes to whoever
-/// runs weapon and never to the caller.
-fn refused(tool: &str, why: &str) -> String {
+/// runs weapon and never to the caller. Of a run over MCP nobody gets it.
+fn refused(tool: &str, why: &str, loud: bool) -> String {
+    if !loud {
+        return format!(
+            "`{tool}` was not run: weapon did not start it. The audit log says why, unless it cannot be written"
+        );
+    }
     let _ = writeln!(std::io::stderr(), "{why}");
     format!("`{tool}` was not asked: weapon did not start again, and its error output says why")
 }
 
 /// Wait for its end, and tell whether it ended by itself. One that has not told its last event is asked to stop, which
 /// tells the guard. When it has to be killed, the guard sees the wire close and kills the program.
-fn end(child: &mut Child, own: &Own, told: bool) -> bool {
+pub(crate) fn end(child: &mut Child, own: &Own, told: bool) -> bool {
     own.ends();
     let until = Instant::now() + TO_STOP;
     if !told {
@@ -218,16 +278,10 @@ fn end(child: &mut Child, own: &Own, told: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::AtomicBool;
-
-    use weapon_core::audit::Audit;
-    use weapon_core::lookup::Lookup;
-    use weapon_core::Config;
-
     use super::*;
 
     /// What becomes of these events, when the run ends after them.
-    fn gathered(events: &[Value], gone: bool) -> Result<Value, String> {
+    fn gathered(events: &[Value], gone: bool) -> Result<Told, String> {
         let (to, heard) = channel();
         for event in events {
             to.send(Heard::Event(event.to_string())).unwrap();
@@ -237,19 +291,18 @@ mod tests {
         listened(&heard, gone, LONGEST)
     }
 
-    fn listened(heard: &Receiver<Heard>, gone: bool, longest: Duration) -> Result<Value, String> {
-        let asked = Lookup {
-            tool: "whois".into(),
-            target: "example.com".into(),
-        };
-        let question = Question {
-            cfg: &Config::default(),
+    fn listened(heard: &Receiver<Heard>, gone: bool, longest: Duration) -> Result<Told, String> {
+        let listener = Listener {
+            tool: "whois",
+            detail: json!({}),
             audit: &Audit::new("/nowhere/audit"),
             caller: "test",
-            asked: &asked,
             gone: &AtomicBool::new(gone),
+            longest,
+            room: 100,
+            loud: true,
         };
-        gather(heard, &question, longest)
+        listener.gather(heard)
     }
 
     #[test]
@@ -257,12 +310,12 @@ mod tests {
         for code in [json!(0), json!(3), Value::Null] {
             let exited = json!({ "event": "exited", "code": code });
             let all = gathered(std::slice::from_ref(&exited), false).unwrap();
-            assert_eq!((&all["code"], &all["cut"]), (&code, &Value::Null));
+            assert_eq!((&all.code, all.cut), (&code, None));
             let cut = json!({ "event": "cut", "why": "some is lost" });
             let some = gathered(&[exited, cut], false).unwrap();
             assert_eq!(
-                (&some["code"], &some["cut"]),
-                (&code, &json!("some is lost"))
+                (&some.code, some.cut.as_deref()),
+                (&code, Some("some is lost"))
             );
         }
     }
@@ -272,6 +325,23 @@ mod tests {
         let why = gathered(&[], false).unwrap_err();
         let kept = why.contains("was not asked") && !why.contains("secret");
         assert!(kept, "{why}");
+        let why = refused("jq", "secret", false);
+        assert!(why.contains("was not run") && !why.contains("secret"));
+    }
+
+    #[test]
+    fn an_answer_holds_no_more_than_its_room_and_says_that_it_was_cut() {
+        // As it stands inside of the message: `\"\",`.
+        assert_eq!((weight(""), weight("a"), weight("\"")), (5, 6, 9));
+        let line = |text: &str| json!({ "event": "line", "channel": "stdout", "text": text });
+        let empty = vec![line(""); 20];
+        let told = gathered(&empty, false);
+        assert!(told.is_err(), "it fits, and the end is missing");
+        let told = gathered(&vec![line(""); 21], false).unwrap();
+        assert_eq!(told.lines.len(), 20);
+        assert!(told.cut.unwrap().contains("no room for more"));
+        let told = gathered(&[line("1"), line(&"2".repeat(95))], false).unwrap();
+        assert_eq!(told.lines.len(), 1);
     }
 
     #[test]
@@ -286,12 +356,15 @@ mod tests {
         }
         // Nothing more comes, so the time ends it.
         let told = listened(&heard, false, LOOK * 2).unwrap();
-        assert_eq!(told["findings"][0]["name"], "a.example");
-        assert_eq!(told["lines"][0]["text"], "one");
-        assert!(told["cut"].as_str().unwrap().contains("longer than"));
+        assert_eq!(told.findings[0]["name"], "a.example");
+        assert_eq!(told.lines[0]["text"], "one");
+        assert!(told.cut.unwrap().contains("longer than"));
         to.send(Heard::Full).unwrap();
         let told = listened(&heard, false, LONGEST).unwrap();
-        assert_eq!(told["cut"], "it said more than one answer holds");
+        assert_eq!(
+            told.cut.as_deref(),
+            Some("it said more than one answer holds")
+        );
         let failed = json!({ "event": "failed", "why": "it is not installed" });
         let why = gathered(&[failed], false).unwrap_err();
         assert_eq!(why, "`whois`: it is not installed");

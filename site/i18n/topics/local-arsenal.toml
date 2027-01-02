@@ -2,7 +2,7 @@
 
 lab = "lookup"
 requires = ["command-line"]
-sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md", "docs/adr/0027-a-local-program-runs-from-the-command-line-only.md"]
+sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md", "docs/adr/0027-a-local-program-runs-from-the-command-line-only.md", "docs/adr/0030-jq-answers-over-mcp-on-data-that-the-caller-sends.md"]
 title = { en = "The arsenal: programs on your own machine", cs = "Arzenál: programy na vašem stroji" }
 about = { en = "How weapon runs nmap, whois and other installed programs: what each may do, what a run needs and where the control ends.", cs = "Jak weapon spouští nmap, whois a další nainstalované programy: co který smí, co běh potřebuje a kde kontrola končí." }
 keywords = { en = "external programs, engagement, process supervision, rate limiting, untrusted search path, retransmission", cs = "cizí programy, rozsah zakázky, dohled nad procesy, omezení rychlosti, nedůvěryhodná vyhledávací cesta, opakované pakety" }
@@ -91,13 +91,17 @@ en = '''
 
 **Active** programs open connections to the target. Today there is one, `nmap`. A run of it has to state its ports, its rate and its longest duration, and needs permission.
 
-**Local** programs have no target and send nothing. Today there is one, `jq`, which takes JSON apart. It works on a file or on what you pipe into weapon, and only [from the command line](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): nobody asks it over HTTP, MCP or Rhai.
+**Local** programs have no target and send nothing. Today there is one, `jq`, which takes JSON apart. It works on a file or on what you pipe into weapon, [from the command line](test:weapon/local::a_local_program_is_reached_from_the_command_line_only). Nobody asks it over HTTP or Rhai.
 
 ```sh
 weapon arsenal local jq filter=.name input=people.json
 ```
 
 The filter may come from somebody else. So it [reads nothing but its input](test:weapon/local::a_filter_reads_nothing_but_its_input), sees none of your variables, and [is stopped](test:weapon/local::a_filter_without_an_end_is_stopped) after a minute or after 16 MiB of output.
+
+An agent over [MCP](topic:mcp-server) may run jq too, but [only when you write](test:weapon/jq_over_mcp::nothing_starts_until_the_operator_opens_it_and_lets_the_caller_start_something) `jq = true` under `[mcp]` of your configuration, and [by no other way](test:weapon/jq_over_mcp::no_other_door_reaches_jq_with_the_key_set). It sends the data in the call and has no field for a file. Such runs are smaller: 10 seconds, 256 KiB in and out, 1 GiB of memory, and [one at a time on the machine](test:weapon/jq_over_mcp::one_runs_at_a_time_on_the_machine_and_the_others_wait_or_are_told_so). The [audit log](topic:audit-log) keeps [neither the filter nor the data](test:weapon/jq_over_mcp::nothing_is_read_and_nothing_of_the_caller_is_kept). The model in Lean says the same about the start: a local program runs because [a hand started it, or because it is jq and that door is open](test:proofs/Arsenal.a_local_one_has_a_hand_or_the_open_door).
+
+Some of it stays open. jq runs as you and without a sandbox, so a hole in jq is a hole for the agent too. On macOS weapon can only look at the memory a few times a second, and a fast filter passes the limit before it is stopped. Other users of the machine see the filter in the list of processes. [The decision record](src:docs/adr/0030-jq-answers-over-mcp-on-data-that-the-caller-sends.md) has the measurements.
 
 Which of the three a program is stands in [a table in the source](src:crates/weapon-arsenal/src/catalog.rs). It is a statement about the program that somebody made after reading its manual, and no test can derive it. Everything below depends on it. Given that table, a model in Lean proves for the operation [`lookup`](op:lookup), which opens the passive programs to agents, that [it starts nothing that sends to its target](test:proofs/Arsenal.a_lookup_sends_nothing), and that [elevated mode and an engagement open nothing more there](test:proofs/Arsenal.nothing_more_opens_a_lookup).
 '''
@@ -106,13 +110,17 @@ cs = '''
 
 **Aktivní** programy otevírají spojení na cíl. Dnes je tu jeden, `nmap`. Jeho běh musí uvést porty, rychlost a nejdelší dobu trvání a patří k němu povolení.
 
-**Místní** programy nemají cíl a nic neposílají. Dnes je tu jeden, `jq`, který rozebírá JSON. Pracuje se souborem nebo s tím, co do weaponu pošlete rourou, a to jen [z příkazového řádku](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): přes HTTP, MCP ani Rhai se ho nikdo nezeptá.
+**Místní** programy nemají cíl a nic neposílají. Dnes je tu jeden, `jq`, který rozebírá JSON. Pracuje se souborem nebo s tím, co do weaponu pošlete rourou, a to [z příkazového řádku](test:weapon/local::a_local_program_is_reached_from_the_command_line_only). Přes HTTP ani Rhai se ho nikdo nezeptá.
 
 ```sh
 weapon arsenal local jq filter=.name input=people.json
 ```
 
 Filtr může napsat někdo jiný. Proto [nečte nic kromě svého vstupu](test:weapon/local::a_filter_reads_nothing_but_its_input), nevidí žádnou z vašich proměnných a po minutě nebo po 16 MiB výstupu se [zastaví](test:weapon/local::a_filter_without_an_end_is_stopped).
+
+Spustit jq může i agent přes [MCP](topic:mcp-server), ale [jen když si napíšete](test:weapon/jq_over_mcp::nothing_starts_until_the_operator_opens_it_and_lets_the_caller_start_something) `jq = true` do části `[mcp]` své konfigurace, a [žádnou jinou cestou](test:weapon/jq_over_mcp::no_other_door_reaches_jq_with_the_key_set). Data posílá přímo ve volání a pole pro soubor nemá. Takové běhy jsou menší: 10 sekund, 256 KiB dovnitř i ven, 1 GiB paměti a [na celém stroji vždy jen jeden](test:weapon/jq_over_mcp::one_runs_at_a_time_on_the_machine_and_the_others_wait_or_are_told_so). V [auditním logu](topic:audit-log) není [ani filtr, ani data](test:weapon/jq_over_mcp::nothing_is_read_and_nothing_of_the_caller_is_kept). O spuštění říká totéž i model v Leanu: místní program běží, protože [ho někdo spustil vlastní rukou, nebo protože je to jq a tyto dveře jsou otevřené](test:proofs/Arsenal.a_local_one_has_a_hand_or_the_open_door).
+
+Něco zůstává nevyřešené. jq běží pod vaším účtem a bez sandboxu, takže chyba v jq je chybou i pro agenta. Na macOS se weapon může na paměť jen několikrát za sekundu podívat a rychlý filtr mez překročí dřív, než se zastaví. Filtr také vidí v seznamu procesů jiní uživatelé stroje. Měření jsou v [záznamu o rozhodnutí](src:docs/adr/0030-jq-answers-over-mcp-on-data-that-the-caller-sends.md).
 
 Kam který program patří, stojí v [tabulce ve zdrojovém kódu](src:crates/weapon-arsenal/src/catalog.rs). Je to tvrzení o programu, které někdo zapsal po přečtení návodu, a žádný test ho neodvodí. Všechno další na něm závisí. S touto tabulkou dokazuje model v Leanu o operaci [`lookup`](op:lookup), která pasivní programy zpřístupňuje agentům, že [nespustí nic, co posílá pakety na cíl](test:proofs/Arsenal.a_lookup_sends_nothing), a že [jí režim `elevated` ani zakázka nic dalšího neotevřou](test:proofs/Arsenal.nothing_more_opens_a_lookup).
 '''

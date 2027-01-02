@@ -374,6 +374,7 @@ en = '''
 - **A command is not a scan, whatever it does.** One run through this gate is not compared with the engagement that [`scan`](op:scan) has to keep to; see [what does not pass that gate](topic:scoped-recon).
 - **The gate does not confine.** A command that has started has all the rights of your account. [weapon keeps its own tokens out of its environment](test:weapon-core/capability::tests::a_program_does_not_get_a_hidden_variable), but it can read any file that you can, a configuration with a token in it included.
 - **The type holds inside safe Rust.** Code marked `unsafe` in the same process, such as a [native plugin](topic:native-plugins), could go around it.
+- **A filter of jq is no shell, but a small program.** An agent over MCP can send one once you [open jq](topic:local-arsenal). jq gets it as one word and has no command that starts a program. Yet weapon does not understand the filter, and jq runs without a sandbox.
 - **The list of ways was made by reading.** The compiler makes sure that a way asks for the value. That no other function starts a shell was not proven.
 - **weapon counts the characters of the token and does not judge them.** A word repeated until it is long enough passes.
 - **The calculation leaves out what people do.** A token in a shared file, in the history of a shell or in a conversation is not guessed at all.
@@ -383,6 +384,7 @@ cs = '''
 - **Příkaz není sken, ať dělá cokoli.** Ten, který projde touto bránou, se neporovnává se zakázkou, které se musí držet [`scan`](op:scan); viz [co tou druhou bránou neprochází](topic:scoped-recon).
 - **Brána nikoho neuzavírá.** Spuštěný příkaz má všechna práva vašeho účtu. [Vlastní tokeny mu weapon do prostředí nedá](test:weapon-core/capability::tests::a_program_does_not_get_a_hidden_variable), ale přečíst může každý soubor jako vy, i konfiguraci s tokenem.
 - **Typ platí uvnitř bezpečného Rustu.** Kód označený `unsafe` v témž procesu, třeba [nativní plugin](topic:native-plugins), by ho mohl obejít.
+- **Filtr jq není shell, ale je to malý program.** Agent ho přes MCP může poslat, když mu [jq otevřete](topic:local-arsenal). jq ho dostane jako jediné slovo a příkaz, který by spustil jiný program, nemá. weapon ale filtru nerozumí a jq běží bez sandboxu.
 - **Seznam cest vznikl čtením.** Překladač zajistí, že si cesta o hodnotu řekne. Že shell nespouští žádná další funkce, dokázané není.
 - **weapon znaky tokenu počítá, ale nehodnotí.** Projde i slovo opakované, dokud není dost dlouhé.
 - **Výpočet vynechává to, co dělají lidé.** Token ve sdíleném souboru, v historii shellu nebo v konverzaci nikdo hádat nemusí.

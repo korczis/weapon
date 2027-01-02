@@ -108,6 +108,15 @@ impl Default for ScriptLimits {
     }
 }
 
+/// The local programs that a caller of `weapon mcp` may start, each by a key of its own. Off by default: an
+/// upgrade adds no program that a model can start and programme.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct OverMcp {
+    /// `weapon_jq`, on data that the call carries.
+    pub jq: bool,
+}
+
 /// A federated MCP endpoint (e.g. a running Majordomus server) that weapon
 /// advertises alongside locally discovered capabilities.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -654,6 +663,8 @@ pub struct Config {
     pub bind: String,
     /// Enabled exposure modes.
     pub modes: Modes,
+    /// The local programs that answer over `weapon mcp`.
+    pub mcp: OverMcp,
     /// The danger of single capabilities by their identifier, where the operator knows better than
     /// the signs that weapon finds. Each entry gives its reason, which callers see and the log keeps.
     pub danger: Dangers,
@@ -716,6 +727,7 @@ impl Default for Config {
             modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),
+            mcp: OverMcp::default(),
             danger: Dangers::default(),
             script: ScriptLimits::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),

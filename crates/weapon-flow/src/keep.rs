@@ -67,12 +67,17 @@ const LEFT: &str = "not started: weapon was told to stop, or the one that asked 
 /// The word of the one that asked, which a keeper waits for before it begins.
 pub struct Go(Receiver<()>);
 
+/// Leave the session of the one that asked. A signal of the terminal, or the end of the server, is not meant
+/// for the run.
+pub fn leave_session() -> Result<(), String> {
+    or_say("no session for the job", setsid()).map(drop)
+}
+
 impl Go {
     /// Leave the session of the one that asked and listen for the word. When that one is told to stop, or
     /// ends, before the word is given, this process ends too, with a line for everything it had begun.
     pub fn awaited(audit: &Audit) -> Result<Self, String> {
-        // A signal of the terminal, or the end of the server, is not meant for the job.
-        or_say("no session for the job", setsid())?;
+        leave_session()?;
         let (say, heard) = channel();
         let audit = audit.clone();
         let listen = move || {

@@ -6,7 +6,7 @@
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
 # `script/`, `program/`, `door/` and `catalogue/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs, door.rs and catalogue.rs, and the
-# defaults of `[script]`; `arsenal/`, `local/`, `lookup/`, `reader/` and `flows/` from those of their crates and
+# defaults of `[script]`; `arsenal/`, `jq/`, `local/`, `lookup/`, `reader/` and `flows/` from those of their crates and
 # the default of `lookups`; `rehearsal/` from those of
 # operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
@@ -151,12 +151,32 @@ says = [
   "runs at once, {lookup/programs} programs unless set",
   "one line of at most {local/bytes} bytes",
   "The run is stopped after {local/seconds} seconds, or earlier with `--seconds`, and after {local/mib} MiB of output",
+  "At most {jq/input} KiB in and {jq/answer} KiB out, {jq/seconds} seconds, and {jq/gib} GiB of memory",
+  "two more wait, for at most {jq/wait} seconds",
+  "a fast filter can pass {jq/gib} GiB for a moment",
 ]
 
 [[claim]]
 file = "site/i18n/topics/local-arsenal.toml"
-en = ["is stopped after a minute or after {local/mib} MiB of output"]
-cs = ["po minutě nebo po {local/mib} MiB výstupu se zastaví"]
+en = [
+  "is stopped after a minute or after {local/mib} MiB of output",
+  "Such runs are smaller: {jq/seconds} seconds, {jq/input} KiB in and out, {jq/gib} GiB of memory",
+]
+cs = [
+  "po minutě nebo po {local/mib} MiB výstupu se zastaví",
+  "Takové běhy jsou menší: {jq/seconds} sekund, {jq/input} KiB dovnitř i ven, {jq/gib} GiB paměti",
+]
+
+[[claim]]
+file = "site/i18n/topics/mcp-server.toml"
+en = [
+  "When {jq/calls} are running or waiting",
+  "A message has at most {jq/frame} MiB",
+]
+cs = [
+  "Když jich běží nebo čeká {jq/calls}",
+  "Zpráva má nejvýš {jq/frame} MiB",
+]
 
 [[claim]]
 file = "docs/flows.md"

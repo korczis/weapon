@@ -399,18 +399,27 @@ def questions : List Question := [
       return json% { "answered": $(Seen.last 1 true log.reverse), "failed": $(Seen.last 1 false log.reverse) } },
   { name := "starts"
     cases := ["passive", "active", "local"].flatMap fun mode => [true, false].flatMap fun limits =>
-      [true, false].flatMap fun given => [true, false].flatMap fun granted =>
-        [true, false].flatMap fun orchestrate => [true, false].map fun elevated =>
-          json% { "mode": $(mode), "limits": $(limits), "given": $(given), "granted": $(granted),
-            "orchestrate": $(orchestrate), "elevated": $(elevated) }
+      [("none", false), ("hand", false), ("mcp", false), ("mcp", true)].flatMap fun (given, opened) =>
+        [true, false].flatMap fun granted => [true, false].flatMap fun orchestrate =>
+          [true, false].map fun elevated =>
+            json% { "mode": $(mode), "limits": $(limits), "given": $(given), "opened": $(opened),
+              "granted": $(granted), "orchestrate": $(orchestrate), "elevated": $(elevated) }
     answer := fun case => do
+      -- The one local program that there is.
+      let jq := (← field String case "mode") == "local"
       let run : Arsenal.Run := {
+        jq, opened := ← field Bool case "opened"
         mode := ← (match ← field String case "mode" with
           | "passive" => .ok .passive
           | "active" => .ok .active
           | "local" => .ok .byHand
           | other => throw s!"no mode {other}")
-        limits := ← field Bool case "limits", given := ← field Bool case "given", granted := ← field Bool case "granted"
+        limits := ← field Bool case "limits", granted := ← field Bool case "granted"
+        given := ← (match ← field String case "given" with
+          | "none" => .ok none
+          | "hand" => .ok (some .hand)
+          | "mcp" => .ok (some .mcp)
+          | other => throw s!"no door {other}")
         modes := { defaultModes with orchestrate := ← field Bool case "orchestrate" }
         elevated := ← field Bool case "elevated" }
       return json% { "starts": $(Arsenal.starts run), "looked_up": $(Arsenal.starts (Arsenal.lookedUp run)) } },
