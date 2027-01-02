@@ -37,7 +37,8 @@
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\"}", "out": { "id": 6, "failed": true, "text": "unknown tool: " } },
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":4,", "out": { "id": null, "code": -32700 } },
     { "in": "[{\"id\":5,\"method\":\"ping\"}]", "out": { "id": null, "code": -32600 } },
-    { "in": "42", "out": { "id": null, "code": -32600 } }
+    { "in": "42", "out": { "id": null, "code": -32600 } },
+    { "in": "null", "out": { "id": null, "code": -32600 } }
   ],
   "correlate": [
     { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":2,"replay":false,"mixed":false}, "out": 20 },
