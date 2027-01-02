@@ -78,7 +78,7 @@ pub fn follow(
     audit: &Audit,
     caller: &str,
     turn: Option<Turn>,
-    files: &[File],
+    files: &[&File],
 ) -> Result<i32, String> {
     watch(guard, audit, caller, turn, files, Terminal, || false).map(code)
 }
@@ -136,7 +136,7 @@ pub(crate) fn watch(
     audit: &Audit,
     caller: &str,
     mut turn: Option<Turn>,
-    files: &[File],
+    files: &[&File],
     mut sink: impl Sink,
     stop: impl Fn() -> bool + Send + 'static,
 ) -> Result<Went, String> {

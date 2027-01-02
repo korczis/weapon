@@ -254,10 +254,9 @@ impl Param {
         }
         let mut words = Vec::new();
         for value in values {
-            let value = self.read(tool, value)?;
             match self.spelling {
-                Spelling::Flag(flag) => words.extend([flag.into(), value]),
-                Spelling::Positional => words.push(value),
+                Spelling::Flag(flag) => words.extend([flag.into(), value.clone()]),
+                Spelling::Positional => words.push(value.clone()),
                 Spelling::Around(before, after) => words.push(format!("{before}{value}{after}")),
                 Spelling::Created(end) if !value.ends_with(end) => {
                     let name = self.name;

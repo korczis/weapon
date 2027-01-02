@@ -2,13 +2,17 @@
 //! nobody is called and nothing is written over. Each trap is sprung first by a plain ffmpeg, so that a
 //! test that finds nothing has looked in the right place. ADR 0029 says what closes what.
 
-use std::fs;
-use std::io::Write;
+use std::fs::{self, File};
+use std::io::{IoSlice, Write};
+use std::mem::MaybeUninit;
 use std::net::{Ipv4Addr, TcpListener};
+use std::os::fd::{AsFd, OwnedFd};
+use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
+use rustix::net::{sendmsg, SendAncillaryBuffer, SendAncillaryMessage, SendFlags};
 use serde_json::{json, Value};
 
 mod common;
@@ -489,6 +493,76 @@ fn a_part_of_a_file_is_not_left_behind() {
     }
 }
 
+/// `ffmpeg-convert` in a shell that lets it have this many open files.
+fn narrow(desk: &Desk, most: u32, guarded: &[&str]) -> Command {
+    let weapon = desk.command();
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", "ulimit -n $1 && shift && exec \"$@\"", "sh"]);
+    command.arg(most.to_string()).arg(weapon.get_program());
+    command.args(weapon.get_args()).args(guarded);
+    let set = weapon.get_envs();
+    command.envs(set.filter_map(|(name, value)| Some((name, value?))));
+    command.args(["arsenal", "local", "ffmpeg-convert"]);
+    command.args(["input=film.mp4", "output=new.mp4"]);
+    command.current_dir(&desk.0).stdin(Stdio::null());
+    command
+}
+
+/// A system that gives weapon too few open files refuses at one step after another. Whichever it is, the
+/// user hears it, and neither a new file nor the folder of the run stays.
+#[test]
+fn a_job_without_enough_open_files_leaves_nothing() {
+    let desk = Desk::with("media-descriptors", "ffmpeg", "exec /bin/cat");
+    fs::write(desk.0.join("film.mp4"), "film").unwrap();
+    let new = desk.0.join("new.mp4");
+    for most in 6..99 {
+        let out = narrow(&desk, most, &[]).output().unwrap();
+        let why = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+        let mut left = fs::read_dir(desk.0.join("tmp")).unwrap();
+        assert!(left.next().is_none(), "{most}: {why}");
+        if out.status.success() {
+            assert_eq!(fs::read(&new).unwrap(), b"film");
+            return;
+        }
+        assert!(why.contains("open files"), "{most}: {why}");
+        assert!(!new.exists(), "{most}: {why}");
+    }
+    panic!("99 open files are not enough");
+}
+
+/// The same for the guard alone, which starts the program: it gets both files and the word to begin from
+/// this test, in the place of the first process, and the program runs only when everything is there.
+#[test]
+fn a_guard_without_enough_open_files_starts_nothing() {
+    let desk = Desk::with("media-guard", "ffmpeg", ": > $D/started; exec /bin/cat");
+    let (film, new) = (desk.0.join("film.mp4"), desk.0.join("new.mp4"));
+    fs::write(&film, "film").unwrap();
+    for most in 6..99 {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        for file in [File::open(&film), File::create(&new)] {
+            let file = file.unwrap();
+            let files = [file.as_fd()];
+            let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
+            let mut with = SendAncillaryBuffer::new(&mut space);
+            with.push(SendAncillaryMessage::ScmRights(&files));
+            sendmsg(&ours, &[IoSlice::new(b"i")], &mut with, SendFlags::empty()).unwrap();
+        }
+        (&ours).write_all(b"g").unwrap();
+        let mut guard = narrow(&desk, most, &["--guarded"]);
+        let out = guard.stdin(OwnedFd::from(theirs)).output().unwrap();
+        let why = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+        let started = desk.0.join("started").exists();
+        let mut left = fs::read_dir(desk.0.join("tmp")).unwrap();
+        assert!(left.next().is_none(), "{most}: {why}");
+        if out.status.success() {
+            assert!(started && fs::read(&new).unwrap() == b"film");
+            return;
+        }
+        assert!(!started, "{most}: {why}");
+    }
+    panic!("99 open files are not enough");
+}
+
 /// Whoever presses Ctrl-C is not left with a half film, nor with an ffmpeg that goes on.
 #[test]
 fn a_job_that_is_stopped_leaves_nothing() {
@@ -537,12 +611,12 @@ fn a_time_is_longer_only_for_what_makes_a_file() {
 fn a_guard_without_a_new_file_starts_nothing() {
     let desk = Desk::with("media-hand", "ffmpeg", ": > $D/started");
     fs::write(desk.0.join("film.mp4"), "film").unwrap();
-    let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+    let (ours, theirs) = UnixStream::pair().unwrap();
     (&ours).write_all(b"xx").unwrap();
     let mut command = desk.command();
     command.args(["--guarded", "arsenal", "local", "ffmpeg-convert"]);
     command.args(["input=film.mp4", "output=new.mp4"]);
-    command.stdin(Stdio::from(std::os::fd::OwnedFd::from(theirs)));
+    command.stdin(Stdio::from(OwnedFd::from(theirs)));
     let out = command.output().unwrap();
     let why = String::from_utf8(out.stderr).unwrap();
     assert!(why.contains("did not arrive"), "{why}");

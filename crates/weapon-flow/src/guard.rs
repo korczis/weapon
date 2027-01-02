@@ -54,11 +54,12 @@ const EMPTY: &str = "it ended without an error and wrote nothing into the new fi
 pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
     let prepared = prepare(&to, cleared.plan());
-    let (wire, home, files, made) = prepared.map_err(|e| format!("not started: {e}"))?;
+    let (wire, home, files) = prepared.map_err(|e| format!("not started: {e}"))?;
     let run = cleared.begin(Utc::now())?;
     // Whoever has to write the end in the place of this process names that line.
     say(&wire, &format!("begun {}", run.begun.line()));
     let (over, short) = (Arc::default(), Arc::default());
+    let made = files.output.clone();
     let (mut child, (open, opened)) = (None, channel());
     let started = start(
         &run,
@@ -79,7 +80,7 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     // The next run need not wait until somebody has read what is left of the output.
     drop(turn);
     over.store(true, Ordering::SeqCst);
-    let empty = |file: File| file.metadata().is_ok_and(|of| of.len() == 0);
+    let empty = |file: Arc<File>| file.metadata().is_ok_and(|of| of.len() == 0);
     let nothing = code == Some(0) && made.is_some_and(empty);
     let why = why.or_else(|| nothing.then(|| EMPTY.into()));
     let end = match (why, trouble) {
@@ -143,13 +144,13 @@ impl Drop for Home {
 /// The files that the first process opened for the program.
 struct Files {
     input: Option<File>,
-    output: Option<File>,
+    output: Option<Arc<File>>,
 }
 
 /// Everything that can fail before the start is logged: the signals, the wire from the first
 /// process with the files that the plan names, and an empty home for the program, so that it finds no
-/// configuration. The last one is the new file once more, to look at when the program has ended.
-fn prepare(to: &Sender<Word>, plan: &Plan) -> io::Result<(UnixStream, Home, Files, Option<File>)> {
+/// configuration.
+fn prepare(to: &Sender<Word>, plan: &Plan) -> io::Result<(UnixStream, Home, Files)> {
     hear_signals(to)?;
     // A guard that stands still would guard nothing. Listening replaces the signal's effect.
     for quiet in [Signal::TSTP, Signal::TTIN, Signal::TTOU] {
@@ -160,8 +161,7 @@ fn prepare(to: &Sender<Word>, plan: &Plan) -> io::Result<(UnixStream, Home, File
     wire.peer_addr()?;
     // They lie there already, before anything that the thread below reads, in this order.
     let one = |named: &Option<String>| named.as_ref().map(|_| take(&wire)).transpose();
-    let (input, output) = (one(&plan.input)?, one(&plan.output)?);
-    let made = output.as_ref().map(File::try_clone).transpose()?;
+    let (input, output) = (one(&plan.input)?, one(&plan.output)?.map(Arc::new));
     let (mut from, to) = (wire.try_clone()?, to.clone());
     let hear = move || {
         while from.read_exact(&mut [0]).is_ok() {
@@ -175,7 +175,7 @@ fn prepare(to: &Sender<Word>, plan: &Plan) -> io::Result<(UnixStream, Home, File
     // The program works in this folder, where a relative path would mean something else.
     let home = std::path::absolute(std::env::temp_dir())?.join(name);
     std::fs::DirBuilder::new().mode(0o700).create(&home)?;
-    Ok((wire, Home(home), Files { input, output }, made))
+    Ok((wire, Home(home), Files { input, output }))
 }
 
 /// Start the gate of the program and the threads around it.
@@ -211,8 +211,10 @@ fn start(
         both = Some((file(ours.try_clone()?), file(ours)));
     }
     if let Some(output) = files.output {
-        bounded(output.try_clone()?, Arc::clone(over), to.clone())?;
-        command.stdout(output);
+        let own = output.try_clone();
+        command.stdout(
+            own.and_then(|own| bounded(output, Arc::clone(over), to.clone()).map(|()| own))?,
+        );
     }
     let child = child.insert(command.spawn()?);
     // It still holds the other end of the error output, which would never end.
@@ -272,7 +274,7 @@ fn file(from: impl Into<OwnedFd>) -> File {
 }
 
 /// Stop a program whose file grows too large. It may write some more until somebody looks again.
-fn bounded(made: File, over: Arc<AtomicBool>, to: Sender<Word>) -> io::Result<()> {
+fn bounded(made: Arc<File>, over: Arc<AtomicBool>, to: Sender<Word>) -> io::Result<()> {
     let small = move || {
         made.metadata()
             .is_ok_and(|of| of.len() <= gate::LARGEST_FILE)

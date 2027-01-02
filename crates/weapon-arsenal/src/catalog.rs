@@ -996,14 +996,16 @@ impl Wrapped for Tool {
                         Source::Caller => param::given(param, &params, given),
                         Source::Permit(which) => limit(which)?,
                     };
+                    let read = values.iter().map(|value| param.read(self.id, value));
+                    let values = read.collect::<Result<Vec<_>, _>>()?;
                     argv.extend(param.spell(self.id, &values)?);
-                    let named = || values.first().map(|value| param.read(self.id, value));
+                    let named = values.into_iter().next();
                     match param.spelling {
                         Spelling::Stdin | Spelling::Opened => {
-                            input = Some(named().transpose()?.unwrap_or(STDIN.into()));
+                            input = Some(named.unwrap_or(STDIN.into()));
                             handed = param.spelling == Spelling::Opened;
                         }
-                        Spelling::Created(_) => output = named().transpose()?,
+                        Spelling::Created(_) => output = named,
                         _ => {}
                     }
                 }

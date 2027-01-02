@@ -450,7 +450,7 @@ fn arsenal(
         // Judging says what is missing, where a turn could only say that there is no file.
         judge().map_err(anyhow::Error::msg)?;
     }
-    let (mut files, mut made) = (Vec::new(), None);
+    let (mut input, mut made) = (None, None);
     if asked.given.is_some() {
         let cleared = judge().map_err(anyhow::Error::msg)?;
         let plan = cleared.plan();
@@ -458,13 +458,12 @@ fn arsenal(
             true => weapon_flow::handed,
             false => weapon_flow::input,
         };
-        let input = plan.input.as_ref().map(|named| open(plan.tool, named));
-        files.extend(input.transpose().map_err(anyhow::Error::msg)?);
+        let opened = plan.input.as_ref().map(|named| open(plan.tool, named));
+        input = opened.transpose().map_err(anyhow::Error::msg)?;
         made = weapon_flow::output(plan).map_err(anyhow::Error::msg)?;
     }
-    if let Some(made) = &made {
-        files.push(made.file.try_clone()?);
-    }
+    let files = input.iter().chain(made.as_ref().map(|made| &made.file));
+    let files: Vec<_> = files.collect();
     let turn = turn(Turn::first)?;
     let exit = match kept {
         Some(_) => weapon_flow::follow_while_asked(guard, &audit, caller, turn, lookup::AT_LAST),
