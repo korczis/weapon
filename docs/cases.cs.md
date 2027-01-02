@@ -1,4 +1,4 @@
-<!-- of: a211b0c6 -->
+<!-- of: dbb91ba5 -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -46,7 +46,7 @@ sedmý řádek a `a3#P2` strana. Místo, které neexistuje, weapon odmítne.
 | `question` | `u1` | ne |  | `ask` |
 | `recommendation` | `n1` | ne | `because` |  |
 | `decision` | `d1` | ano | `result` |  |
-| `action` | `m1` | ne | `owner` | `because`, `due` |
+| `action` | `m1` | ne | `owner` | `because`, `due`, `measure`, `system`, `device`, `device_name`, `keeps`, `pid`, `started`, `sha256`, `before`, `touches` |
 <!-- /derived -->
 
 **Revize** říká, kdo výrok posoudil a proč. Co bylo potvrzeno nebo odmítnuto, takové zůstane; oprava je nový výrok, který uvádí ten
@@ -288,6 +288,52 @@ Od okamžiku v `vouched_from` weapon ručí za to, že se bajty nezměnily. O do
 - Jiné podoby obrazů, třeba prostou kopii nebo AFF4, weapon uloží a zkopíruje jako soubor. U prosté kopie `--reference` hned porovná SHA-256. Zašifrované
   médium zůstane zašifrované: otevřít ho weapon neumí.
 
+## Zásah na zařízení
+
+Opatření může být i takové, které weapon odešle do systému, jímž klient spravuje svá zařízení: odpojí zařízení, znovu ho připojí, nebo ukončí jeden
+proces. Prvním takovým systémem je Microsoft Defender for Endpoint. Vyzkoušené je to jen proti simulovanému systému, proto začněte na zařízení, které k tomu vyhradíte.
+
+```sh
+weapon case state CASE action "Cut desk-1 off" --by "an analyst" --fact "owner=the client" --fact measure=isolate \
+    --fact system=edr --fact device=ID --fact device_name=desk-1.example.com --fact keeps=management_only \
+    --fact before=collected_first --fact "touches=open connections"
+weapon case review CASE m1 reviewed --by "an analyst" --why "The id is from the console of the system"
+WEAPON_TOKEN=$TOKEN_OF_CLIENT weapon case review CASE m1 authorized --by "the client" --why "It sends data out"
+WEAPON_TOKEN=$TOKEN_OF_ANALYST weapon case measure CASE m1 --device desk-1.example.com --by "an analyst" --why "Agreed by phone"
+weapon case measure-state CASE o1        # ptejte se, dokud neodpoví confirmed; `answer` uvádí podklad, tady a2
+WEAPON_TOKEN=$TOKEN_OF_ANALYST weapon case review CASE m1 performed --by "an analyst" --why "The system confirms it" --supports a2
+```
+
+`ID` je id zařízení v Defenderu, čtyřicet znaků 0-9 a a-f. Oba lidé mají v konfiguraci `[[principal]]` druhu `person` a `edr` je `name` správcovského
+systému v `[[manager]]`, který dovoluje `isolate`.
+
+- **Podílejí se dva lidé**, každý s vlastním tokenem: jeden zásah autorizuje, druhý ho spustí. Skript, flow ani asistent ho nemohou autorizovat, spustit ani uzavřít,
+  jen navrhnout. Kdo má token člověka, platí za něj.
+- **Autorizace platí 24 hodin**, a ne déle, než říká `due` opatření. Potom opatření navrhněte znovu.
+- **Před odesláním** weapon porovná id a název zařízení s tím, co říká systém. Odmítne, dokud systém na tomtéž zařízení pracuje na jiném zásahu, a také dokud je totéž otevřené v jiném případu.
+- **Pokyn se nejdřív zapíše do případu.** I po ztracené odpovědi tak zůstane stopa: pokyn je pak `not_known` a totéž se neodešle znovu, dokud systém neřekne,
+  že zásah selhal, nebo ho nemá v seznamu. Když čekání vzdal sám systém, zůstane pokyn `not_known`: podívejte se na zařízení.
+- **Pokyn, o kterém už systém nic neřekne, uzavře člověk.** Podívá se na zařízení, přidá do případu podklad, který jeho stav ukazuje, a posoudí opatření
+  jako `performed` nebo `cancelled` s tímto místem v `--supports`. Potom jde autorizovat nové opatření.
+- **Dokud nikdo neví, jak pokyn dopadl**, případ nejde smazat. Dokud některý případ ve složce nejde přečíst, žádný zásah se
+  neodešle a odmítnutí ten případ jmenuje. Podívejte se do jeho složky, a pokud je poškozená, přesuňte ji mimo ostatní.
+
+| Stav pokynu | Co říká | Odeslat znovu |
+| --- | --- | --- |
+| `not_known` | žádná odpověď, která by to rozhodla; zásah mohl proběhnout | ne |
+| `accepted` | systém ho převzal a nic není potvrzeno | ne |
+| `confirmed` | systém říká, že je hotovo | ne |
+| `failed` | systém ho odmítl, nebyl dostupný, nebo říká, že zásah selhal či byl zrušen | ano |
+| `absent` | ani po deseti minutách není v úplném seznamu systému | ano |
+
+- **Co systém o zásahu řekne**, uloží se jako podklad; z odmítnutí se zapíše jen jeho kód. Člověk tento podklad cituje, když zapisuje, že opatření bylo provedeno. Jestli je zařízení opravdu odpojené, ověřte ještě jinou cestou.
+- **Proces** určuje číslo, čas spuštění na milisekundy i s časovým pásmem a SHA-256 programu malými písmeny, protože Windows číslo ukončeného procesu přidělí dalšímu. Správce nahraje
+  `scripts/defender/weapon-end-process.ps1` do knihovny systému. Skript všechny tři údaje porovná přímo na zařízení a ukončí právě ten proces, nebo žádný.
+  Musí tam být zapnuté živé reakce (live response) a skript buď podepsaný klientem, nebo povolené nepodepsané skripty.
+- **`[[manager]]`** ve `weapon.example.toml` pojmenuje systém a zásahy, se kterými klient souhlasil. Bez této položky se nikdy nic neodešle.
+
+Důvody jsou v [ADR 0028](adr/0028-a-measure-is-sent-once-and-by-a-second-person.md).
+
 ## Kde leží a kdo ho přečte
 
 Složka se jmenuje po auditním logu a má za jménem `.cases`, bez nastavení tedy `.weapon/audit.jsonl.cases`. Vstoupit do ní smí jen váš účet.
@@ -310,7 +356,7 @@ Pohled **Případy** na stránce `/console` pracuje s případy serveru, ze kter
 
 - **Přehled**: kroky jeho služby, hotové i chybějící, a co je ještě otevřené.
 - **Tvrzení**: každé se svými údaji, místy, revizemi a s tím, co ho opravuje. Nové se píše ve formuláři, který se ptá jen na údaje svého
-  druhu, a revize nabízí jen stavy, které smějí následovat.
+  druhu, a revize nabízí jen stavy, které smějí následovat. Autorizovaný zásah se odesílá odtud a jeho pokyny jsou vypsané pod ním.
 - **Časová osa** a **Vztahy**: události v pořadí a entity jako graf. Čára v něm je plná, když vztah uvádí zdroj, čárkovaná, když je
   odvozený, a tečkovaná, když je to jen kandidát.
 - **Podklady**: co klient předal a co z toho vzniklo. Vyberete soubor, nebo napíšete text; jeden požadavek unese jen malý soubor a

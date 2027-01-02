@@ -537,6 +537,8 @@ fn typed(operation: &str) -> &str {
         "handle" => "case handle",
         "witness" => "case witness",
         "export_case" => "case export",
+        "measure" => "case measure",
+        "measure_state" => "case measure-state",
         "forget_case" => "case forget",
         other => other,
     }

@@ -64,6 +64,12 @@
       "en": "Nearly all of its time is the program of the witness and `ssh-keygen`, which checks the signature. weapon's own share is reading the case, which the benchmark of `case` measures.",
       "cs": "Skoro celý čas zabere program svědka a `ssh-keygen`, který ověří podpis. Vlastní podíl weaponu je čtení případu a to měří benchmark operace `case`." } } },
     "export_case": { "theorems": ["Weapon.Evidence.holds_is_whole", "Weapon.Evidence.nothing_holds_by_itself", "Weapon.Evidence.a_contradiction_shows"] },
+    "measure": { "theorems": ["Weapon.Measures.two_persons_send", "Weapon.Measures.no_blind_repeat", "Weapon.Measures.at_most_one_may_have_happened"], "reasons": { "benchmark": {
+      "en": "Nearly all of its time is four questions to the management system. weapon's own share is reading and writing the case, which the benchmarks of `case` and `handle` measure.",
+      "cs": "Skoro celý čas zaberou čtyři dotazy do správcovského systému. Vlastní podíl weaponu je čtení a zápis případu a ten měří benchmarky operací `case` a `handle`." } } },
+    "measure_state": { "theorems": ["Weapon.Measures.accepted_was_there", "Weapon.Measures.an_end_stays"], "reasons": { "benchmark": {
+      "en": "Nearly all of its time is the questions to the management system. weapon's own share is reading and writing the case, which the benchmarks of `case` and `handle` measure.",
+      "cs": "Skoro celý čas zaberou dotazy do správcovského systému. Vlastní podíl weaponu je čtení a zápis případu a ten měří benchmarky operací `case` a `handle`." } } },
     "forget_case": { "reasons": { "theorems": {
       "en": "It compares the title and deletes one folder. That the folder is gone is a fact about the disk, and a test looks there.",
       "cs": "Porovná název a smaže jednu složku. Že složka zmizela, je skutečnost na disku a dívá se tam test." } } },

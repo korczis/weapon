@@ -158,6 +158,20 @@ Weapon.Log.what_is_written_is_whole: propext
     Weapon.Log.what_is_written_is_whole {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log : List (Log.Line Hash Text)) (texts : List Text) (w : Log.whole hash log = true) : Log.whole hash (Log.write hash log texts) = true
 Weapon.Log.whole_of_append: propext
     Weapon.Log.whole_of_append {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (newer older : List (Log.Line Hash Text)) (w : Log.whole hash (newer ++ older) = true) : Log.whole hash older = true
+Weapon.Measures.accepted_was_there: propext
+    Weapon.Measures.accepted_was_there (older : List Measures.Stage) (s : Measures.Sent) (n : s.named = true) (a : s.stage ≠ Measures.Stage.absent) : (List.foldl Measures.Sent.hears s older).stage ≠ Measures.Stage.absent
+Weapon.Measures.an_end_stays: propext
+    Weapon.Measures.an_end_stays (now to : Measures.Stage) (h : now = Measures.Stage.absent ∨ now = Measures.Stage.confirmed ∨ now = Measures.Stage.failed) : now.leadsTo to = false
+Weapon.Measures.at_most_one_may_have_happened: Quot.sound, propext
+    Weapon.Measures.at_most_one_may_have_happened (all : List Measures.Happens) (s : Measures.Sent) : s ∈ (Measures.run all).tail → s.stage.mayRepeat = true
+Weapon.Measures.fold_keeps: Quot.sound, propext
+    Weapon.Measures.fold_keeps (all : List Measures.Happens) (sent : List Measures.Sent) (h : ∀ (s : Measures.Sent), s ∈ sent.tail → s.stage.mayRepeat = true) (s : Measures.Sent) : s ∈ (List.foldl Measures.step sent all).tail → s.stage.mayRepeat = true
+Weapon.Measures.no_blind_repeat: propext
+    Weapon.Measures.no_blind_repeat (h : Measures.Hands) (now : Measures.Sent) (older : List Measures.Sent) (n : now.stage.mayRepeat = false) : Measures.permits h (now :: older) = false
+Weapon.Measures.step_keeps: Quot.sound, propext
+    Weapon.Measures.step_keeps (sent : List Measures.Sent) (e : Measures.Happens) (h : ∀ (s : Measures.Sent), s ∈ sent.tail → s.stage.mayRepeat = true) (s : Measures.Sent) : s ∈ (Measures.step sent e).tail → s.stage.mayRepeat = true
+Weapon.Measures.two_persons_send: propext
+    Weapon.Measures.two_persons_send (h : Measures.Hands) (sent : List Measures.Sent) (p : Measures.permits h sent = true) : h.authorized = true ∧ h.permitted = true ∧ h.starts = true ∧ h.two = true
 Weapon.Seen.a_told_end_has_its_beginning: Classical.choice, Quot.sound, propext
     Weapon.Seen.a_told_end_has_its_beginning (whom n : Nat) (well : Bool) (log : List Seen.Line) (told : Seen.last whom well log = some n) : ∃ run newer old, log = newer ++ Seen.Line.ends run well :: old ∧ n = old.length + 1 ∧ Seen.Line.begins run whom ∈ old
 Weapon.Seen.an_end_counts_once: Classical.choice, Quot.sound, propext

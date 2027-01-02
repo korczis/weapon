@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DEVICE, simulated } from './manager-simulated.mjs';
 import { accessible, overflow, WAIT } from './site-suite.mjs';
 import { weapon } from './weapon-server.mjs';
 
@@ -624,5 +625,101 @@ export async function deskStrange(r, l, { server }) {
     await page.locator('[data-view=cases] [data-none]', { hasText: none }).waitFor({ timeout: WAIT });
   } finally {
     blind.end();
+  }
+}
+
+/** A measure on a device: proposed by one person, authorized by another, sent by the first, and followed to its end. */
+export async function deskMeasured(r, l) {
+  const { page, it } = r;
+  const [ann, ben] = ['ann_'.repeat(9), 'ben_'.repeat(9)];
+  Object.assign(process.env, { WEAPON_E2E_ANN: ann, WEAPON_E2E_BEN: ben, WEAPON_E2E_SYSTEM: 'constructed' });
+  const system = await simulated();
+  const person = (id) => `[[principal]]\nid = '${id}'\nkind = 'person'\ntoken_env = 'WEAPON_E2E_${id.toUpperCase()}'\n`;
+  const server = await weapon({ local: r.token, config: () => `${person('ann')}${person('ben')}[[manager]]
+name = 'edr'
+kind = 'defender'
+tenant = 'example'
+client_id = 'weapon'
+secret_env = 'WEAPON_E2E_SYSTEM'
+allow = ['isolate']
+api = '${system.url}'
+` });
+  try {
+    const { idle, fold, send, op } = hands(r, server);
+    const { case: id } = await op('open_case', { title: 'Cut a device off', question: 'Is it safe?', client: 'Example Ltd', synthetic: true }, ann);
+    const review = (item, to, by) => op('review', { case: id, item, to, by: 'somebody', why: 'It was checked' }, by);
+    const all = await r.go(server, `&view=cases&case=${id}&part=statements`, ann);
+    const [w, told] = [all.desk, all.case];
+    await idle();
+
+    // The form of an action asks for what a measure needs, and the server says what is missing.
+    const place = await fold('state');
+    await place.locator('[data-kind]').first().selectOption('action');
+    const wanted = { text: 'Cut desk-1 off', by: 'ann', owner: 'the client', measure: 'isolate', system: 'edr', device: DEVICE.id,
+      device_name: DEVICE.computerDnsName, before: 'collected_first', touches: 'open connections' };
+    await send(place, wanted);
+    await place.locator('[data-said=answer][data-kind=error]').waitFor({ timeout: WAIT });
+    await send(place, { keeps: 'management_only' });
+    const one = it('statement', 'm1');
+    await one.waitFor({ timeout: WAIT });
+    await idle();
+    // Nobody authorized it, so nothing offers to send it.
+    assert.equal(await one.locator('[data-fold=measure]').count(), 0);
+    await review('m1', 'reviewed', ann);
+    await review('m1', 'authorized', ben);
+    const again = async () => {
+      await it('act', 'refresh').last().click();
+      await idle();
+    };
+    await again();
+
+    const order = (n) => it('order', `o${n}`);
+    const start = async () => {
+      const form = await fold('measure', one);
+      assert.equal(await form.locator('[data-about]').textContent(), w.measure_about);
+      await send(form, { device: 'desk-2', by: 'ann', why: 'It still sends' });
+      await form.locator('[data-said=answer][data-kind=error]').waitFor({ timeout: WAIT });
+      await send(form, { device: DEVICE.computerDnsName });
+    };
+    const look = async (n, stage) => {
+      await order(n).locator('[data-act=measure-state]').click();
+      await order(n).getByText(told.stages[stage].word, { exact: true }).waitFor({ timeout: WAIT });
+      await idle();
+    };
+    // The first answer gets lost: nobody knows, and nobody may send it again before the system was asked.
+    system.world.lose = true;
+    await start();
+    await order(1).getByText(told.stages.not_known.word, { exact: true }).waitFor({ timeout: WAIT });
+    await idle();
+    assert.equal(await one.locator('[data-fold=measure]').count(), 0);
+    system.world.status = 'Failed';
+    await look(1, 'failed');
+    assert.equal(await order(1).locator('[data-act=measure-state]').count(), 0);
+
+    // It failed, so it may be sent once more. What the system says is the material for the next review.
+    Object.assign(system.world, { lose: false, status: 'Succeeded' });
+    await start();
+    await order(2).getByText(told.stages.accepted.word, { exact: true }).waitFor({ timeout: WAIT });
+    await idle();
+    assert.equal(system.world.sent.length, 2);
+    // Who showed the token stands beside the name that was typed, and a simulated system says so.
+    await order(2).getByText(`edr, ${w.simulated}`, { exact: true }).waitFor({ timeout: WAIT });
+    assert.match(await order(2).textContent(), new RegExp(`ann \\(${w.token_of} ann\\)`));
+    const count = await order(2).locator('[data-to]').count();
+    assert.ok(count, 'the answer of the system has no link');
+    assert.ok(await overflow(page) <= 0, 'an order is wider than a phone');
+    await accessible(page, `${l.lang} /console, a measure`);
+    await r.shot('case-measure');
+    // A system that cannot be reached leaves the order as it was, and the page says why.
+    const { sent } = system.world;
+    system.world.sent = [];
+    await order(2).locator('[data-act=measure-state]').click();
+    await order(2).locator('[data-kind=error]').waitFor({ timeout: WAIT });
+    system.world.sent = sent;
+    await look(2, 'confirmed');
+    assert.equal(await one.locator('[data-fold=measure]').count(), 0);
+  } finally {
+    server.end();
+    system.end();
   }
 }

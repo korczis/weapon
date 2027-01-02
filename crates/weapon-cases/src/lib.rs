@@ -5,6 +5,7 @@
 //! - [`cite`]: where in an artifact a statement has its support, checked against the bytes;
 //! - [`who`]: who worked on it, as weapon verified it;
 //! - [`journal`]: the file of a case, one line per change, each with the hash of the one before;
+//! - [`measure`]: a measure on a managed device, who permits it and what is known of it;
 //! - [`case`]: the state that the lines add up to;
 //! - [`custody`]: what happened to the material, from its import to a confirmed receipt;
 //! - [`export`]: a folder that can be verified without weapon;
@@ -32,6 +33,7 @@ pub mod image;
 pub mod intake;
 pub mod item;
 pub mod journal;
+pub mod measure;
 pub mod outcome;
 pub mod pack;
 pub mod read;

@@ -25,7 +25,8 @@ chrono = { version = "0.4", features = ["serde", "clock"], default-features = fa
 # One exact version: `internals` opens the hook that stops a script while it is read (rhai_engine.rs),
 # and Rhai promises nothing about it from one version to the next. Raise it with the tests of that file.
 rhai = { version = "=1.27.0", features = ["serde", "internals"] }
-ureq = { version = "2", default-features = false, features = ["json"] }
+# `tls` speaks to a management system (measures on managed devices). A joined MCP server is still asked over http alone.
+ureq = { version = "2", default-features = false, features = ["json", "tls"] }
 wasmi = { version = "2.0.6", default-features = false, features = ["std", "stable", "validate", "auto-dispatch"] }
 sha2 = "0.10"
 base64 = "0.22"

@@ -73,6 +73,8 @@ pub(crate) enum View {
     Timeline,
     /// What happened to the material, from its import to a confirmed receipt.
     Custody,
+    /// The measures that were sent, each with what became of it.
+    Orders,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -229,7 +231,7 @@ pub(crate) mod form {
             &["case"],
             json!({
                 "case": the_case(),
-                "view": { "type": "string", "enum": ["overview", "artifacts", "statements", "runs", "timeline", "custody"],
+                "view": { "type": "string", "enum": ["overview", "artifacts", "statements", "runs", "timeline", "custody", "orders"],
                     "description": "What to list; the overview says what the case still lacks" },
                 "offset": whole("How many entries to leave out, from `next` of the answer before"),
             }),
@@ -415,6 +417,7 @@ impl Desk<'_> {
         By {
             door: self.caller,
             who: self.audit.who(),
+            script: self.audit.is_a_script(),
         }
     }
 
@@ -503,6 +506,7 @@ impl Desk<'_> {
             View::Runs => page(&case.runs, asked.offset),
             View::Timeline => page(&case.timeline(), asked.offset),
             View::Custody => page(&case.custody, asked.offset),
+            View::Orders => page(&case.orders, asked.offset),
         };
         let mut told = json!({ "case": case.id, "view": asked.view, "shown": shown, "next": next });
         clear(&mut told);

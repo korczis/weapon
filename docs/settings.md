@@ -151,6 +151,15 @@ change, so to fill a very long list entry by entry takes long.
 | `live_origins` | none |
 | `local_token` | none |
 | `lookups` | `4` |
+| `manager` | none |
+| `manager.allow` | none |
+| `manager.api` | `"https://api.security.microsoft.com"` |
+| `manager.client_id` | has to be there |
+| `manager.kind` | has to be there |
+| `manager.name` | has to be there |
+| `manager.script` | none |
+| `manager.secret_env` | has to be there |
+| `manager.tenant` | has to be there |
 | `max_depth` | `4` |
 | `modes.elevated` | `false` |
 | `modes.exec` | `false` |

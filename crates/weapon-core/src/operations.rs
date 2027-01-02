@@ -22,7 +22,6 @@ use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
 use crate::evidence;
 use crate::findings;
-use crate::images;
 use crate::jobs;
 use crate::library::{hash, Library};
 use crate::lookup::{Lookup, Question};
@@ -32,6 +31,7 @@ use crate::providers;
 use crate::reactor::{Limits, Reactor};
 use crate::remote::{Caller, Effect, Hub};
 use crate::rhai_engine::on_its_stack;
+use crate::{images, measures};
 
 /// The modes that have to be on. [`Desk::run`] asks for them before the operation, for every caller,
 /// and the documents, the OpenAPI document and the page read them here. In JSON it is the list of
@@ -578,6 +578,22 @@ pub const OPERATIONS: &[Operation] = &[
         needs: Needs::Introspect,
         input: evidence::form::export,
         run: |desk, own, input| desk.open(own, input, Desk::export_case),
+    },
+    Operation {
+        name: "measure",
+        about: "Send an authorized measure to the management system: cut a device off, connect it again, or end one process. A person starts it, and another one authorized it. The answer says accepted, and not done",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: measures::form::take,
+        run: |desk, own, input| desk.open(own, input, Desk::measure),
+    },
+    Operation {
+        name: "measure_state",
+        about: "Ask the management system what became of a measure, and keep its answer in the case. One whose answer was lost is looked for there, and never sent again by itself",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: measures::form::ask,
+        run: |desk, own, input| desk.open(own, input, Desk::measure_state),
     },
     Operation {
         name: "forget_case",

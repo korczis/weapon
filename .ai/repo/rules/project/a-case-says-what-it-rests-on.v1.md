@@ -34,6 +34,8 @@ nobody knows. ADR 0018 says how a case is kept.
 - A working copy has a name only when its hash is the one that was verified. A part that a program left behind is removed, and no handling stands for it.
 - An export is called whole only when a reference from outside confirms its last line and nothing was left out. `weapon-verify` takes no code from the crates that write exports.
 - An action is performed or verified only with a place that shows it.
+- A measure on a device is one of the three in `measure.rs` and never a command or a script that a caller names. One person authorizes it, another one
+  starts it, a person closes it, and none of them is a script or an agent. Who may do that is judged under the lock of the journal. A permission holds 24 hours. The order is written before it is sent, and one that is not known, accepted or confirmed is never sent again (ADR 0028).
 - A service is a file in `crates/weapon-cases/packs` with its limits, in both languages, and every operation it needs exists.
 - A register of a service says who gets an answer, what it shows and what it leaves out. A required one that was not asked about
   everyone keeps the case open, and one that the people show only to each other is refused (ADR 0024).
@@ -53,7 +55,7 @@ whether a statement is true or a review was careful.
 
 ```sh
 cargo test -p weapon-cases -p weapon-verify -p weapon-core
-cargo test -p weapon --test cases --test who --test evidence --test images
+cargo test -p weapon --test cases --test who --test evidence --test images --test measures
 bash scripts/lean.sh
 ```
 
@@ -88,6 +90,17 @@ bash scripts/lean.sh
     "crates/weapon/tests/images.rs::nothing_is_taken_that_was_not_put_there_for_it",
     "crates/weapon-cases/src/acquisition.rs::each_kind_has_to_say_what_it_cannot_show",
     "crates/weapon-cases/tests/proof_cases.rs::an_image_is_judged_as_its_model_says",
+    "crates/weapon-cases/tests/measures.rs::the_orders_of_a_case_are_those_of_its_model",
+    "crates/weapon-cases/tests/measures.rs::a_measure_is_started_by_a_person_after_another_one_permitted_it",
+    "crates/weapon-cases/tests/measures.rs::what_was_sent_is_neither_forgotten_nor_replaced",
+    "crates/weapon-cases/tests/measures.rs::a_permission_is_given_by_hand_and_ends",
+    "crates/weapon-cases/tests/measures.rs::two_orders_never_share_a_mark_and_cases_know_of_each_other",
+    "crates/weapon-cases/tests/measures.rs::an_order_is_closed_by_a_person_who_shows_how_the_device_stands",
+    "crates/weapon/tests/measures.rs::a_measure_knows_of_the_other_cases_and_of_who_may_permit",
+    "crates/weapon/tests/measures.rs::a_lost_answer_is_not_known_and_is_looked_for",
+    "crates/weapon/tests/measures.rs::only_a_person_at_the_command_or_the_browser_starts_one",
+    "crates/weapon/tests/measures.rs::one_process_is_ended_and_no_other",
+    "crates/weapon/tests/measures.rs::nothing_is_sent_when_anything_is_not_as_permitted",
     "crates/weapon/tests/cases.rs::one_case_goes_through_every_surface",
     "crates/weapon-core/src/cases.rs::a_service_needs_only_operations_that_exist"
   ]

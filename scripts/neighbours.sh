@@ -11,7 +11,8 @@
 # installed; it is asked for this machine only (crates/weapon/tests/arsenal.rs), or for a network inside it
 # (scripts/lab.sh), and nothing leaves it. ExifTool, pdftotext, Tesseract and Pandoc read constructed documents
 # (crates/weapon/tests/documents.rs). ewfverify, ewfexport and capinfos work on an image and recordings that the
-# test makes (crates/weapon/tests/images.rs).
+# test makes (crates/weapon/tests/images.rs). PowerShell runs the script that ends one process, on processes that the
+# test starts (crates/weapon/tests/measures.rs).
 #
 # Last, the console of `weapon serve` runs in a browser against the real masscan and algoglyph, and the
 # record that its other tests answer with (tests/scanner.json) is compared with the real scanner, and so
@@ -20,7 +21,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
 
-for reader in exiftool pdftotext tesseract pandoc ewfverify ewfexport ewfacquirestream capinfos; do
+for reader in exiftool pdftotext tesseract pandoc ewfverify ewfexport ewfacquirestream capinfos pwsh; do
     command -v "$reader" || { echo "$reader is missing: docs/cases.md says how to install it" >&2; exit 1; }
 done
 nmap --version | head -1 || { echo "nmap is missing: install it with brew or apt" >&2; exit 1; }
@@ -89,6 +90,7 @@ cargo test --locked -p weapon --test algoglyph -- --ignored "$@"
 cargo test --locked -p weapon --test arsenal -- --ignored "$@"
 cargo test --locked -p weapon --test documents -- --ignored "$@"
 cargo test --locked -p weapon --test images -- --ignored "$@"
+cargo test --locked -p weapon --test measures -- --ignored "$@"
 # Nothing may stand between this line and the next test: that one prints no name of its program, so the site
 # takes its result for one of the program named last.
 cargo test --locked -p weapon --test flow -- --ignored the_real_nmap_is

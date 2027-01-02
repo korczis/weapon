@@ -6,7 +6,7 @@
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
 # `script/`, `program/`, `door/` and `catalogue/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs, door.rs and catalogue.rs, and the
-# defaults of `[script]`; `arsenal/`, `lookup/`, `reader/` and `flows/` from those of their crates and
+# defaults of `[script]`; `measure/` from measure.rs; `arsenal/`, `lookup/`, `reader/` and `flows/` from those of their crates and
 # the default of `lookups`; `rehearsal/` from those of
 # operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
@@ -167,6 +167,10 @@ cs = [
   "| Katalog | {reproduce-finding/distinct/catalog/0} | {reproduce-finding/distinct/catalog/1} |",
   "| Auditní log | {reproduce-finding/distinct/log/0} | {reproduce-finding/distinct/log/1} |",
 ]
+
+[[claim]]
+file = "docs/cases.md"
+says = ["A permission holds {measure/hours} hours"]
 
 [[claim]]
 file = "site/i18n/topics/audit-log.toml"
@@ -338,6 +342,7 @@ of = "proofs"
 Basic = { en = "exec gate", cs = "bráně exec" }
 Arsenal = { en = "a program of the arsenal](topic:local-arsenal) starts", cs = "kdy se spustí [program arzenálu" }
 Handling = { en = "what may be entered of", cs = "co se smí zapsat o" }
+Measures = { en = "may be sent once more", cs = "smí odeslat znovu" }
 Seen = { en = "what the log tells of a provider", cs = "co log říká o poskytovateli" }
 Who = { en = "whose right is in force", cs = "čí oprávnění platí" }
 Cases = { en = "where the review of a case may lead", cs = "kam smí vést revize případu" }
@@ -364,6 +369,7 @@ of = "proofs"
 Basic = { en = "exec gate", cs = "brány exec" }
 Arsenal = { en = "a program of the arsenal begins", cs = "nebo program arzenálu" }
 Handling = { en = "what may be entered of", cs = "co se smí zapsat o" }
+Measures = { en = "may be sent once more", cs = "smí odeslat znovu" }
 Seen = { en = "what the log tells of a provider", cs = "co log říká o poskytovateli" }
 Who = { en = "whose right is in force", cs = "čí oprávnění platí" }
 Cases = { en = "the review of a case", cs = "revizi případu" }

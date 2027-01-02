@@ -454,9 +454,15 @@ fn no_setting_stays_out_of_the_comparison() {
     let hidden: Vec<String> = keys().into_iter().filter(hidden).collect();
     assert_eq!(
         hidden,
-        ["exec_token", "local_token", "principal", "witness"],
-        "two tokens, and two lists that are left out while they are empty"
+        [
+            "exec_token",
+            "local_token",
+            "manager",
+            "principal",
+            "witness"
+        ],
+        "two tokens, and three lists that are left out while they are empty"
     );
-    assert!(own.principals.is_empty() && own.witnesses.is_empty());
+    assert!(own.principals.is_empty() && own.witnesses.is_empty() && own.managers.is_empty());
     assert!(!own.exec_token.is_set() && !own.local_token.is_set());
 }

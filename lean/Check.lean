@@ -95,6 +95,14 @@ structure Question where
 def most64 : Nat := 2 ^ 64 - 1
 def most32 : Nat := 2 ^ 32 - 1
 
+def stages : List (String × Measures.Stage) :=
+  [("not_known", .notKnown), ("absent", .absent), ("accepted", .accepted), ("confirmed", .confirmed), ("failed", .failed)]
+
+def stage (word : String) : Except String Measures.Stage :=
+  match stages.find? (·.1 == word) with
+  | some found => .ok found.2
+  | none => .error s!"no stage: {word}"
+
 abbrev Ranges := List (Nat × Nat)
 
 def ranges (case : Json) (name : String) : Except String Ranges := do
@@ -524,6 +532,19 @@ def questions : List Question := [
         | .whole => "whole" | .damaged => "damaged" | .cutShort => "cut_short" | .noImage => "no_image"
         | .notKnown => "not_known"
       return json% { "verdict": $(verdict), "copied": $(copied) } },
+  { name := "stage"
+    cases := stages.flatMap fun (now, _) => stages.map fun (to, _) => json% { "now": $(now), "to": $(to) }
+    answer := fun case => do
+      let now ← stage (← field String case "now")
+      return json% { "leads": $(now.leadsTo (← stage (← field String case "to"))), "repeat": $(now.mayRepeat) } },
+  { name := "orders"
+    cases :=
+      let all := "ask" :: stages.map (·.1)
+      all.flatMap fun a => all.flatMap fun b => all.map fun c => json% { "happens": ["ask", $(a), $(b), $(c)] }
+    answer := fun case => do
+      let happened ← (← field (List String) case "happens").mapM fun word =>
+        if word == "ask" then .ok (.ask ⟨true, true, true, true⟩) else Measures.Happens.told <$> stage word
+      return toJson ((Measures.run happened).reverse.map fun s => (stages.find? (·.2 == s.stage)).map (·.1)) },
   { name := "guard"
     cases := [0, 1, 2].flatMap fun limit => [0, 5, 10].flatMap fun window =>
       [0, 4, 5, 6].map fun every =>

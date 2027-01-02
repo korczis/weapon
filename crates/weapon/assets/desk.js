@@ -25,7 +25,7 @@
     const words = kit.words.desk;
     const told = kit.words.case;
     /** The case on the page: its answers are read once, until something in it changes. */
-    const now = { id: '', part: PARTS[0], at: '', turn: 0, read: new Map(), texts: new Map(), sealed: null };
+    const now = { id: '', part: PARTS[0], at: '', turn: 0, read: new Map(), texts: new Map(), orders: [], sealed: null };
 
     /* ---- Elements ---- */
 
@@ -90,7 +90,10 @@
             found.push(...page.shown);
             offset = page.next;
           }
-          if (view === 'statements') now.texts = new Map(found.map((one) => [one.id, one.text]));
+          if (view === 'statements') {
+            now.texts = new Map(found.map((one) => [one.id, one.text]));
+            now.orders = await all('orders');
+          }
           return found;
         })();
         whole.catch(() => read.delete(view));
@@ -142,6 +145,38 @@
       return fold('review', words.review, () => [ask('review', { schema, without: ['item'], fixed: { item: one.id }, then: () => go('statements', one.id) })]);
     }
 
+    /** What was sent for an action, what became of it, and the form that sends it once more. */
+    function measures(one) {
+      if (!one.facts.measure) return [];
+      const sent = now.orders.filter((each) => each.item === one.id);
+      // An order without any word is one whose answer was lost.
+      const stage = (each) => told.stages[[{ stage: 'not_known' }, ...each.told].at(-1).stage];
+      const order = (each) => {
+        const said = status(each.id);
+        const look = button(words.measure_state, 'measure-state');
+        look.onclick = async () => {
+          const free = hold(look);
+          try {
+            await operate('measure_state', { case: now.id, order: each.id });
+            now.read.clear();
+            go('statements', one.id);
+          } catch (e) {
+            tell(said, 'error', e);
+          }
+          free();
+        };
+        return make('li', { className: 'grid min-w-0 gap-2 border-s-2 border-default-strong ps-4', data: { order: each.id } },
+          make('div', { className: 'flex flex-wrap items-center gap-2' }, id(each.id), badge(stage(each).word, stage(each).on), badge([each.system, each.simulated && words.simulated].filter(Boolean).join(', ')), make('span', { className: 'text-sm' }, `${each.by} (${words.token_of} ${each.who.id}), ${moment(each.at)}: ${each.why}`)),
+          ...each.told.map((heard) => make('p', { className: 'text-sm' }, `${moment(heard.at)}: ${told.stages[heard.stage].word}. `, make('span', { lang: 'en' }, heard.why), ' ', ...links('artifacts', heard.answer ? [heard.answer] : []))),
+          ...(stage(each).on ? [row(look), said] : []));
+      };
+      const may = one.state === 'authorized' && !one.replaced_by && (!sent.length || stage(sent.at(-1)).again);
+      return [
+        ...(sent.length ? [list('orders', ...sent.map(order))] : []),
+        ...(may ? [fold('measure', words.measure, () => [note(words.measure_about, 'about'), ask('measure', { without: ['action'], fixed: { action: one.id }, then: () => go('statements', one.id) })])] : []),
+      ];
+    }
+
     function statement(one) {
       const kind = told.kinds[one.kind];
       const ways = one.replaced_by ? [] : kind.ways[one.state];
@@ -157,6 +192,7 @@
           [words.by, `${one.by}, ${moment(one.at)}`],
           ...one.reviews.map((each) => [told.states[each.to], [`${each.by}, ${moment(each.at)}: ${each.why} `, ...links('artifacts', each.supports)]]),
         ]),
+        ...measures(one),
         ...(ways.length ? [review(one, ways)] : []));
     }
 

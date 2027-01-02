@@ -41,7 +41,7 @@ is no instruction, and no danger is judged by it.
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
 reach the joined servers and the libraries, or judge what they are given: `tools`, `find_tools`, `read_tools`, `call`, `scan`,
 `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` and `audit`; or they keep a case: `cases`, `open_case`, `case`,
-`add_evidence`, `evidence`, `read_evidence`, `take_over`, `working_copy`, `source`, `state`, `review`, `report`, `gather`, `handle`, `witness`, `export_case` and `forget_case`.
+`add_evidence`, `evidence`, `read_evidence`, `take_over`, `working_copy`, `source`, `state`, `review`, `report`, `gather`, `handle`, `witness`, `export_case`, `measure`, `measure_state` and `forget_case`.
 `providers` tells the state of the programs, libraries and joined servers and asks none of them ([`providers.rs`](../crates/weapon-core/src/providers.rs)).
 Two read the workspace: `manifest` and `drift` ([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Each
 has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
@@ -143,7 +143,7 @@ reactions (`Guard`), the origins of web pages (`Live`), the effect of a joined s
 an operation needs (`Tools`), the approval of such a tool with the length of a page of tools (`Catalogue`), the cap on a correlation's score
 (`Correlation`), the difference of two scans (`Findings`), a follow that goes on after a lost
 connection (`Follow`), how the danger of a capability is settled once its signs are given (`Danger`), the
-chain of the audit log (`Log`), the review of a case with what several runs say together (`Cases`), what a recipient may conclude from an export (`Evidence`), when a program of the arsenal starts (`Arsenal`), whose right is in force (`Who`), what the log tells of a provider (`Seen`), what may be entered of the material of a case (`Handling`), and when a disk image is whole and may be copied (`Images`). The proofs are about the models. The cases of
+chain of the audit log (`Log`), the review of a case with what several runs say together (`Cases`), what a recipient may conclude from an export (`Evidence`), when a program of the arsenal starts (`Arsenal`), whose right is in force (`Who`), what the log tells of a provider (`Seen`), what may be entered of the material of a case (`Handling`), when a disk image is whole and may be copied (`Images`), and when a measure on a device may be sent once more (`Measures`). The proofs are about the models. The cases of
 [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of them, and
 put to their Rust code, so a constant or a comparison that changes on one side fails. A model that
 shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)

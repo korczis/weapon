@@ -152,6 +152,15 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `live_origins` | nic |
 | `local_token` | nic |
 | `lookups` | `4` |
+| `manager` | nic |
+| `manager.allow` | nic |
+| `manager.api` | `"https://api.security.microsoft.com"` |
+| `manager.client_id` | musí být uvedené |
+| `manager.kind` | musí být uvedené |
+| `manager.name` | musí být uvedené |
+| `manager.script` | nic |
+| `manager.secret_env` | musí být uvedené |
+| `manager.tenant` | musí být uvedené |
 | `max_depth` | `4` |
 | `modes.elevated` | `false` |
 | `modes.exec` | `false` |

@@ -39,11 +39,28 @@ impl Who {
 pub struct By<'a> {
     pub door: &'a str,
     pub who: Option<&'a Who>,
+    /// Whether a script that somebody started speaks here, and not they themselves.
+    pub script: bool,
+}
+
+/// The doors at which a person stands.
+pub const DOORS: [&str; 2] = ["cli", "http"];
+
+impl By<'_> {
+    /// Whether a person who showed a token of their own does this by hand.
+    pub fn is_a_person(&self) -> bool {
+        let person = self.who.is_some_and(|who| who.kind == Kind::Person);
+        person && !self.script && DOORS.contains(&self.door)
+    }
 }
 
 impl<'a> From<&'a str> for By<'a> {
     fn from(door: &'a str) -> Self {
-        Self { door, who: None }
+        Self {
+            door,
+            who: None,
+            script: false,
+        }
     }
 }
 

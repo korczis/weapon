@@ -718,7 +718,8 @@ fn run_here(
         });
         let desk = Desk {
             cfg: &whole,
-            audit: h.audit.clone(),
+            // A script comes through the door of whoever started it, so the log says that it is one.
+            audit: h.audit.by_a_script(),
             caller: &h.caller,
             gone: h.end.stop.clone(),
             until: h.end.until(),

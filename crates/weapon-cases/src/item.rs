@@ -3,7 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, NaiveDate};
+use crate::measure::{Before, Does, Keeps, Wanted};
+
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 /// What a fact of an item may hold.
@@ -292,6 +294,52 @@ pub const KINDS: &[Kind] = &[
                 Holds::Item,
             ),
             fact("due", "By when", Holds::Time),
+            fact(
+                "measure",
+                "What weapon is to do to the device. Without it a person carries the action out",
+                Holds::OneOf(Does::WORDS),
+            ),
+            fact(
+                "system",
+                "The management system, by its name in the configuration",
+                Holds::Text,
+            ),
+            fact("device", "What that system calls the device", Holds::Text),
+            fact(
+                "device_name",
+                "The name that the device has to carry there",
+                Holds::Text,
+            ),
+            fact(
+                "keeps",
+                "Which connections stay, for `isolate`",
+                Holds::OneOf(Keeps::WORDS),
+            ),
+            fact(
+                "pid",
+                "The number of the process, for `end_process`",
+                Holds::Text,
+            ),
+            fact(
+                "started",
+                "When that process started, to the fraction of a second",
+                Holds::Time,
+            ),
+            fact(
+                "sha256",
+                "The hash of the program that runs in it",
+                Holds::Text,
+            ),
+            fact(
+                "before",
+                "Whether evidence was collected before the measure",
+                Holds::OneOf(Before::WORDS),
+            ),
+            fact(
+                "touches",
+                "The material that the measure may change or destroy",
+                Holds::Text,
+            ),
         ],
     },
 ];
@@ -306,6 +354,18 @@ pub fn kind(name: &str) -> Result<&'static Kind, String> {
 pub fn is_time(text: &str) -> bool {
     DateTime::parse_from_rfc3339(text).is_ok()
         || NaiveDate::parse_from_str(text, "%Y-%m-%d").is_ok()
+}
+
+/// When a time limit is over. A date alone holds to its end in UTC.
+pub fn is_past(limit: &str, now: DateTime<Utc>) -> bool {
+    let day = NaiveDate::parse_from_str(limit, "%Y-%m-%d").is_ok();
+    let whole = if day {
+        chrono::Duration::days(1)
+    } else {
+        chrono::Duration::zero()
+    };
+    moment(limit)
+        .is_none_or(|at| at + whole.num_microseconds().unwrap_or(0) <= now.timestamp_micros())
 }
 
 /// The place of a time among others, in microseconds. A date alone stands at its beginning in UTC.
@@ -371,6 +431,7 @@ impl Kind {
                 "an identifier needs its `scheme`: the same number means another thing elsewhere"
                     .into(),
             ),
+            "action" => Wanted::of(facts).map(drop),
             _ => Ok(()),
         }
     }
@@ -544,6 +605,11 @@ mod tests {
             .unwrap_err()
             .contains("scheme"));
         assert_eq!(check("entity", &number), Ok(()));
+        // What an action asks of a system is judged as a whole.
+        let action = [("owner", "x"), ("measure", "release")];
+        assert_eq!(check("action", &action[..1]), Ok(()));
+        let lacks = check("action", &action).unwrap_err();
+        assert_eq!(lacks, "release needs `system`");
     }
 
     #[test]

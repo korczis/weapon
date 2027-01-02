@@ -14,6 +14,7 @@ use serde_json::{json, Map, Value};
 use crate::capability::Danger;
 use crate::library::LibraryEntry;
 use crate::lookup::Lookups;
+use crate::manager::Manager;
 use crate::program::Programs;
 use crate::remote::Effect;
 use crate::risk::Dangers;
@@ -681,6 +682,9 @@ pub struct Config {
     /// Who signs how far a case stood, so that somebody else can tell whether it was changed since.
     #[serde(default, rename = "witness", skip_serializing_if = "Vec::is_empty")]
     pub witnesses: Vec<Witness>,
+    /// The management systems that weapon may ask for a measure on a device.
+    #[serde(default, rename = "manager", skip_serializing_if = "Vec::is_empty")]
+    pub managers: Vec<Manager>,
     /// Who runs this process, for the command line and `weapon mcp`; [`Config::myself`] finds it. A server
     /// asks each caller instead. It is not a setting.
     #[serde(skip)]
@@ -720,6 +724,7 @@ impl Default for Config {
             local_token: Secret::default(),
             principals: Vec::new(),
             witnesses: Vec::new(),
+            managers: Vec::new(),
             me: None,
             live_origins: Vec::new(),
             federation: Vec::new(),
@@ -762,6 +767,33 @@ pub(crate) fn follow(path: &Path) -> (Vec<PathBuf>, PathBuf) {
 }
 
 impl Config {
+    /// Each system has its own name and a secret that nothing else uses.
+    fn managers_fit(&self) -> Result<(), String> {
+        let mut names = BTreeSet::new();
+        for one in &self.managers {
+            one.fits()?;
+            let mut others = self.federation.iter().flat_map(|r| {
+                let given = r.pass_env.iter().chain(&r.secret_env);
+                given.chain([&r.token_env])
+            });
+            let mut people = self.principals.iter().map(|p| &p.token_env);
+            let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN", "WEAPON_TOKEN"];
+            if own.contains(&one.secret_env.as_str())
+                || others.any(|n| *n == one.secret_env)
+                || people.any(|n| *n == one.secret_env)
+            {
+                return Err(format!(
+                    "the manager `{}` names in `secret_env` a variable that has another use",
+                    one.name
+                ));
+            }
+            if !names.insert(one.name.clone()) {
+                return Err(format!("two managers are named `{}`", one.name));
+            }
+        }
+        Ok(())
+    }
+
     /// Read the relative paths of a file from its folder `base`, wherever weapon was started.
     /// Read from the current folder, the same file would close the sources of a scanner here and
     /// leave them open there. `modules_dir` and `rhai_dir` lie in `root` as before.
@@ -791,6 +823,7 @@ impl Config {
         {
             return Err(format!("two witnesses are named `{}`", twice.name));
         }
+        self.managers_fit()?;
         for one in &mut self.witnesses {
             one.fits()?;
             if one.command.first().is_some_and(|c| c.contains('/')) {
@@ -1035,6 +1068,20 @@ impl Config {
         self.in_force_at(who, Utc::now())
     }
 
+    /// Whether the one who permitted a measure is still a person of the configuration whose right holds.
+    pub fn still_a_person(&self, who: Option<&Who>) -> Result<(), String> {
+        let there = self
+            .principals
+            .iter()
+            .any(|p| p.kind == Kind::Person && who.is_some_and(|w| w.id == p.id));
+        if !there {
+            return Err(
+                "the one who authorized it is no longer a person of the configuration".into(),
+            );
+        }
+        self.in_force(who)
+    }
+
     /// The same at a time. Modelled in `lean/Weapon/Who.lean`.
     pub fn in_force_at(&self, who: Option<&Who>, now: DateTime<Utc>) -> Result<(), String> {
         let of = |who: &Who, id: &str| id == who.id || Some(id) == who.acts_for.as_deref();
@@ -1074,6 +1121,7 @@ impl Config {
         let mut all = secrets(&self.federation);
         let own = self.principals.iter().map(|p| p.token_env.clone());
         all.extend(own.filter(|name| !name.is_empty()));
+        all.extend(self.managers.iter().map(|m| m.secret_env.clone()));
         all
     }
 
@@ -1577,6 +1625,57 @@ mod tests {
         read.unwrap();
         let shown: Vec<_> = cfg.principals.iter().map(|p| p.token.reveal()).collect();
         assert_eq!(shown, ["", "", "token-of-ann"]);
+    }
+
+    /// The secret of an application goes only where Microsoft takes it, and into no other program.
+    #[test]
+    fn a_manager_that_does_not_fit_stops_weapon() {
+        let whole = |more: &str| {
+            format!("[[manager]]\nname = 'edr'\nkind = 'defender'\ntenant = 'a-tenant'\nclient_id = 'an-app'\nsecret_env = 'EDR'\n{more}\n")
+        };
+        let read = |text: String| {
+            let mut cfg: Config = toml::from_str(&text).unwrap();
+            cfg.settle(Path::new("/")).map(|()| cfg)
+        };
+        let cfg = read(whole("")).unwrap();
+        assert!(cfg.managers[0].allow.is_empty() && !cfg.managers[0].is_simulated());
+        assert!(cfg.secrets().contains(&"EDR".to_string()));
+        assert!(read(whole("api = 'http://127.0.0.1:8123'"))
+            .unwrap()
+            .managers[0]
+            .is_simulated());
+        for (text, why) in [
+            (whole("").replace("'edr'", "'two words'"), "needs a `name`"),
+            (
+                whole("").replace("a-tenant", "a/../b"),
+                "needs the `tenant`",
+            ),
+            (whole("").replace("'an-app'", "''"), "and the `client_id`"),
+            (whole("").replace("'EDR'", "''"), "needs `secret_env`"),
+            (
+                whole("api = 'https://api.security.microsoft.com.example.com'"),
+                "does not name",
+            ),
+            (
+                whole("api = 'http://127.0.0.1:8123@example.com'"),
+                "does not name",
+            ),
+            (whole("allow = ['end_process']"), "needs `script`"),
+            (whole("").repeat(2), "two managers are named"),
+            (whole("").replace("'EDR'", "'WEAPON_TOKEN'"), "another use"),
+            (
+                whole("") + "[[principal]]\nid = 'a'\nkind = 'person'\ntoken_env = 'EDR'\n",
+                "another use",
+            ),
+            (
+                whole("")
+                    + "[[federation]]\nname = 'x'\nurl = 'http://127.0.0.1:1'\ntoken_env = 'EDR'\n",
+                "another use",
+            ),
+        ] {
+            let told = read(text).unwrap_err();
+            assert!(told.contains(why), "{told}");
+        }
     }
 
     /// A switch in another spelling opens nothing, and nobody is left to believe that it did. The

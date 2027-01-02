@@ -22,8 +22,11 @@ ask = { en = "who can answer", cs = "kdo může odpovědět" }
 at = { en = "when", cs = "kdy" }
 basis = { en = "basis", cs = "podklad vazby" }
 because = { en = "because of", cs = "kvůli" }
+before = { en = "evidence", cs = "podklady" }
 catalogue = { en = "catalogue", cs = "katalog" }
 code = { en = "number", cs = "číslo" }
+device = { en = "device", cs = "zařízení" }
+device_name = { en = "named", cs = "pod názvem" }
 does = { en = "did", cs = "co udělal" }
 due = { en = "due", cs = "termín" }
 from = { en = "from", cs = "od" }
@@ -31,16 +34,23 @@ identifier = { en = "identifier", cs = "identifikátor" }
 impact = { en = "impact", cs = "dopad" }
 instead_of = { en = "competes with", cs = "místo" }
 jurisdiction = { en = "country", cs = "země" }
+keeps = { en = "connections that stay", cs = "spojení, která zůstanou" }
+measure = { en = "on the device", cs = "na zařízení" }
 object = { en = "to what", cs = "s čím" }
 of = { en = "requirement", cs = "požadavek" }
 owner = { en = "answers for it", cs = "odpovídá" }
+pid = { en = "process", cs = "proces" }
 reach = { en = "data were", cs = "data byla" }
 relation = { en = "relation", cs = "vztah" }
 result = { en = "result", cs = "výsledek" }
 scheme = { en = "given by", cs = "přidělil" }
+sha256 = { en = "SHA-256 of the program", cs = "SHA-256 programu" }
 source_id = { en = "id at the source", cs = "id u zdroje" }
 standing = { en = "stands as", cs = "povaha" }
+started = { en = "started", cs = "spuštěný" }
+system = { en = "through", cs = "prostřednictvím" }
 to = { en = "to", cs = "k" }
+touches = { en = "may change", cs = "může změnit" }
 type = { en = "what it is", cs = "druh" }
 valid_from = { en = "valid from", cs = "platí od" }
 valid_to = { en = "valid until", cs = "platí do" }
@@ -55,6 +65,8 @@ available = { en = "within reach", cs = "dostupná" }
 backup = { en = "backup", cs = "záloha" }
 candidate = { en = "only a candidate", cs = "jen kandidát" }
 cannot_decide = { en = "cannot be decided", cs = "nelze rozhodnout" }
+chosen_apps = { en = "also those that the system leaves open in selective isolation", cs = "i ta, která systém při selektivní izolaci ponechává" }
+collected_first = { en = "collected before the measure", cs = "zajištěné před zásahem" }
 company = { en = "company", cs = "firma" }
 contract = { en = "contract", cs = "smlouva" }
 contradicted = { en = "contradicted", cs = "vyvrácený" }
@@ -68,14 +80,20 @@ device = { en = "device", cs = "zařízení" }
 document = { en = "document", cs = "dokument" }
 documented = { en = "documented", cs = "doložený" }
 domain = { en = "domain", cs = "doména" }
+end_process = { en = "end one process", cs = "ukončit jeden proces" }
 estimate = { en = "estimate", cs = "odhad" }
 human = { en = "decided by a person", cs = "rozhodl člověk" }
 identifier = { en = "identifier", cs = "identifikátor" }
+isolate = { en = "cut off from the network", cs = "odpojit od sítě" }
+management_only = { en = "only the one to the management system", cs = "jen se správcovským systémem" }
+measure_first = { en = "not collected before the measure", cs = "před zásahem nezajištěné" }
 name = { en = "name", cs = "jméno" }
 not_assessed = { en = "not assessed", cs = "neposouzený" }
+nothing_to_collect = { en = "there was nothing to collect", cs = "nebylo co zajistit" }
 other = { en = "something else", cs = "jiné" }
 owns = { en = "owns", cs = "vlastní" }
 person = { en = "person", cs = "osoba" }
+release = { en = "connect again", cs = "znovu připojit" }
 replaces = { en = "replaces", cs = "nahrazuje" }
 same_as = { en = "is the same as", cs = "je totéž co" }
 service = { en = "service", cs = "služba" }
