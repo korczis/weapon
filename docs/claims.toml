@@ -142,6 +142,51 @@ en = ["exec mode, a token of at least {token/shortest} characters,"]
 cs = ["režim exec, token o nejméně {token/shortest} znacích"]
 
 [[claim]]
+file = "site/i18n/topics/command-line.toml"
+en = [
+  "| the list is asked for | `{topic-command-line/answers/the list/code}` | {topic-command-line/answers/the list/out=JSON?JSON|nothing} | {topic-command-line/answers/the list/err=text?a message|nothing} |",
+  "| a recipe succeeds | `{topic-command-line/answers/a recipe that succeeds/code}` | {topic-command-line/answers/a recipe that succeeds/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that succeeds/err=text?a message|nothing} |",
+  "| a recipe ends with `1` | `{topic-command-line/answers/a recipe that ends with 1/code}` | {topic-command-line/answers/a recipe that ends with 1/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that ends with 1/err=text?a message|nothing} |",
+  "| a recipe ends with `2` | `{topic-command-line/answers/a recipe that ends with 2/code}` | {topic-command-line/answers/a recipe that ends with 2/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that ends with 2/err=text?a message|nothing} |",
+  "| a recipe ends with `3` | `{topic-command-line/answers/a recipe that ends with 3/code}` | {topic-command-line/answers/a recipe that ends with 3/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that ends with 3/err=text?a message|nothing} |",
+  "| a signal ends a recipe | `{topic-command-line/answers/a recipe that a signal ends/code}` | {topic-command-line/answers/a recipe that a signal ends/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that a signal ends/err=text?a message|nothing} |",
+  "| weapon refuses a recipe | `{topic-command-line/answers/a recipe that weapon refuses/code}` | {topic-command-line/answers/a recipe that weapon refuses/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that weapon refuses/err=text?a message|nothing} |",
+  "| the recipe is unknown | `{topic-command-line/answers/an unknown recipe/code}` | {topic-command-line/answers/an unknown recipe/out=JSON?JSON|nothing} | {topic-command-line/answers/an unknown recipe/err=text?a message|nothing} |",
+  "| an option is misspelt | `{topic-command-line/answers/an option that is none/code}` | {topic-command-line/answers/an option that is none/out=JSON?JSON|nothing} | {topic-command-line/answers/an option that is none/err=text?a message|nothing} |",
+  "| a variable cannot be read | `{topic-command-line/answers/a variable that cannot be read/code}` | {topic-command-line/answers/a variable that cannot be read/out=JSON?JSON|nothing} | {topic-command-line/answers/a variable that cannot be read/err=text?a message|nothing} |",
+  "| the configuration is missing | `{topic-command-line/answers/a configuration that is not there/code}` | {topic-command-line/answers/a configuration that is not there/out=JSON?JSON|nothing} | {topic-command-line/answers/a configuration that is not there/err=text?a message|nothing} |",
+  "| nobody reads the list | `{topic-command-line/answers/the list, and nobody reads it/code}` | nobody read it | {topic-command-line/answers/the list, and nobody reads it/err=text?a message|nothing} |",
+  "| a recipe ends with `3` and nobody reads | `{topic-command-line/answers/a recipe that ends with 3, and nobody reads it/code}` | nobody read it | {topic-command-line/answers/a recipe that ends with 3, and nobody reads it/err=text?a message|nothing} |",
+  "| nothing | {topic-command-line/elevated/left out, unset=on?open|closed} | {topic-command-line/elevated/left out, 0=on?open|closed} | {topic-command-line/elevated/left out, 1=on?open|closed} |",
+  "| `false` | {topic-command-line/elevated/false, unset=on?open|closed} | {topic-command-line/elevated/false, 0=on?open|closed} | {topic-command-line/elevated/false, 1=on?open|closed} |",
+  "| `true` | {topic-command-line/elevated/true, unset=on?open|closed} | {topic-command-line/elevated/true, 0=on?open|closed} | {topic-command-line/elevated/true, 1=on?open|closed} |",
+  "| nothing | {topic-command-line/exec/left out, unset=on?open|closed} | {topic-command-line/exec/left out, 0=on?open|closed} | {topic-command-line/exec/left out, 1=on?open|closed} |",
+  "| `false` | {topic-command-line/exec/false, unset=on?open|closed} | {topic-command-line/exec/false, 0=on?open|closed} | {topic-command-line/exec/false, 1=on?open|closed} |",
+  "| `true` | {topic-command-line/exec/true, unset=on?open|closed} | {topic-command-line/exec/true, 0=on?open|closed} | {topic-command-line/exec/true, 1=on?open|closed} |",
+]
+cs = [
+  "| žádost o výpis | `{topic-command-line/answers/the list/code}` | {topic-command-line/answers/the list/out=JSON?JSON|nic} | {topic-command-line/answers/the list/err=text?hlášení|nic} |",
+  "| recept uspěje | `{topic-command-line/answers/a recipe that succeeds/code}` | {topic-command-line/answers/a recipe that succeeds/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that succeeds/err=text?hlášení|nic} |",
+  "| recept skončí s `1` | `{topic-command-line/answers/a recipe that ends with 1/code}` | {topic-command-line/answers/a recipe that ends with 1/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that ends with 1/err=text?hlášení|nic} |",
+  "| recept skončí s `2` | `{topic-command-line/answers/a recipe that ends with 2/code}` | {topic-command-line/answers/a recipe that ends with 2/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that ends with 2/err=text?hlášení|nic} |",
+  "| recept skončí s `3` | `{topic-command-line/answers/a recipe that ends with 3/code}` | {topic-command-line/answers/a recipe that ends with 3/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that ends with 3/err=text?hlášení|nic} |",
+  "| recept ukončí signál | `{topic-command-line/answers/a recipe that a signal ends/code}` | {topic-command-line/answers/a recipe that a signal ends/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that a signal ends/err=text?hlášení|nic} |",
+  "| weapon recept odmítne | `{topic-command-line/answers/a recipe that weapon refuses/code}` | {topic-command-line/answers/a recipe that weapon refuses/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that weapon refuses/err=text?hlášení|nic} |",
+  "| recept nikdo nezná | `{topic-command-line/answers/an unknown recipe/code}` | {topic-command-line/answers/an unknown recipe/out=JSON?JSON|nic} | {topic-command-line/answers/an unknown recipe/err=text?hlášení|nic} |",
+  "| překlep ve volbě | `{topic-command-line/answers/an option that is none/code}` | {topic-command-line/answers/an option that is none/out=JSON?JSON|nic} | {topic-command-line/answers/an option that is none/err=text?hlášení|nic} |",
+  "| proměnnou nelze přečíst | `{topic-command-line/answers/a variable that cannot be read/code}` | {topic-command-line/answers/a variable that cannot be read/out=JSON?JSON|nic} | {topic-command-line/answers/a variable that cannot be read/err=text?hlášení|nic} |",
+  "| konfigurace chybí | `{topic-command-line/answers/a configuration that is not there/code}` | {topic-command-line/answers/a configuration that is not there/out=JSON?JSON|nic} | {topic-command-line/answers/a configuration that is not there/err=text?hlášení|nic} |",
+  "| výpis nikdo nečte | `{topic-command-line/answers/the list, and nobody reads it/code}` | nikdo ho nečetl | {topic-command-line/answers/the list, and nobody reads it/err=text?hlášení|nic} |",
+  "| recept skončí s `3` a nikdo nečte | `{topic-command-line/answers/a recipe that ends with 3, and nobody reads it/code}` | nikdo ho nečetl | {topic-command-line/answers/a recipe that ends with 3, and nobody reads it/err=text?hlášení|nic} |",
+  "| nic | {topic-command-line/elevated/left out, unset=on?otevřený|zavřený} | {topic-command-line/elevated/left out, 0=on?otevřený|zavřený} | {topic-command-line/elevated/left out, 1=on?otevřený|zavřený} |",
+  "| `false` | {topic-command-line/elevated/false, unset=on?otevřený|zavřený} | {topic-command-line/elevated/false, 0=on?otevřený|zavřený} | {topic-command-line/elevated/false, 1=on?otevřený|zavřený} |",
+  "| `true` | {topic-command-line/elevated/true, unset=on?otevřený|zavřený} | {topic-command-line/elevated/true, 0=on?otevřený|zavřený} | {topic-command-line/elevated/true, 1=on?otevřený|zavřený} |",
+  "| nic | {topic-command-line/exec/left out, unset=on?otevřený|zavřený} | {topic-command-line/exec/left out, 0=on?otevřený|zavřený} | {topic-command-line/exec/left out, 1=on?otevřený|zavřený} |",
+  "| `false` | {topic-command-line/exec/false, unset=on?otevřený|zavřený} | {topic-command-line/exec/false, 0=on?otevřený|zavřený} | {topic-command-line/exec/false, 1=on?otevřený|zavřený} |",
+  "| `true` | {topic-command-line/exec/true, unset=on?otevřený|zavřený} | {topic-command-line/exec/true, 0=on?otevřený|zavřený} | {topic-command-line/exec/true, 1=on?otevřený|zavřený} |",
+]
+
+[[claim]]
 file = "docs/arsenal.md"
 says = [
   "Up to {arsenal/targets} addresses, networks and ranges can be given",

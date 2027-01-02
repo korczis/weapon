@@ -432,10 +432,24 @@ fn leave(done: anyhow::Result<()>) -> ! {
     std::process::exit(done.is_err().into())
 }
 
+/// Write an answer. A reader that has gone, as `head` goes after a few lines, is no fault of the command: it ends
+/// with the code it would have had.
+fn written(mut to: impl Write, text: &str) -> std::io::Result<()> {
+    match to.write_all(text.as_bytes()).and_then(|()| to.flush()) {
+        Err(why) if why.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        done => done,
+    }
+}
+
+/// Print the whole answer of a command.
+fn print(text: &str) {
+    written(std::io::stdout().lock(), text).expect("standard output takes the answer");
+}
+
 /// Print JSON. What a scanned host answered can be a part of it, and a terminal obeys some
 /// characters that JSON leaves as they are.
 fn say(json: &str) {
-    print!("{}", weapon_flow::line(json));
+    print(&weapon_flow::line(json));
 }
 
 /// A refusal, for the operator at this command line, with the file of an engagement that has ended.
@@ -585,7 +599,8 @@ fn react(
     let Some(job) = job else {
         eprintln!("watching {remote} for jobs; Ctrl-C ends it");
         let mut watch = jobs::Watch::new(cfg, remote).map_err(anyhow::Error::msg)?;
-        let mut tell = |firing| say(&json!(firing).to_string());
+        // A watch has no end of its own, so a reader that has gone ends it.
+        let mut tell = |firing| print!("{}", weapon_flow::line(&json!(firing).to_string()));
         let mut rest = |pause| {
             std::thread::sleep(pause);
             true
@@ -800,22 +815,23 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             let reg = Registry::discover(&cfg);
             let found = reg.get(&id);
             let found = found.ok_or_else(|| anyhow::Error::msg(unknown(&id)))?;
-            println!("{}", serde_json::to_string_pretty(found)?);
+            print(&format!("{}\n", serde_json::to_string_pretty(found)?));
         }
         Command::Summary => {
             let told = app::AppState::new(cfg).summary().await;
-            println!("{}", serde_json::to_string_pretty(&told)?);
+            print(&format!("{}\n", serde_json::to_string_pretty(&told)?));
         }
         Command::Functions => {
-            println!("{}", serde_json::to_string_pretty(&rhai_engine::FUNCTIONS)?);
+            let all = serde_json::to_string_pretty(&rhai_engine::FUNCTIONS)?;
+            print(&format!("{all}\n"));
         }
         Command::List { query, kind, tag } => {
             // The list shows no danger, so none is judged for it.
             let reg = Registry::names(&cfg);
             let filter = weapon_core::registry::Filter { kind, tag, query };
-            for c in reg.list(&filter) {
-                println!("{:<40}  {:<13}  {}", c.id, c.kind.word(), c.name);
-            }
+            let rows = reg.list(&filter).into_iter();
+            let rows = rows.map(|c| format!("{:<40}  {:<13}  {}\n", c.id, c.kind.word(), c.name));
+            print(&rows.collect::<String>());
         }
         Command::Manifest => {
             operate(&cfg, "manifest", json!({}))?;
@@ -874,10 +890,8 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                 ..rhai_engine::By::new("cli")
             };
             let end = rhai_engine::run(&cfg, reg, audit, &script, by, show);
-            println!(
-                "{}",
-                end.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?
-            );
+            let value = end.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?;
+            print(&format!("{value}\n"));
         }
         Command::Tools { remote, approve } => {
             let told = every_tool(&cfg, &remote)?;
@@ -1033,7 +1047,7 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             export.map_err(anyhow::Error::msg)?;
         }
         Command::Arsenal { what } => match what {
-            Arsenal::Tools => print!("{}", catalog::table()),
+            Arsenal::Tools => print(&catalog::table()),
             Arsenal::Run {
                 tool,
                 target,
@@ -1101,6 +1115,29 @@ mod tests {
         let open = open.map(|a| format!("{path} {}", a.get_id()));
         let below = command.get_subcommands().flat_map(|c| silent(c, &path));
         own.into_iter().chain(open).chain(below).collect()
+    }
+
+    /// A full disk is a fault, and a reader that has gone is none.
+    #[test]
+    fn only_a_reader_that_has_gone_is_no_fault() {
+        struct Fails(std::io::ErrorKind);
+        impl Write for Fails {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(self.0.into())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let fails = |kind| {
+            let mut to = Fails(kind);
+            to.flush().and_then(|()| written(to, "an answer"))
+        };
+        assert!(fails(std::io::ErrorKind::BrokenPipe).is_ok());
+        assert!(fails(std::io::ErrorKind::StorageFull).is_err());
+        let mut kept = Vec::new();
+        written(&mut kept, "an answer").unwrap();
+        assert_eq!(kept, b"an answer");
     }
 
     #[test]

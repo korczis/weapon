@@ -84,3 +84,36 @@ fn a_plan_starts_nothing() {
     assert!(weapon(&dir, &run).0 && started.exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// `weapon discover | head -1`: the reader goes before the answer is written. The command ends as it would
+/// have, without a word about a panic, and the code of a recipe is not lost.
+#[test]
+fn a_reader_that_has_gone_changes_no_exit_code() {
+    let dir = folder("unread");
+    std::fs::write(dir.join("justfile"), "three:\n\t@exit 3\n").unwrap();
+    std::fs::write(dir.join("sum.rhai"), "40 + 2").unwrap();
+    let (_, listed, _) = weapon(&dir, &["list"]);
+    let id = listed.split_whitespace().next().unwrap();
+    let all: [(&[&str], i32); 8] = [
+        (&["discover"], 0),
+        (&["list"], 0),
+        (&["describe", id], 0),
+        (&["summary"], 0),
+        (&["functions"], 0),
+        (&["rhai", "sum.rhai"], 0),
+        (&["arsenal", "tools"], 0),
+        (&["invoke", id], 3),
+    ];
+    for (args, code) in all {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_weapon"));
+        command.arg("--config").arg(dir.join("weapon.toml"));
+        let out = command.args(args).current_dir(&dir).stdout(writer);
+        let out = out.output().unwrap();
+        let said = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(code), "{args:?}: {said}");
+        assert!(!said.contains("panicked"), "{args:?}: {said}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

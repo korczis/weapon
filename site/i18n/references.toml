@@ -1699,3 +1699,27 @@ href = "https://esm.justice.cz/"
 by = "Portál veřejné správy"
 work = "Poskytnutí údajů o listině o manželském režimu z veřejného seznamu, read on 2027-01-01"
 href = "https://portal.gov.cz/sluzby-vs/S8614"
+[unix]
+by = "D. M. Ritchie, K. Thompson, 1974"
+work = "The UNIX Time-Sharing System"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/361011.361061"
+[posix-shell]
+by = "The Open Group, IEEE, 2024"
+work = "POSIX.1-2024: Shell Command Language"
+href = "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html"
+[misconfig]
+by = "T. Xu, J. Zhang, P. Huang, J. Zheng, T. Sheng, D. Yuan, Y. Zhou, S. Pasupathy, 2013"
+work = "Do Not Blame Users for Misconfigurations"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/2517349.2522727"
+[knobs]
+by = "T. Xu, L. Jin, X. Fan, Y. Zhou, S. Pasupathy, R. Talwadker, 2015"
+work = "Hey, You Have Given Me Too Many Knobs! Understanding and Dealing with Over-Designed Configuration in System Software"
+venue = "ESEC/FSE"
+href = "https://doi.org/10.1145/2786805.2786852"
+[config-errors]
+by = "Z. Yin, X. Ma, J. Zheng, Y. Zhou, L. N. Bairavasundaram, S. Pasupathy, 2011"
+work = "An empirical study on configuration errors in commercial and open source systems"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/2043556.2043572"
