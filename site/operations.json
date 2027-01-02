@@ -756,6 +756,11 @@
    "name": "engagement",
    "command": [
     {
+     "file": "crates/weapon/tests/commands.rs",
+     "name": "the_engagement_and_the_programs_are_shown",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "a_masscan_job_is_followed_stopped_and_known_after_a_restart",
      "neighbours": true
@@ -930,6 +935,16 @@
      "neighbours": false
     },
     {
+     "file": "crates/weapon/tests/follow.rs",
+     "name": "a_follow_from_a_cursor_says_what_was_lost_and_what_it_cannot_know",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/react.rs",
+     "name": "a_following_that_breaks_off_says_where_to_go_on",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
      "neighbours": true
@@ -1024,6 +1039,11 @@
   {
    "name": "library",
    "command": [
+    {
+     "file": "crates/weapon/tests/commands.rs",
+     "name": "the_engagement_and_the_programs_are_shown",
+     "neighbours": false
+    },
     {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope",
@@ -1198,6 +1218,11 @@
    "name": "react",
    "command": [
     {
+     "file": "crates/weapon/tests/react.rs",
+     "name": "the_command_watches_every_job_until_it_is_told_to_stop",
+     "neighbours": false
+    },
+    {
      "file": "crates/weapon/tests/neighbours.rs",
      "name": "a_masscan_job_is_followed_stopped_and_known_after_a_restart",
      "neighbours": true
@@ -1237,10 +1262,16 @@
    "benchmark": [
     {
      "file": "crates/weapon-core/benches/operations/mod.rs",
+     "name": "operation_react_cascade_of_500"
+    },
+    {
+     "file": "crates/weapon-core/benches/operations/mod.rs",
      "name": "operation_react_500_events"
     }
    ],
    "theorems": [
+    "Weapon.cascade_bounded",
+    "Weapon.cascade_counted",
     "Weapon.firings_bounded",
     "Weapon.chain_bounded"
    ]

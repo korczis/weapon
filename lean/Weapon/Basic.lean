@@ -3,7 +3,7 @@
 
   weapon exposes a local dev workspace over MCP and HTTP. The single most
   important invariant is that arbitrary command execution ("exec mode") is off
-  unless it is both enabled *and* protected by a non-empty token. These theorems
+  unless it is both enabled *and* protected by a token that is long enough. These theorems
   prove that invariant about the model; the Rust implementation in
   `crates/weapon-core/src/config.rs` mirrors it, and its unit tests check the
   same facts on the real code.
@@ -28,13 +28,16 @@ structure Config where
   execToken : String
 deriving Repr
 
-/-- Exec is allowed only when the flag is on *and* a non-empty token is set. -/
-def execAllowed (c : Config) : Bool :=
-  c.modes.exec && !c.execToken.isEmpty
+/-- The fewest characters of the token. -/
+def shortest : Nat := 32
 
-/-- Allowing exec is exactly: flag on and token non-empty. -/
+/-- Exec is allowed only when the flag is on *and* a token is set that is long enough. -/
+def execAllowed (c : Config) : Bool :=
+  c.modes.exec && decide (shortest ≤ c.execToken.length)
+
+/-- Allowing exec is exactly: flag on and token long enough. -/
 theorem allowed_iff (c : Config) :
-    execAllowed c = true ↔ c.modes.exec = true ∧ c.execToken.isEmpty = false := by
+    execAllowed c = true ↔ c.modes.exec = true ∧ shortest ≤ c.execToken.length := by
   simp [execAllowed]
 
 /-- The default configuration never allows exec, whatever the token. -/
@@ -47,8 +50,8 @@ theorem disabled_exec_stays_off (c : Config) (h : c.modes.exec = false) :
     execAllowed c = false := by
   simp [execAllowed, h]
 
-/-- An empty token can never allow exec. -/
-theorem empty_token_blocks (c : Config) (h : c.execToken.isEmpty = true) :
+/-- A token that is too short can never allow exec, and the empty one is the shortest. -/
+theorem short_token_blocks (c : Config) (h : c.execToken.length < shortest) :
     execAllowed c = false := by
   simp [execAllowed, h]
 
@@ -57,9 +60,9 @@ theorem allowed_implies_flag (c : Config) (h : execAllowed c = true) :
     c.modes.exec = true :=
   ((allowed_iff c).mp h).1
 
-/-- Allowing exec implies the token is non-empty. -/
+/-- Allowing exec implies the token is long enough. -/
 theorem allowed_implies_token (c : Config) (h : execAllowed c = true) :
-    c.execToken.isEmpty = false :=
+    shortest ≤ c.execToken.length :=
   ((allowed_iff c).mp h).2
 
 end Weapon

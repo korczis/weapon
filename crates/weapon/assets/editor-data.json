@@ -408,6 +408,7 @@
    "end_nothing": "Nothing was found.",
    "end_offline": "It ran offline and sent nothing, so it found nothing.",
    "end_partial": "It covered only a part of what was asked.",
+   "end_unsure": "Whether events were lost on the way cannot be known, so the table was read from the scanner's records.",
    "ended": "The job ended: {state}.",
    "ends": {
     "cancelled": "The scan was cancelled.",
@@ -1117,6 +1118,7 @@
    "end_nothing": "Nic se nenašlo.",
    "end_offline": "Běžel offline a nic neodeslal, takže nic nenašel.",
    "end_partial": "Pokryl jen část toho, co se chtělo.",
+   "end_unsure": "Zda se cestou nějaké události ztratily, se zjistit nedá, a tabulka se proto načetla ze záznamů skeneru.",
    "ended": "Úloha skončila: {state}.",
    "ends": {
     "cancelled": "Sken byl zrušen.",

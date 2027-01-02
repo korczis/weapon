@@ -70,7 +70,11 @@ pub struct Planned {
 pub struct PlannedStep {
     pub scanner: String,
     pub ports: String,
+    /// The most that a job of it gets.
     pub rate: f64,
+    /// The least that a job of it gets, when the rates are decided at each start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<f64>,
 }
 
 impl Planned {

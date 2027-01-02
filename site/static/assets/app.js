@@ -132,14 +132,19 @@
     on: false,
     token: '',
     sent: '',
+    make() {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      this.token = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    },
     get answer() {
       if (!this.on) return 'off';
       if (!this.token) return 'unset';
+      if ([...this.token].length < 32) return 'short';
       return this.sent === this.token ? 'ok' : 'wrong';
     },
     // The server asks in this order and stops at the first that fails.
     step(at) {
-      const failed = { off: 1, unset: 2, wrong: 3, ok: 4 }[this.answer];
+      const failed = { off: 1, unset: 2, short: 2, wrong: 3, ok: 4 }[this.answer];
       return at < failed ? 'holds' : at === failed ? 'fails' : 'waits';
     },
   });

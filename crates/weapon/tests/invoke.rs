@@ -90,7 +90,7 @@ fn the_command_runs_a_capability_and_passes_its_exit_code_on() {
     );
     assert_eq!(last()["action"], "refused");
     // With exec mode on, whoever types the command has the shell already.
-    let open = "audit_log = \"audit.jsonl\"\nexec_token = \"t\"\n[modes]\nexec = true\n";
+    let open = "audit_log = \"audit.jsonl\"\nexec_token = \"exec-token-of-thirty-two-letters\"\n[modes]\nexec = true\n";
     std::fs::write(&config, open).unwrap();
     let out = invoke(&dir, &[greet, "x; echo injected"]);
     let told: Value = serde_json::from_slice(&out.stdout).unwrap();

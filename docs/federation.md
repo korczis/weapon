@@ -281,7 +281,8 @@ for nmap in [`federation/nmap.toml`](../federation/nmap.toml), for a flow in
   `weapon compare`, `weapon records` and every follow need it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers. `steps` is for a scanner that hands the work to others, as a flow
-  does: the place of a list with the `scanner`, `ports` and `rate` of each.
+  does: the place of a list with the `scanner`, `ports` and `rate` of each, and with its `share` when `rate` is only the most
+  that it gets.
 
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
 what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool
@@ -412,17 +413,22 @@ Over the WebSocket `/live` a program sends the server's local token and gets the
 | Answer | Says |
 | --- | --- |
 | `event` {name, data} | one event; `masscan.missed` counts those the scanner no longer has |
-| `at` {cursor} | everything before this cursor was told; it comes after every page, also an empty one |
-| `followed` {job, cursor, state, records, partial, missed, lost, stopped} | the end; `state` is asked from the job itself, and `lost` is true when events are gone that `missed` does not count |
-| `error` {message, cursor} | the scanner was lost or answered something incomplete |
+| `at` {cursor, held} | everything before this cursor was told, and `held` of it were records; it comes after every page, also an empty one |
+| `followed` {job, cursor, held, state, records, partial, missed, lost, unsure, stopped} | the end; `state` is asked from the job itself, `lost` is true when events are gone that `missed` does not count, and `unsure` when that cannot be known |
+| `error` {message, cursor, held} | the scanner was lost or answered something incomplete |
 | `refused` {message} | the follow never began |
 
 Exactly one of the last three ends an `id`. After a lost connection, drop the events that came after the
-last `at`, and follow again with `after` set to its cursor: no event is missing and none comes twice, as
-long as the scanner's log keeps its numbers. masscan numbers the events of a job anew when it is started
-again. The end then says `lost`: weapon was told fewer records than the job counts, or the log ends
-before the cursor. A log that has grown past the cursor again is noticed only by that count. `weapon
-events --follow` says the same on stderr and names the command that reads the records.
+last `at`, and follow again with `after` set to its cursor and `held` to its number of records: no event is
+missing and none comes twice, as long as the scanner's log keeps its numbers. masscan numbers the events
+of a job anew when it is started again. The end then says `lost`: you were told fewer records than the job
+counts, or the log ends before the cursor. A log that has grown past the cursor again is noticed only by
+that count. Without `held` weapon has to take every event before the cursor for a record, so a loss can stay
+unseen, and the end says `unsure`. No scanner that we know tells whether it was started again in between.
+One that also counted the records of the job anew would hide a loss from this rule.
+
+`weapon events --follow` says the same on stderr and names the command that reads the records. When it breaks
+off, it names the `--after` and the `--held` to go on with.
 A living follow is never silent for long: `hello`, the first frame of the socket, names for each scanner in
 `scanners` the milliseconds as `silence_ms`, from its `timeout_seconds`. After that the link is dead. The
 number holds for a scanner that cuts its list of tools into many pages: the pages together have the time
@@ -542,7 +548,8 @@ weapon library survey '{"op":"ask","question":"emissions","args":{},"here":0}'
 
 The module must import nothing, so it reaches no file, no network and no clock. Only the file with
 this hash is loaded. One question may cost `fuel` instructions and the module may hold
-`memory_mib` of memory; the defaults are 2,000,000,000 and 256. The interface is the one of waveglass's `native/json`: `wg_alloc`,
+`memory_mib` of memory; the defaults are 2,000,000,000 and 256. One call asks at most `questions` of them,
+1,000 by default, and a longer row is refused before the first. The interface is the one of waveglass's `native/json`: `wg_alloc`,
 `wg_free` and an entry that takes the place and length of a JSON text and answers the place of a
 length (u32, little endian) followed by JSON.
 

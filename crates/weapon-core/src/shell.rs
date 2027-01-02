@@ -15,7 +15,7 @@ const DEEP: usize = 24;
 pub mod mark {
     /// Text that is not known, within one word.
     pub const ONE: char = '\u{E001}';
-    /// Plain letters that a caller chooses: [`crate::capability::plain`] refuses a mark of the shell.
+    /// Plain letters that a caller chooses: [`crate::capability::PlainWord`] refuses a mark of the shell.
     pub const WORD: char = '\u{E002}';
     /// Text that is not known and may be any number of words.
     pub const MANY: char = '\u{E003}';
@@ -917,7 +917,7 @@ impl Reader {
         let (mut word, mut bare) = (Word::new(), String::new());
         while let Some(c) = self.peek() {
             let part = match c {
-                '<' | '>' if self.see("<(") || self.see(">(") => {
+                _ if self.see("<(") || self.see(">(") => {
                     self.next();
                     self.next();
                     Some(self.inside(false, true))

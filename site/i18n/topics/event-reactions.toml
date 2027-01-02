@@ -1,3 +1,7 @@
+# A topic is a paper, as a use case is: a question, contributions, evidence, five section roles, numbered
+# floats and cited work. The numbers of the example are calculated by
+# docs/experiments/topic-event-reactions/run.mjs.
+
 lab = "reactions"
 preset = '''
 masscan.record {"ip":"192.0.2.7","port":443}
@@ -7,18 +11,95 @@ masscan.progress {"percent":40}
 masscan.record {"ip":"192.0.2.9","port":443}
 '''
 requires = ["rhai-pipelines"]
-sources = ["crates/weapon-core/src/reactor.rs", "crates/weapon-core/src/jobs.rs", "docs/reactions.md", "examples/reactions/look-closer.rhai"]
+sources = ["crates/weapon-core/src/reactor.rs", "crates/weapon-core/src/guard.rs", "crates/weapon-core/src/jobs.rs", "crates/weapon-core/src/operations.rs", "docs/reactions.md", "examples/reactions/look-closer.rhai"]
+
 title = { en = "Scripts that react to events", cs = "Skripty, které reagují na události" }
 about = { en = "The event model behind weapon react: names, handlers, one firing per key, events that cause events, and a rehearsal that shows effects first.", cs = "Model událostí za příkazem weapon react: názvy, obsluhy, jedno spuštění na klíč, události vyvolané událostmi a zkouška nanečisto." }
+keywords = { en = "event handling, publish and subscribe, duplicate suppression, delivery guarantees, rehearsal, untrusted input", cs = "zpracování událostí, publikování a odběr, potlačení duplicit, záruky doručení, zkouška nanečisto, nedůvěryhodný vstup" }
+
 [abstract]
 en = '''
-A scan produces results over minutes or hours, and the useful next step often depends on each of them. Reactions let a short Rhai script say what to do when an event arrives. The page defines when a handler runs, how repeated events are recognised, and how a script can be rehearsed without effects. The limits that keep it from running away have a page of their own.
+A scan produces results over minutes or hours, and the useful next step often depends on each of them. Reactions let a short Rhai script say what to do when an event arrives. This paper defines when a handler runs, how repeated events are recognised, and how a script can be rehearsed without effects. Then it takes the word "once" seriously and asks whether a handler that should run once per key runs exactly once for each. It does not have to. A burst of results can exhaust its rate, and the keys it missed do not come back. More keys than it remembers make it run again for all of them, where one key fewer would have made no repeat at all. Both are calculated on constructed scans. Neither happens in silence: every refused event leaves a line, and the end of a reaction says how many were refused and how many keys were forgotten.
 '''
 cs = '''
-Sken vydává výsledky minuty i hodiny a užitečný další krok často závisí na každém z nich. Reakce dovolují krátkým skriptem v Rhai říct, co se má stát, když přijde událost. Stránka definuje, kdy se obsluha spustí, jak se poznají opakované události a jak skript vyzkoušet bez následků. Meze, které mu brání utrhnout se, mají vlastní stránku.
+Sken dává výsledky celé minuty nebo hodiny a užitečný další krok často závisí na každém z nich. Reakce dovolují krátkému skriptu v jazyce Rhai říct, co dělat, když přijde událost. Článek určuje, kdy obsluha běží, jak se poznají opakované události a jak jde skript vyzkoušet bez následků. Potom bere vážně slovo „jednou“ a ptá se, zda obsluha, která má běžet jednou na klíč, poběží pro každý opravdu právě jednou. Nemusí. Dávka výsledků může vyčerpat její četnost a klíče, které zmeškala, už znovu nepřijdou. Když je klíčů víc, než si pamatuje, poběží pro všechny znovu, ačkoli při jediném klíči méně by se neopakoval žádný. Obojí je spočítané na sestavených skenech. Ani jedno se nestane potichu: po každé odmítnuté události zůstane řádek a na konci reakce stojí, kolik jich bylo a kolik klíčů se zapomnělo.
 '''
+
+[question]
+en = '''
+Does a handler that is told to run once per key run exactly once for each key that is reported?
+'''
+cs = '''
+Běží obsluha, která má běžet jednou na klíč, pro každý ohlášený klíč právě jednou?
+'''
+
+[[contributions]]
+en = "A model of events and handlers that is small enough to predict each verdict by hand ([eq:once], [fig:model])."
+cs = "Model událostí a obsluh, který je tak malý, že se každý verdikt dá předpovědět rukou ([eq:once], [fig:model])."
+
+[[contributions]]
+en = "Two ways in which once becomes more or less than once, with the sizes at which they begin ([tab:memory], [tab:burst])."
+cs = "Dva způsoby, jak se z jednou stane víc nebo míň než jednou, a od jakých velikostí to začíná ([tab:memory], [tab:burst])."
+
+[[contributions]]
+en = "A way to rehearse a script on real results before it may change anything."
+cs = "Postup, jak skript vyzkoušet na skutečných výsledcích dřív, než smí něco změnit."
+
+[evidence]
+en = '''
+What is said about weapon rests on its source code, tests and proofs at the revision that this page names. The scans of the examples are constructed: nobody scanned these hosts, and the reports repeat in a way that was chosen to show the limits. [A script calculates each count and compares it with this text](test:experiments/topic-event-reactions). It follows the rules of the code, checks them against the cases that the lab above and the Rust tests share, and does not run weapon. How often a real scanner repeats itself was not measured.
+'''
+cs = '''
+Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a důkazech v revizi, kterou uvádí tato stránka. Skeny v příkladech jsou sestavené: ty počítače nikdo neskenoval a hlášení se opakují tak, aby se meze ukázaly. [Každý počet spočítá skript, který ho porovná s tímto textem](test:experiments/topic-event-reactions). Drží se pravidel kódu, ověřuje je na případech, které má laboratoř výše společné s testy v Rustu, a weapon nespouští. Jak často se opakuje skutečný skener, se neměřilo.
+'''
+
+[situation]
+en = '''
+A scan of a client's network has been running since the morning. Somebody would like to know at once when a certain port appears, and for each such port ask the scanner what a closer look would cost. Nobody wants to sit in front of a list and do it by hand, ninety times.
+
+So they write six lines: when a record arrives, do this, once per address and port. The lines read like a sentence, and the sentence sounds like a promise. In the evening the list has sixty entries. Are those all?
+
+That question decides whether the list can go into a report. This paper explains what the six lines mean and where the promise ends. How a cascade of events is stopped is the subject of [its own paper](topic:bounded-automation).
+'''
+cs = '''
+Od rána běží sken klientovy sítě. Někdo by se rád hned dozvěděl, když se objeví určitý port, a u každého takového se skeneru zeptal, co by stál pohled zblízka. Nikomu se nechce sedět u seznamu a dělat to ručně, devadesátkrát.
+
+Napíše proto šest řádků: až přijde záznam, udělej tohle, jednou na adresu a port. Ty řádky se čtou jako věta a ta věta zní jako slib. Večer je v seznamu šedesát položek. Jsou to všechny?
+
+Na tom závisí, zda seznam smí do zprávy. Článek vysvětluje, co těch šest řádků znamená a kde slib končí. Jak se zastaví kaskáda událostí, je tématem [samostatného článku](topic:bounded-automation).
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Publish and subscribe.** Eugster and co-authors describe the idea behind this way of working: who raises an event and who handles it need not know each other, need not act at the same time and need not wait for each other [@pubsub]. A handler of weapon is a subscriber whose subscription is a pattern of a name. What the freedom costs is the subject here: nobody tells the sender that a receiver was too busy.
+
+**Where duplicates have to be found.** Saltzer, Reed and Clark name the suppression of duplicate messages as an example of a function that only the ends of a system can do completely, because only they know what counts as the same [@end-to-end]. That is why a handler names its fields itself.
+
+**Messages that come twice.** Helland sums it up: messages may be retried, and an action that can be repeated without harm makes that acceptable [@idempotence]. It is the best advice for a handler too.
+
+**Finding them with little memory.** Metwally and co-authors look for duplicates in streams of clicks, over a window and with a compact memory, and accept a small share of errors [@click-duplicates]. weapon keeps the last keys exactly and forgets the rest exactly. Its error is therefore not small and spread out but absent, until it is total.
+
+**Foreign text.** Greshake and co-authors showed that instructions in data steer programs that read it with a language model [@injection], and limits on a scripting language are there for scripts that go wrong [@rhai-safety].
+'''
+cs = '''
+**Publikování a odběr.** Eugster a spoluautoři popisují myšlenku za tímto způsobem práce: kdo událost vyvolá a kdo ji zpracuje, se nemusí znát, nemusí jednat ve stejný čas a nemusí na sebe čekat [@pubsub]. Obsluha ve weaponu je odběratel, jehož odběrem je vzor názvu. Tady jde o to, co ta volnost stojí: odesílateli nikdo neřekne, že příjemce nestíhal.
+
+**Kde se mají hledat duplicity.** Saltzer, Reed a Clark uvádějí potlačení opakovaných zpráv jako příklad funkce, kterou úplně zvládnou jen konce systému, protože jen ony vědí, co je totéž [@end-to-end]. Proto si obsluha svá pole jmenuje sama.
+
+**Zprávy, které přijdou dvakrát.** Helland to shrnuje: zprávy se mohou opakovat a díky akci, která se dá bez škody provést znovu, to nevadí [@idempotence]. Pro obsluhu je to také nejlepší rada.
+
+**Jak je najít s málo pamětí.** Metwally a spoluautoři hledají duplicity v proudech kliknutí, v okně a s úspornou pamětí, a smiřují se s malým podílem chyb [@click-duplicates]. weapon si poslední klíče pamatuje přesně a ostatní přesně zapomene. Jeho chyba proto není malá a rozptýlená. Není žádná, dokud není úplná.
+
+**Cizí text.** Greshake a spoluautoři ukázali, že pokyny v datech řídí programy, které je čtou jazykovým modelem [@injection]. Meze skriptovacího jazyka jsou zase pro skripty, které se pokazí [@rhai-safety].
+'''
+
 [[sections]]
 id = "model"
+role = "model"
 title = { en = "Events and handlers", cs = "Události a obsluhy" }
 [sections.text]
 en = '''
@@ -28,6 +109,8 @@ An event has a name, data and a depth. The name joins the source and the type, a
 ```
 
 Handlers are registered while the script loads, and only then. A script that registers none [is refused](test:weapon-core/reactor::tests::a_script_only_registers_while_it_loads), because it would wait for ever without saying so. The command `weapon react` reads the events of every masscan job that is open or starts later, or [with `--job` those of one job](test:weapon/react::the_command_follows_a_job_and_says_what_it_did), and gives each to every handler in turn.
+
+[fig:model] shows what becomes of an event at one handler. Each way out is a word in the answer: `run`, `duplicate`, `rate_limited` or `too_deep`. A fifth word, `too_many`, belongs to no single handler: it ends [what one event causes altogether](topic:bounded-automation). An event whose name does not fit leaves nothing.
 '''
 cs = '''
 Událost má název, data a hloubku. Název spojuje zdroj a typ, například `masscan.record`. Obsluha jmenuje události, které chce, přesně nebo s hvězdičkou na konci pro libovolné zakončení:
@@ -36,47 +119,261 @@ Událost má název, data a hloubku. Název spojuje zdroj a typ, například `ma
 ```
 
 Obsluhy se registrují při načítání skriptu, později už ne. Skript, který žádnou nezaregistruje, [je odmítnutý](test:weapon-core/reactor::tests::a_script_only_registers_while_it_loads), protože by čekal donekonečna a nedal to najevo. Příkaz `weapon react` čte události všech úloh masscan, které běží nebo teprve začnou, [s `--job` jen události jedné úlohy](test:weapon/react::the_command_follows_a_job_and_says_what_it_did), a každou postupně předá všem obsluhám.
+
+Co se s událostí stane u jedné obsluhy, ukazuje [fig:model]. Každé zakončení má v odpovědi své slovo: `run`, `duplicate`, `rate_limited`, nebo `too_deep`. Páté slovo, `too_many`, nepatří žádné jednotlivé obsluze: ukončuje [všechno, co jedna událost způsobí](topic:bounded-automation). Po události, jejíž název nesedí, nezůstane nic.
 '''
+[sections.figure]
+caption = { en = "One event at one handler, and the word each way out leaves in the log", cs = "Jedna událost u jedné obsluhy a slovo, které po každém zakončení zůstane v logu" }
+nodes = [
+  { id = "event", kind = "surface", label = { en = "Event", cs = "Událost" } },
+  { id = "name", kind = "core", label = { en = "Does the name fit?", cs = "Sedí název?" } },
+  { id = "deep", kind = "defense", label = { en = "Within the depth?", cs = "Je v mezi hloubky?" } },
+  { id = "seen", kind = "defense", label = { en = "Key still remembered?", cs = "Pamatuje si ještě klíč?" } },
+  { id = "rate", kind = "defense", label = { en = "Room in this minute?", cs = "Je v této minutě místo?" } },
+  { id = "run", kind = "core", label = { en = "run", cs = "run: běží" } },
+  { id = "dup", kind = "core", label = { en = "duplicate", cs = "duplicate: opakovaná" } },
+  { id = "lim", kind = "core", label = { en = "rate_limited", cs = "rate_limited: nestihla se" } },
+  { id = "too", kind = "core", label = { en = "too_deep", cs = "too_deep: příliš hluboko" } },
+]
+edges = [
+  ["event", "name", "default"],
+  ["name", "deep", "default"],
+  ["deep", "seen", "default"],
+  ["seen", "rate", "default"],
+  ["rate", "run", "default"],
+  ["deep", "too", "defense"],
+  ["seen", "dup", "defense"],
+  ["rate", "lim", "defense"],
+]
+legend.defense = { en = "does not run", cs = "neběží" }
+
 [[sections]]
 id = "once"
+role = "model"
 title = { en = "Once per key", cs = "Jednou na klíč" }
-formula = "key(e) = ⟨e.data[f₁], …, e.data[fₙ]⟩,   run(e) only if key(e) ∉ seen"
+formula = "key(e) = ⟨e.data[f₁], …, e.data[fₙ]⟩ if e has every fᵢ,   run(e) only if key(e) ∉ seen"
 [sections.text]
 en = '''
 A scanner may report the same open port twice. The `once` option names the fields that make an event the same event, and the handler runs once for each combination of their values. In the lab, remove `port` from the list and the second port of the first address becomes a duplicate.
 
 The memory of keys is finite: a handler [remembers the last 10,000](test:weapon-core/guard::tests::memory_is_bounded) and forgets the oldest first. A key is [remembered only when the handler ran](test:weapon-core/guard::tests::a_key_fires_once_but_not_when_it_was_limited), so an event refused for its rate can still run later if it comes again.
+
+[eq:once] hides two things that surprise people. A key that was seen again does not count as newer, so an old one is forgotten although it has just been reported. Values are compared as they stand in the data: the number `443` and the text `"443"` are two keys.
+
+It also settles a case that used to go wrong. An event may lack a field that `once` names, most often because the name is misspelt. Such an event has no key. weapon once took the missing value for an empty one, so that every event had the same key, and the handler ran for the first port and called all others duplicates. Now [the handler runs, and the firing names the field](test:weapon-core/reactor::tests::an_event_without_a_field_is_told_and_no_duplicate) under `without`. An event too many is a nuisance, and one that is hidden is a wrong report. The limit of the rate [holds for such events all the same](test:experiments/topic-event-reactions).
 '''
 cs = '''
 Skener může tentýž otevřený port ohlásit dvakrát. Volba `once` jmenuje pole, podle kterých je událost táž, a obsluha se pro každou kombinaci jejich hodnot spustí jednou. Odeberte v laboratoři ze seznamu `port` a druhý port první adresy se stane duplicitou.
 
 Paměť klíčů je konečná: obsluha si [pamatuje posledních 10 000](test:weapon-core/guard::tests::memory_is_bounded) a nejdřív zapomíná ten nejstarší. Klíč si [zapamatuje, jen když se obsluha spustila](test:weapon-core/guard::tests::a_key_fires_once_but_not_when_it_was_limited), takže událost odmítnutá kvůli četnosti může proběhnout později, přijde-li znovu.
+
+[eq:once] skrývá dvě věci, které lidi překvapí. Klíč, který přišel znovu, se tím neomladí, takže se starý zapomene, i když ho někdo právě ohlásil. Hodnoty se porovnávají tak, jak jsou v datech: číslo `443` a text `"443"` jsou dva klíče.
+
+Rozhoduje také o případu, který se dřív nepovedl. Události může chybět pole, které `once` jmenuje, nejčastěji kvůli překlepu v názvu. Taková událost klíč nemá. weapon kdysi bral chybějící hodnotu jako prázdnou, takže všechny události měly stejný klíč, obsluha proběhla pro první port a ostatní označila za opakované. Teď [se spustí a ve výpisu to pole jmenuje](test:weapon-core/reactor::tests::an_event_without_a_field_is_told_and_no_duplicate) pod slovem `without`. Událost navíc obtěžuje, událost skrytá znamená chybnou zprávu. Mez četnosti [platí i pro takové události](test:experiments/topic-event-reactions).
 '''
+
 [[sections]]
 id = "rehearsal"
+role = "method"
 title = { en = "Rehearsal before action", cs = "Nejdřív nanečisto" }
 [sections.text]
 en = '''
-Without `--live` a reaction [only rehearses](test:weapon-core/reactor::tests::a_rehearsal_reads_but_changes_nothing). Tools that their server [declares read-only](topic:mcp-federation) are really called, so the script sees real answers. A call that could change something is recorded and answered with `planned: true`. The printed lines then show what the script would have done, on real data. A tool that may reach the network is refused even with `--live`. One that its server calls read-only counts as a read, unless the server also says that it reaches the outside world. So a handler starts no scan; that is done by `weapon scan`, [inside the engagement](topic:scoped-recon).
+The operation is called [`react`](op:react), and [a document](src:docs/reactions.md) lists its functions and its limits. Without `--live` a reaction [only rehearses](test:weapon-core/reactor::tests::a_rehearsal_reads_but_changes_nothing). Tools that their server [declares read-only](topic:mcp-federation) are really called, so the script sees real answers. A call that could change something is recorded and answered with `planned: true`. The printed lines then show what the script would have done, on real data. A tool that may reach the network is refused even with `--live`. One that its server calls read-only counts as a read, unless the server also says that it reaches the outside world. So a handler starts no scan; that is done by `weapon scan`, [inside the engagement](topic:scoped-recon).
 
 A program or an agent can rehearse too: `POST /react`, `weapon_react` and `operate("react", …)` take a script and the id of a job, [run the handlers on what the job has told so far](test:weapon-core/operations::tests::handlers_are_rehearsed_on_a_job_and_change_nothing) and answer the firings. There is no `--live` there. To act on findings, a person starts the command.
 
 The rehearsal is not a full simulation. A script that uses the answer of a skipped call takes a different path from the live one.
+
+A job that is over is the best place to begin, because its events can be read again as often as one likes:
+
+```sh
+weapon react examples/reactions/look-closer.rhai --job <id>
+```
+
+Read the verdicts before the printed lines, and the last line on standard error before both. [It has a number for each rule](test:weapon-core/reactor::tests::the_sum_has_a_number_for_every_rule): what ran, what each rule refused, how many events lacked a field and how many keys were forgotten. Over HTTP and MCP the same numbers [stand in the answer](test:weapon-core/operations::tests::a_rehearsal_ends_with_what_was_refused) as `sum`. Compare `run` with the number of records for which you expected something. If `rate_limited` or `too_many` is not 0, the list is not complete.
 '''
 cs = '''
-Bez přepínače `--live` se reakce [jen zkouší](test:weapon-core/reactor::tests::a_rehearsal_reads_but_changes_nothing). Nástroje, které jejich server [prohlašuje za pouze čtoucí](topic:mcp-federation), se opravdu zavolají, takže skript vidí skutečné odpovědi. Volání, které by mohlo něco změnit, se zaznamená a dostane odpověď `planned: true`. Vypsané řádky pak na skutečných datech ukážou, co by skript udělal. Nástroj, který může sáhnout na síť, se odmítne i s `--live`. Ten, který jeho server označí za pouze čtoucí, platí za čtení, ledaže server zároveň říká, že sahá do okolního světa. Obsluha tedy žádný sken nespustí; ten spouští `weapon scan` [v rozsahu zakázky](topic:scoped-recon).
+Operace se jmenuje [`react`](op:react) a její funkce a meze vypisuje [dokument](src:docs/reactions.md). Bez přepínače `--live` se reakce [jen zkouší](test:weapon-core/reactor::tests::a_rehearsal_reads_but_changes_nothing). Nástroje, které jejich server [prohlašuje za pouze čtoucí](topic:mcp-federation), se opravdu zavolají, takže skript vidí skutečné odpovědi. Volání, které by mohlo něco změnit, se zaznamená a dostane odpověď `planned: true`. Vypsané řádky pak na skutečných datech ukážou, co by skript udělal. Nástroj, který může sáhnout na síť, se odmítne i s `--live`. Ten, který jeho server označí za pouze čtoucí, platí za čtení, ledaže server zároveň říká, že sahá do okolního světa. Obsluha tedy žádný sken nespustí; ten spouští `weapon scan` [v rozsahu zakázky](topic:scoped-recon).
 
 Zkoušet může i program nebo agent: `POST /react`, `weapon_react` a `operate("react", …)` vezmou skript a id úlohy, [spustí obsluhy na tom, co úloha zatím oznámila](test:weapon-core/operations::tests::handlers_are_rehearsed_on_a_job_and_change_nothing), a odpoví, co se spustilo. `--live` tam není. Aby se na nález opravdu reagovalo, musí člověk spustit příkaz.
 
 Zkouška není úplná simulace. Skript, který pracuje s odpovědí vynechaného volání, půjde jinou cestou než naostro.
+
+Nejlepší je začít na úloze, která už skončila, protože její události jde číst znovu, kolikrát chcete:
+
+```sh
+weapon react examples/reactions/look-closer.rhai --job <id>
+```
+
+Verdikty čtěte dřív než vypsané řádky a ještě před nimi poslední řádek na standardním chybovém výstupu. [Má číslo pro každé pravidlo](test:weapon-core/reactor::tests::the_sum_has_a_number_for_every_rule): co proběhlo, co které pravidlo odmítlo, kolika událostem chybělo pole a kolik klíčů se zapomnělo. Přes HTTP a MCP [stojí tatáž čísla v odpovědi](test:weapon-core/operations::tests::a_rehearsal_ends_with_what_was_refused) jako `sum`. Číslo `run` porovnejte s počtem záznamů, u kterých jste něco čekali. Není-li `rate_limited` nebo `too_many` nula, seznam není úplný.
 '''
+
+[[sections]]
+id = "memory"
+role = "evaluation"
+title = { en = "Constructed example: more than once", cs = "Sestavený příklad: víc než jednou" }
+[sections.text]
+en = '''
+Let a scanner report every open port twice, first all of them and then all again, and slowly enough that the rate refuses none. A handler with `once` on address and port should run once for each. [tab:memory] shows that it does, up to the size of its memory.
+
+One port more, and it runs twice for every single one. The reason is the order of forgetting. When the second round begins, the first key has just been dropped. It is taken for new, and remembering it pushes out the next one, which comes next. The memory is always one step behind.
+
+The reaction [says that it forgot](test:weapon-core/reactor::tests::a_forgotten_key_is_told). Its last line counts the keys under `forgotten_keys`, and as long as that is 0, no key ran twice.
+
+So `once` is a promise about the last keys and not about the scan. For a large one choose a key that has fewer values, such as the address alone. Or write the handler so that a second run does no harm, which also covers a restart of weapon, since [the memory does not outlive the program](src:crates/weapon-core/src/guard.rs).
+'''
+cs = '''
+Ať skener ohlásí každý otevřený port dvakrát, nejdřív všechny a pak všechny znovu, a tak pomalu, že četnost žádný neodmítne. Obsluha s `once` na adresu a port by měla pro každý běžet jednou. [tab:memory] ukazuje, že to platí, dokud stačí paměť.
+
+O jediný port víc a poběží dvakrát pro každý z nich. Důvodem je pořadí zapomínání. Když začne druhé kolo, první klíč právě vypadl. Platí tedy za nový a jeho zapamatování vytlačí další, který přijde hned po něm. Paměť je pořád o krok pozadu.
+
+Reakce [řekne, že zapomínala](test:weapon-core/reactor::tests::a_forgotten_key_is_told). Poslední řádek počítá zapomenuté klíče pod `forgotten_keys`, a dokud je tam 0, žádný klíč dvakrát neběžel.
+
+`once` je tedy slib o posledních klíčích, ne o skenu. U velkého zvolte klíč, který má méně hodnot, třeba samotnou adresu. Nebo napište obsluhu tak, aby druhý běh neuškodil. Tím pokryjete i nové spuštění weaponu, protože [paměť program nepřežije](src:crates/weapon-core/src/guard.rs).
+'''
+[sections.table]
+caption = { en = "Every port reported twice, one round after the other", cs = "Každý port ohlášený dvakrát, jedno kolo po druhém" }
+[sections.table.body]
+en = '''
+| Reports | Ports | The handler runs |
+|---:|---:|---:|
+| 2,000 | 1,000 | 1,000 |
+| 20,000 | 10,000 | 10,000 |
+| 20,002 | 10,001 | 20,002 |
+| 40,000 | 20,000 | 40,000 |
+'''
+cs = '''
+| Hlášení | Portů | Obsluha běží |
+|---:|---:|---:|
+| 2 000 | 1 000 | 1 000 |
+| 20 000 | 10 000 | 10 000 |
+| 20 002 | 10 001 | 20 002 |
+| 40 000 | 20 000 | 40 000 |
+'''
+
+[[sections]]
+id = "burst"
+role = "evaluation"
+title = { en = "Constructed example: less than once", cs = "Sestavený příklad: míň než jednou" }
+[sections.text]
+en = '''
+Now every port is reported once, three hundred of them, evenly spread over some time. The rate decides what happens, and [tab:burst] shows it for the default of 60 a minute and for the 5 that the example above asks for.
+
+A fast scan finishes within a minute, and the careful handler has looked at five of three hundred. The others are not put off. They are refused, and since each was reported only once, they do not come again. A port that is missing from the list was perhaps never looked at, and absence of evidence is not evidence of absence [@absence]. That the rate holds is [proven](test:proofs/firings_bounded) in Lean [@lean4]. What is lost to it, no theorem counts.
+
+The loss is not silent. Each refused event [leaves its verdict](test:weapon-core/reactor::tests::repeats_and_floods_are_stopped) in the output and in the [audit log](topic:audit-log), and [writing such a line](test:benchmarks/audit_line) is timed in every build. At the end they are added up, [also when Ctrl-C ends a watch](test:weapon/react::a_watch_that_is_interrupted_says_what_it_came_to): 295 under `rate_limited` is hard to overlook.
+
+For a list that has to be complete a reaction is the wrong tool. Read the records of the job when it is over; they are all there:
+
+```sh
+weapon records masscan <job>
+```
+'''
+cs = '''
+Teď se každý port ohlásí jednou, je jich tři sta a přijdou rovnoměrně během nějaké doby. O výsledku rozhoduje četnost a [tab:burst] ho uvádí pro výchozích 60 za minutu a pro 5, o které si říká příklad výše.
+
+Rychlý sken skončí za minutu a opatrná obsluha se podívala na pět portů ze tří set. Ostatní se neodkládají. Odmítnou se, a protože se každý ohlásil jen jednou, znovu už nepřijdou. Na port, který v seznamu chybí, se možná nikdo nepodíval, a chybějící důkaz není důkazem nepřítomnosti [@absence]. Že četnost platí, je [dokázané](test:proofs/firings_bounded) v Leanu [@lean4]. Kolik se jí ztratí, žádná věta nepočítá.
+
+Ztráta není tichá. Po každé odmítnuté události [zůstane verdikt](test:weapon-core/reactor::tests::repeats_and_floods_are_stopped) ve výstupu i v [auditním logu](topic:audit-log) a [zápis takového řádku](test:benchmarks/audit_line) se měří při každém sestavení. Na konci se sečtou, [i když sledování ukončí Ctrl-C](test:weapon/react::a_watch_that_is_interrupted_says_what_it_came_to): 295 pod `rate_limited` se přehlédne těžko.
+
+Na seznam, který musí být úplný, je reakce špatný nástroj. Až úloha skončí, přečtěte její záznamy, tam jsou všechny:
+
+```sh
+weapon records masscan <job>
+```
+'''
+[sections.table]
+caption = { en = "Three hundred ports, each reported once, by the time the scan takes and the limit of the handler", cs = "Tři sta portů, každý ohlášený jednou, podle délky skenu a meze obsluhy" }
+[sections.table.body]
+en = '''
+| The scan takes | Limit a minute | The handler runs | Refused and never repeated |
+|---:|---:|---:|---:|
+| 1 min | 5 | 5 | 295 |
+| 1 min | 60 | 60 | 240 |
+| 10 min | 5 | 50 | 250 |
+| 10 min | 60 | 300 | 0 |
+| 60 min | 5 | 300 | 0 |
+'''
+cs = '''
+| Sken trvá | Mez za minutu | Obsluha běží | Odmítnuté, už nepřijdou |
+|---:|---:|---:|---:|
+| 1 min | 5 | 5 | 295 |
+| 1 min | 60 | 60 | 240 |
+| 10 min | 5 | 50 | 250 |
+| 10 min | 60 | 300 | 0 |
+| 60 min | 5 | 300 | 0 |
+'''
+
 [[sections]]
 id = "untrusted"
+role = "discussion"
 title = { en = "The data comes from the target", cs = "Data přicházejí od cíle" }
 [sections.text]
 en = '''
 A banner is text written by the scanned machine. It can contain anything, including instructions meant for a language model that will read the log. A handler therefore gets it as data and has nothing dangerous to feed it to: no shell, no files, no network and no `eval`. It reaches the outside only through `tool`, under the rules of [federation](topic:mcp-federation), and within the [bounds](topic:bounded-automation) of the reactor. What it prints of a banner [stays a text inside its firing](test:weapon-core/reactor::tests::what_a_handler_prints_is_part_of_its_firing), so a line break in a banner cannot forge one. Every firing goes to the [audit log](topic:audit-log).
+
+Both examples above have a less friendly reading. Whoever controls a scanned machine can open more ports than a handler remembers or can keep up with, and hide the one that matters among them. An unusual number of refused events is therefore a finding of its own.
 '''
 cs = '''
 Banner je text, který napsal skenovaný stroj. Může obsahovat cokoli, i pokyny určené jazykovému modelu, který bude číst log. Obsluha ho proto dostává jako data a nemá je komu nebezpečnému předat: nemá shell, soubory, síť ani `eval`. Ven se dostane jen přes `tool`, podle pravidel [federace](topic:mcp-federation) a v [mezích](topic:bounded-automation) reaktoru. Co z banneru vypíše, [zůstává textem uvnitř jejího spuštění](test:weapon-core/reactor::tests::what_a_handler_prints_is_part_of_its_firing), takže zalomení řádku v banneru žádné nepodvrhne. Každé spuštění se zapíše do [auditního logu](topic:audit-log).
+
+Oba příklady výše mají i nepříjemnější čtení. Kdo skenovaný stroj ovládá, může otevřít víc portů, než kolik si obsluha pamatuje nebo kolik stihne, a schovat mezi nimi ten, na kterém záleží. Výjimečný počet odmítnutých událostí je proto sám o sobě nález.
+'''
+
+[[sections]]
+id = "worth"
+role = "discussion"
+title = { en = "What once is good for", cs = "K čemu jednou je" }
+[sections.text]
+en = '''
+**The answer.** No. A key runs at most once while it is among the last ten thousand that ran, and it runs at all only if there is room in its minute. But the end of a reaction says whether either happened. If `rate_limited`, `too_many`, `without_a_field` and `forgotten_keys` are all 0, and no `masscan.missed` says that the scanner dropped something, it was exactly once for as long as that run lasted.
+
+**The best objection.** weapon could put refused events into a queue and run them later, and "less than once" would be gone. We considered what that means. The queue would grow with the scan, a handler would act on results that are hours old, and the limit, which is there to spare somebody's network or service, would only be paid later. For a job that is over, reading the records does the same with less. So weapon counts what it refused and leaves the decision to the reader.
+
+**Why not remember everything?** The keys come from the scanned network. A memory without a bound could be filled from there.
+
+**What would refute this paper.** A key that runs twice while fewer than ten thousand others ran in between and weapon was not started again, or a refused event that is missing from the numbers at the end.
+'''
+cs = '''
+**Odpověď.** Ne. Klíč běží nejvýš jednou, dokud je mezi posledními deseti tisíci, které běžely, a vůbec běží jen tehdy, když je v jeho minutě místo. Konec reakce ale řekne, zda se něco z toho stalo. Jsou-li `rate_limited`, `too_many`, `without_a_field` i `forgotten_keys` nulové a žádné `masscan.missed` neříká, že něco zahodil skener, bylo to po celou dobu toho běhu právě jednou.
+
+**Nejlepší námitka.** weapon by mohl odmítnuté události dávat do fronty a spustit je později a „míň než jednou“ by zmizelo. Zvážili jsme, co by to znamenalo. Fronta by rostla se skenem, obsluha by jednala podle výsledků starých celé hodiny a mez, která má šetřit něčí síť nebo službu, by se jen zaplatila později. U úlohy, která skončila, dokáže totéž s menší námahou čtení záznamů. weapon proto odmítnuté události spočítá a rozhodnutí nechá na čtenáři.
+
+**Proč si nepamatovat všechno?** Klíče přicházejí ze skenované sítě. Paměť bez mezí by se odtamtud dala zaplnit.
+
+**Co by tento článek vyvrátilo.** Klíč, který běží dvakrát, ačkoli mezitím běželo méně než deset tisíc jiných a weapon nikdo nespustil znovu, nebo odmítnutá událost, která v číslech na konci chybí.
+'''
+
+[boundary]
+en = '''
+- **Reactions start no scan.** They ask, note and raise events; the operator starts.
+- **The memory of keys is not in the Lean model,** which covers depth, rate and the firings of one event. Tests hold it.
+- **The numbers are those of one run.** They say nothing about a run before it, and a program that is killed outright cannot say them. The lines in the log remain.
+- **Every handler has its own memory and its own minute.** What one refused, another may have run.
+- **Events are handled one after another.** If one takes a minute, the events behind it wait, and a scanner that [forgets old events](topic:scan-console) may drop some. weapon then tells `masscan.missed` with their number.
+- **A restart repeats.** A watch that is started again reads the jobs that are still open from their first event, with an empty memory.
+- **The examples come in an even stream.** Real scans come in bursts, which the rate handles worse than the table says.
+- **Names of events depend on the scanner.** The ones shown here are those of masscan.
+'''
+cs = '''
+- **Reakce nespouštějí sken.** Ptají se, zapisují a vyvolávají události, spouští člověk.
+- **Paměť klíčů není v modelu v Leanu,** ten zahrnuje hloubku, četnost a spuštění jedné události. Drží ji testy.
+- **Čísla patří jednomu běhu.** O běhu před ním neříkají nic a program, který někdo natvrdo zabije, je vypsat nestihne. Řádky v logu zůstanou.
+- **Každá obsluha má vlastní paměť i vlastní minutu.** Co jedna odmítla, mohla jiná zpracovat.
+- **Události se zpracovávají jedna po druhé.** Trvá-li jedna minutu, události za ní stojí a skener, který [staré události zapomíná](topic:scan-console), může některé zahodit. weapon pak ohlásí `masscan.missed` s jejich počtem.
+- **Nové spuštění opakuje.** Sledování spuštěné znovu čte úlohy, které jsou ještě otevřené, od první události a s prázdnou pamětí.
+- **V příkladech přicházejí události rovnoměrně.** Skutečné skeny přicházejí v dávkách a s nimi si četnost poradí hůř, než říká tabulka.
+- **Názvy událostí závisejí na skeneru.** Ty, které tu jsou, patří masscanu.
+'''
+
+[outcome]
+en = '''
+Six lines are enough to follow a scan, and a rehearsal shows what they would do before they do it. They mean what they say for a scan of moderate size that arrives at a moderate pace. Beyond that, once can become twice, or never.
+
+Use reactions to be told early, and the records of the job to be sure. Look at the numbers at the end before you trust a list. And let a handler do only what may be done again.
+'''
+cs = '''
+Na sledování skenu stačí šest řádků a zkouška nanečisto ukáže, co by udělaly, dřív než to udělají. U skenu rozumné velikosti, který přichází rozumně rychle, znamenají to, co říkají. Za touto hranicí se z jednou může stát dvakrát, nebo nikdy.
+
+Reakce používejte, abyste se věci dozvěděli brzy, a záznamy úlohy, abyste měli jistotu. Než seznamu uvěříte, podívejte se na čísla na konci. A nechte obsluhu dělat jen to, co se smí udělat znovu.
 '''

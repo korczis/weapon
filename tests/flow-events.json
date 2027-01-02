@@ -16,7 +16,8 @@
         "place": 1,
         "scanner": "wide",
         "targets": [
-          "192.0.2.0/28"
+          "192.0.2.0-192.0.2.8",
+          "192.0.2.10-192.0.2.120"
         ]
       },
       "depth": 0,
@@ -49,7 +50,7 @@
         "scanner": "wide",
         "state": "running",
         "unanswered": null,
-        "waiting": 0,
+        "waiting": 135,
         "why": null
       },
       "depth": 0,
@@ -78,6 +79,20 @@
     },
     {
       "data": {
+        "event": "ended",
+        "job": "FLOW",
+        "key": "KEY-1",
+        "place": 1,
+        "scan": "wide-0",
+        "scanner": "wide",
+        "state": "succeeded",
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.ended"
+    },
+    {
+      "data": {
         "done": 0,
         "event": "step",
         "failed": 0,
@@ -87,11 +102,11 @@
         "not_scanned": 0,
         "outside": 0,
         "place": 1,
-        "scan": "wide-0",
+        "scan": null,
         "scanner": "wide",
-        "state": "running",
+        "state": "succeeded",
         "unanswered": null,
-        "waiting": 0,
+        "waiting": 135,
         "why": null
       },
       "depth": 0,
@@ -143,6 +158,53 @@
       },
       "depth": 0,
       "name": "look.began"
+    },
+    {
+      "data": {
+        "event": "batch",
+        "job": "FLOW",
+        "key": "KEY-3",
+        "place": 1,
+        "scanner": "wide",
+        "targets": [
+          "192.0.2.121-192.0.2.180"
+        ]
+      },
+      "depth": 0,
+      "name": "look.batch"
+    },
+    {
+      "data": {
+        "event": "began",
+        "job": "FLOW",
+        "key": "KEY-3",
+        "place": 1,
+        "scan": "wide-1",
+        "scanner": "wide"
+      },
+      "depth": 0,
+      "name": "look.began"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 1,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 1,
+        "scan": "wide-1",
+        "scanner": "wide",
+        "state": "running",
+        "unanswered": null,
+        "waiting": 75,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
     },
     {
       "data": {
@@ -232,9 +294,9 @@
       "data": {
         "event": "ended",
         "job": "FLOW",
-        "key": "KEY-1",
+        "key": "KEY-3",
         "place": 1,
-        "scan": "wide-0",
+        "scan": "wide-1",
         "scanner": "wide",
         "state": "succeeded",
         "why": null
@@ -257,7 +319,7 @@
         "scanner": "wide",
         "state": "succeeded",
         "unanswered": null,
-        "waiting": 0,
+        "waiting": 75,
         "why": null
       },
       "depth": 0,
@@ -288,12 +350,12 @@
       "data": {
         "event": "batch",
         "job": "FLOW",
-        "key": "KEY-3",
+        "key": "KEY-4",
         "place": 2,
         "scanner": "deep",
         "targets": [
-          "192.0.2.4",
-          "192.0.2.6"
+          "192.0.2.130",
+          "192.0.2.140"
         ]
       },
       "depth": 0,
@@ -303,13 +365,60 @@
       "data": {
         "event": "began",
         "job": "FLOW",
-        "key": "KEY-3",
+        "key": "KEY-4",
         "place": 2,
         "scan": "deep-1",
         "scanner": "deep"
       },
       "depth": 0,
       "name": "look.began"
+    },
+    {
+      "data": {
+        "event": "batch",
+        "job": "FLOW",
+        "key": "KEY-5",
+        "place": 1,
+        "scanner": "wide",
+        "targets": [
+          "192.0.2.181-192.0.2.255"
+        ]
+      },
+      "depth": 0,
+      "name": "look.batch"
+    },
+    {
+      "data": {
+        "event": "began",
+        "job": "FLOW",
+        "key": "KEY-5",
+        "place": 1,
+        "scan": "wide-2",
+        "scanner": "wide"
+      },
+      "depth": 0,
+      "name": "look.began"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 3,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 1,
+        "scan": "wide-2",
+        "scanner": "wide",
+        "state": "running",
+        "unanswered": null,
+        "waiting": 0,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
     },
     {
       "data": {
@@ -336,7 +445,42 @@
       "data": {
         "event": "ended",
         "job": "FLOW",
-        "key": "KEY-3",
+        "key": "KEY-5",
+        "place": 1,
+        "scan": "wide-2",
+        "scanner": "wide",
+        "state": "succeeded",
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.ended"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 3,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 1,
+        "scan": null,
+        "scanner": "wide",
+        "state": "succeeded",
+        "unanswered": null,
+        "waiting": 0,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "event": "ended",
+        "job": "FLOW",
+        "key": "KEY-4",
         "place": 2,
         "scan": "deep-1",
         "scanner": "deep",
@@ -395,7 +539,8 @@
         "place": 1,
         "scanner": "wide",
         "targets": [
-          "192.0.2.0/28"
+          "192.0.2.0-192.0.2.8",
+          "192.0.2.10-192.0.2.120"
         ]
       },
       "depth": 0,
@@ -407,7 +552,7 @@
         "job": "FLOW",
         "key": "KEY-1",
         "place": 1,
-        "scan": "wide-1",
+        "scan": "wide-3",
         "scanner": "wide"
       },
       "depth": 0,
@@ -424,11 +569,11 @@
         "not_scanned": 0,
         "outside": 0,
         "place": 1,
-        "scan": "wide-1",
+        "scan": "wide-3",
         "scanner": "wide",
         "state": "running",
         "unanswered": null,
-        "waiting": 0,
+        "waiting": 135,
         "why": null
       },
       "depth": 0,
@@ -457,6 +602,20 @@
     },
     {
       "data": {
+        "event": "ended",
+        "job": "FLOW",
+        "key": "KEY-1",
+        "place": 1,
+        "scan": "wide-3",
+        "scanner": "wide",
+        "state": "succeeded",
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.ended"
+    },
+    {
+      "data": {
         "done": 0,
         "event": "step",
         "failed": 0,
@@ -466,11 +625,11 @@
         "not_scanned": 0,
         "outside": 0,
         "place": 1,
-        "scan": "wide-1",
+        "scan": null,
         "scanner": "wide",
-        "state": "running",
+        "state": "succeeded",
         "unanswered": null,
-        "waiting": 0,
+        "waiting": 135,
         "why": null
       },
       "depth": 0,
@@ -525,6 +684,53 @@
     },
     {
       "data": {
+        "event": "batch",
+        "job": "FLOW",
+        "key": "KEY-3",
+        "place": 1,
+        "scanner": "wide",
+        "targets": [
+          "192.0.2.121-192.0.2.180"
+        ]
+      },
+      "depth": 0,
+      "name": "look.batch"
+    },
+    {
+      "data": {
+        "event": "began",
+        "job": "FLOW",
+        "key": "KEY-3",
+        "place": 1,
+        "scan": "wide-4",
+        "scanner": "wide"
+      },
+      "depth": 0,
+      "name": "look.began"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 1,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 1,
+        "scan": "wide-4",
+        "scanner": "wide",
+        "state": "running",
+        "unanswered": null,
+        "waiting": 75,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
         "done": 0,
         "event": "step",
         "failed": 0,
@@ -548,9 +754,112 @@
       "data": {
         "event": "ended",
         "job": "FLOW",
-        "key": "KEY-1",
+        "key": "KEY-3",
         "place": 1,
-        "scan": "wide-1",
+        "scan": "wide-4",
+        "scanner": "wide",
+        "state": "succeeded",
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.ended"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 3,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 1,
+        "scan": null,
+        "scanner": "wide",
+        "state": "succeeded",
+        "unanswered": null,
+        "waiting": 75,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 0,
+        "hosts": 3,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 2,
+        "scan": "deep-2",
+        "scanner": "deep",
+        "state": "running",
+        "unanswered": 0,
+        "waiting": 2,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "event": "batch",
+        "job": "FLOW",
+        "key": "KEY-4",
+        "place": 1,
+        "scanner": "wide",
+        "targets": [
+          "192.0.2.181-192.0.2.255"
+        ]
+      },
+      "depth": 0,
+      "name": "look.batch"
+    },
+    {
+      "data": {
+        "event": "began",
+        "job": "FLOW",
+        "key": "KEY-4",
+        "place": 1,
+        "scan": "wide-5",
+        "scanner": "wide"
+      },
+      "depth": 0,
+      "name": "look.began"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 3,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 1,
+        "scan": "wide-5",
+        "scanner": "wide",
+        "state": "running",
+        "unanswered": null,
+        "waiting": 0,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "event": "ended",
+        "job": "FLOW",
+        "key": "KEY-4",
+        "place": 1,
+        "scan": "wide-5",
         "scanner": "wide",
         "state": "succeeded",
         "why": null
@@ -574,27 +883,6 @@
         "state": "succeeded",
         "unanswered": null,
         "waiting": 0,
-        "why": null
-      },
-      "depth": 0,
-      "name": "look.step"
-    },
-    {
-      "data": {
-        "done": 0,
-        "event": "step",
-        "failed": 0,
-        "found": 0,
-        "hosts": 3,
-        "job": "FLOW",
-        "not_scanned": 0,
-        "outside": 0,
-        "place": 2,
-        "scan": "deep-2",
-        "scanner": "deep",
-        "state": "running",
-        "unanswered": 0,
-        "waiting": 2,
         "why": null
       },
       "depth": 0,
@@ -684,7 +972,8 @@
         "place": 1,
         "scanner": "wide",
         "targets": [
-          "192.0.2.0/28"
+          "192.0.2.0-192.0.2.8",
+          "192.0.2.10-192.0.2.120"
         ]
       },
       "depth": 0,
@@ -696,7 +985,7 @@
         "job": "FLOW",
         "key": "KEY-1",
         "place": 1,
-        "scan": "wide-2",
+        "scan": "wide-6",
         "scanner": "wide"
       },
       "depth": 0,
@@ -713,11 +1002,11 @@
         "not_scanned": 0,
         "outside": 0,
         "place": 1,
-        "scan": "wide-2",
+        "scan": "wide-6",
         "scanner": "wide",
         "state": "running",
         "unanswered": null,
-        "waiting": 0,
+        "waiting": 135,
         "why": null
       },
       "depth": 0,
@@ -746,6 +1035,20 @@
     },
     {
       "data": {
+        "event": "ended",
+        "job": "FLOW",
+        "key": "KEY-1",
+        "place": 1,
+        "scan": "wide-6",
+        "scanner": "wide",
+        "state": "succeeded",
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.ended"
+    },
+    {
+      "data": {
         "done": 0,
         "event": "step",
         "failed": 0,
@@ -755,11 +1058,11 @@
         "not_scanned": 0,
         "outside": 0,
         "place": 1,
-        "scan": "wide-2",
+        "scan": null,
         "scanner": "wide",
-        "state": "running",
+        "state": "succeeded",
         "unanswered": null,
-        "waiting": 0,
+        "waiting": 135,
         "why": null
       },
       "depth": 0,
@@ -814,6 +1117,53 @@
     },
     {
       "data": {
+        "event": "batch",
+        "job": "FLOW",
+        "key": "KEY-3",
+        "place": 1,
+        "scanner": "wide",
+        "targets": [
+          "192.0.2.121-192.0.2.180"
+        ]
+      },
+      "depth": 0,
+      "name": "look.batch"
+    },
+    {
+      "data": {
+        "event": "began",
+        "job": "FLOW",
+        "key": "KEY-3",
+        "place": 1,
+        "scan": "wide-7",
+        "scanner": "wide"
+      },
+      "depth": 0,
+      "name": "look.began"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 1,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 1,
+        "scan": "wide-7",
+        "scanner": "wide",
+        "state": "running",
+        "unanswered": null,
+        "waiting": 75,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
         "done": 0,
         "event": "step",
         "failed": 0,
@@ -853,7 +1203,7 @@
         "ip": "192.0.2.1",
         "job": "FLOW",
         "port": null,
-        "ports": "80,443",
+        "ports": "80,99",
         "proto": "tcp",
         "service": "",
         "status": "filtered",
@@ -901,9 +1251,91 @@
       "data": {
         "event": "ended",
         "job": "FLOW",
-        "key": "KEY-1",
+        "key": "KEY-3",
         "place": 1,
-        "scan": "wide-2",
+        "scan": "wide-7",
+        "scanner": "wide",
+        "state": "succeeded",
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.ended"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 1,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 1,
+        "scan": null,
+        "scanner": "wide",
+        "state": "succeeded",
+        "unanswered": null,
+        "waiting": 75,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "event": "batch",
+        "job": "FLOW",
+        "key": "KEY-4",
+        "place": 1,
+        "scanner": "wide",
+        "targets": [
+          "192.0.2.181-192.0.2.255"
+        ]
+      },
+      "depth": 0,
+      "name": "look.batch"
+    },
+    {
+      "data": {
+        "event": "began",
+        "job": "FLOW",
+        "key": "KEY-4",
+        "place": 1,
+        "scan": "wide-8",
+        "scanner": "wide"
+      },
+      "depth": 0,
+      "name": "look.began"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 1,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "outside": 0,
+        "place": 1,
+        "scan": "wide-8",
+        "scanner": "wide",
+        "state": "running",
+        "unanswered": null,
+        "waiting": 0,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "event": "ended",
+        "job": "FLOW",
+        "key": "KEY-4",
+        "place": 1,
+        "scan": "wide-8",
         "scanner": "wide",
         "state": "succeeded",
         "why": null

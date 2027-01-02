@@ -142,9 +142,11 @@ pub(crate) fn watch(
 ) -> Result<Went, String> {
     let (to, inbox) = channel();
     hear_signals(&to).map_err(failed)?;
-    let (wire, theirs) = UnixStream::pair().map_err(failed)?;
-    let handed = input.map_or(Ok(()), |input| hand(&wire, &input));
-    handed.map_err(failed)?;
+    let with = |(wire, theirs)| {
+        let handed = input.map_or(Ok(()), |input| hand(&wire, &input));
+        handed.map(|()| (wire, theirs))
+    };
+    let (wire, theirs) = UnixStream::pair().and_then(with).map_err(failed)?;
     guard.stdin(OwnedFd::from(theirs));
     guard.stdout(Stdio::piped()).stderr(Stdio::piped());
     // A group of its own: what a terminal sends, Ctrl-Z among it, reaches this process only. It

@@ -111,9 +111,9 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
 
 /// What the code of a local program means. The others say it by what they found.
 fn means(plan: &Plan, code: Option<i32>) -> Option<&'static str> {
-    let tool = catalog::get(plan.tool).ok()?;
-    code.filter(|_| plan.mode == Mode::Local)
-        .and_then(|code| tool.means(code))
+    let tool = catalog::get(plan.tool).ok();
+    let tool = tool.filter(|_| plan.mode == Mode::Local);
+    tool.zip(code).and_then(|(tool, code)| tool.means(code))
 }
 
 /// Tell the first process something. When it is gone, the wire says so by itself.
@@ -198,8 +198,8 @@ fn start(
             .map(|e| format!("stopped, its input cannot be read: {e}"));
         let _ = why.map(|why| stop.send(Word::Stop(why)));
     };
-    apart(give)?;
-    turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)))?;
+    let tell_turn = |()| turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)));
+    apart(give).and_then(tell_turn)?;
     // With its start: a number can belong to another program by the time somebody reads this.
     let born = started(Pid::from_child(child))?.ok_or(io::ErrorKind::NotFound)?;
     say(wire, &format!("group {} {born}", child.id()));
@@ -373,6 +373,14 @@ mod tests {
         to.send(Word::Ended).unwrap();
         let (why, rest) = wait(None, &inbox, None, None);
         assert!(why.is_none() && rest == Rest::Done);
+    }
+
+    /// A run that failed before it began waits for no word and leaves the output alone.
+    #[test]
+    fn a_run_that_failed_at_once_is_not_waited_for() {
+        let (_to, inbox) = channel();
+        let (why, rest) = wait(None, &inbox, None, Some("no turn".into()));
+        assert!(why.as_deref() == Some("no turn") && rest == Rest::Done);
     }
 
     /// A real run hears some of these only when they come in time, so all of them are said here.

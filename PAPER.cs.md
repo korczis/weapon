@@ -1,4 +1,4 @@
-<!-- of: f98cbc79 -->
+<!-- of: ba30b09f -->
 # Vývojářské prostředí jako zbraň: fáze po průniku řízená agentem jako vzor living off the land
 
 *[English](PAPER.md)*
@@ -181,8 +181,8 @@ zdroji `source`, nepovinný vlastnící `module`, volné štítky `tags`, úrove
 (`Low`/`Medium`/`High`) s důvody (`why`) a nepovinné `Invocation` (`program`, `args`, `cwd` a `max_extra`, tedy nejvyšší počet
 argumentů, které smí volání přidat). Schopnost bez volání je jen popisná a spustit se nedá. Volání nemá ani
 pipeline v Rhai; příkazová řádka a oba servery ji spouštějí přes engine. Každou nalezenou schopnost, která je
-procesem, spouští jediná funkce, `capability::execute`. Prostý shell jde přes `execute_raw` a program
-arzenálu přes `weapon-flow`.
+procesem, spouští jediná funkce, `capability::execute`, kterou jiná knihovna zavolat nemůže. Prostý shell jde přes
+`execute_raw` a program arzenálu přes `weapon-flow`.
 
 ### 3.4 Rozhraní
 
@@ -220,20 +220,23 @@ najde, drží testy.
 Brána pro exec je:
 
 ```
-execAllowed(c) ≜ c.modes.exec ∧ (c.execToken ≠ "")
+execAllowed(c) ≜ c.modes.exec ∧ (32 ≤ |c.execToken|)
 ```
 
-Libovolné spouštění tedy vyžaduje příznak *a zároveň* neprázdný token předaný jinou cestou (nastavený
+Libovolné spouštění tedy vyžaduje příznak *a zároveň* token o nejméně 32 znacích předaný jinou cestou (nastavený
 ve `WEAPON_EXEC_TOKEN`, nebo jako `exec_token` v konfiguraci, která se pak nesmí commitnout).
 
 Invariant zapisujeme v Leanu 4 (`lean/Weapon/Basic.lean`) a dokazujeme:
 
-- `allowed_iff`: `execAllowed c ↔ c.modes.exec ∧ ¬c.execToken.isEmpty`
+- `allowed_iff`: `execAllowed c ↔ c.modes.exec ∧ shortest ≤ c.execToken.length`
 - `default_exec_off`: výchozí konfigurace exec nikdy nepovolí, ať je token jakýkoli;
 - `disabled_exec_stays_off`: když je příznak vypnutý, žádný token exec nezapne;
-- `empty_token_blocks`: prázdný token exec nikdy nezapne;
+- `short_token_blocks`: příliš krátký token exec nikdy nezapne;
 - `allowed_implies_flag`: z povoleného exec plyne, že je příznak zapnutý;
-- `allowed_implies_token`: z povoleného exec plyne, že token není prázdný.
+- `allowed_implies_token`: z povoleného exec plyne, že token je dost dlouhý.
+
+Server odpoví volajícímu za minutu na deset špatných tokenů, a pak volající čeká
+(`secret.rs::Tries`). `lean/Weapon/Tries.lean` dokazuje tuto mez i to, že čekání samo skončí.
 
 Implementace v Rustu (`config.rs::exec_allowed`) odpovídá definici v Leanu doslova a jednotkové testy ji
 ověřují proti týmž faktům. **Zásadní výhrada, kterou dokládá §6:** věta v Leanu omezuje *predikát*
@@ -475,7 +478,7 @@ rozpadá (§6). Tatáž pojistka zabudovaná do cesty ke spuštění, otestovan�
 se uplatní, drží. To je rozdíl mezi slibem a architekturou.
 
 *Stav implementace (poctivě, podle §8.6).* Na modelu v Leanu jsou dokázané brána pro exec, rozsah skenu
-i s porovnáním plánu skeneru, adresy, které zbudou po vyříznutí vyloučených, kdy se spustí program arzenálu (`lean/Weapon/Arsenal.lean`), čí oprávnění platí (`lean/Weapon/Who.lean`), co log říká o poskytovateli (`lean/Weapon/Seen.lean`), stroje, které flow předává
+i s porovnáním plánu skeneru, adresy, které zbudou po vyříznutí vyloučených, kdy se spustí program arzenálu (`lean/Weapon/Arsenal.lean`), čí oprávnění platí (`lean/Weapon/Who.lean`), jak dlouho čeká ten, kdo hádá token pro exec (`lean/Weapon/Tries.lean`), co log říká o poskytovateli (`lean/Weapon/Seen.lean`), stroje, které flow předává
 z jednoho skeneru dalšímu, meze reakcí, účinek nástroje připojeného serveru s režimy, které operace potřebuje
 (`lean/Weapon/Tools.lean`), rozhodnutí o změněném nástroji a délka stránky nástrojů (`lean/Weapon/Catalogue.lean`), to, jak se z nalezených znaků určí nebezpečí (`lean/Weapon/Danger.lean`), to, co ukazuje řetěz logu (`lean/Weapon/Log.lean`), a pravidlo, které odmítá
 požadavek uvádějící cizí webovou stránku (`lean/Weapon/Live.lean`). Rozsah skenu (ADR 0001 §4) je také
@@ -595,7 +598,7 @@ zda může rádiové a síťové pozorování patřit jednomu zařízení, `weap
 co nemá konec, `weapon providers` řekne stav každého programu, knihovny a serveru za weaponem, aniž by se ho
 ptal, `weapon manifest` vypíše každou schopnost s jejím nebezpečím a s otiskem toho, co ji určuje,
 `weapon drift` řekne, co se od takového výpisu změnilo, a `weapon react` sleduje úlohy masscanu a spouští na ně omezené obsluhy v Rhai se záznamem
-v auditu, které nástroje volají (meze hloubky rekurze a četnosti jsou dokázané v `lean/Weapon/Guard.lean`).
+v auditu, které nástroje volají (meze hloubky, četnosti a všech spuštění jedné události jsou dokázané v `lean/Weapon/Guard.lean`).
 `weapon case` vede případ klienta: `open_case`, `cases` a `case` ho založí, vypíšou a ukážou, `add_evidence`, `evidence` a
 `read_evidence` podklad přijmou, ukážou a přečtou, `take_over` a `working_copy` převezmou obraz nebo záznam z jediné složky a zkopírují, co je ověřené jako celé, `source` uloží, jak odpověděl zdroj, kterého se někdo ptal, `state` a `review` přidají výrok a posoudí ho, `report` napíše zprávu,
 `gather` uloží celou odpověď volání nebo dotazu, `handle` zapíše předání, `witness` nechá někoho jinde podepsat, kam až případ sahá, `export_case` zapíše složku,
@@ -604,7 +607,7 @@ a kdo má token, přečte každý případ. To všechno je dostupné i přes HTT
 ohlásila. `weapon arsenal` spustí nainstalovaný program: nmap uvnitř zakázky a pasivní programy, jako jsou
 `whois` a `dig`. nmap je zároveň skener, `local:nmap`, takže ho spouští `weapon scan` a příkazy pro úlohy na
 něj dosáhnou na každém rozhraní. Flow, `local:flow`, řadí skenery za sebe a stroje, které jeden najde, předává
-dalšímu, zatímco první ještě běží. Co v0.1 neumí: vypsat nástroje souseda jako vlastní schopnosti, takže na ně
+dalšímu, u velkého rozsahu už zatímco první ještě běží. Co v0.1 neumí: vypsat nástroje souseda jako vlastní schopnosti, takže na ně
 `invoke` nedosáhne. Načítání pluginů je jediná nevyhnutelná cesta k nativnímu kódu; knihovnu otevře volání v režimu elevated,
 a to jen ze složky, kterou provozovatel určí mimo procházený strom (F3). Další práce: vrstva, která by připojené servery zastupovala,
 čtení dalších jazyků, které skript spouští, a formální zpracování, které by vázalo *dosažitelnost
@@ -642,7 +645,7 @@ just demo-test       # kontroly chování ukázky
 | --- | --- |
 | Jádro: zjišťování, registr, schopnost, audit, Rhai, pluginy, konfigurace, zakázka, odchozí brána, operace, připojené servery, knihovny, nálezy, reakce | `crates/weapon-core/src/` |
 | Binárka: příkazová řádka + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formální model a důkazy | `lean/Weapon/Arsenal.lean` (kdy se program arzenálu spustí), `lean/Weapon/Basic.lean` (brána pro exec), `lean/Weapon/Egress.lean` (rozsah odchozího provozu), `lean/Weapon/Evidence.lean` (export, svědek, čí oči posuzovaly), `lean/Weapon/Exclusion.lean` (vyloučené adresy), `lean/Weapon/Cases.lean` (revize případu, výsledek několika běhů), `lean/Weapon/Catalogue.lean` (schválení nástroje připojeného serveru, délka stránky nástrojů), `lean/Weapon/Correlation.lean` (skóre napříč vrstvami), `lean/Weapon/Danger.lean` (jak se určí nebezpečí), `lean/Weapon/Findings.lean` (rozdíl dvou skenů, čtení jejich záznamů), `lean/Weapon/Flow.lean` (stroje předávané z jednoho skeneru dalšímu), `lean/Weapon/Follow.lean` (sledování úlohy po přerušeném spojení), `lean/Weapon/Guard.lean` (meze reakcí), `lean/Weapon/Handling.lean` (co se zapíše o materiálu případu), `lean/Weapon/Images.lean` (kdy je obraz disku celý a smí se zkopírovat), `lean/Weapon/Live.lean` (původ stránek), `lean/Weapon/Log.lean` (řetěz auditního logu), `lean/Weapon/Tools.lean` (účinek nástroje připojeného serveru, režimy operace), `lean/Weapon/Seen.lean` (co log říká o poskytovateli), `lean/Weapon/Who.lean` (čí oprávnění platí) |
+| Formální model a důkazy | `lean/Weapon/Arsenal.lean` (kdy se program arzenálu spustí), `lean/Weapon/Basic.lean` (brána pro exec), `lean/Weapon/Egress.lean` (rozsah odchozího provozu), `lean/Weapon/Evidence.lean` (export, svědek, čí oči posuzovaly), `lean/Weapon/Exclusion.lean` (vyloučené adresy), `lean/Weapon/Cases.lean` (revize případu, výsledek několika běhů), `lean/Weapon/Catalogue.lean` (schválení nástroje připojeného serveru, délka stránky nástrojů), `lean/Weapon/Correlation.lean` (skóre napříč vrstvami), `lean/Weapon/Danger.lean` (jak se určí nebezpečí), `lean/Weapon/Findings.lean` (rozdíl dvou skenů, čtení jejich záznamů), `lean/Weapon/Flow.lean` (stroje předávané z jednoho skeneru dalšímu), `lean/Weapon/Follow.lean` (sledování úlohy po přerušeném spojení), `lean/Weapon/Guard.lean` (meze reakcí), `lean/Weapon/Handling.lean` (co se zapíše o materiálu případu), `lean/Weapon/Images.lean` (kdy je obraz disku celý a smí se zkopírovat), `lean/Weapon/Live.lean` (původ stránek), `lean/Weapon/Log.lean` (řetěz auditního logu), `lean/Weapon/Tools.lean` (účinek nástroje připojeného serveru, režimy operace), `lean/Weapon/Seen.lean` (co log říká o poskytovateli), `lean/Weapon/Tries.lean` (jak dlouho čeká ten, kdo hádá token pro exec), `lean/Weapon/Who.lean` (čí oprávnění platí) |
 | Nainstalované programy: jejich katalog a brána, proces, který je spouští a zastavuje, jejich úlohy a flow | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Případy klientů: podklady, výroky, revize, služby jako data, zprávy | `crates/weapon-cases/` |
 | Ověření exportovaného případu a svědek | `crates/weapon-verify/` |

@@ -21,12 +21,12 @@ use serde_json::json;
 
 use crate::audit::{Audit, Begun, Ending, Programs, Start};
 use crate::capability::{execute_raw, InvokeResult};
-use crate::config::{Config, Modes, ScriptLimits, NO_EXEC};
+use crate::config::{Config, Modes, ScriptLimits};
 use crate::operations::{Desk, OPERATIONS};
 use crate::registry::{Call, Registry, Saved};
 use crate::request::{Invoke, Request, UNREAD};
 use crate::rhai_guards;
-use crate::secret::Shell;
+use crate::secret::{Shell, NOT_SHOWN};
 
 /// One function weapon gives to a script.
 #[derive(Debug, Clone, Serialize)]
@@ -381,8 +381,13 @@ impl Said {
 pub struct By<'a> {
     pub caller: &'a str,
     pub shell: Option<Shell>,
+    /// Why there is none, where it is not the token's doing.
+    pub without: Option<&'static str>,
     pub stop: Arc<AtomicBool>,
 }
+
+/// What a script that is called by its id hears, whoever calls it and whatever is open.
+const SAVED: &str = "a saved script gets no shell";
 
 impl<'a> By<'a> {
     /// A caller without a shell, whom nothing stops.
@@ -390,6 +395,7 @@ impl<'a> By<'a> {
         Self {
             caller,
             shell: None,
+            without: None,
             stop: Arc::default(),
         }
     }
@@ -426,7 +432,12 @@ pub fn run_saved(
     by: By,
     begun: Begun,
 ) -> anyhow::Result<serde_json::Value> {
-    let by = By { shell: None, ..by };
+    let without = Some(SAVED);
+    let by = By {
+        shell: None,
+        without,
+        ..by
+    };
     let said = run_script(cfg, reg, audit, &saved.text, by);
     begun.end(match &said {
         Ok(said) => Ending::done().cut(said.left_out > 0),
@@ -630,6 +641,7 @@ fn run_here(
     let By {
         caller,
         shell,
+        without,
         stop,
     } = by;
     let end = End::new(cfg.script.of_a_run(), stop);
@@ -692,12 +704,13 @@ fn run_here(
     });
 
     let (root, hidden) = (cfg.root.clone(), cfg.secrets());
+    let closed = without.or_else(|| cfg.exec_closed()).unwrap_or(NOT_SHOWN);
     let h = host.clone();
     engine.register_fn("sh", move |command: &str| -> Answer {
         h.end.goes_on()?;
         let detail = json!({ "command": command });
         let Some(shell) = &h.shell else {
-            return Err(h.refuse("rhai.sh", detail, NO_EXEC.into()));
+            return Err(h.refuse("rhai.sh", detail, closed.into()));
         };
         h.call(
             Start::ScriptShell,
@@ -862,7 +875,7 @@ mod tests {
             (&json!("rhai_pipeline"), &json!(["hello"]))
         );
         let refused = told["result"].as_str().unwrap();
-        assert!(refused.contains("exec mode is disabled"), "{told}");
+        assert_eq!(refused, SAVED);
         assert_eq!(ended(), (json!(null), json!(false)));
         let long =
             r#"let t = "0123456789"; for i in 0..11 { t += t; } for i in 0..100 { print(t); }"#;
@@ -978,7 +991,7 @@ mod tests {
     fn sh_runs_with_exec() {
         let mut cfg = Config::default();
         cfg.modes.exec = true;
-        cfg.exec_token = "t".into();
+        cfg.exec_token = "exec-token-of-thirty-two-letters".into();
         cfg.root = std::env::temp_dir();
         let out = run_script(&cfg, echo_registry(), audit(), r#"sh("printf ok")"#, "test").unwrap();
         assert!(out.result.contains("ok"));
@@ -1006,7 +1019,7 @@ mod tests {
     fn a_failed_run_is_an_error_of_the_script() {
         let mut cfg = Config::default();
         cfg.modes.exec = true;
-        cfg.exec_token = "t".into();
+        cfg.exec_token = "exec-token-of-thirty-two-letters".into();
         cfg.root = PathBuf::from("/does/not/exist");
         for script in [r#"sh("true")"#, r#"invoke("nope")"#] {
             assert!(run_script(&cfg, echo_registry(), audit(), script, "test").is_err());
@@ -1109,7 +1122,7 @@ mod tests {
             };
             let mut cfg = Config::default();
             cfg.modes.exec = true;
-            cfg.exec_token = "t".into();
+            cfg.exec_token = "exec-token-of-thirty-two-letters".into();
             cfg.root = std::env::temp_dir();
             let (value, _) = told(&cfg, &format!("{}({args})", f.name));
             let refused = value.is_err_and(|why| !why.message.contains("no operation"));

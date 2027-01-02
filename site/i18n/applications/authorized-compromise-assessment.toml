@@ -72,7 +72,7 @@ role = "related"
 title = { en = "Related work", cs = "Související práce" }
 [sections.text]
 en = '''
-**Nothing found.** Altman and Bland warned that a clinical trial without a significant result is wrongly read as proof that a treatment does nothing, when the trial was often too small to show it [@no-evidence]. Hanley and Lippman-Hand asked what remains possible when an event was not seen in *n* cases, and gave the known rule that its rate may still be as high as about 3/n, at 95 % confidence [@zero-numerator]. Both ask the question we need: could this search have seen it?
+**Nothing found.** Altman and Bland warned that a clinical trial without a significant result is wrongly read as proof that a treatment does nothing, when the trial was often too small to show it [@absence]. Hanley and Lippman-Hand asked what remains possible when an event was not seen in *n* cases, and gave the known rule that its rate may still be as high as about 3/n, at 95 % confidence [@zero-numerator]. Both ask the question we need: could this search have seen it?
 
 **Free of disease.** Veterinary medicine has to show that a region is free of an infection although no test is perfect and not every animal is tested. Cannon gives approximations for planning such a survey [@imperfect-test]. Martin, Cameron and Greiner estimate how sensitive each part of a surveillance system is, combine the parts while taking account of missing independence, and calculate the probability of freedom from it [@disease-freedom]. We borrow this structure almost unchanged. One difference matters: an infection does not delete the records of the laboratory.
 
@@ -83,7 +83,7 @@ en = '''
 **The host as a witness.** Carrier pointed out that live analysis depends on a system that the intruder may have altered [@live-risks]. Manski's partial identification reports a range where the data do not fix one value [@manski]. We need both ideas for sources that can fall silent together.
 '''
 cs = '''
-**Nic se nenašlo.** Altman a Bland varovali, že se klinická studie bez významného výsledku mylně čte jako důkaz, že léčba neúčinkuje, přestože byla často příliš malá na to, aby účinek ukázala [@no-evidence]. Hanley a Lippman-Hand se ptali, co zůstává možné, když se jev v *n* případech neobjevil, a uvedli známé pravidlo, podle kterého může být jeho četnost při spolehlivosti 95 % pořád až asi 3/n [@zero-numerator]. Obě práce kladou otázku, kterou potřebujeme: mohlo to naše hledání vůbec odhalit?
+**Nic se nenašlo.** Altman a Bland varovali, že se klinická studie bez významného výsledku mylně čte jako důkaz, že léčba neúčinkuje, přestože byla často příliš malá na to, aby účinek ukázala [@absence]. Hanley a Lippman-Hand se ptali, co zůstává možné, když se jev v *n* případech neobjevil, a uvedli známé pravidlo, podle kterého může být jeho četnost při spolehlivosti 95 % pořád až asi 3/n [@zero-numerator]. Obě práce kladou otázku, kterou potřebujeme: mohlo to naše hledání vůbec odhalit?
 
 **Bez nákazy.** Veterinární medicína musí doložit, že je oblast prostá nákazy, i když žádný test není dokonalý a netestuje se každé zvíře. Cannon dává aproximace pro plánování takového šetření [@imperfect-test]. Martin, Cameron a Greiner odhadují citlivost každé části systému dohledu, části spojují s ohledem na to, že nejsou nezávislé, a počítají z toho pravděpodobnost, že nákaza chybí [@disease-freedom]. Tuto stavbu přebíráme téměř beze změny. Jeden rozdíl je podstatný: nákaza nemaže záznamy laboratoře.
 

@@ -178,7 +178,7 @@ The work follows [fig:protocol].
 5. **Timeline and gaps.** Order the records by date and mark what is missing.
 6. **Questions.** Every gap becomes a question for the notary.
 
-weapon has a small part in this. It ships no connector to any of these registers and does not query them. An analyst can write a [script](topic:rhai-pipelines) that repeats the same steps, and weapon can run it. A script gets a shell [only when exec is allowed](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec), and each program or shell command it starts is written to the [audit log](topic:audit-log); a listing of weapon's own registry is not. The log stores arguments as they came, so a birth number must never be passed as one. The public viewer of the land register forbids automated collection [@cz-land-viewer]. A script must not go there. The free web service that the cadastral office offers instead gives no personal data (§ 14a of the decree) [@cz-land-data].
+weapon has a small part in this. It ships no connector to any of these registers and does not query them. It can note that somebody did: in a [case](src:docs/cases.md), [`source`](op:source) keeps who asked which register for what and how it answered, also when it did not. An analyst can write a [script](topic:rhai-pipelines) that repeats the same steps, and weapon can run it. A script gets a shell [only when exec is allowed](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec), and each program or shell command it starts is written to the [audit log](topic:audit-log); a listing of weapon's own registry is not. The log stores arguments as they came, so a birth number must never be passed as one. The public viewer of the land register forbids automated collection [@cz-land-viewer]. A script must not go there. The free web service that the cadastral office offers instead gives no personal data (§ 14a of the decree) [@cz-land-data].
 '''
 cs = '''
 Práce postupuje podle [fig:protocol].
@@ -190,7 +190,7 @@ Práce postupuje podle [fig:protocol].
 5. **Časová osa a mezery.** Seřaďte záznamy podle data a označte, co chybí.
 6. **Otázky.** Z každé mezery je otázka pro notáře.
 
-weapon tu má malou úlohu. Nemá napojení na žádný z těchto rejstříků a na nic se jich neptá. Analytik může napsat [skript](topic:rhai-pipelines), který stejné kroky zopakuje, a weapon ho umí spustit. Shell skript dostane, [jen když je povolený exec](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec), a každý program nebo příkaz shellu, který spustí, se zapíše do [auditního logu](topic:audit-log). Výpis vlastního registru weaponu se nezapisuje. Log ukládá argumenty tak, jak přišly, proto se v nich nikdy nesmí objevit rodné číslo. Veřejné Nahlížení do katastru zakazuje automatizované získávání dat [@cz-land-viewer]. Skript tam nemá co dělat. Bezplatná webová služba, kterou katastr nabízí místo toho, osobní údaje neposkytuje (§ 14a vyhlášky) [@cz-land-data].
+weapon tu má malou úlohu. Nemá napojení na žádný z těchto rejstříků a na nic se jich neptá. Umí poznamenat, že se zeptal někdo jiný: operace [`source`](op:source) uloží do [případu](src:docs/cases.md), kdo se kterého rejstříku na co ptal a jak odpověděl, i když neodpověděl vůbec. Analytik může napsat [skript](topic:rhai-pipelines), který stejné kroky zopakuje, a weapon ho umí spustit. Shell skript dostane, [jen když je povolený exec](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec), a každý program nebo příkaz shellu, který spustí, se zapíše do [auditního logu](topic:audit-log). Výpis vlastního registru weaponu se nezapisuje. Log ukládá argumenty tak, jak přišly, proto se v nich nikdy nesmí objevit rodné číslo. Veřejné Nahlížení do katastru zakazuje automatizované získávání dat [@cz-land-viewer]. Skript tam nemá co dělat. Bezplatná webová služba, kterou katastr nabízí místo toho, osobní údaje neposkytuje (§ 14a vyhlášky) [@cz-land-data].
 '''
 [sections.figure]
 caption = { en = "From the court's notice to the list of questions and the heir's decision", cs = "Od vyrozumění soudu k seznamu otázek a rozhodnutí dědice" }
@@ -384,7 +384,7 @@ title = { en = "Discussion", cs = "Diskuse" }
 en = '''
 **Assets are more visible than debts.** Registers of property exist to be read. Most ordinary debts are known to two parties, and one of them has died. An heir who reads only the open registers is therefore likely to see a better estate than the real one. We state this as an expectation that follows from [tab:classes], not as a measured rate.
 
-**No record is not a zero.** Hanley and Lippman-Hand showed that observing no event does not mean that its risk is zero [@zero-numerator]. The same caution applies here. The insolvency register shows only debtors whose proceedings began after 1 January 2008 and who have not been struck off [@cz-insolvency-app], and the law orders striking off after a set time (§ 425 of the Insolvency Act) [@insolvency-act]. The register of enforcement shows what has been entered and not erased. A report should say "not found in this source on this day".
+**No record is not a zero.** Hanley and Lippman-Hand showed that observing no event does not mean that its risk is zero [@zero-numerator]. The same caution applies here. The insolvency register shows only debtors whose proceedings began after 1 January 2008 and who have not been struck off [@cz-insolvency-app], and the law orders striking off after a set time (§ 425 of the Insolvency Act) [@insolvency-act]. The register of enforcement shows what has been entered and not erased. A report should say "not found in this source on this day". When weapon sums up the sources noted in a case, it is as strict: in the model it says that nothing was found [only if every search was complete](test:proofs/Cases.nothing_needs_all).
 
 **Something may surface later.** If a new asset appears after the final decision, the court supplements the list, and the heirs may ask for it to be dealt with (§ 193). An honest gap in the report is useful then, because it says where to look.
 
@@ -393,7 +393,7 @@ en = '''
 cs = '''
 **Majetek je vidět líp než dluhy.** Evidence majetku vznikly proto, aby se četly. O většině běžných dluhů vědí dvě strany a jedna z nich zemřela. Kdo čte jen otevřené rejstříky, uvidí proto pozůstalost nejspíš lepší, než jaká je. Tvrdíme to jako očekávání, které plyne z [tab:classes], ne jako změřený údaj.
 
-**Žádný záznam neznamená nulu.** Hanley a Lippman-Hand ukázali, že když jsme jev nepozorovali, neznamená to nulové riziko [@zero-numerator]. Stejná opatrnost patří i sem. V insolvenčním rejstříku najdete jen dlužníky, u kterých řízení začalo po 1. lednu 2008 a kteří z něj nebyli vyškrtnuti [@cz-insolvency-app], a zákon vyškrtnutí po určité době nařizuje (§ 425 insolvenčního zákona) [@insolvency-act]. Evidence exekucí ukazuje, co do ní bylo zapsáno a nebylo vymazáno. Zpráva má proto říkat „v tomto zdroji jsme k tomuto dni nic nenašli“.
+**Žádný záznam neznamená nulu.** Hanley a Lippman-Hand ukázali, že když jsme jev nepozorovali, neznamená to nulové riziko [@zero-numerator]. Stejná opatrnost patří i sem. V insolvenčním rejstříku najdete jen dlužníky, u kterých řízení začalo po 1. lednu 2008 a kteří z něj nebyli vyškrtnuti [@cz-insolvency-app], a zákon vyškrtnutí po určité době nařizuje (§ 425 insolvenčního zákona) [@insolvency-act]. Evidence exekucí ukazuje, co do ní bylo zapsáno a nebylo vymazáno. Zpráva má proto říkat „v tomto zdroji jsme k tomuto dni nic nenašli“. Stejně přísný je weapon, když shrnuje zdroje poznamenané v případu: v modelu řekne, že se nic nenašlo, [jen když bylo každé hledání úplné](test:proofs/Cases.nothing_needs_all).
 
 **Něco se může objevit později.** Když se po pravomocném rozhodnutí najde další majetek, soud seznam doplní a dědicové mohou požádat, aby ho projednal (§ 193). Přiznaná mezera ve zprávě se tehdy hodí, protože říká, kde hledat.
 
@@ -427,3 +427,7 @@ Z toho plyne pořadí práce. Nejdřív lhůty, potom rejstříky a nakonec pře
 
 Další krok je empirický: u skončených řízení a se souhlasem dědiců porovnat, co ukázaly otevřené rejstříky a co bylo nakonec v seznamu, a zveřejnit pokrytí majetku i dluhů.
 '''
+
+# What it leads nowhere for, and why.
+[without]
+benchmarks = { en = "The time that matters here is the month the law gives the heir, and it passes at offices and at the notary's. weapon only notes who asked and runs a short script, so its speed neither saves nor loses a day.", cs = "Rozhoduje tu měsíc, který dědici dává zákon, a ten uběhne na úřadech a u notáře. weapon jen poznamená, kdo se ptal, a spustí krátký skript, takže jeho rychlost nezíská ani neztratí jediný den." }

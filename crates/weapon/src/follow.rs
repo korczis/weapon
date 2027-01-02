@@ -3,14 +3,16 @@
 //! | frame | when |
 //! |---|---|
 //! | `event` {name, data} | one for each event, in order |
-//! | `at` {cursor} | after every page, also an empty one, so that silence means a dead link |
-//! | `followed` {job, cursor, state, records, partial, missed, lost, stopped} | the end |
-//! | `error` {message, cursor} | it broke; nothing is tried again here |
+//! | `at` {cursor, held} | after every page, also an empty one, so that silence means a dead link |
+//! | `followed` {job, cursor, held, state, records, partial, missed, lost, unsure, stopped} | the end |
+//! | `error` {message, cursor, held} | it broke; nothing is tried again here |
 //!
 //! The events before an `at` were all told, so a new `follow` with its cursor as `after` goes on
 //! exactly behind them (`lean/Weapon/Follow.lean`), as long as the scanner's log keeps its numbers.
-//! A scanner that is started again may number its events anew; `lost` then says so at the end. A page is therefore told whole also when the
-//! follow is ended in the middle of it; only a socket that is gone cuts one.
+//! A scanner that is started again may number its events anew. `held` is the number of records before the
+//! cursor; a `follow` that brings it back with the cursor hears at the end whether any is `lost`, and one
+//! without it hears that this is `unsure`. A page is told whole also when the follow is ended in the
+//! middle of it; only a socket that is gone cuts one.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,6 +62,7 @@ pub struct Follow {
     remote: String,
     job: String,
     after: Option<u64>,
+    held: Option<u64>,
 }
 
 /// The follows of one socket by the id of their request. They end with it.
@@ -105,7 +108,12 @@ impl Follows {
         id: &Value,
         asked: Follow,
     ) -> Result<(), String> {
-        let Follow { remote, job, after } = asked;
+        let Follow {
+            remote,
+            job,
+            after,
+            held,
+        } = asked;
         let id = id.clone();
         let named = id.as_str().is_some_and(|s| (1..=64).contains(&s.len()));
         if !(named || id.is_i64() || id.is_u64()) {
@@ -114,7 +122,7 @@ impl Follows {
         if job.is_empty() {
             return Err("`job` is empty".into());
         }
-        let mut heard = jobs::Heard::after(after.unwrap_or(0));
+        let mut heard = jobs::Heard::holding(after.unwrap_or(0), held);
         let detail = json!({ "remote": remote, "job": job, "after": heard.cursor });
         state
             .may_orchestrate("follow", "live", detail.clone())
@@ -157,9 +165,11 @@ impl Follows {
             let each = |e: Event| {
                 say(json!({ "type": "event", "id": tag, "name": e.name, "data": e.data }))
             };
-            let mut page = |events: Vec<Event>, at: u64| {
+            let mut page = |events: Vec<Event>, at: &jobs::Heard| {
                 on() && events.into_iter().all(each)
-                    && say(json!({ "type": "at", "id": tag, "cursor": at }))
+                    && say(
+                        json!({ "type": "at", "id": tag, "cursor": at.cursor, "held": at.held() }),
+                    )
             };
             let ended = jobs::follow_from(&mut heard, &mut read, &mut page);
             let end = ended.and_then(|()| {
@@ -169,7 +179,7 @@ impl Follows {
                 Ok(end)
             });
             let mut end = end.unwrap_or_else(|why| json!({ "type": "error", "message": why }));
-            end["cursor"] = heard.cursor.into();
+            (end["cursor"], end["held"]) = (heard.cursor.into(), json!(heard.held()));
             end
         };
         let (thread, tell) = (tokio::task::spawn_blocking(read), tell.clone());
@@ -355,7 +365,8 @@ mod tests {
         );
         assert_eq!(cursors, [3, 6, 8]);
         let wanted = json!({ "type": "followed", "id": 1, "job": "short", "cursor": 8, "missed": 2,
-            "state": "short", "records": 8, "partial": false, "stopped": false, "lost": false });
+            "state": "short", "records": 8, "partial": false, "stopped": false, "lost": false,
+            "unsure": false, "held": 10 });
         assert_eq!(end, wanted);
         let log = log(&root, "\"follow.end\"", 1).await;
         assert_eq!(log.matches("\"follow\"").count(), 1, "{log}");
@@ -363,7 +374,7 @@ mod tests {
         send(&mut c, follow(1, "quiet", 0)).await;
         assert_eq!(
             next(&mut c).await,
-            json!({ "type": "at", "id": 1, "cursor": 0 })
+            json!({ "type": "at", "id": 1, "cursor": 0, "held": 0 })
         );
         send(&mut c, json!({ "type": "unfollow", "id": 7 })).await;
         send(&mut c, json!({ "type": "unfollow", "id": 1 })).await;
@@ -394,6 +405,23 @@ mod tests {
                 (&end["missed"], &end["lost"]),
                 (&json!(if after == 0 { 2 } else { 0 }), &json!(true))
             );
+        }
+        clear(&root);
+    }
+
+    /// A scanner that was started again and has a log as long as the old one. Only the count tells it.
+    #[tokio::test]
+    async fn a_follow_that_brings_its_count_hears_of_a_loss_that_a_cursor_hides() {
+        let (host, root, _) = all("longer").await;
+        let mut c = client(&host).await;
+        for (id, held, lost, unsure) in [(1, json!(1), true, false), (2, json!(null), false, true)]
+        {
+            let mut asked = follow(id, "longer", 8);
+            asked["held"] = held;
+            send(&mut c, asked).await;
+            let end = word(&mut c).await;
+            let told = (&end["lost"], &end["unsure"]);
+            assert_eq!(told, (&json!(lost), &json!(unsure)), "{end}");
         }
         clear(&root);
     }

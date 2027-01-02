@@ -1,17 +1,94 @@
+# A topic is a paper, as a use case is: a question, contributions, evidence, five section roles, numbered
+# floats and cited work. The numbers of the example are calculated by
+# docs/experiments/topic-audit-log/run.mjs.
+
 lab = "audit"
 requires = ["capability-contract"]
-sources = ["crates/weapon-core/src/audit.rs", "crates/weapon/src/app.rs", "crates/weapon/src/door.rs", "crates/weapon-core/src/rhai_engine.rs", "demo/detect/audit-alert.rhai", "docs/experiments/invocation-log/README.md"]
+sources = ["crates/weapon-core/src/audit.rs", "crates/weapon-core/src/chain.rs", "crates/weapon/src/app.rs", "crates/weapon/src/door.rs", "crates/weapon-core/src/rhai_engine.rs", "demo/detect/audit-alert.rhai", "docs/experiments/invocation-log/README.md", "lean/Weapon/Log.lean"]
+
 title = { en = "The audit log: one record for both sides", cs = "Auditní log: jeden záznam pro obě strany" }
 about = { en = "What weapon writes down about a call or a refusal, what leaves no trace, and what an append-only file can and cannot prove to someone who investigates later.", cs = "Co si weapon zapíše o volání a o odmítnutí, co po sobě nezanechá stopu a co může soubor, do něhož se jen připisuje, později dokázat vyšetřovateli." }
+keywords = { en = "audit log, tamper evidence, hash chain, witness, fail closed, purple teaming", cs = "auditní log, průkaznost změn, řetěz otisků, svědek, bezpečné selhání, purple team" }
+
 [abstract]
 en = '''
-In a purple-team exercise the attackers and the defenders compare notes, and the comparison is only as good as the notes. weapon appends a line for each invocation and for each request it turns down, whichever surface they come from; only a flood of strangers is counted instead. The page describes the record, lists the actions that produce none, and asks what the file is worth as evidence, which is less than the word “audit” suggests.
+In a purple-team exercise the attackers and the defenders compare notes, and the comparison is only as good as the notes. weapon appends a line for each invocation and for each request it turns down, whichever surface they come from; only a flood of strangers is counted instead. This paper describes the record, lists the actions that produce none, and asks what the file is worth as evidence, which is less than the word "audit" suggests. Each line carries the hash of the line before it. Nine changes of one log, calculated with real hashes, show how far that goes: the chain alone notices three of them. A hash noted elsewhere notices all, and a witness those that reach behind its last signature. What decides is the distance of the note from the file.
 '''
 cs = '''
-Při cvičení purple teamu si útočníci a obránci porovnávají poznámky a porovnání je jen tak dobré, jak dobré jsou poznámky. weapon připíše řádek za každé volání a za každý požadavek, který odmítne, ať přijde kterýmkoli rozhraním. Jen záplavu cizích požadavků místo toho počítá. Stránka záznam popisuje, vyjmenovává akce, které žádný nezanechají, a ptá se, jakou má soubor cenu jako důkaz. Je menší, než slovo „audit“ napovídá.
+Při cvičení purple teamu porovnávají útočníci a obránci zápisky a porovnání je jen tak dobré, jak dobré jsou zápisky. weapon připíše řádek za každé volání a za každý požadavek, který odmítne, ať přišly kterýmkoli rozhraním. Jen záplavu cizích požadavků místo toho počítá. Článek popisuje záznam, vypisuje akce, po kterých žádný nezůstane, a ptá se, jakou má soubor cenu jako důkaz. Menší, než naznačuje slovo „audit“. Každý řádek nese otisk řádku před sebou. Devět změn jednoho logu spočítaných se skutečnými otisky ukazuje, kam až to stačí: samotný řetěz si všimne tří. Otisk poznamenaný jinde si všimne všech a svědek těch, které sahají za jeho poslední podpis. Rozhoduje, jak daleko je poznámka od souboru.
 '''
+
+[question]
+en = '''
+If the check says that the chain of the log is whole, has nothing been taken out of the log or changed in it?
+'''
+cs = '''
+Když kontrola řekne, že je řetěz logu celý, znamená to, že z něj nikdo nic nevzal a nic v něm nezměnil?
+'''
+
+[[contributions]]
+en = "An account of what weapon records and of what it leaves out, so that silence in the file can be read correctly ([tab:silence])."
+cs = "Přehled, co weapon zaznamenává a co vynechává, aby se dalo správně číst i ticho v souboru ([tab:silence])."
+
+[[contributions]]
+en = "A comparison of nine changes of a log with what three readers find, who know different things from outside ([eq:evidence], [tab:changes])."
+cs = "Srovnání devíti změn logu s tím, co najdou tři čtenáři, z nichž každý ví zvenčí něco jiného ([eq:evidence], [tab:changes])."
+
+[[contributions]]
+en = "The reasons for refusing an action that cannot be recorded, with the price of it."
+cs = "Důvody, proč odmítnout akci, kterou nejde zaznamenat, a co to stojí."
+
+[evidence]
+en = '''
+What is said about weapon rests on its source code, tests and proofs at the revision that this page names. How many requests leave a line was [measured on a running weapon](test:experiments/invocation-log-requests). The nine changes are a constructed example: [a script makes a log of its own, changes it with real hashes and compares what each reader finds with this text](test:experiments/topic-audit-log). It follows the rules of the code and does not run weapon. No log of a real exercise was read for this paper.
+'''
+cs = '''
+Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a důkazech v revizi, kterou uvádí tato stránka. Kolik požadavků zanechá řádek, se [měřilo na běžícím weaponu](test:experiments/invocation-log-requests). Devět změn je sestavený příklad: [skript si vytvoří vlastní log, mění ho se skutečnými otisky a co který čtenář najde, porovná s tímto textem](test:experiments/topic-audit-log). Drží se pravidel kódu a weapon nespouští. Log ze skutečného cvičení se kvůli tomuto článku nečetl.
+'''
+
+[situation]
+en = '''
+Two days after an exercise the two sides sit at one table. The defenders ask whether the command at ten past three was part of the test. The attackers believe so. Somebody opens a file.
+
+Everything now hangs on that file. Does it hold every command, or only those that went well? Would it show that somebody tidied it up? It was written by the program of one side, on a machine of that side, and the other side is asked to believe it.
+
+An audit log is often treated as the answer to such questions because of its name. It is a text file. What it can prove depends on what was written, on when, and on what somebody else has kept of it. This paper goes through the three in that order.
+'''
+cs = '''
+Dva dny po cvičení sedí obě strany u jednoho stolu. Obránci se ptají, zda příkaz v deset minut po třetí patřil k testu. Útočníci si myslí, že ano. Někdo otevře soubor.
+
+Teď záleží všechno na něm. Obsahuje každý příkaz, nebo jen ty, které se povedly? Poznalo by se, že ho někdo uklidil? Zapsal ho program jedné strany na stroji téže strany a druhá mu má věřit.
+
+Auditní log se kvůli svému jménu často bere jako odpověď na takové otázky. Je to textový soubor. Co může dokázat, závisí na tom, co se zapsalo, kdy, a co si z něj nechal někdo jiný. Článek to bere v tomto pořadí.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**What to keep.** NIST's guide to log management treats the choice of events and the protection of logs as decisions of the organisation, and counts failed attempts among the events worth keeping [@nist-logs]. RFC 3227 asks that evidence be authentic and complete, and that its handling be written down [@rfc3227].
+
+**Making a change visible.** Haber and Stornetta linked documents by their hashes, so that nobody can slip one in later, and had the links published [@timestamp]. Schneier and Kelsey protect the entries that were written before an attacker took the machine over, with keys that are thrown away as the log grows [@schneier]. Crosby and Wallach describe logs whose holder has to prove to auditors that nothing was rewritten, and stress that the auditors must really ask [@crosby].
+
+**Witnesses.** Certificate Transparency lets anybody check that a public log only grows [@ct2]. Syta and co-authors have many witnesses sign a statement before it counts, so that no single one has to be believed [@cosi]. weapon uses the simplest relative of these: a few witnesses that the operator names.
+
+**Reading what is not there.** Basin and co-authors check rules over logs that are incomplete and disagree with each other [@incomplete-logs]. That is the usual state of things: silence in a log is a fact about the log, and only sometimes one about the world.
+'''
+cs = '''
+**Co uchovat.** Příručka NIST ke správě logů považuje výběr událostí a ochranu logů za rozhodnutí organizace a neúspěšné pokusy počítá mezi to, co stojí za uchování [@nist-logs]. RFC 3227 chce, aby byly důkazy pravé a úplné a aby se zapisovalo, jak se s nimi nakládalo [@rfc3227].
+
+**Aby byla změna vidět.** Haber a Stornetta spojili dokumenty jejich otisky, takže žádný nejde vsunout později, a spojení nechali zveřejňovat [@timestamp]. Schneier a Kelsey chrání záznamy zapsané dřív, než útočník ovládl stroj, pomocí klíčů, které se s růstem logu zahazují [@schneier]. Crosby a Wallach popisují logy, jejichž držitel musí auditorům dokázat, že nic nepřepsal, a zdůrazňují, že se auditoři musí opravdu ptát [@crosby].
+
+**Svědkové.** Certificate Transparency dovoluje komukoli ověřit, že veřejný log jen roste [@ct2]. Syta a spoluautoři nechají výrok podepsat mnoho svědků, než začne platit, takže se nemusí věřit žádnému jednotlivému [@cosi]. weapon používá nejjednodušší příbuznou podobu: pár svědků, které jmenuje správce.
+
+**Číst, co tam není.** Basin a spoluautoři ověřují pravidla nad logy, které jsou neúplné a odporují si [@incomplete-logs]. To je obvyklý stav: ticho v logu je zpráva o logu a jen někdy zpráva o světě.
+'''
+
 [[sections]]
 id = "record"
+role = "model"
 title = { en = "The record", cs = "Záznam" }
 [sections.text]
 en = '''
@@ -62,8 +139,10 @@ Skript přidá vlastní řádek voláním `log(message)`.
 
 Volajícím je rozhraní, `mcp`, `http`, `webmcp`, `live` nebo `cli`, ne člověk; řádky obsluhy událostí mají volajícího `reactor`. Volající `joined server` stojí tam, kde program, který weapon připojil, po weaponu něco chtěl a dostal odmítnutí. [`webmcp`](topic:mcp-server) říká konzole o volání agenta v prohlížeči; mohl by to o sobě říct i jiný klient. Několik agentů za jedním serverem vypadá stejně.
 '''
+
 [[sections]]
 id = "silence"
+role = "model"
 title = { en = "What leaves no trace", cs = "Co nezanechá stopu" }
 [sections.text]
 en = '''
@@ -76,6 +155,8 @@ Some actions stay silent. The lab above shows the first of them:
 - what a program printed and the text of its error. The end holds the exit code, the kind of the error, the duration and counts.
 
 Until December 2026 a refused command was on this list, so repeated guessing at the [exec gate](topic:exec-gate) could not be seen. Failed attempts are among the events that guides to log management tell you to keep [@nist-logs], and the paper listed their absence as finding F5. It is closed: each guess now leaves a line. Of 15 MCP requests in [the experiment](src:docs/experiments/invocation-log/README.md), [10 leave a line and 5 leave none](test:experiments/invocation-log-requests); before the change it was 7 and 8.
+
+[tab:silence] puts both together. Whoever concludes from a missing line that something did not happen should look here first, whether it would have left one.
 '''
 cs = '''
 Některé akce zůstávají tiché. První z nich ukazuje laboratoř výše:
@@ -87,16 +168,65 @@ Některé akce zůstávají tiché. První z nich ukazuje laboratoř výše:
 - co program vypsal a text jeho chyby. Konec obsahuje návratový kód, druh chyby, dobu běhu a počty.
 
 Do prosince 2026 patřil na tento seznam i odmítnutý příkaz, takže opakované hádání u [brány exec](topic:exec-gate) nebylo vidět. Neúspěšné pokusy patří k událostem, které příručky ke správě logů radí uchovávat [@nist-logs], a článek jejich absenci uváděl jako nález F5. Ten je zavřený: každý pokus teď zanechá řádek. Z 15 požadavků MCP v [experimentu](src:docs/experiments/invocation-log/README.md) jich [řádek zanechá 10 a 5 ne](test:experiments/invocation-log-requests), před změnou to bylo 7 a 8.
+
+[tab:silence] obojí shrnuje. Kdo z chybějícího řádku vyvozuje, že se něco nestalo, měl by se nejdřív podívat, zda by ho to vůbec zanechalo.
 '''
+[sections.table]
+caption = { en = "What leaves a line in the log", cs = "Co zanechá v logu řádek" }
+[sections.table.body]
+en = '''
+| What happened | Lines |
+|---|---|
+| a call of a capability, a command, a call to a joined server | a beginning and an end |
+| a request that weapon turned down | one, `refused` |
+| a firing of a handler, also a rehearsed or refused one | one, `reaction` |
+| two sightings that were joined | one; none when nothing joins them |
+| listing, describing and discovering | none |
+| a flood of strangers at the door | up to 60 a minute for each reason, then a count |
+'''
+cs = '''
+| Co se stalo | Řádky |
+|---|---|
+| volání schopnosti, příkaz, volání připojeného serveru | začátek a konec |
+| požadavek, který weapon odmítl | jeden, `refused` |
+| spuštění obsluhy, i zkušební nebo odmítnuté | jeden, `reaction` |
+| dvě pozorování, která se spojila | jeden; když je nic nespojuje, žádný |
+| výpis, popis a objevování | žádný |
+| záplava cizích požadavků u dveří | do 60 za minutu pro každý důvod, potom počet |
+'''
+
 [[sections]]
 id = "evidence"
+role = "model"
 title = { en = "What the chain shows, and what it does not", cs = "Co řetěz ukáže a co ne" }
 formula = "hᵢ = H(recordᵢ),  hᵢ₋₁ ∈ recordᵢ"
 [sections.text]
 en = '''
 weapon opens the file for appending and never rewrites it. It is [readable for your user alone](test:weapon-core/audit::tests::the_log_is_its_owners_alone), and weapon closes an older one that others could read. A link that somebody puts on its way while weapon runs [is not followed](test:weapon-core/audit::tests::a_link_planted_after_the_start_is_not_followed): the write fails, and nothing starts. Nothing stops another process of the same user from rewriting the file. What such a change leaves behind is a break: each line carries the hash of the line before it, as above, so [a line that was changed, removed or put in shows at the next one](test:weapon-core/chain::tests::each_line_that_breaks_the_chain_is_told_with_the_reason). Processes that write at once [keep one chain](test:weapon/log_chain::a_server_and_commands_that_write_at_once_keep_one_chain).
 
-`weapon audit` reads the log and says whether its chain is whole, each place where it breaks, and what began and has no end:
+That is [eq:evidence]. What follows from it is proven in Lean under one assumption, that no two lines have one hash. Given a line that somebody noted by its hash, [a changed line before it is found](test:proofs/Log.a_changed_line_is_found), [a removed one as well](test:proofs/Log.a_removed_line_is_found), and [an inserted one too](test:proofs/Log.an_inserted_line_is_found). The same model also proves the other half: [whatever is written in weapon's way makes a whole chain](test:proofs/Log.what_is_written_is_whole), whoever writes it.
+
+Together the two theorems answer our question in general. "Whole" means that the lines belong together. It does not mean that they are the lines that were written first.
+
+weapon keeps no key, because it would lie beside the file. With keys that are discarded as the log grows, even whoever takes over the machine cannot forge the records written before [@schneier]; weapon does not do this. The last lines can also be lost with the power, and the chain is whole without them. Send the lines to another machine as they arise if you need more.
+'''
+cs = '''
+weapon otevírá soubor pro připisování a nikdy ho nepřepisuje. [Číst ho smí jen váš uživatel](test:weapon-core/audit::tests::the_log_is_its_owners_alone) a starší soubor, který mohli číst i jiní, weapon zavře. Odkaz, který někdo na cestu k němu podstrčí za běhu, [weapon nenásleduje](test:weapon-core/audit::tests::a_link_planted_after_the_start_is_not_followed): zápis selže a nic se nespustí. Jinému procesu téhož uživatele ale v přepsání souboru nic nebrání. Taková změna po sobě nechá zlom: každý řádek nese otisk předchozího, jak ukazuje vzorec, takže [změněný, odstraněný nebo vložený řádek se pozná na tom dalším](test:weapon-core/chain::tests::each_line_that_breaks_the_chain_is_told_with_the_reason). Procesy, které zapisují najednou, [udrží jeden řetěz](test:weapon/log_chain::a_server_and_commands_that_write_at_once_keep_one_chain).
+
+To je [eq:evidence]. Co z toho plyne, je dokázané v Leanu za jediného předpokladu, že žádné dva řádky nemají stejný otisk. Poznamená-li si někdo řádek jeho otiskem, [najde se před ním každý změněný řádek](test:proofs/Log.a_changed_line_is_found), [stejně tak vymazaný](test:proofs/Log.a_removed_line_is_found) i [vložený](test:proofs/Log.an_inserted_line_is_found). Týž model dokazuje i druhou polovinu: [cokoli se zapíše způsobem weaponu, dá celý řetěz](test:proofs/Log.what_is_written_is_whole), ať to zapíše kdokoli.
+
+Obě věty dohromady odpovídají na naši otázku obecně. „Celý“ znamená, že řádky patří k sobě. Neznamená, že jsou to ty, které se zapsaly jako první.
+
+Klíč weapon nemá, protože by ležel vedle souboru. S klíči, které se s růstem logu zahazují, nedokáže dřívější záznamy padělat ani ten, kdo stroj ovládne [@schneier]; weapon to nedělá. Poslední řádky se také mohou ztratit při výpadku proudu a řetěz je celý i bez nich. Potřebujete-li víc, posílejte řádky na jiný stroj hned, jak vznikají.
+'''
+
+[[sections]]
+id = "check"
+role = "method"
+title = { en = "How to check a log", cs = "Jak log zkontrolovat" }
+[sections.text]
+en = '''
+The operation is [`audit`](op:audit), and [fig:check] shows who knows what. `weapon audit` reads the log and says whether its chain is whole, each place where it breaks, and what began and has no end:
 
 ```sh
 weapon audit
@@ -114,13 +244,9 @@ weapon audit --witness
 The witness learns the number and the hash and nothing else. It is the same statement and the same check as for a case. A log that was cut or chained anew behind a signed line [is refused with the name of the witness](test:weapon/evidence::a_log_that_contradicts_its_witness_is_refused_by_name), although its chain is whole. A witness that is away [stops nothing](test:weapon/evidence::a_witness_that_is_away_leaves_an_unconfirmed_time_and_stops_nothing); the lines since its last signature stay unconfirmed, and the answer counts them.
 
 The log has the hash of its first line as its name. Move a long one away together with its folder of statements, and [weapon begins another with a name of its own](test:weapon/evidence::a_log_that_was_moved_away_keeps_its_statements_and_the_new_one_has_its_own). This has a price: whoever rewrites the log from its first line makes a new log, which no statement contradicts. It shows as a log without a confirmation beside statements about another one, and the witness still remembers the old name. Nobody asks the witness by itself either, so have a timer of the system run the command.
-
-weapon keeps no key, because it would lie beside the file. With keys that are discarded as the log grows, even whoever takes over the machine cannot forge the records written before [@schneier]; weapon does not do this. The last lines can also be lost with the power, and the chain is whole without them. Send the lines to another machine as they arise if you need more.
 '''
 cs = '''
-weapon otevírá soubor pro připisování a nikdy ho nepřepisuje. [Číst ho smí jen váš uživatel](test:weapon-core/audit::tests::the_log_is_its_owners_alone) a starší soubor, který mohli číst i jiní, weapon zavře. Odkaz, který někdo na cestu k němu podstrčí za běhu, [weapon nenásleduje](test:weapon-core/audit::tests::a_link_planted_after_the_start_is_not_followed): zápis selže a nic se nespustí. Jinému procesu téhož uživatele ale v přepsání souboru nic nebrání. Taková změna po sobě nechá zlom: každý řádek nese otisk předchozího, jak ukazuje vzorec, takže [změněný, odstraněný nebo vložený řádek se pozná na tom dalším](test:weapon-core/chain::tests::each_line_that_breaks_the_chain_is_told_with_the_reason). Procesy, které zapisují najednou, [udrží jeden řetěz](test:weapon/log_chain::a_server_and_commands_that_write_at_once_keep_one_chain).
-
-`weapon audit` log přečte a řekne, zda je řetěz celý, kde všude se láme a co začalo a nemá konec:
+Operace se jmenuje [`audit`](op:audit) a kdo co ví, ukazuje [fig:check]. Příkaz `weapon audit` log přečte a řekne, zda je řetěz celý, kde všude se láme a co začalo a nemá konec:
 
 ```sh
 weapon audit
@@ -138,11 +264,91 @@ weapon audit --witness
 Svědek se dozví počet a otisk, nic jiného. Podepisuje stejné prohlášení jako u případu a stejně se i kontroluje. Log, který někdo před podepsaným řádkem uřízl nebo zřetězil znovu, [weapon odmítne a svědka jmenuje](test:weapon/evidence::a_log_that_contradicts_its_witness_is_refused_by_name), i když je řetěz celý. Nedostupný svědek [nic nezastaví](test:weapon/evidence::a_witness_that_is_away_leaves_an_unconfirmed_time_and_stops_nothing); řádky od jeho posledního podpisu zůstanou nepotvrzené a odpověď je spočítá.
 
 Log se jmenuje podle otisku svého prvního řádku. Dlouhý log odložte i se složkou prohlášení a [weapon začne další, s vlastním jménem](test:weapon/evidence::a_log_that_was_moved_away_keeps_its_statements_and_the_new_one_has_its_own). Má to svou cenu: kdo log přepíše od prvního řádku, vyrobí nový a žádné prohlášení mu neodporuje. Pozná se to jen podle toho, že log nemá potvrzení a vedle něj leží prohlášení o jiném; staré jméno si pamatuje i svědek. Svědka se také nikdo neptá sám od sebe, takže příkaz nechte spouštět časovačem systému.
-
-Klíč weapon nemá, protože by ležel vedle souboru. S klíči, které se s růstem logu zahazují, nedokáže dřívější záznamy padělat ani ten, kdo stroj ovládne [@schneier]; weapon to nedělá. Poslední řádky se také mohou ztratit při výpadku proudu a řetěz je celý i bez nich. Potřebujete-li víc, posílejte řádky na jiný stroj hned, jak vznikají.
 '''
+[sections.figure]
+caption = { en = "What leaves the machine. The file alone can vouch only for its own order", cs = "Co opouští stroj. Samotný soubor ručí jen za své pořadí" }
+nodes = [
+  { id = "weapon", kind = "core", label = { en = "weapon", cs = "Program weapon" } },
+  { id = "file", kind = "core", label = { en = "Log on the machine", cs = "Log na stroji" } },
+  { id = "user", kind = "offense", label = { en = "Whoever can write the file", cs = "Kdo může soubor přepsat" } },
+  { id = "check", kind = "defense", label = { en = "Check of the chain", cs = "Kontrola řetězu" } },
+  { id = "note", kind = "defense", label = { en = "Hash noted elsewhere", cs = "Otisk poznamenaný jinde" } },
+  { id = "witness", kind = "peer", label = { en = "Witness", cs = "Svědek" } },
+  { id = "reader", kind = "surface", label = { en = "Reader", cs = "Čtenář" } },
+]
+edges = [
+  ["weapon", "file", "default"],
+  ["user", "file", "offense"],
+  ["file", "check", "default"],
+  ["file", "note", "defense"],
+  ["file", "witness", "defense"],
+  ["check", "reader", "default"],
+  ["note", "reader", "defense"],
+  ["witness", "reader", "defense"],
+]
+legend.defense = { en = "only the hash and the number of lines", cs = "jen otisk a počet řádků" }
+legend.offense = { en = "can write a new chain", cs = "může zapsat nový řetěz" }
+
+[[sections]]
+id = "changes"
+role = "evaluation"
+title = { en = "Constructed example: nine changes of one log", cs = "Sestavený příklad: devět změn jednoho logu" }
+[sections.text]
+en = '''
+Take a log of 20 lines. A witness signed its state after line 15, and a careful person wrote down the hash of the last line. Then somebody who can write the file changes it. [tab:changes] says who notices.
+
+The chain finds the clumsy changes, which touch a line and leave the rest alone. It finds nothing once the end is missing or the lines behind the change were written anew, and that takes no more than a short program. The published measurement on weapon itself [comes to the same two gaps](test:experiments/invocation-log-requests).
+
+With the hash of the last line every change shows, [as the theorem says](test:proofs/Log.other_lines_before_it_are_found) for what stands before the noted line. In practice the note is older than the end of the log, and then it is worth as much as the witness in the third column. The witness covers everything up to its signature. What came after it, here five lines, can still be cut off or replaced.
+
+The last row is special. A log that begins anew has another name, so no statement speaks about it. The witness contradicts nothing, but the log stands there without a confirmation although it should have one. Whoever reads "not confirmed" and shrugs has missed the worst case of the table.
+
+So ask how much can be lost, and not whether the log is protected. That amount is what is written between two signatures, and a timer decides it.
+'''
+cs = '''
+Vezměme log, který má 20 řádků. Svědek podepsal jeho stav po řádku 15 a pečlivý člověk si zapsal otisk posledního řádku. Pak log změní někdo, kdo může do souboru psát. Kdo si toho všimne, říká [tab:changes].
+
+Řetěz najde neobratné změny, které sáhnou na jeden řádek a zbytek nechají být. Nenajde nic, jakmile chybí konec nebo se řádky za změnou zapsaly znovu, a na to stačí krátký program. Zveřejněné měření na samotném weaponu [dochází ke stejným dvěma mezerám](test:experiments/invocation-log-requests).
+
+S otiskem posledního řádku se pozná každá změna, [jak pro řádky před poznamenaným říká věta](test:proofs/Log.other_lines_before_it_are_found). V praxi bývá poznámka starší než konec logu a pak má stejnou cenu jako svědek ve třetím sloupci. Svědek pokrývá všechno až po svůj podpis. Co přišlo po něm, tady pět řádků, se dál dá uříznout nebo nahradit.
+
+Zvláštní je poslední řádek tabulky. Log, který začíná znovu, má jiné jméno, takže o něm žádný výrok nemluví. Svědek ničemu neodporuje, jenže log tu stojí bez potvrzení, ačkoli by ho mít měl. Kdo si přečte „nepotvrzeno“ a pokrčí rameny, přehlédl nejhorší případ z celé tabulky.
+
+Ptejte se proto, o kolik se dá přijít, ne zda je log chráněný. Je to tolik, kolik se zapíše mezi dvěma podpisy, a o tom rozhoduje časovač.
+'''
+[sections.table]
+caption = { en = "What three readers find after each change: by the chain alone, with the hash of the last line kept elsewhere, with a witness who signed after line 15", cs = "Co po každé změně najdou tři čtenáři: se samotným řetězem, s otiskem posledního řádku uloženým jinde a se svědkem, který podepsal po řádku 15" }
+[sections.table.body]
+en = '''
+| Change | Chain alone | Noted hash | Witness |
+|---|---|---|---|
+| line 5 changed | shows | shows | shows |
+| line 5 removed | shows | shows | shows |
+| a line put in after line 5 | shows | shows | shows |
+| the last line changed | **hidden** | shows | **hidden** |
+| the last 3 lines cut off | **hidden** | shows | **hidden** |
+| the last 8 lines cut off | **hidden** | shows | shows |
+| line 5 changed and all after it written anew | **hidden** | shows | shows |
+| line 18 changed and all after it written anew | **hidden** | shows | **hidden** |
+| everything written anew from line 1 | **hidden** | shows | **hidden** |
+'''
+cs = '''
+| Změna | Samotný řetěz | Poznamenaný otisk | Svědek |
+|---|---|---|---|
+| změněný řádek 5 | pozná se | pozná se | pozná se |
+| vymazaný řádek 5 | pozná se | pozná se | pozná se |
+| řádek vložený za řádek 5 | pozná se | pozná se | pozná se |
+| změněný poslední řádek | **skryté** | pozná se | **skryté** |
+| uříznuté poslední 3 řádky | **skryté** | pozná se | **skryté** |
+| uříznutých posledních 8 řádků | **skryté** | pozná se | pozná se |
+| změněný řádek 5 a vše za ním zapsané znovu | **skryté** | pozná se | pozná se |
+| změněný řádek 18 a vše za ním zapsané znovu | **skryté** | pozná se | **skryté** |
+| vše zapsané znovu od řádku 1 | **skryté** | pozná se | **skryté** |
+'''
+
 [[sections]]
 id = "failure"
+role = "evaluation"
 title = { en = "When the write fails", cs = "Když zápis selže" }
 [sections.text]
 en = '''
@@ -151,6 +357,8 @@ If the line cannot be written, for example on a full disk, weapon [refuses the c
 Refusals a stranger can cause at the HTTP server, those of a foreign web page, without the local token or with introspect mode off, are logged one by one [up to 60 a minute](test:weapon/app::tests::a_flood_of_strangers_leaves_a_line_with_its_count) for each reason, and [four at most wait](test:weapon/app::tests::strangers_do_not_use_up_the_threads_of_the_others) when another process holds the log. Past that they are only counted, and the first such line of a later minute gives the count in `not_logged_before`. Without the limit, a web page left open could fill the disk. Other refusals have no such limit, and nothing shortens the file, so watch its size.
 
 Remember also that the arguments of a call are stored as they are. A password given as an argument is then a password in a file. The log feeds [detection](topic:purple-team-detection), so treat it with the same care as the systems it describes.
+
+Writing first and acting second costs time in every call. How much is measured for [one line](test:benchmarks/audit_line) and for [several processes that write at once](test:benchmarks/audit_800_lines_by_8) in every build.
 '''
 cs = '''
 Když řádek nejde zapsat, třeba na plný disk, weapon [volání odmítne](test:weapon/log_first::what_cannot_be_logged_does_not_start): `invoke`, `exec` i [volání ze skriptu skončí chybou](test:weapon-core/rhai_engine::tests::a_call_that_cannot_be_logged_is_not_made), a to i z [příkazové řádky](topic:command-line). Nezaznamenaný příkaz je horší než žádný. Platí se za to dostupností: kdo dokáže zaplnit disk, dokáže nástroj zastavit. S řádky, které jen popisují, třeba se zprávou, kterou si loguje skript, se zachází jinak: weapon upozorní na chybovém výstupu a pokračuje. Odmítnutí platí tak jako tak: když jeho řádek zapsat nejde, požadavek stejně neprojde a weapon upozorní stejným způsobem.
@@ -158,4 +366,66 @@ Když řádek nejde zapsat, třeba na plný disk, weapon [volání odmítne](tes
 Odmítnutí, která může na serveru HTTP vyvolat kdokoli cizí, tedy požadavky cizí webové stránky, bez místního tokenu nebo při vypnutém režimu introspect, se zapisují po jednom, [nejvýš 60krát za minutu](test:weapon/app::tests::a_flood_of_strangers_leaves_a_line_with_its_count) pro každý důvod, a když log drží jiný proces, [čekají na něj nejvýš čtyři](test:weapon/app::tests::strangers_do_not_use_up_the_threads_of_the_others). Další se jen počítají a jejich počet uvede první takový řádek některé z dalších minut v poli `not_logged_before`. Bez limitu by disk mohla zaplnit jediná otevřená webová stránka. Ostatní odmítnutí takový limit nemají a soubor nic nezkracuje, takže hlídejte jeho velikost.
 
 Pamatujte také, že se argumenty volání ukládají tak, jak jsou. Heslo předané jako argument je pak heslem v souboru. Log slouží [detekci](topic:purple-team-detection), zacházejte s ním proto stejně opatrně jako se systémy, které popisuje.
+
+Nejdřív zapsat a pak jednat stojí při každém volání čas. Kolik, se při každém sestavení měří pro [jeden řádek](test:benchmarks/audit_line) i pro [několik procesů, které zapisují naráz](test:benchmarks/audit_800_lines_by_8).
+'''
+
+[[sections]]
+id = "worth"
+role = "discussion"
+title = { en = "What the log is good for", cs = "K čemu log je" }
+[sections.text]
+en = '''
+**The answer.** No. A whole chain says that nobody changed the file carelessly. Only something kept elsewhere says that it was not changed.
+
+**The best objection.** Whoever distrusts the operator of weapon gains nothing from any of this, because the operator could have run another program beside weapon that writes nothing at all. That is true. The log is evidence about what went through weapon, and for the rest the other side needs its own: the logs of the systems that were tested. Where the two agree, both gain. Where they do not, there is something to talk about.
+
+**For which reader the chain is enough.** For the operator who asks whether a disk, a crash or an honest mistake damaged the file. Those do not write new hashes.
+
+**Is refusing too strict?** A full disk stops the tool in the middle of an exercise. For a tool that works on other people's machines we think that right: an action that nobody can account for later is worse than a pause. For a program that keeps a hospital running it would be the wrong choice.
+
+**What would refute this paper.** An action from the first row of [tab:silence] without a line, a change of a single earlier line that the check calls whole, or a change before a noted line that is not found.
+'''
+cs = '''
+**Odpověď.** Ne. Celý řetěz říká, že soubor nikdo nezměnil neopatrně. Že ho nezměnil vůbec, říká až něco, co je uložené jinde.
+
+**Nejlepší námitka.** Kdo nevěří tomu, kdo weapon provozuje, nezíská z ničeho tady nic, protože vedle weaponu mohl běžet jiný program, který nezapisuje vůbec. To je pravda. Log je důkaz o tom, co prošlo weaponem, a na ostatní potřebuje druhá strana vlastní: logy testovaných systémů. Kde se shodnou, získají oba. Kde ne, je o čem mluvit.
+
+**Kterému čtenáři řetěz stačí.** Provozovateli, který se ptá, zda soubor nepoškodil disk, pád nebo poctivý omyl. Ty nové otisky nezapisují.
+
+**Není odmítání příliš přísné?** Plný disk zastaví nástroj uprostřed cvičení. U nástroje, který pracuje na cizích strojích, to považujeme za správné: akce, ze které se později nikdo nedokáže zodpovídat, je horší než přestávka. U programu, na kterém běží nemocnice, by to byla volba špatná.
+
+**Co by tento článek vyvrátilo.** Akce z prvního řádku, který má [tab:silence], po níž žádný záznam není, změna jediného dřívějšího řádku, kterou kontrola označí za celý řetěz, nebo změna před poznamenaným řádkem, která se nenajde.
+'''
+
+[boundary]
+en = '''
+- **The log speaks of weapon only.** What a started command did by itself, and what ran beside weapon, is not in it.
+- **The times come from the clock of the machine.** The check tells lines that are older than the one before them and cannot tell a clock that was wrong all day.
+- **The caller is a surface and no person.** Who sat at the keyboard has to be known from elsewhere.
+- **The theorems assume that no two lines have one hash,** and they speak of a model. What the model leaves out, such as a line cut by a crash and two writers at once, is held by tests.
+- **The rows of the table are examples and no complete list.** We chose changes that somebody who tidies up would make.
+- **A witness confirms the state that it was shown.** If the log was false before the first signature, the witness signed something false.
+- **weapon sends no lines away by itself.** Only a copy elsewhere helps against a file that is gone altogether.
+'''
+cs = '''
+- **Log mluví jen o weaponu.** Co spuštěný příkaz dělal sám a co běželo vedle, v něm není.
+- **Časy pocházejí z hodin stroje.** Kontrola ukáže řádky starší, než je ten před nimi, ale hodiny, které šly celý den špatně, nepozná.
+- **Volající je rozhraní, ne člověk.** Kdo seděl u klávesnice, se musí vědět odjinud.
+- **Věty předpokládají, že žádné dva řádky nemají stejný otisk,** a mluví o modelu. Co model vynechává, třeba řádek uříznutý pádem nebo dva současné zapisovače, drží testy.
+- **Řádky tabulky jsou příklady, ne úplný výčet.** Vybrali jsme změny, které by udělal někdo, kdo po sobě uklízí.
+- **Svědek potvrzuje stav, který mu někdo ukázal.** Byl-li log nepravdivý už před prvním podpisem, podepsal svědek nepravdu.
+- **weapon řádky sám nikam neposílá.** Proti souboru, který zmizel celý, pomůže jen kopie jinde.
+'''
+
+[outcome]
+en = '''
+weapon writes before it acts, writes refusals as well, and links the lines so that a careless change shows. That makes a good diary. It becomes evidence at the moment when something of it lies where its writer cannot reach.
+
+Run the check with a witness from a timer, put the last hash into the report, and agree before the exercise how often that happens. Then the question at the table has an answer that both sides can recompute.
+'''
+cs = '''
+weapon zapisuje dřív, než jedná, zapisuje i odmítnutí a řádky spojuje tak, že se neopatrná změna ukáže. Je z toho dobrý deník. Důkazem se stane ve chvíli, kdy z něj něco leží tam, kam jeho pisatel nedosáhne.
+
+Spouštějte kontrolu se svědkem z časovače, poslední otisk vložte do zprávy a už před cvičením se dohodněte, jak často se to bude dít. Otázka u stolu pak má odpověď, kterou si mohou přepočítat obě strany.
 '''

@@ -322,7 +322,7 @@ fn no_program_learns_the_token_of_a_person() {
     let mut asked = place.command(ANN);
     asked
         .env("WEAPON_EXEC", "1")
-        .env("WEAPON_EXEC_TOKEN", "exec")
+        .env("WEAPON_EXEC_TOKEN", "exec-token-of-thirty-two-letters")
         .env("SEEN", "seen");
     std::fs::write(place.0.join("env.rhai"), "sh(\"env\")").unwrap();
     let out = asked.args(["rhai", "env.rhai"]).output().unwrap();

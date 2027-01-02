@@ -146,6 +146,7 @@ change, so to fill a very long list entry by entry takes long.
 | `library.name` | has to be there |
 | `library.output` | none |
 | `library.path` | has to be there |
+| `library.questions` | `1000` |
 | `library.run` | none |
 | `library.sha256` | has to be there |
 | `live_origins` | none |
@@ -168,6 +169,7 @@ change, so to fill a very long list entry by entry takes long.
 | `root` | `"~/dev"` |
 | `script.items` | `100000` |
 | `script.operations` | `100000000` |
+| `script.reaction_firings` | `500` |
 | `script.reaction_operations` | `1000000` |
 | `script.reaction_seconds` | `120` |
 | `script.seconds` | `3600` |

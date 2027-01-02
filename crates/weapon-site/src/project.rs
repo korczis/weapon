@@ -167,7 +167,11 @@ pub fn files(
         llms.push_str(&site.llms(&entries, &told, &cases, &suites));
     }
     let servers = caps.iter().filter(|c| c["kind"] == "mcp_server");
-    let terms = words.same.iter().chain(&about.same).map(String::as_str);
+    let papers = records.iter().flat_map(|(_, all)| all.values());
+    let terms = words.same.iter().chain(&about.same);
+    let terms = terms
+        .chain(papers.flat_map(|w| &w.same))
+        .map(String::as_str);
     let same: Vec<&str> = terms.chain(servers.map(|c| s(c, "name"))).collect();
     out.push(("data/same.json".into(), json!(same).to_string()));
     out.push(("static/data/capabilities.json".into(), pretty(&json!(caps))));
@@ -1467,6 +1471,43 @@ mod tests {
         assert_eq!(legend[1]["label"], "exchange");
         own_words(&mut legend, &Value::Null);
         assert_eq!(legend[0]["label"], "a share");
+    }
+
+    #[test]
+    fn a_legend_names_each_kind_of_arrow_once() {
+        use super::Lang;
+        use serde_json::json;
+        let words = json!({ "edges": { "use": "uses", "hold": "holds" } });
+        let lang = Lang {
+            lang: "en",
+            prefix: "",
+            words: &words,
+            about: &json!({}),
+            commit: "",
+            built_at: "",
+            mcp_tools: &[],
+        };
+        let nodes = ["a", "b"].map(|id| json!({ "id": id, "label": id }));
+        let edge = |from, to, kind| json!({ "source": from, "target": to, "kind": kind });
+        let edges = vec![
+            edge("a", "b", "use"),
+            edge("b", "a", "use"),
+            edge("a", "a", "hold"),
+        ];
+        let drawn = lang.graph("edges", nodes.to_vec(), edges);
+        let legend =
+            json!([{ "kind": "use", "label": "uses" }, { "kind": "hold", "label": "holds" }]);
+        assert_eq!(drawn["legend"], legend);
+    }
+
+    #[test]
+    fn a_list_says_what_it_holds_or_that_it_may_hold_anything() {
+        use super::typed;
+        use serde_json::json;
+        assert_eq!(typed(&json!({ "type": "string" })), "string");
+        let texts = json!({ "type": "array", "items": { "type": "string" } });
+        assert_eq!(typed(&texts), "string[]");
+        assert_eq!(typed(&json!({ "type": "array" })), "any[]");
     }
 
     #[test]

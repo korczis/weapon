@@ -122,7 +122,7 @@ fn the_page_about_rhai_names_every_function() {
     let sections = page["sections"].as_array().unwrap();
     let api = sections.iter().find(|s| s["id"] == "api").unwrap();
     for (language, f) in ["en", "cs"].iter().flat_map(|l| FUNCTIONS.map(|f| (l, f))) {
-        let text = api["text"][language].as_str().unwrap();
+        let text = api["table"]["body"][language].as_str().unwrap();
         assert!(
             text.contains(&format!("`{}(", f.name)),
             "{language}: {}",

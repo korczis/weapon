@@ -367,6 +367,7 @@ fn pretty(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::tests::TOKEN;
     use weapon_core::Config;
 
     /// Kept from a page, and why. A new tool stands here or is an operation.
@@ -680,11 +681,21 @@ mod tests {
     async fn exec_runs_with_the_token() {
         let mut cfg = (*state().cfg).clone();
         cfg.modes.exec = true;
-        cfg.exec_token = "secret".into();
-        let args = json!({"command":"printf ok","token":"secret"});
+        cfg.exec_token = TOKEN.into();
+        let args = json!({"command":"printf ok","token":TOKEN});
         let (text, is_error) = call_tool(&AppState::new(cfg), "weapon_exec", &args).await;
         assert!(!is_error);
         assert!(text.contains("\"ok\""), "got: {text}");
+    }
+
+    #[tokio::test]
+    async fn whoever_guessed_too_often_waits() {
+        use crate::app::tests::{guessed, with_a_recipe, MANY};
+        let state = with_a_recipe();
+        guessed(&state).await;
+        let args = json!({"command":"printf ok","token":TOKEN});
+        let (text, is_error) = call_tool(&state, "weapon_exec", &args).await;
+        assert!(is_error && text.contains(MANY), "{text}");
     }
 
     /// The site's lab answers these lines with its own model of `run` and `handle`.
@@ -868,6 +879,13 @@ mod tests {
             .expect("an answer while the script runs");
         assert_eq!(first["id"], 2);
         writes(&s).await;
+        // Nobody asked number 9, so nothing ends by its name.
+        client
+            .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 9 } }))
+            .await;
+        client.send(json!({ "id": 2, "method": "ping" })).await;
+        assert_eq!(client.answer().await.unwrap()["id"], 2);
+        assert!(!crate::app::tests::rests(&s).await, "it ended");
         client
             .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 1 } }))
             .await;

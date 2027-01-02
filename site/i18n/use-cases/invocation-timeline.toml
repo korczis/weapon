@@ -182,7 +182,7 @@ At the time of the first experiment nothing in the file revealed a later change.
 
 Changing one record, removing one and swapping two were all detected at the third record, where the change was made. Two alterations passed. A file cut after its fifth record is a valid shorter chain. A file whose chain was recomputed after a deletion is valid as well, since the calculation needs no secret. Both were exposed only when the last hash and the number of records had been kept elsewhere. All five altered logs were still well-formed JSON, so without the chain only the swap could have been noticed, by its times running backwards.
 
-weapon has written such a chain itself since: each line holds the hash of the one before it, and `weapon audit` checks them. We altered its log in the same five ways, and [it misses the same two](test:experiments/invocation-log-requests) by the chain alone. With the hash of the last line, kept outside, it finds those as well.
+weapon has written such a chain itself since: each line holds the hash of the one before it, and [`audit`](op:audit) checks them. We altered its log in the same five ways, and [it misses the same two](test:experiments/invocation-log-requests) by the chain alone. With the hash of the last line, kept outside, it finds those as well. Why that hash is enough is proven for a model in which no two lines share one: [two whole logs that end in the same hash hold the same chain](test:proofs/Log.the_last_hash_fixes_the_chain).
 
 The conclusion for practice is to send something off the machine. A copy of each line sent as it arises is best. The latest hash sent at intervals is the minimum. Keys that change with every record remove the need to trust the machine for older entries [@schneier].
 '''
@@ -191,7 +191,7 @@ V době prvního pokusu nic v souboru pozdější změnu neprozradilo. Obvyklým
 
 Úprava jednoho záznamu, jeho odstranění i prohození dvou záznamů se odhalily u třetího záznamu, tedy tam, kde ke změně došlo. Dvě změny prošly. Soubor uříznutý za pátým záznamem je platný kratší řetěz. Platný je i soubor, jehož řetěz se po smazání záznamu přepočítal, protože výpočet nepotřebuje žádné tajemství. Obě změny prozradil až poslední otisk a počet záznamů uložené jinde. Všech pět pozměněných logů bylo stále správně zapsaným JSON, takže bez řetězu by šlo postřehnout jen prohození, podle časů, které jdou pozpátku.
 
-Takový řetěz si weapon od té doby píše sám: každý řádek nese otisk předchozího a `weapon audit` je kontroluje. Jeho log jsme pozměnili stejnými pěti způsoby a samotným řetězem [nepozná tytéž dvě změny](test:experiments/invocation-log-requests). S otiskem posledního řádku, který byl uložený jinde, najde i ty.
+Takový řetěz si weapon od té doby píše sám: každý řádek nese otisk předchozího a operace [`audit`](op:audit) je kontroluje. Jeho log jsme pozměnili stejnými pěti způsoby a samotným řetězem [nepozná tytéž dvě změny](test:experiments/invocation-log-requests). S otiskem posledního řádku, který byl uložený jinde, najde i ty. Proč ten otisk stačí, je dokázáno pro model, ve kterém nemají dva řádky nikdy stejný otisk: [dva celé logy, které končí stejným otiskem, obsahují stejný řetěz](test:proofs/Log.the_last_hash_fixes_the_chain).
 
 Pro praxi z toho plyne, že něco musí stroj opustit. Nejlepší je kopie každého řádku odeslaná hned, jak vznikne. Nejméně, co má smysl, je v pravidelných odstupech poslat poslední otisk. Klíče, které se mění s každým záznamem, zbavují potřeby věřit stroji, pokud jde o starší položky [@schneier].
 '''
@@ -255,7 +255,7 @@ No record was lost in either build: every acknowledged call had a complete JSON 
 
 The cause was that the object and its line break reached the file in separate writes. POSIX promises that a write in append mode goes to the end of the file without interference from another write [@write]; the promise covers a single write and does not extend to two. We found the defect through this measurement and fixed it in this revision: the [writer](src:crates/weapon-core/src/audit.rs) now hands over the record and its line break in one write, and [a test with sixteen threads](test:weapon-core/audit::tests::records_written_at_once_never_share_a_line) guards it. After the fix [no record shared a line](test:experiments/invocation-log-parallel).
 
-In that build the order of the times did not improve, and it was not expected to: the time was read before the write, so two calls could overtake each other between the two steps. weapon now reads the time while it holds the lock on the file, so the times follow the lines unless the clock is set back. For actions this close together neither order is authoritative.
+In that build the order of the times did not improve, and it was not expected to: the time was read before the write, so two calls could overtake each other between the two steps. weapon now reads the time while it holds the lock on the file, so the times follow the lines unless the clock is set back. Writers therefore wait for each other. What that costs is measured in every build with [eight of them at once](test:benchmarks/audit_800_lines_by_8). For actions this close together neither order is authoritative.
 '''
 cs = '''
 Server HTTP vyřizuje požadavky souběžně. Pro každou ze čtyř úrovní souběhu jsme poslali 2 000 volání neškodného receptu v bězích po 200 a po každém běhu soubor prozkoumali. [Skript](src:docs/experiments/invocation-log/parallel.mjs) jsme spustili třikrát na sestavení z doby před opravou popsanou níže a třikrát na této revizi, střídavě. [tab:parallel] uvádí součet tří opakování.
@@ -264,7 +264,7 @@ Server HTTP vyřizuje požadavky souběžně. Pro každou ze čtyř úrovní sou
 
 Příčinou bylo, že se objekt a konec řádku dostávaly do souboru dvěma zápisy. POSIX zaručuje, že zápis v režimu připisování přijde na konec souboru, aniž do toho zasáhne jiný zápis [@write]. Záruka se týká jednoho zápisu, na dvojici se nevztahuje. Vadu jsme našli tímto měřením a v této revizi opravili: [zapisovač](src:crates/weapon-core/src/audit.rs) teď předává záznam i s koncem řádku jediným zápisem a hlídá to [test se šestnácti vlákny](test:weapon-core/audit::tests::records_written_at_once_never_share_a_line). Po opravě [žádný záznam řádek nesdílel](test:experiments/invocation-log-parallel).
 
-V tehdejším sestavení se pořadí časů nezlepšilo a ani jsme to nečekali: čas se četl před zápisem, takže se dvě volání mohla mezi oběma kroky předběhnout. Dnes weapon čte čas, když drží zámek souboru, takže časy jdou v pořadí řádků, dokud někdo nevrátí hodiny. U akcí tak blízko sebe není směrodatné ani jedno pořadí.
+V tehdejším sestavení se pořadí časů nezlepšilo a ani jsme to nečekali: čas se četl před zápisem, takže se dvě volání mohla mezi oběma kroky předběhnout. Dnes weapon čte čas, když drží zámek souboru, takže časy jdou v pořadí řádků, dokud někdo nevrátí hodiny. Zápisy proto čekají jeden na druhý. Kolik to stojí, se měří při každém sestavení [na osmi souběžných](test:benchmarks/audit_800_lines_by_8). U akcí tak blízko sebe není směrodatné ani jedno pořadí.
 '''
 [sections.table]
 caption = { en = "6,000 calls at each level of concurrency, before and after the fix", cs = "6 000 volání na každé úrovni souběhu před opravou a po ní" }
@@ -312,12 +312,12 @@ cs = '''
 
 [boundary]
 en = '''
-weapon writes the log. It does not build the timeline, copy the file, send its hash elsewhere or collect evidence from other sources; an investigator does, with other tools.
+weapon writes the log. It does not build the timeline, copy the file or collect evidence from other sources; an investigator does, with other tools. The hash of the last line leaves the machine only when the operator has set up a witness elsewhere, which the operation [`witness`](op:witness) asks to sign it.
 
 The log covers only what went through weapon. A recipe started directly from a shell, a change made by another program and an intruder who never touched weapon do not appear. [Without a hash that was kept elsewhere](topic:audit-log), a cut end, a rewritten file and a changed last line do not show. The [proof about the chain](topic:proofs-and-measurements) concerns a model of it, not the file on a disk or the person who can write there. The procedure is for systems the investigator is authorised to examine.
 '''
 cs = '''
-weapon píše log. Časovou osu nesestavuje, soubor nekopíruje, jeho otisk nikam neposílá a důkazy z jiných zdrojů nesbírá, to dělá vyšetřovatel jinými nástroji.
+weapon píše log. Časovou osu nesestavuje, soubor nekopíruje a důkazy z jiných zdrojů nesbírá, to dělá vyšetřovatel jinými nástroji. Otisk posledního řádku opustí stroj, jen když provozovatel nastavil svědka jinde. Toho operace [`witness`](op:witness) požádá o podpis.
 
 Log pokrývá jen to, co přes weapon prošlo. Recept spuštěný přímo ze shellu, změna provedená jiným programem ani útočník, který se weaponu nedotkl, v něm nejsou. [Bez otisku uloženého jinde](topic:audit-log) se nepozná uříznutý konec, přepsaný soubor ani změněný poslední řádek. [Důkaz o řetězu](topic:proofs-and-measurements) se týká jeho modelu, ne souboru na disku ani člověka, který do něj může zapisovat. Postup je určen pro systémy, které je vyšetřovatel oprávněn zkoumat.
 '''
@@ -326,10 +326,10 @@ Log pokrývá jen to, co přes weapon prošlo. Recept spuštěný přímo ze she
 en = '''
 An invocation log answers a narrower question than a report usually asks. weapon's log shows which calls its servers were about to make, in the order in which they were written, and which requests weapon turned down. It says how a call ended and not what it returned, it does not show persons, and it reveals a rewritten file only against a hash that was kept elsewhere. Stated in these words, it is a sound basis for a timeline. Measuring the log also improved it: the records that shared a line under parallel load no longer do, refusals are recorded, what was started has an end, and the lines form a chain. Logs from earlier versions still have to be read object by object, and they say nothing about refused requests or ends.
 
-What the log supports now depends mostly on a habit outside weapon: noting its last hash on another machine at intervals.
+What the log supports now depends mostly on a habit outside weapon: noting its last hash on another machine at intervals, or having a witness there sign it.
 '''
 cs = '''
 Log volání odpovídá na užší otázku, než jakou zpráva obvykle klade. Log weaponu ukazuje, která volání se jeho servery chystaly provést, a to v pořadí zápisu, a které žádosti weapon odmítl. Říká, jak volání skončilo, a ne co vrátilo, osoby neukazuje a přepsaný soubor prozradí, jen když je otisk uložený jinde. V tomto znění je dobrým základem časové osy. Měření log také zlepšilo: záznamy, které při souběžné zátěži sdílely řádek, ho už nesdílejí, odmítnutí se zapisují, co se spustilo, má konec, a řádky tvoří řetěz. Logy ze starších verzí je dál nutné číst po objektech a o odmítnutých žádostech ani koncích neříkají nic.
 
-Co log unese, teď záleží hlavně na zvyku mimo weapon: v pravidelných odstupech si poznamenat jeho poslední otisk na jiném stroji.
+Co log unese, teď záleží hlavně na zvyku mimo weapon: v pravidelných odstupech si poznamenat jeho poslední otisk na jiném stroji, nebo ho tam nechat podepsat svědkem.
 '''
