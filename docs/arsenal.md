@@ -164,14 +164,14 @@ Each result of jq is an event `line` as soon as it is there, also while the inpu
 
 - **The input.** weapon opens the file and passes its content on. jq learns no path, and a folder is refused. So is
   a terminal on stdin, where you would wait for jq and jq for you; `</dev/null` gives it nothing.
-- **The filter** is one line of at most 4096 bytes. One that begins with `-` is refused, so write `(-1)`. So is one
+- **The filter** is one line of at most 4,096 bytes. One that begins with `-` is refused, so write `(-1)`. So is one
   that begins with `import`, `include` or `module`, because it can read any file of yours. `env` is empty in a
   filter.
 - **The end.** The run is stopped after 60 seconds, or earlier with `--seconds`, and after 16 MiB of output.
   Its memory has no bound.
 - **The exit code** is the one of jq, and `means` in the event `exited` says what it means: 0 it ended by itself, 2 it did
   not understand its command line, 3 the filter is not valid, 5 the input is not JSON or the filter failed on
-  it. With `exit-status` 1 says that the last value is false or null, and 4 that there was none. A
+  it. With `exit-status` a `1` says that the last value is false or null, and a `4` that there was none. A
   filter can choose its own with `halt_error`. When weapon stopped the run, the code is 1 and the event is `failed`.
 - **The log** holds the filter, and the list of processes shows it to other users of this machine. Put no password into it.
 

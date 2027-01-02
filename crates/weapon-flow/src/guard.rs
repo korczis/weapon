@@ -187,7 +187,7 @@ fn start(
     let child = child.insert(command.stderr(Stdio::piped()).process_group(0).spawn()?);
     hear_end(child, to.clone())?;
     let (gate, stop) = (child.stdin.take(), to.clone());
-    apart(move || {
+    let give = move || {
         // Without the word nothing is written, and the shell reads the end.
         let mut gate = gate.filter(|_| opened.recv().is_ok());
         let fed = gate.as_mut().map_or(Ok(()), |gate| {
@@ -199,7 +199,8 @@ fn start(
             .err()
             .map(|e| format!("stopped, its input cannot be read: {e}"));
         let _ = why.map(|why| stop.send(Word::Stop(why)));
-    })?;
+    };
+    apart(give)?;
     turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)))?;
     // With its start: a number can belong to another program by the time somebody reads this.
     let born = started(Pid::from_child(child))?.ok_or(io::ErrorKind::NotFound)?;
