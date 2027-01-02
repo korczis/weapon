@@ -947,11 +947,11 @@ impl Wrapped for Tool {
                         Source::Caller => param::given(param, &params, given),
                         Source::Permit(which) => limit(which)?,
                     };
-                    argv.extend(param.spell(self.id, &values)?);
                     if param.spelling == Spelling::Stdin {
                         let named = values.first().map(|value| param.read(self.id, value));
                         input = Some(named.transpose()?.unwrap_or(STDIN.into()));
                     }
+                    argv.extend(param.spell(self.id, &values)?);
                 }
             }
         }

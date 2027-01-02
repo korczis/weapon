@@ -62,7 +62,10 @@ impl Kind {
             Self::Int => text.parse::<u64>().ok().map(|number| number.to_string()),
             Self::Text => Some(text.into()),
             Self::Filter => filter(text),
-            Self::InFile => Some(std::path::absolute(text).ok()?.to_str()?.into()),
+            Self::InFile => {
+                let whole = std::path::absolute(text).ok();
+                whole.and_then(|path| path.into_os_string().into_string().ok())
+            }
             Self::Flag => ["true", "false"].contains(&text).then(|| text.into()),
         }
     }

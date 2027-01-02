@@ -19,8 +19,11 @@ use weapon_arsenal::catalog::STDIN;
 
 /// Open what a plan of this tool names as its input.
 pub fn input(tool: &str, named: &str) -> Result<File, String> {
+    open(tool, named, io::stdin())
+}
+
+fn open(tool: &str, named: &str, stdin: impl AsFd + IsTerminal) -> Result<File, String> {
     let file = if named == STDIN {
-        let stdin = io::stdin();
         piped(tool, stdin.is_terminal())?;
         stdin.as_fd().try_clone_to_owned().map(File::from)
     } else {
@@ -68,8 +71,8 @@ pub(crate) fn take(wire: &UnixStream) -> io::Result<File> {
     }
     let file = file.ok_or_else(|| io::Error::other("its input did not arrive"))?;
     // The program gets the bytes and not this file.
-    fcntl_setfd(&file, FdFlags::CLOEXEC)?;
-    Ok(file.into())
+    let kept = fcntl_setfd(&file, FdFlags::CLOEXEC);
+    kept.map(|()| file.into()).map_err(io::Error::from)
 }
 
 /// Pass the input on. An error says that it could not be read; a program that reads no further is none.
@@ -98,8 +101,10 @@ mod tests {
         assert!(why.ends_with("it is a folder"), "{why}");
         let why = input("jq", "/nowhere/a.json").unwrap_err();
         assert!(why.starts_with("the input /nowhere/a.json: "), "{why}");
-        assert!(piped("jq", false).is_ok());
-        assert!(piped("jq", true).unwrap_err().contains("is a terminal"));
+        let mut file = open("jq", STDIN, File::open("/dev/null").unwrap()).unwrap();
+        assert_eq!(file.read(&mut [0]).unwrap(), 0);
+        let why = open("jq", STDIN, File::open("/dev/ptmx").unwrap()).unwrap_err();
+        assert!(why.contains("is a terminal"), "{why}");
     }
 
     #[test]
@@ -111,8 +116,13 @@ mod tests {
         (&one).write_all(b"x").unwrap();
         let why = take(&other).unwrap_err().to_string();
         assert_eq!(why, "its input did not arrive");
+        // Nothing was sent, and nobody waits for it.
+        other.set_nonblocking(true).unwrap();
+        let why = take(&other).unwrap_err();
+        assert_eq!(why.kind(), io::ErrorKind::WouldBlock);
         drop(one);
         assert!(take(&other).is_err());
+        assert!(hand(&other, &File::open("/dev/null").unwrap()).is_err());
     }
 
     #[test]
