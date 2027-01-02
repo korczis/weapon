@@ -187,6 +187,39 @@ cs = [
 ]
 
 [[claim]]
+file = "site/i18n/topics/http-openapi.toml"
+en = [
+  "The document has {topic-http-openapi/operations} operations, and the experiment sent {topic-http-openapi/asked} requests",
+  "{topic-http-openapi/requests/as the document says/reasons} of the {topic-http-openapi/requests/as the document says/asked} plain requests were refused",
+  "Of the {topic-http-openapi/answers/told} operations that list a 200, {topic-http-openapi/answers/with_a_schema=0?none|one} gives a schema",
+  "| as the document says | {topic-http-openapi/requests/as the document says/asked} | {topic-http-openapi/requests/as the document says/listed} | {topic-http-openapi/requests/as the document says/reasons} |",
+  "| without the token | {topic-http-openapi/requests/without the token/asked} | {topic-http-openapi/requests/without the token/listed} | {topic-http-openapi/requests/without the token/reasons} |",
+  "| from a page of another origin | {topic-http-openapi/requests/from a page of another origin/asked} | {topic-http-openapi/requests/from a page of another origin/listed} | {topic-http-openapi/requests/from a page of another origin/reasons} |",
+  "| with an unknown name in the address | {topic-http-openapi/requests/with an unknown name in the address/asked} | {topic-http-openapi/requests/with an unknown name in the address/listed} | {topic-http-openapi/requests/with an unknown name in the address/reasons} |",
+  "| with a method that the document does not give | {topic-http-openapi/requests/with another method/asked} | {topic-http-openapi/requests/with another method/listed} | {topic-http-openapi/requests/with another method/reasons} |",
+  "| with a body that is no JSON | {topic-http-openapi/requests/with a body that is no JSON/asked} | {topic-http-openapi/requests/with a body that is no JSON/listed} | {topic-http-openapi/requests/with a body that is no JSON/reasons} |",
+  "| with a body declared as plain text | {topic-http-openapi/requests/with a body of another type/asked} | {topic-http-openapi/requests/with a body of another type/listed} | {topic-http-openapi/requests/with a body of another type/reasons} |",
+  "| with an unknown name in the body | {topic-http-openapi/requests/with an unknown name in the body/asked} | {topic-http-openapi/requests/with an unknown name in the body/listed} | {topic-http-openapi/requests/with an unknown name in the body/reasons} |",
+  "| without a required name | {topic-http-openapi/requests/without a required name/asked} | {topic-http-openapi/requests/without a required name/listed} | {topic-http-openapi/requests/without a required name/reasons} |",
+  "| with a value of another type | {topic-http-openapi/requests/with a value of another type/asked} | {topic-http-openapi/requests/with a value of another type/listed} | {topic-http-openapi/requests/with a value of another type/reasons} |",
+]
+cs = [
+  "Dokument má {topic-http-openapi/operations} operací a experiment poslal {topic-http-openapi/asked} požadavků",
+  "server {topic-http-openapi/requests/as the document says/reasons} z {topic-http-openapi/requests/as the document says/asked} nejprostších požadavků",
+  "Z {topic-http-openapi/answers/told} operací, které uvádějí 200, nemá schéma obsahu {topic-http-openapi/answers/with_a_schema=0?žádná|každá}",
+  "| podle dokumentu | {topic-http-openapi/requests/as the document says/asked} | {topic-http-openapi/requests/as the document says/listed} | {topic-http-openapi/requests/as the document says/reasons} |",
+  "| bez tokenu | {topic-http-openapi/requests/without the token/asked} | {topic-http-openapi/requests/without the token/listed} | {topic-http-openapi/requests/without the token/reasons} |",
+  "| ze stránky cizího původu | {topic-http-openapi/requests/from a page of another origin/asked} | {topic-http-openapi/requests/from a page of another origin/listed} | {topic-http-openapi/requests/from a page of another origin/reasons} |",
+  "| s neznámým jménem v adrese | {topic-http-openapi/requests/with an unknown name in the address/asked} | {topic-http-openapi/requests/with an unknown name in the address/listed} | {topic-http-openapi/requests/with an unknown name in the address/reasons} |",
+  "| metodou, kterou dokument neuvádí | {topic-http-openapi/requests/with another method/asked} | {topic-http-openapi/requests/with another method/listed} | {topic-http-openapi/requests/with another method/reasons} |",
+  "| s tělem, které není JSON | {topic-http-openapi/requests/with a body that is no JSON/asked} | {topic-http-openapi/requests/with a body that is no JSON/listed} | {topic-http-openapi/requests/with a body that is no JSON/reasons} |",
+  "| s tělem označeným jako prostý text | {topic-http-openapi/requests/with a body of another type/asked} | {topic-http-openapi/requests/with a body of another type/listed} | {topic-http-openapi/requests/with a body of another type/reasons} |",
+  "| s neznámým jménem v těle | {topic-http-openapi/requests/with an unknown name in the body/asked} | {topic-http-openapi/requests/with an unknown name in the body/listed} | {topic-http-openapi/requests/with an unknown name in the body/reasons} |",
+  "| bez povinného jména | {topic-http-openapi/requests/without a required name/asked} | {topic-http-openapi/requests/without a required name/listed} | {topic-http-openapi/requests/without a required name/reasons} |",
+  "| s hodnotou jiného typu | {topic-http-openapi/requests/with a value of another type/asked} | {topic-http-openapi/requests/with a value of another type/listed} | {topic-http-openapi/requests/with a value of another type/reasons} |",
+]
+
+[[claim]]
 file = "docs/arsenal.md"
 says = [
   "Up to {arsenal/targets} addresses, networks and ranges can be given",

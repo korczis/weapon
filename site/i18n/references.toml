@@ -1723,3 +1723,22 @@ by = "Z. Yin, X. Ma, J. Zheng, Y. Zhou, L. N. Bairavasundaram, S. Pasupathy, 201
 work = "An empirical study on configuration errors in commercial and open source systems"
 venue = "ACM SOSP"
 href = "https://doi.org/10.1145/2043556.2043572"
+[rfc9110]
+by = "R. Fielding, M. Nottingham, J. Reschke, 2022"
+work = "RFC 9110: HTTP Semantics"
+href = "https://www.rfc-editor.org/rfc/rfc9110"
+[restler]
+by = "V. Atlidakis, P. Godefroid, M. Polishchuk, 2019"
+work = "RESTler: Stateful REST API Fuzzing"
+venue = "ICSE"
+href = "https://doi.org/10.1109/ICSE.2019.00083"
+[schemathesis]
+by = "Z. Hatfield-Dodds, D. Dygalo, 2022"
+work = "Deriving Semantics-Aware Fuzzers from Web API Schemas"
+venue = "ICSE Companion"
+href = "https://doi.org/10.1109/ICSE-Companion55297.2022.9793781"
+[rest-survey]
+by = "A. Golmohammadi, M. Zhang, A. Arcuri, 2023"
+work = "Testing RESTful APIs: A Survey"
+venue = "ACM Transactions on Software Engineering and Methodology"
+href = "https://doi.org/10.1145/3617175"

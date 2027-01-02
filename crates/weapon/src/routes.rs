@@ -64,6 +64,14 @@ impl Route {
             words["responses"]["401"] =
                 json!({ "description": "the local token is missing or wrong" });
         }
+        if words["requestBody"].is_object() {
+            words["responses"]["415"] =
+                json!({ "description": "the body is not sent as application/json" });
+        }
+        // The door refuses before any route does, so no row can forget it.
+        if words["responses"]["403"].is_null() {
+            words["responses"]["403"] = json!({ "description": "a page of another origin asks, or the host is no name of this machine" });
+        }
         if words["x-page"].is_null() && words["responses"]["400"].is_null() {
             words["responses"]["400"] = json!({ "description": "an unknown parameter" });
         }

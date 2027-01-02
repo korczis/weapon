@@ -1,16 +1,86 @@
 requires = ["capability-contract"]
 sources = ["crates/weapon/src/routes.rs", "crates/weapon/src/http.rs", "crates/weapon/src/openapi.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon/src/app.rs"]
 title = { en = "HTTP and OpenAPI: an API that describes itself", cs = "HTTP a OpenAPI: API, které popisuje samo sebe" }
-about = { en = "The routes of weapon's HTTP server, what its status codes do and do not say, and why listening on loopback does not keep a web page out.", cs = "Cesty HTTP serveru weapon, co jeho stavové kódy říkají a co ne a proč poslouchání na loopbacku nezastaví webovou stránku." }
+about = { en = "Whether the OpenAPI document of weapon's server says what the running server answers, and why listening on loopback does not keep a web page out.", cs = "Zda dokument OpenAPI serveru weapon říká, co běžící server odpoví, a proč poslouchání na loopbacku nezastaví webovou stránku." }
+keywords = { en = "HTTP, OpenAPI, status codes, API testing, specification, same-origin policy, loopback, bearer token", cs = "HTTP, OpenAPI, stavové kódy, testování API, specifikace, pravidlo stejného původu, loopback, bearer token" }
+
 [abstract]
 en = '''
-The HTTP surface serves programs that speak neither a shell nor MCP. It publishes an OpenAPI document of itself and a page to try it on. The most instructive thing about it is a weakness: the server listens on the local machine only, and that is a smaller protection than it seems, because the reader's browser and every other program are on the local machine too. Two checks therefore stand in front of the routes.
+The HTTP surface serves programs that speak neither a shell nor MCP, and it publishes an OpenAPI document of itself. A document made from the same table as the routes cannot name an address that is not there. Does it also say what the server answers? We ask every operation of the document, as it says and wrongly in nine ways, and look each status up among those it lists. Before this work it kept silent about two refusals that come before any route: the page of a foreign origin and a body of another content type. Both are now told, and every answer to a documented method is among the listed ones. What the document still does not describe is the content: no successful answer has a schema. The same two checks in front of the routes matter for another reason, since listening on loopback does not keep a web page out.
 '''
 cs = '''
-Rozhraní HTTP slouží programům, které nemluví ani shellem, ani protokolem MCP. Zveřejňuje o sobě dokument OpenAPI a stránku, na které se dá vyzkoušet. Nejpoučnější je na něm slabina: server poslouchá jen na místním stroji a to chrání méně, než se zdá, protože na místním stroji běží i prohlížeč a všechny ostatní programy. Před adresami proto stojí dvě kontroly.
+Rozhraní HTTP slouží programům, které nemluví ani shellem, ani protokolem MCP, a zveřejňuje o sobě dokument OpenAPI. Dokument, který vzniká ze stejné tabulky jako cesty, nemůže uvést adresu, která neexistuje. Říká ale také, co server odpoví? Ptáme se každé operace z dokumentu, jednou podle něj a devíti způsoby špatně, a každý stav hledáme mezi těmi, které uvádí. Před touto prací mlčel o dvou odmítnutích, která přicházejí dřív než kterákoli cesta: o stránce cizího původu a o těle jiného typu. Obě už uvádí a každá odpověď na popsanou metodu je mezi vypsanými. Co dokument pořád nepopisuje, je obsah: žádná úspěšná odpověď nemá schéma. Kontroly před cestami jsou důležité i z jiného důvodu, protože poslouchání na loopbacku webovou stránku nezastaví.
 '''
+
+[question]
+en = '''
+Does the OpenAPI document say what the running server answers, to a right request and to a wrong one?
+'''
+cs = '''
+Říká dokument OpenAPI, co běžící server odpoví na správný požadavek a co na špatný?
+'''
+
+[[contributions]]
+en = "A request of every documented operation in ten ways, compared with what the document lists ([tab:agreement])."
+cs = "Dotaz na každou popsanou operaci deseti způsoby, porovnaný s tím, co uvádí dokument ([tab:agreement])."
+[[contributions]]
+en = "Two refusals that the document kept silent about, now told at each operation and held by a test ([fig:status])."
+cs = "Dvě odmítnutí, o kterých dokument mlčel, teď uvedená u každé operace a hlídaná testem ([fig:status])."
+[[contributions]]
+en = "An account of what a client still cannot learn from the document ([tab:silent])."
+cs = "Přehled toho, co se klient z dokumentu pořád nedozví ([tab:silent])."
+
+[evidence]
+en = '''
+[An experiment starts the built server](test:experiments/topic-http-openapi) on a free port of this machine, reads its document and asks each operation in it. The requests are generated from the schemas, one fault at a time; no combination of faults was tried and no sequence of calls. The server has no scanner, no joined server and no program to start, so what the operations answer after real work was not compared.
+'''
+cs = '''
+[Experiment spustí sestavený server](test:experiments/topic-http-openapi) na volném portu tohoto stroje, přečte jeho dokument a zeptá se každé operace, která v něm je. Požadavky vznikají ze schémat, vždy s jedinou chybou; kombinace chyb ani posloupnosti volání jsme nezkoušeli. Server nemá skener, připojený server ani program, který by spustil, takže odpovědi po skutečné práci jsme neporovnávali.
+'''
+
+[situation]
+en = '''
+A colleague writes a small client for weapon in a language that nobody here uses. She does not read our source. She takes the document from `/openapi.json`, lets a generator make the calls, and writes a branch for each status that the document lists.
+
+It works on her machine. Then somebody builds a page over it, opened from another address, and every call fails with 403. The document lists 403 at some operations, with the words "introspect mode is off", and at the others not at all. So she looks at the modes, which are fine. A second client sends its JSON without saying that it is JSON and gets 415, a number that stood nowhere.
+
+Neither answer was wrong. The server refused what it should refuse, with a reason in the body. Only the document did not know of it, and a document that is almost complete is trusted as if it were complete. The story is constructed; both gaps were real until this page was written.
+'''
+cs = '''
+Kolegyně píše malého klienta pro weapon v jazyce, který tu nikdo nepoužívá. Náš zdrojový kód nečte. Vezme dokument z `/openapi.json`, nechá si generátorem vytvořit volání a pro každý stav, který dokument uvádí, napíše větev.
+
+Na jejím stroji to funguje. Pak nad tím někdo postaví stránku, otevře ji z jiné adresy a všechna volání skončí se stavem 403. Dokument uvádí 403 u některých operací se slovy „introspect mode is off“ a u ostatních vůbec. Hledá tedy chybu v režimech, a ty jsou v pořádku. Jiný klient pošle JSON a neřekne, že je to JSON. Dostane 415, číslo, které nikde nestálo.
+
+Ani jedna odpověď nebyla špatně. Server odmítl, co odmítnout měl, a v těle uvedl důvod. Jen dokument o tom nevěděl, a dokumentu, který je skoro úplný, lidé věří, jako by byl úplný. Příběh je smyšlený, obě mezery byly skutečné, dokud nevznikla tahle stránka.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**What a document owes.** The OpenAPI specification does not expect a document to cover every status, because not all may be known in advance; it does expect a successful answer and any known errors [@openapi]. A refusal written into the server's own source is a known error.
+
+**What a status means.** HTTP asks a client to understand at least the class of a status by its first digit, and a server that answers 401 to say how it wants to be asked, in the header `WWW-Authenticate` [@rfc9110]. A client that knows only the class still learns whose fault it was. What it should change it learns from the document or from the body.
+
+**Documents as the source of tests.** RESTler reads such a document, derives which request needs the result of which, and learns from the answers it gets [@restler]. Schemathesis derives both the inputs and what to check from the schemas; its authors ran eight tools against 16 services and report 1.4 to 4.5 times more unique defects than the next best [@schemathesis]. A survey of 92 articles shows how much of the field works with a schema as its starting point [@rest-survey]. Our experiment is far smaller than any of these. It asks one question of one server: is the status on the list?
+
+**Requests from a page.** The same-origin policy keeps a page from reading an answer of another origin unless the server allows it [@fetch]. Barth, Jackson and Mitchell examined the forged requests that still arrive and proposed the header `Origin` as a defence [@csrf]. Jackson and co-authors showed how a page gets around the policy altogether, by pointing its own name at another address [@rebinding].
+'''
+cs = '''
+**Co dokument dluží.** Specifikace OpenAPI nečeká, že dokument popíše každý stav, protože všechny nemusí být předem známé; čeká úspěšnou odpověď a všechny známé chyby [@openapi]. Odmítnutí, které stojí ve zdrojovém kódu samotného serveru, známá chyba je.
+
+**Co znamená stav.** HTTP po klientovi chce, aby rozuměl aspoň třídě stavu podle první číslice, a po serveru, který odpoví 401, aby v hlavičce `WWW-Authenticate` řekl, jak se ho má klient ptát [@rfc9110]. Klient, který zná jen třídu, tak pořád pozná, čí to byla chyba. Co má změnit, se dozví z dokumentu nebo z těla.
+
+**Dokument jako zdroj testů.** RESTler takový dokument přečte, odvodí, který požadavek potřebuje výsledek kterého, a učí se z odpovědí [@restler]. Schemathesis odvozuje ze schémat vstupy i to, co se má kontrolovat; autoři pustili osm nástrojů na 16 služeb a uvádějí 1,4 až 4,5krát víc různých vad než druhý nejlepší [@schemathesis]. Přehled 92 článků ukazuje, jak velká část oboru vychází právě ze schématu [@rest-survey]. Náš experiment je mnohem menší než kterýkoli z nich. Jednoho serveru se ptá na jedinou věc: je ten stav v seznamu?
+
+**Požadavky ze stránky.** Pravidlo stejného původu nedovolí stránce přečíst odpověď cizího původu, pokud to server nepovolí [@fetch]. Barth, Jackson a Mitchell prozkoumali podvržené požadavky, které i tak dorazí, a jako obranu navrhli hlavičku `Origin` [@csrf]. Jackson se spoluautory ukázal, jak stránka pravidlo úplně obejde, když své jméno nasměruje na jinou adresu [@rebinding].
+'''
+
 [[sections]]
 id = "routes"
+role = "model"
 title = { en = "The routes", cs = "Cesty" }
 [sections.text]
 en = '''
@@ -34,6 +104,8 @@ en = '''
 Every request except `GET` and `HEAD` also carries the local token of the server, as `Authorization: Bearer <token>`. The document declares it, so the Swagger page can take it.
 
 The Swagger page loads its script from a public content network. The API works offline; the page does not.
+
+One [table of routes](src:crates/weapon/src/routes.rs) makes both the server and the document, and [a test compares the two](test:weapon/openapi::tests::every_route_is_documented). The row of an operation, such as [`/scan`](op:scan), comes from the list that the command line and MCP use as well.
 '''
 cs = '''
 - `GET /capabilities` vypíše [registr](topic:capability-contract) s filtry `kind`, `tag` a `query`, `GET /capabilities/{id}` popíše jeden záznam.
@@ -56,23 +128,53 @@ cs = '''
 Každý požadavek kromě `GET` a `HEAD` nese také místní token serveru v podobě `Authorization: Bearer <token>`. Dokument ho popisuje, takže ho přijme i stránka Swagger.
 
 Stránka Swagger si skript načítá z veřejné sítě pro doručování obsahu. API funguje bez připojení, tato stránka ne.
+
+Server i dokument vznikají z jedné [tabulky cest](src:crates/weapon/src/routes.rs) a [test je porovnává](test:weapon/openapi::tests::every_route_is_documented). Řádek operace, třeba [`/scan`](op:scan), pochází ze seznamu, který používá i příkazová řádka a MCP.
 '''
+
 [[sections]]
 id = "status"
+role = "model"
 title = { en = "What a status code says", cs = "Co říká stavový kód" }
 [sections.text]
 en = '''
 The status describes the call, not the program that was called. A recipe that fails still answers 200, and its failure is in the `exit` field of the body. A client that looks at the status alone will take a broken build for a success.
 
 An unknown identifier under `/capabilities/` [gives 404](test:weapon/http::tests::capabilities_list_describe_and_404), a missing or refused invocation 400, and [a refused command 403](test:weapon/http::tests::exec_forbidden_without_token). [A body that is no JSON](test:weapon/http::tests::a_body_that_is_no_json_is_answered_with_an_error), a key in the body that the route does not know and an argument that is no text are refused with 400 before anything runs. [An unknown key in the address](test:weapon/routes::tests::every_answer_of_the_api_refuses_a_parameter_it_does_not_know), such as a misspelt filter, is refused too, on every route the document describes but the two pages. [`POST /discover` takes no input](test:weapon/http::tests::a_discovery_takes_no_input). On a route that takes a body, one that is not declared as `application/json` gets 415, also when it is valid JSON. With introspection off, [every route that would show what there is answers 403](test:weapon/http::tests::introspect_off_has_one_status_on_every_route). A refusal always says why in the field `error`. A request without the local token gets 401, and a web page of a foreign origin 403.
+
+[fig:status] puts these refusals in their order. The first two come before the route is even chosen, which is why no row of the table of routes knew of them.
 '''
 cs = '''
 Stav popisuje volání, ne program, který se volal. Recept, který selže, odpoví také 200 a jeho neúspěch je v poli `exit` v těle odpovědi. Klient, který se dívá jen na stav, bude nepovedený překlad pokládat za úspěch.
 
 Neznámý identifikátor pod `/capabilities/` [dá 404](test:weapon/http::tests::capabilities_list_describe_and_404), chybějící nebo odmítnuté volání 400 a [odmítnutý příkaz 403](test:weapon/http::tests::exec_forbidden_without_token). [Tělo, které není JSON](test:weapon/http::tests::a_body_that_is_no_json_is_answered_with_an_error), klíč v těle, který cesta nezná, i argument, který není text, se odmítnou se stavem 400 dřív, než se cokoli spustí. Odmítne se i [neznámý klíč v adrese](test:weapon/routes::tests::every_answer_of_the_api_refuses_a_parameter_it_does_not_know), třeba překlep ve filtru, a to na každé cestě, kterou dokument popisuje, kromě obou stránek. [`POST /discover` nebere žádný vstup](test:weapon/http::tests::a_discovery_takes_no_input). Kde cesta tělo bere, tam tělo neoznačené jako `application/json` dostane 415, i kdyby to platný JSON byl. Při vypnuté introspekci [odpoví 403 každá cesta](test:weapon/http::tests::introspect_off_has_one_status_on_every_route), která by ukázala, co je k dispozici. Důvod odmítnutí je vždy v poli `error`. Požadavek bez místního tokenu dostane 401 a webová stránka cizího původu 403.
+
+[fig:status] řadí tato odmítnutí za sebe. První dvě přicházejí dřív, než se cesta vůbec vybere, a proto o nich žádný řádek tabulky cest nevěděl.
 '''
+[sections.figure]
+caption = { en = "The way of a request. Each check answers by itself when it refuses, and the document has to know all of them", cs = "Cesta požadavku. Každá kontrola, která odmítne, odpoví sama a dokument musí znát všechny" }
+nodes = [
+  { id = "client", kind = "surface", label = { en = "client", cs = "klient" } },
+  { id = "origin", kind = "defense", label = { en = "origin and host (403)", cs = "původ a hostitel (403)" } },
+  { id = "token", kind = "defense", label = { en = "local token (401)", cs = "místní token (401)" } },
+  { id = "body", kind = "defense", label = { en = "type and shape of the body (415, 400)", cs = "typ a tvar těla (415, 400)" } },
+  { id = "route", kind = "core", label = { en = "route: modes, engagement, work", cs = "cesta: režimy, zakázka, práce" } },
+  { id = "answer", kind = "surface", label = { en = "answer", cs = "odpověď" } },
+]
+edges = [
+  ["client", "origin", "default"],
+  ["origin", "token", "default"],
+  ["token", "body", "default"],
+  ["body", "route", "default"],
+  ["route", "answer", "default"],
+  ["origin", "answer", "default"],
+  ["token", "answer", "default"],
+  ["body", "answer", "default"],
+]
+
 [[sections]]
 id = "browser"
+role = "model"
 title = { en = "Loopback, the browser and the token", cs = "Loopback, prohlížeč a token" }
 [sections.text]
 en = '''
@@ -93,13 +195,167 @@ Druhá kontrola odděluje programy mezi sebou. `weapon serve` vytvoří při ka�
 
 Článek obě mezery vedl jako nález F1. Obě jsou zavřené a drží je testy. [Pravidlo o původu](test:proofs/foreign_page_refused) je i [dokázané na modelu](src:lean/Weapon/Live.lean). Dvě meze zůstávají. Čtení token nepotřebuje, takže vaše schopnosti si může vypsat kterýkoli program na tomto stroji. A program, který běží pod vaším uživatelem, si soubor přečte. Programům, které sám spouští, weapon své tokeny nepředává, i takový skript ale běží pod vaším uživatelem.
 '''
+
+[[sections]]
+id = "asking"
+role = "method"
+title = { en = "How we ask", cs = "Jak se ptáme" }
+[sections.text]
+en = '''
+The experiment starts `weapon serve` with a token of its own and an empty search path, so that no operation can start a program or reach another machine. It reads `/openapi.json` and, for each operation, builds the plainest request that the document allows: the example where there is one, otherwise the required fields with a value of the type that the schema names.
+
+That request is sent once as it is. Then it is spoiled in one place at a time: the token is left out, the `Origin` of a foreign page is added, an unknown name is put into the address, a method is used that the document does not give, the body is no JSON, the body is declared as plain text, an unknown name is put into the body, each required name is left out in turn, and each value is exchanged for one of another type. For each answer we look whether its status is among the `responses` of the operation and whether the body says why in `error`.
+
+```sh
+node docs/experiments/topic-http-openapi/run.mjs target/debug/weapon
+```
+
+The comparison is one-sided. It finds statuses that the document leaves out, and not those that it lists and the server never gives. What an answer costs in time is another question; the work behind a call, such as [listing the tools of joined servers](test:benchmarks/operation_tools_200), has benchmarks of its own.
+'''
+cs = '''
+Experiment spustí `weapon serve` s vlastním tokenem a prázdnou cestou k programům, takže žádná operace nemůže nic spustit ani se spojit s jiným strojem. Přečte `/openapi.json` a pro každou operaci sestaví nejprostší požadavek, jaký dokument dovoluje: příklad, pokud tam je, jinak povinná pole s hodnotou typu, který uvádí schéma.
+
+Ten pošle jednou tak, jak je. Potom ho kazí vždy na jednom místě: vynechá token, přidá `Origin` cizí stránky, dá do adresy neznámé jméno, použije metodu, kterou dokument neuvádí, pošle tělo, které není JSON, označí tělo za prostý text, přidá do těla neznámé jméno, postupně vynechá každé povinné jméno a každou hodnotu vymění za hodnotu jiného typu. U každé odpovědi se díváme, zda je její stav mezi `responses` té operace a zda tělo v poli `error` uvádí důvod.
+
+```sh
+node docs/experiments/topic-http-openapi/run.mjs target/debug/weapon
+```
+
+Porovnání je jednostranné. Najde stavy, které dokument vynechal, ale ne ty, které uvádí a server je nikdy nevrátí. Kolik odpověď stojí času, je jiná otázka; práce za voláním, třeba [výpis nástrojů připojených serverů](test:benchmarks/operation_tools_200), má vlastní benchmarky.
+'''
+
+[[sections]]
+id = "agreement"
+role = "evaluation"
+title = { en = "Which answers the document knows", cs = "Které odpovědi dokument zná" }
+[sections.text]
+en = '''
+The document has 49 operations, and the experiment sent 570 requests. [tab:agreement] shows them by kind. Of the first measurement only this has to be told: at eleven operations the 403 for a foreign page was missing, and at all forty that take a body the 415 was. Both are now written by the same code that adds the 401, so a new route gets them by itself, and [a test holds that](test:weapon/openapi::tests::the_refusals_before_a_route_are_told).
+
+One row stays at zero. A method that the document does not give is answered with 405, and the format has no place to say so: an operation that does not exist cannot list its answers. The absence is the statement, and the header `Allow` of such an answer names the methods that exist.
+
+The first row deserves a second look. All statuses in it are listed, and yet 32 of the 49 plain requests were refused with a reason. An example names a recipe that this workspace does not have, a mode is closed, no scanner is joined. The document says how a request is formed. Whether it will be granted depends on [the configuration](src:docs/settings.md), which the document does not know.
+'''
+cs = '''
+Dokument má 49 operací a experiment poslal 570 požadavků. Podle druhů je ukazuje [tab:agreement]. Z prvního měření stačí říct tohle: u jedenácti operací chybělo 403 pro cizí stránku a u všech čtyřiceti, které berou tělo, chybělo 415. Obojí teď zapisuje stejný kód, který přidává 401, takže nová cesta je dostane sama, a [hlídá to test](test:weapon/openapi::tests::the_refusals_before_a_route_are_told).
+
+Jeden řádek zůstává na nule. Na metodu, kterou dokument neuvádí, přijde 405 a formát nemá místo, kde by se to řeklo: operace, která neexistuje, nemůže vypsat své odpovědi. Výpovědí je to, že v dokumentu chybí, a hlavička `Allow` v takové odpovědi vyjmenuje metody, které existují.
+
+První řádek stojí za druhý pohled. Všechny stavy v něm dokument uvádí, a přesto server 32 z 49 nejprostších požadavků s odůvodněním odmítl. Příklad jmenuje recept, který tento workspace nemá, režim je zavřený, žádný skener není připojený. Dokument říká, jak se požadavek skládá. Jestli bude vyslyšen, záleží na [konfiguraci](src:docs/settings.md), a tu dokument nezná.
+'''
+[sections.table]
+caption = { en = "Requests by kind, and how many were answered with a status that the document lists for the operation. Measured after the repair", cs = "Požadavky podle druhu a kolik z nich dostalo stav, který dokument u operace uvádí. Změřeno po opravě" }
+[sections.table.body]
+en = '''
+| The request | Sent | Status listed | The body says why |
+|---|---|---|---|
+| as the document says | 49 | 49 | 32 |
+| without the token | 41 | 41 | 41 |
+| from a page of another origin | 49 | 49 | 49 |
+| with an unknown name in the address | 49 | 49 | 47 |
+| with a method that the document does not give | 49 | 0 | 0 |
+| with a body that is no JSON | 40 | 40 | 40 |
+| with a body declared as plain text | 40 | 40 | 40 |
+| with an unknown name in the body | 40 | 40 | 40 |
+| without a required name | 81 | 81 | 81 |
+| with a value of another type | 132 | 132 | 132 |
+'''
+cs = '''
+| Požadavek | Posláno | Stav je v dokumentu | Tělo uvádí důvod |
+|---|---|---|---|
+| podle dokumentu | 49 | 49 | 32 |
+| bez tokenu | 41 | 41 | 41 |
+| ze stránky cizího původu | 49 | 49 | 49 |
+| s neznámým jménem v adrese | 49 | 49 | 47 |
+| metodou, kterou dokument neuvádí | 49 | 0 | 0 |
+| s tělem, které není JSON | 40 | 40 | 40 |
+| s tělem označeným jako prostý text | 40 | 40 | 40 |
+| s neznámým jménem v těle | 40 | 40 | 40 |
+| bez povinného jména | 81 | 81 | 81 |
+| s hodnotou jiného typu | 132 | 132 | 132 |
+'''
+
+[[sections]]
+id = "silent"
+role = "evaluation"
+title = { en = "What the document leaves out", cs = "O čem dokument mlčí" }
+[sections.text]
+en = '''
+A status is the smaller part of an answer. Of the 48 operations that list a 200, none gives a schema of its content; the document has a sentence there. A client can therefore be generated up to the moment when the answer arrives, and what it holds has to be read from the sentence or from a real answer. [tab:silent] sums up both directions.
+
+Three addresses are served and not described: the document itself, the Swagger page and the files of the editor. The list at `/` names them.
+'''
+cs = '''
+Stav je ta menší část odpovědi. Z 48 operací, které uvádějí 200, nemá schéma obsahu žádná; místo něj stojí v dokumentu věta. Klienta tedy lze vygenerovat až do chvíle, kdy přijde odpověď, a co v ní je, se musí vyčíst z té věty nebo ze skutečné odpovědi. Oba směry shrnuje [tab:silent].
+
+Tři adresy server obsluhuje, a dokument je nepopisuje: samotný dokument, stránku Swagger a soubory editoru. Vyjmenuje je výpis na adrese `/`.
+'''
+[sections.table]
+caption = { en = "What a client learns from the document alone", cs = "Co se klient dozví ze samotného dokumentu" }
+[sections.table.body]
+en = '''
+| The client wants to know | The document |
+|---|---|
+| which addresses and methods there are | says it, from the table that serves them |
+| what a request has to hold | says it in a schema |
+| which statuses may come | says it, apart from 405 |
+| why a request was refused | does not; the field `error` of the answer does |
+| which mode or engagement is needed | says it in a sentence |
+| what a successful answer holds | says it in a sentence, without a schema |
+| whether this server will grant the request | does not; `GET /summary` tells the modes |
+'''
+cs = '''
+| Klient chce vědět | Dokument |
+|---|---|
+| které adresy a metody existují | říká, podle tabulky, ze které se obsluhují |
+| co musí požadavek obsahovat | říká ve schématu |
+| které stavy mohou přijít | říká, až na 405 |
+| proč byl požadavek odmítnut | neříká; je to v poli `error` v odpovědi |
+| který režim nebo jaká zakázka je potřeba | říká větou |
+| co obsahuje úspěšná odpověď | říká větou, bez schématu |
+| jestli tento server požadavku vyhoví | neříká; režimy uvádí `GET /summary` |
+'''
+
 [[sections]]
 id = "practice"
+role = "discussion"
 title = { en = "Using it with care", cs = "Jak ho používat opatrně" }
 [sections.text]
 en = '''
 Start the server for the time you need it and stop it afterwards. If you only read weapon's own registry, set `orchestrate = false`: `/invoke`, `/rhai`, `/tools`, `/find_tools`, `/read_tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/providers`, `/manifest`, `/drift`, `/engagement` and everything on a case, that is `/cases`, `/open_case`, `/case`, `/add_evidence`, `/evidence`, `/read_evidence`, `/take_over`, `/working_copy`, `/source`, `/state`, `/review`, `/report`, `/gather`, `/handle`, `/witness`, `/export_case` and `/forget_case`, then refuse, and so do `run`, `save` and `follow` on `/live`. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption, so the token travels in the open, and reading needs none.
+
+The measurement adds one piece of advice for whoever writes a client: branch on the class of the status, show `error` to the reader, and treat a number that the document does not list as a fault of the document. It is worth reporting, because the repair is one line in one place.
+
+Why did nobody notice the gaps earlier? The test that compares the document with the routes was green all the time, and rightly so: the addresses agreed. It compared two things that come from one table, and the two missing refusals come from elsewhere. A derived document is as complete as what it is derived from.
 '''
 cs = '''
 Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud čtete jen vlastní registr weaponu, nastavte `orchestrate = false`. `/invoke`, `/rhai`, `/tools`, `/find_tools`, `/read_tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/providers`, `/manifest`, `/drift`, `/engagement` a vše, co pracuje s případem, tedy `/cases`, `/open_case`, `/case`, `/add_evidence`, `/evidence`, `/read_evidence`, `/take_over`, `/working_copy`, `/source`, `/state`, `/review`, `/report`, `/gather`, `/handle`, `/witness`, `/export_case` a `/forget_case`, pak odmítnou a na `/live` také `run`, `save` a `follow`. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: spojení není šifrované, takže token putuje čitelně, a čtení ho ani nepotřebuje.
+
+Měření přidává jednu radu pro toho, kdo píše klienta: větvěte podle třídy stavu, pole `error` ukažte čtenáři a číslo, které dokument neuvádí, berte jako chybu dokumentu. Stojí za to ji nahlásit, protože se opraví jedním řádkem na jednom místě.
+
+Proč si mezer nikdo nevšiml dřív? Test, který porovnává dokument s cestami, celou dobu procházel, a právem: adresy souhlasily. Porovnával dvě věci, které vznikají z jedné tabulky, a obě chybějící odmítnutí vznikají jinde. Odvozený dokument je jen tak úplný jako to, z čeho je odvozený.
+'''
+
+[boundary]
+en = '''
+- **One fault at a time.** Two faults in one request, long inputs and repeated calls were not tried.
+- **Only one direction.** A status that the document lists and the server never gives would not be noticed.
+- **Only one state of the server.** With a scanner joined, an engagement in force and exec mode open, other answers are possible, among them those for too large a body and for too many open sockets.
+- **The sentences were not judged.** That a 403 is listed does not say that its description names the reason which applied. At operations of the introspect mode one sentence stands for two reasons.
+- **The checks at the door** are tested and, for the origin, proven on a model. The document has no part in them.
+'''
+cs = '''
+- **Vždy jen jedna chyba.** Dvě chyby v jednom požadavku, dlouhé vstupy a opakovaná volání jsme nezkoušeli.
+- **Jen jeden směr.** Stavu, který dokument uvádí a server ho nikdy nevrátí, bychom si nevšimli.
+- **Jen jeden stav serveru.** S připojeným skenerem, platnou zakázkou a otevřeným režimem exec mohou přijít i jiné odpovědi, mezi nimi ta na příliš velké tělo nebo na příliš mnoho otevřených socketů.
+- **Věty nikdo neposuzoval.** To, že je 403 v seznamu, neříká, že jeho popis uvádí zrovna ten důvod, který nastal. U operací, které potřebují introspekci, stojí jedna věta za dva důvody.
+- **Kontroly u vchodu** jsou otestované a pravidlo o původu i dokázané na modelu. Dokument na nich nemá podíl.
+'''
+
+[outcome]
+en = '''
+For the status, yes: since the repair every answer to a documented method is among those that the document lists. For the content, no: it says in a sentence what a schema should say. Take addresses, inputs and statuses from the document, take the reason from `error`, and look at a real answer before you rely on its shape.
+'''
+cs = '''
+O stavu ano: od opravy je každá odpověď na popsanou metodu mezi těmi, které dokument uvádí. O obsahu ne: větou říká, co mělo říct schéma. Adresy, vstupy a stavy si berte z dokumentu, důvod z pole `error` a na skutečnou odpověď se podívejte dřív, než se na její tvar spolehnete.
 '''

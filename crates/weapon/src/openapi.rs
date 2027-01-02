@@ -150,7 +150,24 @@ mod tests {
             assert_eq!(post["summary"], o.about);
             assert_eq!(post["x-needs"], json!(o.needs));
             let looks = o.needs.modes().contains(&"introspect");
-            assert_eq!(post["responses"]["403"].is_object(), looks);
+            let told = &post["responses"]["403"]["description"];
+            assert_eq!(told == "introspect mode is off", looks, "{told}");
+        }
+    }
+
+    /// What is refused before a route runs is told at each of them: the page of another origin everywhere,
+    /// the missing token where something may change, and another content type where there is a body.
+    #[test]
+    fn the_refusals_before_a_route_are_told() {
+        let doc = document("0.1.0");
+        for (path, row) in doc["paths"].as_object().unwrap() {
+            for (method, words) in row.as_object().unwrap() {
+                let told = |code: &str| words["responses"][code]["description"].is_string();
+                assert!(told("403"), "{method} {path}");
+                assert_eq!(told("401"), method == "post", "{method} {path}");
+                let body = words["requestBody"].is_object();
+                assert_eq!(told("415"), body, "{method} {path}");
+            }
         }
     }
 }
