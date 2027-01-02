@@ -90,6 +90,7 @@ pub fn faults(built: &BTreeMap<String, String>, same: &[String]) -> Vec<String> 
         "assets/og-cs.png",
         "data/build.json",
         "data/capabilities.json",
+        "data/services.json",
         "data/tests.json",
     ] {
         if !built.contains_key(file) {

@@ -173,6 +173,8 @@ pub fn files(
     out.push(("static/data/capabilities.json".into(), pretty(&json!(caps))));
     let uses = &words.by_lang[0]["uses"]["all"];
     out.push(("static/data/uses.json".into(), pretty(uses)));
+    let services = &words.by_lang[0]["tests"]["services"];
+    out.push(("static/data/services.json".into(), pretty(services)));
     out.push(("static/openapi.json".into(), pretty(openapi)));
     out.push((
         "static/data/build.json".into(),
@@ -307,7 +309,9 @@ impl Lang<'_> {
         all["gate"]["block"] = self.code("json", "", s(&all["gate"], "line"));
         all["examples"] = Value::Null; // the page of the editor carries them
         all["rules"]["all"] = Value::Null; // their own page carries them
-        all["tests"]["operations"] = Value::Null; // the page of the tests carries them
+                                           // The page of the tests carries them.
+        all["tests"]["operations"] = Value::Null;
+        all["tests"]["services"] = Value::Null;
         all["uses"]["all"] = Value::Null; // the page of each capability carries its own
         all["lang"] = json!(self.lang);
         all["root"] = json!(ROOT);
@@ -886,6 +890,7 @@ impl Lang<'_> {
             &[],
             json!({ "tests": every, "suites": short, "results": results("all", &every),
                     "operations": self.words["tests"].get("operations").unwrap_or(&json!({})),
+                    "services": self.words["tests"].get("services").unwrap_or(&json!({})),
                     "states": states(&every.iter().collect::<Vec<_>>()) }),
             json!([]),
         )];
@@ -1261,6 +1266,10 @@ impl Lang<'_> {
         let data = self.word("tests", "data");
         out.push_str(&format!(
             "- [tests.json]({ORIGIN}{ROOT}data/tests.json): {data}\n"
+        ));
+        let about = self.word("tests", "services_data");
+        out.push_str(&format!(
+            "- [services.json]({ORIGIN}{ROOT}data/services.json): {about}\n"
         ));
         for e in entries {
             let (name, about) = (s(e, "name"), s(e, "about"));

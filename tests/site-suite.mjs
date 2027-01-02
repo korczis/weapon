@@ -905,8 +905,18 @@ async function held(browser, l, env) {
   const named = api['x-mcp-tools'].filter((tool) => rows.some(([name]) => tool === `weapon_${name}`));
   assert.ok(rows.length > 30 && named.length === rows.length, `held: ${rows.length} rows, ${named.length} of them in the API`);
   assert.deepEqual(rows.filter((row) => row.length !== 8 || row.some((cell) => !cell)), [], 'held: an empty cell');
+  // Each service names the operations it cannot do without, each of them one of the rows above, and its case.
+  const rests = await page.$$eval('[data-service]', (all) => all.map((el) => ({ id: el.dataset.service, ends: [...el.querySelectorAll('dd')].map((d) => d.textContent.trim()), needs: [...el.querySelectorAll('dd')[0].querySelectorAll('a > span:first-child')].map((a) => a.textContent) })));
+  const listed = await page.evaluate(async (url) => (await fetch(url)).json(), `${env.base}data/services.json`);
+  assert.deepEqual(rests.map((s) => s.id), listed.rows.map((s) => s.id));
+  for (const s of rests) assert.ok(s.needs.length > 5 && s.needs.every((n) => rows.some(([name]) => name === n)) && s.ends.every(Boolean), `held: ${s.id}`);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'held: the page scrolls sideways');
   await accessible(page, `${l.lang} held`);
+  // A link to a part of the page opens there: the table below it keeps the rest of the address.
+  await view.visit(`${l.prefix}api/`);
+  await view.visit(`${l.prefix}tests/#services`);
+  await settled(page, () => page.evaluate(() => Math.abs(document.getElementById('services').getBoundingClientRect().top) < innerHeight / 2));
+  assert.deepEqual(await page.evaluate(() => [location.hash, Math.abs(document.getElementById('services').getBoundingClientRect().top) < innerHeight / 2]), ['#services', true]);
   for (const suite of ['weapon', 'benchmarks', 'proofs']) {
     const link = page.locator(`[data-operations] a[href*="/tests/${suite}/"]`).first();
     const to = new URL(await link.getAttribute('href'), env.base);

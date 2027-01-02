@@ -646,6 +646,7 @@ proves = { en = "What it proves", cs = "Co dokazuje" }
 claims = { en = "Rests on it", cs = "Stojí na něm" }
 rests = { en = "What this rests on", cs = "Na čem to stojí" }
 data = { en = "every test with its result, as JSON", cs = "všechny testy s výsledky ve formátu JSON" }
+services_data = { en = "what each service rests on: its operations, sources and constructed case, as JSON", cs = "na čem stojí každá služba: operace, zdroje a vymyšlený případ, ve formátu JSON" }
 ran = { en = "Run on", cs = "Spuštěno" }
 of = { en = "at commit", cs = "z commitu" }
 # {n} is how many there are. Czech has a form for one, for two to four and for more.
@@ -686,6 +687,24 @@ command = { en = "Command", cs = "Příkaz" }
 http = { same = "HTTP" }
 mcp = { same = "MCP" }
 rhai = { same = "Rhai" }
+[tests.footing]
+title = { en = "What each service rests on", cs = "Na čem stojí každá služba" }
+about = { en = "A service answers one question in fixed steps, and there are operations it cannot do without. Each of them is tested by command, over HTTP, over MCP and from a script; an exception would have its reason in the table above.", cs = "Služba odpovídá na jednu otázku v daných krocích a bez některých operací se neobejde. Každá z nich má testy pro příkaz, HTTP, MCP i skript; případná výjimka by měla důvod v tabulce výše." }
+proof = { en = "One test takes the case of every service from the first document to the report, in both languages.", cs = "Jeden test projde případ každé služby od prvního dokumentu po zprávu, v obou jazycích." }
+limit = { en = "The cases are constructed and the test asks no live source. It shows that the service reaches an end, not that a register answers today.", cs = "Případy jsou vymyšlené a test se neptá žádného živého zdroje. Ukazuje, že službu lze dovést do konce, ne že dnes některý registr odpoví." }
+required = { en = "Cannot do without", cs = "Neobejde se bez" }
+optional = { en = "Only helps", cs = "Jen pomáhá" }
+nothing = { en = "nothing", cs = "nic" }
+provider = { en = "Where the answers come from", cs = "Odkud jsou odpovědi" }
+own = { en = "People hand over the documents and judge them; weapon keeps the documents and puts them in order.", cs = "Podklady předávají a posuzují lidé, weapon je uchovává a řadí." }
+reader = { en = "Readers used in its case:", cs = "Čtečky použité v jejím případu:" }
+joined = { en = "A joined server can add answers, if the operator joined one and approved its tools.", cs = "Odpovědi může přidat připojený server, pokud ho správce připojil a schválil jeho nástroje." }
+sources = { en = "A person asks the sources and writes down which of them answered.", cs = "Zdrojů se ptá člověk a zapíše, které z nich odpověděly." }
+registers = { en = "Registers and other sources that a person asks:", cs = "Registry a další zdroje, kterých se ptá člověk:" }
+case = { en = "Constructed case", cs = "Vymyšlený případ" }
+[tests.footing.ends]
+answered = { en = "It ends with an answer.", cs = "Končí odpovědí." }
+cannot_decide = { en = "It ends with the answer that the material does not allow a decision.", cs = "Končí odpovědí, že podklady rozhodnout nedovolují." }
 [tests.states]
 code = { label = { en = "tested on the real code", cs = "testováno na skutečném kódu" }, about = { en = "The code of weapon itself ran.", cs = "Běžel přímo kód weapon." } }
 neighbour = { label = { en = "with the real neighbour, nothing sent outside", cs = "se skutečným sousedem, nic neodešlo ven" }, about = { en = "The code ran against the real program it works with, such as masscan.", cs = "Kód běžel proti skutečnému programu, se kterým pracuje, například masscan." } }

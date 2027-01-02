@@ -676,6 +676,65 @@ fn services(czech: bool) -> String {
     format!("{head}\n| --- | --- | --- | --- |\n{}", rows.join("\n"))
 }
 
+/// What each service rests on: the operations it needs, those that only help, who answers, and its case.
+fn rests(czech: bool) -> String {
+    let (head, own, reader, joined, sources, asked, nothing, ends) = match czech {
+        true => (
+            "| Služba | Neobejde se bez | Jen pomáhá | Odkud jsou odpovědi | Vymyšlený případ |",
+            "lidé, kteří předají podklady",
+            "čtečka",
+            "připojený server",
+            "zdroje, kterých se ptá člověk",
+            "registry a další zdroje, kterých se ptá člověk",
+            "nic",
+            ["končí odpovědí", "podklady rozhodnout nedovolují"],
+        ),
+        false => (
+            "| Service | Cannot do without | Only helps | Where the answers come from | Constructed case |",
+            "people who hand over the material",
+            "the reader",
+            "a joined server",
+            "sources that a person asks",
+            "registers and other sources that a person asks",
+            "nothing",
+            ["ends with an answer", "the material does not allow a decision"],
+        ),
+    };
+    let marked = |names: &[String]| {
+        let each: Vec<_> = names.iter().map(|n| format!("`{n}`")).collect();
+        if each.is_empty() {
+            nothing.to_string()
+        } else {
+            each.join(", ")
+        }
+    };
+    let row = |p: &weapon_cases::pack::Pack| {
+        let file = format!("crates/weapon-cases/scenarios/{}.toml", p.id);
+        let case: toml::Value = read(&file).parse::<toml::Table>().expect(&file).into();
+        let files = case["file"].as_array().expect("its material").iter();
+        let readers: BTreeSet<_> = files.filter_map(|f| f.get("reader")?.as_str()).collect();
+        let mut who = vec![own.to_string()];
+        who.extend(readers.iter().map(|r| format!("{reader} `{r}`")));
+        who.extend((!p.helps.is_empty()).then(|| joined.to_string()));
+        let source = p.registers.is_empty() && p.needs.iter().any(|n| n == "source");
+        who.extend(source.then(|| sources.to_string()));
+        who.extend((!p.registers.is_empty()).then(|| format!("{asked}: {}", p.registers.len())));
+        let end = ends[(case["end"].as_str() == Some("cannot_decide")) as usize];
+        format!(
+            "| `{}` | {} | {} | {} | [{end}](../{file}) |",
+            p.id,
+            marked(&p.needs),
+            marked(&p.helps),
+            who.join(", ")
+        )
+    };
+    let rows: Vec<String> = weapon_cases::pack::PACKS.iter().map(row).collect();
+    format!(
+        "{head}\n| --- | --- | --- | --- | --- |\n{}",
+        rows.join("\n")
+    )
+}
+
 /// What the services ask, and what each register leaves out.
 fn registers(czech: bool) -> String {
     let (head, access) = match czech {
@@ -871,6 +930,7 @@ fn derived(name: &str) -> String {
         "acquisitions" | "acquisitions-cs" => acquisitions(name == "acquisitions-cs"),
         "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),
         "services" | "services-cs" => services(name == "services-cs"),
+        "rests" | "rests-cs" => rests(name == "rests-cs"),
         "registers" | "registers-cs" => registers(name == "registers-cs"),
         "documents" | "documents-cs" => programs_that_read(name == "documents-cs"),
         other => panic!("nothing derives `{other}`"),
@@ -924,6 +984,7 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
                 "kinds",
                 "outcomes",
                 "services",
+                "rests",
                 "registers",
                 "documents",
                 "acquisitions",
@@ -935,6 +996,7 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
                 "kinds-cs",
                 "outcomes-cs",
                 "services-cs",
+                "rests-cs",
                 "registers-cs",
                 "documents-cs",
                 "acquisitions-cs",

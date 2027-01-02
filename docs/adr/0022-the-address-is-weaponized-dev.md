@@ -57,6 +57,14 @@ Answer: **"Ano, jen s touto výjimkou (Recommended)"**: yes, with this one excep
 is and stays red. The log is read whole after each deploy, and anything else it refuses stops the next one. The
 exception ends with the certificate.
 
+A day later GitHub still said that the request would begin shortly. Asked by AskUserQuestion on 2027-01-01, 23:44 CET:
+
+> GitHub ani po 24 hodinách nezačal vystavovat certifikát, který má platit i pro www.weaponized.dev. Hlavní adresa
+> https://weaponized.dev funguje, ale www hlásí chybu a přesměrování z http na https nejde zapnout. Co s tím?
+
+Answer: **"Nastavit doménu znovu (Recommended)"**: take the domain out of the settings of Pages and put it back. Done on
+2027-01-02 at 01:06 CET, when no deploy ran. `https://weaponized.dev/` answered 200 all the while, with its certificate.
+
 ## Decision
 
 - `base_url` in `site/config.toml` is the one source of the site's address, and `repository` in `Cargo.toml` that of the

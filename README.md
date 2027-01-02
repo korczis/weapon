@@ -337,7 +337,7 @@ landing carries the live register of this repository; `?cap=<id>` in the address
 A sentence that rests on a test, a theorem or an experiment links to it, in `site/i18n/`
 by the address `test:<suite>/<name>`, and the test links back. Every one has a row under
 [What was tested](https://weaponized.dev/tests/), with its source, how it ran and how it
-ended; the same as data is `data/tests.json`. The rows are read from the sources and the results from
+ended; the same as data is `data/tests.json`, and what each service rests on is `data/services.json`. The rows are read from the sources and the results from
 the logs of the CI run that builds the site (`scripts/evidence.sh`), so a named test that is gone, a
 failed one or an incomplete log stops the build (rule `project.a-claim-shows-its-test`). The browser
 suite runs on the finished site; its log is compared with the page before the deploy. A build on

@@ -1,4 +1,4 @@
-<!-- of: 08256cfd -->
+<!-- of: 584d12ee -->
 # weapon
 
 *[English](README.md)*
@@ -328,7 +328,7 @@ registr tohoto repozitáře; `?cap=<id>` v adrese otevře jeho položku.
 Věta, která se opírá o test, větu v Leanu nebo experiment, na ně odkazuje, v `site/i18n/` adresou
 `test:<suite>/<name>`, a test odkazuje zpátky. Každý z nich má řádek na stránce
 [Co je otestováno](https://weaponized.dev/tests/), se zdrojem, způsobem běhu a výsledkem; totéž jako data je
-`data/tests.json`. Řádky se čtou ze zdrojů a výsledky z logů toho běhu CI, který web sestavuje
+`data/tests.json` a to, na čem stojí každá služba, je v `data/services.json`. Řádky se čtou ze zdrojů a výsledky z logů toho běhu CI, který web sestavuje
 (`scripts/evidence.sh`), takže sestavení zastaví test, na který se odkazuje a který už neexistuje, test, který neprošel,
 i neúplný log (pravidlo `project.a-claim-shows-its-test`). Testy v prohlížeči běží na hotovém webu; jejich log se před
 nasazením porovná se stránkou. Sestavení na vašem počítači takové logy nemá a jeho stránky to říkají.

@@ -1,4 +1,4 @@
-<!-- of: a211b0c6 -->
+<!-- of: 6f4a2ddd -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -155,6 +155,28 @@ rozhodnutí je potvrzené, nebo když potvrzené rozhodnutí říká, že otázk
 Každá služba má v [`scenarios`](../crates/weapon-cases/scenarios) jeden vymyšlený případ: podklady, co se o nich tvrdí, kdo to
 posuzuje a jak to má skončit. [Test](../crates/weapon-core/tests/scenarios.rs) projde každý z nich od prvního dokumentu po report,
 anglicky i česky. Dva z deseti končí odpovědí, že podklady rozhodnout nedovolují.
+
+### Na čem stojí každá služba
+
+Každá operace, bez které se služba neobejde, má testy pro příkaz, HTTP, MCP i skript. Případná výjimka by měla důvod v [tabulce operací](../.ai/repo/features/README.md#the-operations),
+bez něj se web nesestaví. Případy jsou vymyšlené a test se neptá žádného živého zdroje. Ukazuje tedy, že službu lze dovést do
+konce, ne že dnes některý registr odpoví. Web totéž ukazuje i s odkazy na stránce
+[Co je otestováno](https://weaponized.dev/cs/tests/#services) a jako data v `data/services.json`.
+
+<!-- derived:rests-cs -->
+| Služba | Neobejde se bez | Jen pomáhá | Odkud jsou odpovědi | Vymyšlený případ |
+| --- | --- | --- | --- | --- |
+| `company-before-signing` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `source`, `state`, `review`, `report` | `call` | lidé, kteří předají podklady, připojený server, zdroje, kterých se ptá člověk | [podklady rozhodnout nedovolují](../crates/weapon-cases/scenarios/company-before-signing.toml) |
+| `own-exposure` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nic | lidé, kteří předají podklady, čtečka `table` | [končí odpovědí](../crates/weapon-cases/scenarios/own-exposure.toml) |
+| `compliance-evidence` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nic | lidé, kteří předají podklady | [končí odpovědí](../crates/weapon-cases/scenarios/compliance-evidence.toml) |
+| `reputation` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | `call` | lidé, kteří předají podklady, připojený server | [končí odpovědí](../crates/weapon-cases/scenarios/reputation.toml) |
+| `critical-supplier` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | `call` | lidé, kteří předají podklady, připojený server | [končí odpovědí](../crates/weapon-cases/scenarios/critical-supplier.toml) |
+| `taken-over-account` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nic | lidé, kteří předají podklady, čtečka `okta` | [končí odpovědí](../crates/weapon-cases/scenarios/taken-over-account.toml) |
+| `suspected-leak` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nic | lidé, kteří předají podklady, čtečka `table` | [podklady rozhodnout nedovolují](../crates/weapon-cases/scenarios/suspected-leak.toml) |
+| `extortion` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nic | lidé, kteří předají podklady, čtečka `mail` | [končí odpovědí](../crates/weapon-cases/scenarios/extortion.toml) |
+| `recovery` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nic | lidé, kteří předají podklady | [končí odpovědí](../crates/weapon-cases/scenarios/recovery.toml) |
+| `before-marriage` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `source`, `state`, `review`, `report` | nic | lidé, kteří předají podklady, registry a další zdroje, kterých se ptá člověk: 20 | [končí odpovědí](../crates/weapon-cases/scenarios/before-marriage.toml) |
+<!-- /derived -->
 
 ### Registry služby
 

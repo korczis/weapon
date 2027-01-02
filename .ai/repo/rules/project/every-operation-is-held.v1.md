@@ -28,6 +28,9 @@ noticed.
   that repeats its definition is no proof of anything and is not written to fill a cell.
 - **A reason is about the operation**, not about the work it would take, and stands in both languages.
 - **What holds for all operations** is listed once, under `every`.
+- **A service rests only on operations held this way.** Its pack names those that it cannot do without (`needs`) and
+  those that only help (`helps`). The page What was tested and the table in `docs/cases.md` are derived from the packs, the
+  constructed cases and this list, and the site is not built when a door of such an operation has neither test nor reason.
 
 # Failure behaviour
 
@@ -54,7 +57,9 @@ cargo bench -p weapon-core --bench discovery -- operation_
   "tests": [
     "tests/gates.test.mjs",
     "crates/weapon-core/tests/proof_cases.rs",
-    "crates/weapon-cases/tests/proof_cases.rs"
+    "crates/weapon-cases/tests/proof_cases.rs",
+    "crates/weapon-site/tests/held.rs",
+    "crates/weapon-core/tests/scenarios.rs"
   ]
 }
 ```

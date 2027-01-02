@@ -159,6 +159,28 @@ Each service has one constructed case in [`scenarios`](../crates/weapon-cases/sc
 reviews it and how it has to end. A [test](../crates/weapon-core/tests/scenarios.rs) takes every one of them from the first document to
 the report, in English and in Czech. Two of the ten end with the answer that the material does not allow a decision.
 
+### What each service rests on
+
+Each operation that a service cannot do without is tested by command, over HTTP, over MCP and from a script. An exception would
+have its reason in the [table of operations](../.ai/repo/features/README.md#the-operations); without one the site is not built. The cases are constructed and
+the test asks no live source, so it shows that a service reaches an end and not that a register answers today. The site shows the
+same with links under [What was tested](https://weaponized.dev/tests/#services), and as data in `data/services.json`.
+
+<!-- derived:rests -->
+| Service | Cannot do without | Only helps | Where the answers come from | Constructed case |
+| --- | --- | --- | --- | --- |
+| `company-before-signing` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `source`, `state`, `review`, `report` | `call` | people who hand over the material, a joined server, sources that a person asks | [the material does not allow a decision](../crates/weapon-cases/scenarios/company-before-signing.toml) |
+| `own-exposure` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nothing | people who hand over the material, the reader `table` | [ends with an answer](../crates/weapon-cases/scenarios/own-exposure.toml) |
+| `compliance-evidence` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nothing | people who hand over the material | [ends with an answer](../crates/weapon-cases/scenarios/compliance-evidence.toml) |
+| `reputation` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | `call` | people who hand over the material, a joined server | [ends with an answer](../crates/weapon-cases/scenarios/reputation.toml) |
+| `critical-supplier` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | `call` | people who hand over the material, a joined server | [ends with an answer](../crates/weapon-cases/scenarios/critical-supplier.toml) |
+| `taken-over-account` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nothing | people who hand over the material, the reader `okta` | [ends with an answer](../crates/weapon-cases/scenarios/taken-over-account.toml) |
+| `suspected-leak` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nothing | people who hand over the material, the reader `table` | [the material does not allow a decision](../crates/weapon-cases/scenarios/suspected-leak.toml) |
+| `extortion` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nothing | people who hand over the material, the reader `mail` | [ends with an answer](../crates/weapon-cases/scenarios/extortion.toml) |
+| `recovery` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `state`, `review`, `report` | nothing | people who hand over the material | [ends with an answer](../crates/weapon-cases/scenarios/recovery.toml) |
+| `before-marriage` | `cases`, `open_case`, `case`, `evidence`, `add_evidence`, `read_evidence`, `source`, `state`, `review`, `report` | nothing | people who hand over the material, registers and other sources that a person asks: 20 | [ends with an answer](../crates/weapon-cases/scenarios/before-marriage.toml) |
+<!-- /derived -->
+
 ### The registers of a service
 
 A service can name the registers and other sources it asks. `before-marriage` does, because its answer is only as good as
