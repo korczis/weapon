@@ -444,7 +444,10 @@ fn arsenal(
     let input = match asked.given.is_some() {
         true => {
             let cleared = judge().map_err(anyhow::Error::msg)?;
-            weapon_flow::input(cleared.plan()).map_err(anyhow::Error::msg)?
+            let plan = cleared.plan();
+            let input = plan.input.as_ref();
+            let input = input.map(|named| weapon_flow::input(plan.tool, named));
+            input.transpose().map_err(anyhow::Error::msg)?
         }
         false => None,
     };

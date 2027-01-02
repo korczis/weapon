@@ -16,16 +16,12 @@ use rustix::net::{
     SendAncillaryMessage, SendFlags,
 };
 use weapon_arsenal::catalog::STDIN;
-use weapon_arsenal::Plan;
 
-/// Open what this plan names, if its program gets an input.
-pub fn input(plan: &Plan) -> Result<Option<File>, String> {
-    let Some(named) = &plan.input else {
-        return Ok(None);
-    };
+/// Open what a plan of this tool names as its input.
+pub fn input(tool: &str, named: &str) -> Result<File, String> {
     let file = if named == STDIN {
         let stdin = io::stdin();
-        piped(plan.tool, stdin.is_terminal())?;
+        piped(tool, stdin.is_terminal())?;
         stdin.as_fd().try_clone_to_owned().map(File::from)
     } else {
         File::open(named)
@@ -34,7 +30,7 @@ pub fn input(plan: &Plan) -> Result<Option<File>, String> {
     // It can be opened and not read, and the program would take it for an empty file.
     match file.metadata().is_ok_and(|of| of.is_dir()) {
         true => Err(format!("the input {named}: it is a folder")),
-        false => Ok(Some(file)),
+        false => Ok(file),
     }
 }
 
@@ -90,29 +86,18 @@ pub(crate) fn feed(from: &mut dyn Read, to: &mut dyn Write) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use weapon_arsenal::catalog::{get, Wrapped};
-
-    fn plan(tool: &str, input: &str) -> Plan {
-        let given = [("filter", "."), ("input", input)];
-        Wrapped::plan(get(tool).unwrap(), None, &given, None).unwrap()
-    }
 
     #[test]
     fn an_input_is_opened_where_it_is_named() {
         let here = env!("CARGO_MANIFEST_DIR");
-        let file = input(&plan("jq", &format!("{here}/Cargo.toml"))).unwrap();
+        let mut file = input("jq", &format!("{here}/Cargo.toml")).unwrap();
         let mut text = String::new();
-        file.unwrap().read_to_string(&mut text).unwrap();
+        file.read_to_string(&mut text).unwrap();
         assert!(text.contains("weapon-flow"));
-        let why = input(&plan("jq", here)).unwrap_err();
+        let why = input("jq", here).unwrap_err();
         assert!(why.ends_with("it is a folder"), "{why}");
-        let why = input(&plan("jq", "/nowhere/a.json")).unwrap_err();
+        let why = input("jq", "/nowhere/a.json").unwrap_err();
         assert!(why.starts_with("the input /nowhere/a.json: "), "{why}");
-        let none = Plan {
-            input: None,
-            ..plan("jq", "/nowhere")
-        };
-        assert!(input(&none).unwrap().is_none());
         assert!(piped("jq", false).is_ok());
         assert!(piped("jq", true).unwrap_err().contains("is a terminal"));
     }
