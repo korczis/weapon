@@ -71,8 +71,8 @@ introspect = true    # list, describe and discover again
 # Off, no capability, script or program of the arsenal runs, and every operation is refused: no library and
 # no neighbour is asked, not even for the list of its tools, and the engagement is not shown.
 orchestrate = true   # run capabilities, Rhai and the arsenal, work with a neighbour, ask a library
-exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on
-elevated = false     # start what is marked high danger: native plugins, nmap, all with a sign; WEAPON_ELEVATED=1 turns it on
+exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on, 0 off
+elevated = false     # start what is marked high danger: native plugins, nmap, all with a sign; WEAPON_ELEVATED=1 turns it on, 0 off
 
 # The danger of one capability by its identifier, where you know better than the signs weapon finds in
 # its text (`git push`, `sudo`, …). `level` is low, medium or high; only high waits for elevated mode.

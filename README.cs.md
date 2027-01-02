@@ -1,4 +1,4 @@
-<!-- of: 16f5635d -->
+<!-- of: de14d8e9 -->
 # weapon
 
 *[English](README.md)*
@@ -182,8 +182,9 @@ Z prostředí ho přebíjejí `WEAPON_ROOT`, `WEAPON_MODULES_DIR`, `WEAPON_BIND`
 `WEAPON_EXEC` a `WEAPON_ELEVATED`. Recepty potřebují just 1.36 nebo novější.
 Režim `exec` navíc vyžaduje `WEAPON_EXEC_TOKEN` (nikdy ho neukládejte do verzovaného souboru) o nejméně 32 znacích;
 vytvoří ho `openssl rand -hex 16`. Po deseti špatných během minuty musí volající počkat.
-`WEAPON_ELEVATED` povolí schopnosti se stupněm `high`. Oba přepínače umějí režim jen zapnout.
-Berou `1`, `true`, `yes` nebo `on`, malými písmeny. Proměnná, kterou weapon nedokáže přečíst, třeba
+`WEAPON_ELEVATED` povolí schopnosti se stupněm `high`. Oba přepínače
+berou `1`, `true`, `yes` nebo `on`, malými písmeny, a `0`, `false`, `no` nebo `off`, které zavře i režim
+otevřený v souboru. Prázdná proměnná nic nemění. Proměnná, kterou weapon nedokáže přečíst, třeba
 `WEAPON_ELEVATED=TRUE`, ho zastaví s chybou, která proměnnou jmenuje.
 
 `weapon serve` zapíše při každém spuštění nový místní token do souboru `local-token` vedle auditního logu. Přečte ho

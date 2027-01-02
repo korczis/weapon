@@ -6,10 +6,10 @@ keywords = { en = "command line, exit status, standard output, configuration, en
 
 [abstract]
 en = '''
-A script that starts a program sees little of it: the settings it passed on, one number at the end and two streams of text. This paper asks whether that is enough to know what weapon did. We set one path and two switches in the file, the environment and an option, in every combination, and we note what a caller gets in one case after another, from a recipe that succeeds to a reader that leaves early. The path follows a simple order: the later source wins. The switches do not. A variable with the value `0` leaves open what the file opened, and nothing says so. The exit code alone cannot tell a failed test from a run that weapon refused, since both may end with `1`. Standard output can: it holds an answer only when the recipe has run. The measurement also found a fault, which is repaired.
+A script that starts a program sees little of it: the settings it passed on, one number at the end and two streams of text. This paper asks whether that is enough to know what weapon did. We set one path and two switches in the file, the environment and an option, in every combination, and we note what a caller gets in one case after another, from a recipe that succeeds to a reader that leaves early. Both follow one order: the later source wins. For the switches this holds only since the measurement, which found that a variable with the value `0` left open what the file had opened, and that nothing said so. The exit code alone cannot tell a failed test from a run that weapon refused, since both may end with `1`. Standard output can: it holds an answer only when the recipe has run. It also found an ending that hid the code of a recipe. Both faults are repaired.
 '''
 cs = '''
-Skript, který spouští program, z něj vidí málo: nastavení, které mu předal, jedno číslo na konci a dva proudy textu. Text se ptá, jestli to stačí, aby věděl, co weapon udělal. Jednu cestu a dva přepínače nastavujeme v souboru, v prostředí a volbou, ve všech kombinacích, a zapisujeme, co volající dostane v jednom případu za druhým, od receptu, který uspěje, až po čtenáře, který odejde předčasně. Cesta se drží jednoduchého pořadí: vyhraje pozdější zdroj. Přepínače ne. Proměnná s hodnotou `0` nechá otevřené, co otevřel soubor, a nikdo to neohlásí. Samotný návratový kód nerozliší neúspěšný test od spuštění, které weapon odmítl, protože obojí může skončit s `1`. Standardní výstup to rozliší: odpověď v něm je, jen když recept opravdu běžel. Měření našlo i chybu, a ta je opravená.
+Skript, který spouští program, z něj vidí málo: nastavení, které mu předal, jedno číslo na konci a dva proudy textu. Text se ptá, jestli to stačí, aby věděl, co weapon udělal. Jednu cestu a dva přepínače nastavujeme v souboru, v prostředí a volbou, ve všech kombinacích, a zapisujeme, co volající dostane v jednom případu za druhým, od receptu, který uspěje, až po čtenáře, který odejde předčasně. Všechny se drží jednoho pořadí: vyhraje pozdější zdroj. U přepínačů to platí až od tohoto měření, které zjistilo, že proměnná s hodnotou `0` nechávala otevřené, co otevřel soubor, a nikdo to neohlásil. Samotný návratový kód nerozliší neúspěšný test od spuštění, které weapon odmítl, protože obojí může skončit s `1`. Standardní výstup to rozliší: odpověď v něm je, jen když recept opravdu běžel. Našlo se i zakončení, které kód receptu zakrývalo. Obě chyby jsou opravené.
 '''
 
 [question]
@@ -21,8 +21,8 @@ Pozná skript z nastavení, která předal, z návratového kódu a ze dvou prou
 '''
 
 [[contributions]]
-en = "The order of the sources of a setting, with the two switches that do not follow it ([tab:disagree])."
-cs = "Pořadí zdrojů jednoho nastavení a dva přepínače, které se ho nedrží ([tab:disagree])."
+en = "The order of the sources of a setting, and the repair of two switches that did not follow it ([tab:disagree])."
+cs = "Pořadí zdrojů jednoho nastavení a oprava dvou přepínačů, které se ho nedržely ([tab:disagree])."
 [[contributions]]
 en = "A table of what a caller receives in each kind of ending, measured on the built program ([tab:pipes])."
 cs = "Tabulka toho, co volající dostane při kterém konci, změřená na sestaveném programu ([tab:pipes])."
@@ -47,14 +47,14 @@ A team runs its tests every night through weapon, so that each run leaves a line
 
 An earlier version of this page recommended exactly that line, as an example of good use.
 
-The second surprise is quieter. The configuration on the build machine opens elevated mode, because one job needs it. Another job is to be careful, so its author writes `WEAPON_ELEVATED=0` in front of the command. The command runs, nothing complains, and elevated mode is open. This story is constructed; each behaviour in it is measured below.
+The second surprise would be quieter. The configuration on the build machine opens elevated mode, because one job needs it. Another job is to be careful, so its author writes `WEAPON_ELEVATED=0` in front of the command. Until this paper the command would have run without a complaint, and elevated mode would have been open. This story is constructed, and nobody reported such a case; each behaviour in it was measured.
 '''
 cs = '''
 Tým pouští každou noc testy přes weapon, aby po každém běhu zůstal řádek v logu. Úloha má pár řádků shellu a ten poslední říká „když to neprojde, napiš nám“. Jednou ráno zpráva přijde: testy neprošly. Někdo hodinu hledá test, který selhal, a žádný nenajde. Testy totiž vůbec neběžely. Den předtím někdo upravil recept, weapon ho od té doby označuje jako `high` a odmítl ho spustit, a odmítnutí končí stejným číslem jako neúspěšný test.
 
 Dřívější podoba této stránky doporučovala přesně takový řádek jako ukázku správného použití.
 
-Druhé překvapení je tišší. Konfigurace na sestavovacím stroji otevírá režim `elevated`, protože ho jedna úloha potřebuje. Jiná úloha má být opatrná, a tak její autor napíše před příkaz `WEAPON_ELEVATED=0`. Příkaz proběhne, nikdo si nestěžuje a režim `elevated` je otevřený. Příběh je smyšlený, každé chování v něm je níže změřené.
+Druhé překvapení by bylo tišší. Konfigurace na sestavovacím stroji otevírá režim `elevated`, protože ho jedna úloha potřebuje. Jiná úloha má být opatrná, a tak její autor napíše před příkaz `WEAPON_ELEVATED=0`. Než vznikl tento text, příkaz by proběhl, nikdo by si nestěžoval a režim `elevated` by byl otevřený. Příběh je smyšlený a nikdo takový případ nenahlásil, každé chování v něm jsme ale změřili.
 '''
 
 [[sections]]
@@ -142,16 +142,16 @@ title = { en = "Which setting wins", cs = "Které nastavení vyhraje" }
 formula = "defaults  ≺  TOML file  ≺  WEAPON_* variables  ≺  options"
 [sections.text]
 en = '''
-For a setting with one value, such as the directory that weapon works in, [eq:precedence] holds: each later source replaces the earlier one. A configuration file that you name [has to exist](test:weapon-core/config::tests::a_named_file_that_cannot_be_read_is_an_error), or weapon stops. When you name none, the defaults apply, and [they are the closed ones](test:weapon-core/config::tests::defaults_are_safe). [Every setting is listed with its default](src:docs/settings.md).
+For a setting with one value, such as the directory that weapon works in or whether a mode is open, [eq:precedence] holds: each later source replaces the earlier one. A configuration file that you name [has to exist](test:weapon-core/config::tests::a_named_file_that_cannot_be_read_is_an_error), or weapon stops. When you name none, the defaults apply, and [they are the closed ones](test:weapon-core/config::tests::defaults_are_safe). [Every setting is listed with its default](src:docs/settings.md).
 
-Two switches leave the order. `WEAPON_EXEC` can turn [exec mode](topic:exec-gate) on, never off, and `WEAPON_ELEVATED` does the same for capabilities [marked `high`](topic:capability-contract). For them the file and the variable are joined by "or": the mode is open when either of them opens it. Both take `1`, `true`, `yes` or `on`, in small letters, and `0`, `false`, `no` or `off`, which [leave the mode as the file has it](test:weapon-core/config::tests::env_flag_variants). A variable that weapon cannot read, such as `WEAPON_ELEVATED=TRUE`, [stops it with an error](test:weapon-core/config::tests::a_variable_that_cannot_be_read_is_named_and_its_value_is_not) that names the variable and does not repeat the value.
+Two variables are switches. `WEAPON_EXEC` is for [exec mode](topic:exec-gate), and `WEAPON_ELEVATED` for capabilities [marked `high`](topic:capability-contract). Each opens its mode with `1`, `true`, `yes` or `on`, in small letters, and closes it with [`0`, `false`, `no` or `off`](test:weapon-core/config::tests::env_flag_variants), [whatever the file says](test:weapon-core/config::tests::a_variable_closes_what_the_file_opened). One that is empty counts as not set. A variable that weapon cannot read, such as `WEAPON_ELEVATED=TRUE`, [stops it with an error](test:weapon-core/config::tests::a_variable_that_cannot_be_read_is_named_and_its_value_is_not) that names the variable and does not repeat the value.
 
 The token for exec belongs in `WEAPON_EXEC_TOKEN`. The file accepts it as well, and the example file advises against it, since a tracked file is a poor place for a secret. The same holds for `WEAPON_LOCAL_TOKEN`; leave it unset and `serve` makes [a new token at each start](test:weapon/token::tests::a_new_token_is_made_at_each_start_for_this_user_alone).
 '''
 cs = '''
-Pro nastavení s jedinou hodnotou, třeba pro složku, ve které weapon pracuje, platí [eq:precedence]: každý pozdější zdroj nahradí dřívější. Konfigurační soubor, který uvedete, [musí existovat](test:weapon-core/config::tests::a_named_file_that_cannot_be_read_is_an_error), jinak weapon skončí. Když žádný neuvedete, platí výchozí hodnoty a [ty jsou uzavřené](test:weapon-core/config::tests::defaults_are_safe). [Všechna nastavení i s výchozí hodnotou](src:docs/settings.md) jsou v dokumentaci.
+Pro nastavení s jedinou hodnotou, třeba pro složku, ve které weapon pracuje, nebo pro to, zda je režim otevřený, platí [eq:precedence]: každý pozdější zdroj nahradí dřívější. Konfigurační soubor, který uvedete, [musí existovat](test:weapon-core/config::tests::a_named_file_that_cannot_be_read_is_an_error), jinak weapon skončí. Když žádný neuvedete, platí výchozí hodnoty a [ty jsou uzavřené](test:weapon-core/config::tests::defaults_are_safe). [Všechna nastavení i s výchozí hodnotou](src:docs/settings.md) jsou v dokumentaci.
 
-Dva přepínače se pořadí nedrží. `WEAPON_EXEC` dokáže [režim exec](topic:exec-gate) zapnout, nikdy vypnout, a `WEAPON_ELEVATED` totéž pro schopnosti [se stupněm `high`](topic:capability-contract). Soubor a proměnnou u nich spojuje „nebo“: režim je otevřený, když ho otevře kterýkoli z nich. Oba berou `1`, `true`, `yes` nebo `on`, malými písmeny, a `0`, `false`, `no` nebo `off`, které [nechají režim tak, jak ho má soubor](test:weapon-core/config::tests::env_flag_variants). Proměnná, kterou weapon nedokáže přečíst, třeba `WEAPON_ELEVATED=TRUE`, [ho zastaví s chybou](test:weapon-core/config::tests::a_variable_that_cannot_be_read_is_named_and_its_value_is_not), která proměnnou jmenuje a hodnotu neopakuje.
+Dvě proměnné jsou přepínače. `WEAPON_EXEC` ovládá [režim exec](topic:exec-gate) a `WEAPON_ELEVATED` schopnosti [se stupněm `high`](topic:capability-contract). Každá svůj režim otevře hodnotou `1`, `true`, `yes` nebo `on`, malými písmeny, a zavře hodnotou [`0`, `false`, `no` nebo `off`](test:weapon-core/config::tests::env_flag_variants), [ať soubor říká cokoli](test:weapon-core/config::tests::a_variable_closes_what_the_file_opened). Prázdná se bere, jako by nebyla. Proměnná, kterou weapon nedokáže přečíst, třeba `WEAPON_ELEVATED=TRUE`, [ho zastaví s chybou](test:weapon-core/config::tests::a_variable_that_cannot_be_read_is_named_and_its_value_is_not), která proměnnou jmenuje a hodnotu neopakuje.
 
 Token pro exec patří do `WEAPON_EXEC_TOKEN`. Přijme ho i soubor, vzorová konfigurace to ale nedoporučuje, protože verzovaný soubor je pro tajemství špatné místo. Totéž platí pro `WEAPON_LOCAL_TOKEN`. Když ho nenastavíte, [vytvoří si `serve` při každém startu nový token](test:weapon/token::tests::a_new_token_is_made_at_each_start_for_this_user_alone).
 '''
@@ -217,31 +217,31 @@ role = "evaluation"
 title = { en = "When the sources disagree", cs = "Když se zdroje rozcházejí" }
 [sections.text]
 en = '''
-The directory behaves as [eq:precedence] says in all seven combinations: the option wins over the variable and the variable over the file. The switches show the other pattern, and [tab:disagree] has it for both, since their results are the same. The row that matters is the last. The file opens the mode, the caller writes `0`, and the mode stays open. Without a word, too: the variable was read and understood, and neither stream mentions it.
+The directory behaves as [eq:precedence] says in all seven combinations: the option wins over the variable and the variable over the file. The switches follow the same order today, and [tab:disagree] has both, since their results are the same. The cell that matters is in the last row: the file opens the mode, the caller writes `0`, and the mode is closed.
 
-By the measure of Xu and co-authors this is silent overruling, with the caller as the one who is overruled [@misconfig]. The documents tell it, and the program does not at the moment it happens. To close a mode for one run, name another configuration file. `summary` shows what is in force.
+In the first run of this experiment that cell read "open". The program joined the file and the variable by "or", so that a variable could open a mode and never close it. It read the `0`, understood it and dropped it without a word. By the measure of Xu and co-authors that is silent overruling, with the caller as the one who is overruled [@misconfig]. The documents told it, which helps nobody at the moment when it happens. Of the nine cells only this one has changed. `summary` shows what is in force.
 '''
 cs = '''
-Cesta se ve všech sedmi kombinacích chová podle [eq:precedence]: volba má přednost před proměnnou a proměnná před souborem. Přepínače dávají jiný obraz a [tab:disagree] ho ukazuje pro oba najednou, protože vyšly stejně. Záleží na posledním řádku. Soubor režim otevře, volající napíše `0` a režim zůstane otevřený. Navíc beze slova: proměnná se přečetla, weapon jí porozuměl a ani jeden proud se o ní nezmíní.
+Cesta se ve všech sedmi kombinacích chová podle [eq:precedence]: volba má přednost před proměnnou a proměnná před souborem. Přepínače se dnes drží stejného pořadí a [tab:disagree] ukazuje oba najednou, protože vyšly stejně. Záleží na jednom políčku v posledním řádku: soubor režim otevře, volající napíše `0` a režim je zavřený.
 
-Podle měřítka Xua a spoluautorů je to tiché přebití a přebitý je tu volající [@misconfig]. Dokumentace to říká, program ve chvíli, kdy se to děje, mlčí. Kdo chce režim zavřít pro jediný běh, musí uvést jiný konfigurační soubor. Co právě platí, ukáže `summary`.
+Při prvním běhu experimentu v něm stálo „otevřený“. Program spojoval soubor a proměnnou slovem „nebo“, takže proměnná uměla režim otevřít, ale nikdy zavřít. Nulu přečetl, porozuměl jí a beze slova ji zahodil. Podle měřítka Xua a spoluautorů je to tiché přebití a přebitý je tu volající [@misconfig]. Dokumentace to sice říkala, jenže ve chvíli, kdy se to děje, to nikomu nepomůže. Z devíti políček se změnilo jen tohle. Co právě platí, ukáže `summary`.
 '''
 [sections.table]
-caption = { en = "Whether the mode is open, by what the file and the variable say. Measured for `elevated` and `exec`, with equal results", cs = "Zda je režim otevřený podle toho, co říká soubor a co proměnná. Změřeno pro `elevated` i `exec`, se stejným výsledkem" }
+caption = { en = "Whether the mode is open, by what the file and the variable say. Measured for `elevated` and `exec` after the repair, with equal results", cs = "Zda je režim otevřený podle toho, co říká soubor a co proměnná. Změřeno pro `elevated` i `exec` po opravě, se stejným výsledkem" }
 [sections.table.body]
 en = '''
 | The file says | Variable unset | Variable `0` | Variable `1` |
 |---|---|---|---|
 | nothing | closed | closed | open |
 | `false` | closed | closed | open |
-| `true` | open | open | open |
+| `true` | open | closed | open |
 '''
 cs = '''
 | Soubor říká | Proměnná chybí | Proměnná `0` | Proměnná `1` |
 |---|---|---|---|
 | nic | zavřený | zavřený | otevřený |
 | `false` | zavřený | zavřený | otevřený |
-| `true` | otevřený | otevřený | otevřený |
+| `true` | otevřený | zavřený | otevřený |
 '''
 
 [[sections]]
@@ -261,7 +261,7 @@ else echo "weapon did not run the tests"
 fi
 ```
 
-The last two rows were the surprise. Before this paper a reader that left early made weapon end with `101` and a message about a panic, and for a recipe the code `3` was lost with it. That has nothing to do with the recipe, and in a shell with `pipefail`, where a pipe fails when any part of it does [@posix-shell], `weapon discover | head` could end a script. It is repaired: a command now [ends with the code it would have had](test:weapon/commands::a_reader_that_has_gone_changes_no_exit_code), and `weapon --root . discover | jq -r '.[].id'` is safe with any reader. A [full disk is still an error](test:weapon/tests::only_a_reader_that_has_gone_is_no_fault). Commands that watch without an end, such as `react`, still stop when nobody reads them.
+The last two rows were the second surprise. Before this paper a reader that left early made weapon end with `101` and a message about a panic, and for a recipe the code `3` was lost with it. That has nothing to do with the recipe, and in a shell with `pipefail`, where a pipe fails when any part of it does [@posix-shell], `weapon discover | head` could end a script. It is repaired: a command now [ends with the code it would have had](test:weapon/commands::a_reader_that_has_gone_changes_no_exit_code), and `weapon --root . discover | jq -r '.[].id'` is safe with any reader. A [full disk is still an error](test:weapon/tests::only_a_reader_that_has_gone_is_no_fault). Commands that watch without an end, such as `react`, still stop when nobody reads them.
 '''
 cs = '''
 Co se vrátilo, ukazuje [tab:pipes]. Kód `1` má recept, který tak skončil, recept ukončený signálem, odmítnutí, neznámé jméno i chybějící konfigurace. Kód `2` znamená překlep ve volbě, nebo ho vrátil sám recept. Řádek `weapon invoke … || echo "testy neprošly"`, který tahle stránka dřív doporučovala, tedy tvrdí něco, co vědět nemůže.
@@ -275,7 +275,7 @@ else echo "weapon testy nespustil"
 fi
 ```
 
-Poslední dva řádky byly překvapení. Než tento text vznikl, skončil weapon po předčasném odchodu čtenáře s kódem `101` a zprávou o panice a u receptu se s ní ztratil i kód `3`. S receptem to nemá nic společného a v shellu s `pipefail`, kde roura selže, jakmile selže kterákoli její část [@posix-shell], mohlo `weapon discover | head` ukončit celý skript. Chyba je opravená: příkaz teď [skončí s kódem, který by měl i jinak](test:weapon/commands::a_reader_that_has_gone_changes_no_exit_code), a `weapon --root . discover | jq -r '.[].id'` snese jakéhokoli čtenáře. [Plný disk chybou zůstává](test:weapon/tests::only_a_reader_that_has_gone_is_no_fault). Příkazy, které sledují dění bez konce, třeba `react`, se bez čtenáře zastaví i nadále.
+Poslední dva řádky byly druhé překvapení. Než tento text vznikl, skončil weapon po předčasném odchodu čtenáře s kódem `101` a zprávou o panice a u receptu se s ní ztratil i kód `3`. S receptem to nemá nic společného a v shellu s `pipefail`, kde roura selže, jakmile selže kterákoli její část [@posix-shell], mohlo `weapon discover | head` ukončit celý skript. Chyba je opravená: příkaz teď [skončí s kódem, který by měl i jinak](test:weapon/commands::a_reader_that_has_gone_changes_no_exit_code), a `weapon --root . discover | jq -r '.[].id'` snese jakéhokoli čtenáře. [Plný disk chybou zůstává](test:weapon/tests::only_a_reader_that_has_gone_is_no_fault). Příkazy, které sledují dění bez konce, třeba `react`, se bez čtenáře zastaví i nadále.
 '''
 [sections.table]
 caption = { en = "What a caller receives. Measured on the built program after the repair", cs = "Co volající dostane. Změřeno na sestaveném programu po opravě" }
@@ -325,14 +325,14 @@ en = '''
 
 Could the refusal have a number of its own? It could, and a script would be simpler for it. But `invoke` passes on all codes of a recipe, so any number that weapon chose could also be a recipe's. The standard has the same problem with 126 and 127, which a program may return as well [@posix-shell]. Two channels are needed, and the second one exists.
 
-Why may the variable only open? One can defend it: who reads the file sees what is open at least, and no variable left over from elsewhere closes a mode on which a job counts. The price is the silent `0`. Saltzer and Schroeder ask that protection be easy to use, so that people apply it correctly by routine [@saltzer], and somebody who writes `0` in front of a command expects less power, by routine.
+Was it right to let a variable close a mode? The old way can be defended: who read the file saw what was open at least, and no variable left over from elsewhere could close a mode on which a job counts. That can happen now. But a job whose mode is closed is refused, and [the refusal names the variable](test:weapon/first_steps::a_mode_that_its_variable_closed_is_refused_with_its_name), while a mode that stays open tells nobody. Saltzer and Schroeder ask that protection be easy to use, so that people apply it correctly by routine [@saltzer], and somebody who writes `0` in front of a command expects less power, by routine.
 '''
 cs = '''
 `weapon invoke` spouští proces přímo. Nejdřív zapíše řádek do [auditního logu](topic:audit-log), a [když to nejde, skončí](test:weapon/log_first::what_cannot_be_logged_does_not_start), stejně jako zbylá dvě rozhraní. Také odmítne schopnost se stupněm `high`, když není zapnutý režim `elevated`, a s vypnutým řízením schopností odmítne všechno. Každé odmítnutí zapíše. Jednomu žádné rozhraní nezabrání: kdo má shell, spustí recept i bez weaponu.
 
 Mohlo by mít odmítnutí vlastní číslo? Mohlo a skript by byl jednodušší. `invoke` ale předává dál všechny kódy receptu, takže číslo, které by si weapon vybral, může vrátit i recept. Norma má stejnou potíž s kódy 126 a 127, které smí vrátit i program [@posix-shell]. Jsou potřeba dva kanály a ten druhý existuje.
 
-Proč smí proměnná jen otevírat? Dá se to hájit: kdo čte soubor, vidí, co je otevřené přinejmenším, a proměnná zapomenutá odjinud nezavře režim, se kterým úloha počítá. Platí se za to tichou nulou. Saltzer a Schroeder chtějí, aby se ochrana používala snadno a lidé ji správně uplatňovali ze zvyku [@saltzer], a kdo píše před příkaz `0`, ze zvyku čeká, že pravomocí ubude.
+Bylo správné dovolit proměnné režim zavřít? Původní chování se dá hájit: kdo četl soubor, viděl, co je otevřené přinejmenším, a proměnná zapomenutá odjinud nemohla zavřít režim, se kterým úloha počítá. Teď se to stát může. Úlohu se zavřeným režimem ale weapon odmítne a [odmítnutí tu proměnnou jmenuje](test:weapon/first_steps::a_mode_that_its_variable_closed_is_refused_with_its_name), kdežto režim, který zůstal otevřený, nikomu nic neřekne. Saltzer a Schroeder chtějí, aby se ochrana používala snadno a lidé ji správně uplatňovali ze zvyku [@saltzer], a kdo píše před příkaz `0`, ze zvyku čeká, že pravomocí ubude.
 '''
 
 [boundary]
@@ -353,8 +353,8 @@ cs = '''
 
 [outcome]
 en = '''
-Yes, if it reads both the code and standard output, and no from the code alone. An empty output means that nothing ran. Of the settings a script can rely on the last one it wrote, except when it writes `0` to close what a file has opened: that `0` is accepted and does nothing. Ask `summary` before you count on a closed mode.
+Yes, if it reads both the code and standard output, and no from the code alone. An empty output means that nothing ran. Of the settings that were tried a script can rely on the last one it wrote, also when it writes `0` to close what a file has opened. A weapon from before this paper accepts that `0` and does nothing, so ask `summary` before you count on a closed mode there.
 '''
 cs = '''
-Pozná, když čte kód i standardní výstup; ze samotného kódu ne. Prázdný výstup znamená, že nic neběželo. U nastavení se skript může spolehnout na to, které zapsal poslední, kromě případu, kdy chce nulou zavřít, co otevřel soubor: taková `0` projde a neudělá nic. Než začnete se zavřeným režimem počítat, zeptejte se `summary`.
+Pozná, když čte kód i standardní výstup; ze samotného kódu ne. Prázdný výstup znamená, že nic neběželo. U zkoušených nastavení se skript může spolehnout na to, které zapsal poslední, i když nulou zavírá, co otevřel soubor. Starší weapon takovou `0` přijme a neudělá nic, takže se ho zeptejte příkazem `summary`, než začnete se zavřeným režimem počítat.
 '''

@@ -123,6 +123,22 @@ fn a_mistake_is_answered_with_what_to_do() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// A file that opens a mode does not help where a variable closes it, so the refusal names the variable.
+#[test]
+fn a_mode_that_its_variable_closed_is_refused_with_its_name() {
+    let dir = folder("closed");
+    let open = "root = '.'\nexec_token = 'exec-token-of-thirty-two-letters'\n[modes]\nexec = true\nelevated = true\n";
+    std::fs::write(dir.join("weapon.toml"), open).unwrap();
+    std::fs::write(dir.join("justfile"), "send:\n\tgit push\n").unwrap();
+    let send = ["invoke", "local-root-just-send"];
+    let said = why(weapon(&dir, &send, &[("WEAPON_ELEVATED", "0")]));
+    assert!(said.contains("which WEAPON_ELEVATED=0 overrules"), "{said}");
+    std::fs::write(dir.join("sh.rhai"), "sh(\"true\")").unwrap();
+    let said = why(weapon(&dir, &["rhai", "sh.rhai"], &[("WEAPON_EXEC", "0")]));
+    assert!(said.contains("WEAPON_EXEC=0 keeps it closed"), "{said}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// A note of an id, or a rule for it, holds however the folder is named.
 #[test]
 fn a_folder_gives_the_same_ids_by_either_name() {

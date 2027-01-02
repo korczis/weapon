@@ -22,13 +22,13 @@ use crate::transport::Locals;
 use weapon_cases::who::{Kind, Who};
 
 /// Why no shell opens to anybody, and what the operator sets for one.
-pub const NO_EXEC: &str = "exec mode is disabled; it takes `exec = true` under `[modes]` of the configuration or WEAPON_EXEC=1, and a token in WEAPON_EXEC_TOKEN";
+pub const NO_EXEC: &str = "exec mode is disabled; it takes `exec = true` under `[modes]` of the configuration or WEAPON_EXEC=1, and a token in WEAPON_EXEC_TOKEN; WEAPON_EXEC=0 keeps it closed whatever the file says";
 
 /// Why it is off although a token is set. [`SHORTEST`] has the reason.
 pub const SHORT_TOKEN: &str = "exec mode stays closed, because its token is shorter than 32 characters; `openssl rand -hex 16` makes one that is long enough";
 
 /// How the operator opens what is marked `high`. It follows what [`Modes::permit`] says.
-pub const ELEVATE: &str = "To open all that is high for one start, set WEAPON_ELEVATED=1; for every start, write `elevated = true` under `[modes]` of the configuration.";
+pub const ELEVATE: &str = "To open all that is high for one start, set WEAPON_ELEVATED=1; for every start, write `elevated = true` under `[modes]` of the configuration, which WEAPON_ELEVATED=0 overrules.";
 
 /// Which exposure modes the server offers.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -970,11 +970,11 @@ impl Config {
         if let Some(v) = std::env::var_os("WEAPON_MODULES_DIR") {
             self.modules_dir = v.into();
         }
-        self.modes.exec |= env_flag("WEAPON_EXEC")?;
+        self.modes.exec = env_flag("WEAPON_EXEC")?.unwrap_or(self.modes.exec);
         if let Some(v) = env_text("WEAPON_EXEC_TOKEN")? {
             self.exec_token = v.into();
         }
-        self.modes.elevated |= env_flag("WEAPON_ELEVATED")?;
+        self.modes.elevated = env_flag("WEAPON_ELEVATED")?.unwrap_or(self.modes.elevated);
         if let Some(v) = env_text("WEAPON_LOCAL_TOKEN")? {
             self.local_token = v.into();
         }
@@ -1176,14 +1176,15 @@ pub(crate) fn env_text(key: &str) -> Result<Option<String>, String> {
         .map_err(|_| format!("{key} cannot be read; it takes text in UTF-8"))
 }
 
-/// Whether a variable turns its mode on. Only the four words do, as they are written here: another
-/// spelling opens nothing and is an error.
-fn env_flag(key: &str) -> Result<bool, String> {
+/// What a variable says of its mode, or nothing when it is not set or empty. Only these words count, as
+/// they are written here: another spelling opens nothing, closes nothing and is an error.
+fn env_flag(key: &str) -> Result<Option<bool>, String> {
     match env_text(key)?.as_deref() {
-        Some("1" | "true" | "yes" | "on") => Ok(true),
-        None | Some("" | "0" | "false" | "no" | "off") => Ok(false),
+        Some("1" | "true" | "yes" | "on") => Ok(Some(true)),
+        Some("0" | "false" | "no" | "off") => Ok(Some(false)),
+        None | Some("") => Ok(None),
         Some(_) => Err(format!(
-            "{key} cannot be read; it takes 1, true, yes or on, in small letters, to turn the mode on, and 0, false, no or off to leave it as the configuration has it"
+            "{key} cannot be read; it takes 1, true, yes or on, in small letters, to turn the mode on, and 0, false, no or off to turn it off; empty, it leaves the mode as the configuration has it"
         )),
     }
 }
@@ -1575,14 +1576,36 @@ mod tests {
         let _g = ENV_LOCK.lock().unwrap();
         for v in ["1", "true", "yes", "on"] {
             std::env::set_var("WEAPON_FLAG_TEST", v);
-            assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(true), "{v}");
+            assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(Some(true)), "{v}");
         }
-        for v in ["", "0", "false", "no", "off"] {
+        for v in ["0", "false", "no", "off"] {
             std::env::set_var("WEAPON_FLAG_TEST", v);
-            assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(false), "{v}");
+            assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(Some(false)), "{v}");
         }
+        std::env::set_var("WEAPON_FLAG_TEST", "");
+        assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(None));
         std::env::remove_var("WEAPON_FLAG_TEST");
-        assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(false));
+        assert_eq!(env_flag("WEAPON_FLAG_TEST"), Ok(None));
+    }
+
+    /// Whoever writes 0 before a command expects less power, and a variable that says nothing changes nothing.
+    #[test]
+    fn a_variable_closes_what_the_file_opened() {
+        let _g = ENV_LOCK.lock().unwrap();
+        for in_file in [false, true] {
+            for (value, wanted) in [("", in_file), ("0", false), ("1", true)] {
+                let mut cfg = Config::default();
+                (cfg.modes.exec, cfg.modes.elevated) = (in_file, in_file);
+                std::env::set_var("WEAPON_EXEC", value);
+                std::env::set_var("WEAPON_ELEVATED", value);
+                let read = cfg.apply_env();
+                std::env::remove_var("WEAPON_EXEC");
+                std::env::remove_var("WEAPON_ELEVATED");
+                read.unwrap();
+                let now = (cfg.modes.exec, cfg.modes.elevated);
+                assert_eq!(now, (wanted, wanted), "{in_file}, {value:?}");
+            }
+        }
     }
 
     #[test]
@@ -1615,7 +1638,7 @@ mod tests {
         for key in ["WEAPON_EXEC", "WEAPON_ELEVATED"] {
             for value in ["TRUE", "On", "s3cret"] {
                 let why = read(key, value.as_ref());
-                let wanted = format!("{key} cannot be read; it takes 1, true, yes or on, in small letters, to turn the mode on, and 0, false, no or off to leave it as the configuration has it");
+                let wanted = format!("{key} cannot be read; it takes 1, true, yes or on, in small letters, to turn the mode on, and 0, false, no or off to turn it off; empty, it leaves the mode as the configuration has it");
                 assert_eq!(why, wanted);
             }
         }

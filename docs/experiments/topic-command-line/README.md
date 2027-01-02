@@ -18,8 +18,9 @@ node docs/experiments/topic-command-line/run.mjs target/debug/weapon
 ```
 
 `published.json` is the published result. The script compares with it and exits with 1 when something differs;
-`--write` after the program renews it. Before the repair that belongs to this experiment, the two cases without a
-reader ended with the code 101 and a message about a panic.
+`--write` after the program renews it. Two repairs belong to this experiment. Before the
+first, a variable with `0` left open what the file had opened, for both switches. Before the second, the two cases
+without a reader ended with the code 101 and a message about a panic.
 
 Limits: one path and two switches stand for all settings. The commands `audit` and `drift`, which have exit codes of
 their own, are not asked. The recipe that weapon refuses names `git push` and is never started.

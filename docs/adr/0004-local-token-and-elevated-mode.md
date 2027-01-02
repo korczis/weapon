@@ -46,6 +46,9 @@ line.
   only, an address of the editor that holds the token after `#`, which a browser does not send to
   a server. A program that weapon starts does not get the tokens in its environment.
 - `Registry::judge` refuses a `high` capability on every surface without `modes.elevated`.
+- `WEAPON_ELEVATED` decides over the file for one start, in both directions. Until 2027-01-02 it could only open
+  the mode, and a `0` was accepted without effect; the experiment
+  [topic-command-line](../experiments/topic-command-line/README.md) found that. `WEAPON_EXEC` did the same.
 - Limits: a read needs no token, a process of the same user can read the file, and until
   [ADR 0013](0013-danger-follows-the-text.md) recipes and scripts were all `medium`, whatever they did.
 - The rule `project.refusals-are-logged-and-doors-closed` keeps both.

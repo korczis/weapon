@@ -16,7 +16,7 @@
     "false, 0": "off",
     "false, 1": "on",
     "true, unset": "on",
-    "true, 0": "on",
+    "true, 0": "off",
     "true, 1": "on"
   },
   "exec": {
@@ -27,7 +27,7 @@
     "false, 0": "off",
     "false, 1": "on",
     "true, unset": "on",
-    "true, 0": "on",
+    "true, 0": "off",
     "true, 1": "on"
   },
   "answers": {

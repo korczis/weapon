@@ -1,4 +1,4 @@
-<!-- of: 196903ce -->
+<!-- of: 164bc293 -->
 # Příkazová řádka: co vyhraje a co se vrátí volajícímu
 
 *[English](README.md)*
@@ -17,7 +17,8 @@ node docs/experiments/topic-command-line/run.mjs target/debug/weapon
 ```
 
 Zveřejněný výsledek je v `published.json`. Skript s ním měření porovná a skončí s kódem 1, když se něco liší;
-`--write` za programem ho obnoví. Před opravou, která k tomuto experimentu patří, končily oba případy bez čtenáře
+`--write` za programem ho obnoví. K tomuto experimentu patří dvě opravy. Před první nechala proměnná s hodnotou `0` u obou
+přepínačů otevřené, co otevřel soubor. Před druhou končily oba případy bez čtenáře
 s kódem 101 a zprávou o panice.
 
 Omezení: jedna cesta a dva přepínače zastupují všechna nastavení. Na příkazy `audit` a `drift`, které mají vlastní

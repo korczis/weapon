@@ -183,8 +183,9 @@ path in it starts at the folder of the file, except `modules_dir` and `rhai_dir`
 `WEAPON_EXEC` and `WEAPON_ELEVATED` override it from the environment. Recipes need just 1.36 or newer.
 `exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file) of at least 32 characters;
 `openssl rand -hex 16` makes one. After ten wrong ones within a minute a caller has to wait.
-`WEAPON_ELEVATED` permits capabilities marked `high`. Both switches only turn a mode on.
-They take `1`, `true`, `yes` or `on`, in small letters. A variable that weapon cannot read, such as
+`WEAPON_ELEVATED` permits capabilities marked `high`. Both switches
+take `1`, `true`, `yes` or `on`, in small letters, and `0`, `false`, `no` or `off`, which closes a mode
+that the file opened. An empty one changes nothing. A variable that weapon cannot read, such as
 `WEAPON_ELEVATED=TRUE`, stops it with an error that names the variable.
 
 `weapon serve` writes a new local token at each start to `local-token` beside the audit log,
