@@ -471,6 +471,59 @@ fn program(words: &[&str], input: &str) -> (Option<i32>, String, String) {
     (out.status.code(), text(out.stdout), text(out.stderr))
 }
 
+/// The exit code is the verdict, so a reader that closed the pipe before the answer came must not change it.
+/// The reader is gone before the program starts.
+#[test]
+fn a_reader_that_has_gone_changes_no_verdict() {
+    let (dir, other) = (folder(), folder());
+    let hashes = export(&dir.0, &entries());
+    export(&other.0, &entries());
+    change(&other.0, "journal.jsonl", |text| {
+        text.replace("Constructed", "Another")
+    });
+    let [whole, broken] = [&dir, &other].map(|d| d.0.to_str().unwrap());
+    let all: [(&[&str], i32); 5] = [
+        (&[whole, "--head", &hashes[3]], 0),
+        (&[broken], 10),
+        (&[whole], 12),
+        (&["statement", whole, "--by", "anna"], 0),
+        (&["statement", "/nowhere", "--by", "anna"], 10),
+    ];
+    for (words, code) in all {
+        let (out, err) = (gone(), gone());
+        let mut run = Command::new(env!("CARGO_BIN_EXE_weapon-verify"));
+        let ended = run.args(words).stdout(out).stderr(err).status().unwrap();
+        assert_eq!(ended.code(), Some(code), "{words:?}");
+    }
+}
+
+/// The end of a pipe that nobody reads.
+fn gone() -> std::io::PipeWriter {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    writer
+}
+
+/// An answer that could not be written was not given, so a good verdict does not stand for it.
+#[test]
+#[cfg(unix)]
+fn an_answer_that_cannot_be_written_is_no_good_verdict() {
+    use std::io::Write;
+    let dir = folder();
+    let hashes = export(&dir.0, &entries());
+    // Full, and it does not wait for room: a write fails, and the other end is still there.
+    let (_held, mut full) = std::os::unix::net::UnixStream::pair().unwrap();
+    full.set_nonblocking(true).unwrap();
+    while full.write(b"x").is_ok() {}
+    let mut run = Command::new(env!("CARGO_BIN_EXE_weapon-verify"));
+    run.arg(&dir.0).args(["--head", &hashes[3]]);
+    let out = run.stdout(std::os::fd::OwnedFd::from(full)).output();
+    let out = out.unwrap();
+    let why = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(12), "{why}");
+    assert!(why.contains("could not be written"), "{why}");
+}
+
 /// The recipient signs what the program prints, and the signature then confirms the export.
 #[test]
 fn a_recipient_confirms_the_receipt() {
