@@ -69,7 +69,7 @@ somebody then passes on.
 
 ffmpeg 6.0 or newer, the first with `fd:`. An older one ends before it reads anything, since it knows no such way. So weapon
 asks for no version. `ffmpeg-convert` needs an ffmpeg that was built with x264. The help and the source of 9.1 and the
-source of 6.0, 6.1 and 7.0 were read, and the tests ran with 9.1. CI installs the one of Ubuntu.
+source of 6.0, 6.1 and 7.0 were read, and the tests ran with 9.1 and, in CI, with the 8.0.1 of Ubuntu.
 
 ffmpeg 6.0 ends with 1 whatever went wrong. Newer ones have codes that say more, and weapon explains those.
 

@@ -54,9 +54,7 @@ const EMPTY: &str = "it ended without an error and wrote nothing into the new fi
 pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
     let prepared = prepare(&to, cleared.plan());
-    let (wire, home, files) = prepared.map_err(|e| format!("not started: {e}"))?;
-    let made = files.output.as_ref().map(File::try_clone).transpose();
-    let made = made.map_err(|e| format!("not started: {e}"))?;
+    let (wire, home, files, made) = prepared.map_err(|e| format!("not started: {e}"))?;
     let run = cleared.begin(Utc::now())?;
     // Whoever has to write the end in the place of this process names that line.
     say(&wire, &format!("begun {}", run.begun.line()));
@@ -150,8 +148,8 @@ struct Files {
 
 /// Everything that can fail before the start is logged: the signals, the wire from the first
 /// process with the files that the plan names, and an empty home for the program, so that it finds no
-/// configuration.
-fn prepare(to: &Sender<Word>, plan: &Plan) -> io::Result<(UnixStream, Home, Files)> {
+/// configuration. The last one is the new file once more, to look at when the program has ended.
+fn prepare(to: &Sender<Word>, plan: &Plan) -> io::Result<(UnixStream, Home, Files, Option<File>)> {
     hear_signals(to)?;
     // A guard that stands still would guard nothing. Listening replaces the signal's effect.
     for quiet in [Signal::TSTP, Signal::TTIN, Signal::TTOU] {
@@ -163,6 +161,7 @@ fn prepare(to: &Sender<Word>, plan: &Plan) -> io::Result<(UnixStream, Home, File
     // They lie there already, before anything that the thread below reads, in this order.
     let one = |named: &Option<String>| named.as_ref().map(|_| take(&wire)).transpose();
     let (input, output) = (one(&plan.input)?, one(&plan.output)?);
+    let made = output.as_ref().map(File::try_clone).transpose()?;
     let (mut from, to) = (wire.try_clone()?, to.clone());
     let hear = move || {
         while from.read_exact(&mut [0]).is_ok() {
@@ -176,7 +175,7 @@ fn prepare(to: &Sender<Word>, plan: &Plan) -> io::Result<(UnixStream, Home, File
     // The program works in this folder, where a relative path would mean something else.
     let home = std::path::absolute(std::env::temp_dir())?.join(name);
     std::fs::DirBuilder::new().mode(0o700).create(&home)?;
-    Ok((wire, Home(home), Files { input, output }))
+    Ok((wire, Home(home), Files { input, output }, made))
 }
 
 /// Start the gate of the program and the threads around it.
@@ -222,7 +221,7 @@ fn start(
     let pipes = (child.stdin.take().map(file), child.stderr.take().map(file));
     let (gate, err) = both.map_or(pipes, |(gate, err)| (Some(gate), Some(err)));
     let (input, stop) = (files.input, to.clone());
-    apart(move || {
+    let pass = move || {
         // Without the word nothing is written, and the shell reads the end.
         let mut gate = gate.filter(|_| opened.recv().is_ok());
         let fed = gate.as_mut().map_or(Ok(()), |gate| {
@@ -234,7 +233,8 @@ fn start(
             .err()
             .map(|e| format!("stopped, its input cannot be read: {e}"));
         let _ = why.map(|why| stop.send(Word::Stop(why)));
-    })?;
+    };
+    apart(pass)?;
     turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)))?;
     // With its start: a number can belong to another program by the time somebody reads this.
     let born = started(Pid::from_child(child))?.ok_or(io::ErrorKind::NotFound)?;
