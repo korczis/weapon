@@ -35,6 +35,9 @@ fn sample(id: &str) -> Sample {
         "git-files" => ("100644 blob 1f0c\ta.txt\n", 0),
         "git-blame" => ("^1f0c (A 2030-01-01T00:00:00Z 1) one\n", 0),
         "git-refs" => ("1f0c\tcommit\trefs/heads/main\n", 0),
+        "ffmpeg-probe" => ("{\n    \"streams\": [\n    ]\n}\n", 0),
+        // What they make goes into a file, so only remarks are read.
+        "ffmpeg-convert" | "ffmpeg-cut" | "ffmpeg-audio" | "ffmpeg-picture" => ("\n", 0),
         _ => panic!("no sample of the output of `{id}`"),
     };
     Sample {
@@ -66,6 +69,10 @@ fn plan(tool: &dyn Wrapped) -> Plan {
             "jq" => &[("filter", ".")],
             "git-diff" => &[("from", "HEAD~1")],
             "git-blame" => &[("file", "a.txt")],
+            "ffmpeg-convert" => &[("output", "/b.mp4")],
+            "ffmpeg-cut" => &[("output", "/b.mkv"), ("length", "1")],
+            "ffmpeg-audio" => &[("output", "/b.m4a")],
+            "ffmpeg-picture" => &[("output", "/b.png")],
             _ => &[],
         };
         return tool.plan(None, given, None).unwrap();

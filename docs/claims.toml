@@ -47,6 +47,7 @@ says = [
   "A job keeps {arsenal/mib} MiB of events",
   "After {lookup/seconds} seconds or {lookup/mib} MiB the program is stopped",
   "runs at once, {lookup/programs} programs unless set",
+  "when the file grows over {made/gib} GiB",
 ]
 
 [[claim]]

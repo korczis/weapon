@@ -10,6 +10,7 @@ weapon arsenal tools                       # the table below
 weapon arsenal run whois example.com       # a passive program
 weapon arsenal local jq filter=.name input=people.json   # a local program
 weapon arsenal local git-log repo=some/clone              # another one
+weapon arsenal local ffmpeg-probe input=film.mov          # and one more
 ```
 
 An active program, one that sends packets to its target, needs two things of you first: elevated mode, and
@@ -64,6 +65,11 @@ an error, also with `--plan`.
 | `git-files` | local | The files of a commit, one a line: mode, type, hash and path | `git --no-lazy-fetch -C REPO ls-tree -r --end-of-options AT PATH` |
 | `git-blame` | local | Each line of a file with the commit, author and time that it comes from | `git --no-lazy-fetch -C REPO blame --no-textconv --date=iso-strict AT -- FILE` |
 | `git-refs` | local | The branches, tags and other refs of a repository, one a line: hash, type and name | `git --no-lazy-fetch -C REPO for-each-ref --format=%(objectname)%09%(objecttype)%09%(refname) --end-of-options UNDER` |
+| `ffmpeg-probe` | local | What a film or recording holds, as JSON: format, length, pictures and sound | `ffprobe -hide_banner -loglevel warning -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -show_format -show_streams -of json=compact=1 -i fd: < INPUT` |
+| `ffmpeg-convert` | local | A film as an MP4 that plays nearly everywhere (H.264 and AAC), smaller if you like | `ffmpeg -nostdin -hide_banner -nostats -loglevel warning -filter_threads 1 -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -i fd: < INPUT -map_metadata -1 -map_chapters -1 -sn -dn -map 0:V:0 -map 0:a:0? -vf scale=-2:2*trunc(min(ih\,HEIGHT)/2) -c:v libx264 -pix_fmt yuv420p -crf QUALITY -c:a aac -threads 2 -f mp4 fd: > OUTPUT` |
+| `ffmpeg-cut` | local | A part of a film or recording as it is, without loss, as Matroska | `ffmpeg -nostdin -hide_banner -nostats -loglevel warning -filter_threads 1 -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -ss FROM -i fd: < INPUT -map_metadata -1 -map_chapters -1 -sn -dn -t LENGTH -map 0:V? -map 0:a? -c copy -f matroska fd: > OUTPUT` |
+| `ffmpeg-audio` | local | The first sound track alone, as AAC in an M4A file | `ffmpeg -nostdin -hide_banner -nostats -loglevel warning -filter_threads 1 -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -i fd: < INPUT -map_metadata -1 -map_chapters -1 -sn -dn -map 0:a:0 -c:a aac -f mp4 fd: > OUTPUT` |
+| `ffmpeg-picture` | local | One still picture of a film, as PNG | `ffmpeg -nostdin -hide_banner -nostats -loglevel warning -filter_threads 1 -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -ss AT -i fd: < INPUT -map_metadata -1 -map_chapters -1 -sn -dn -map 0:V:0 -vf scale=-2:2*trunc(min(ih\,HEIGHT)/2) -frames:v 1 -c:v png -f image2pipe fd: > OUTPUT` |
 <!-- /derived -->
 
 The table is derived from `TOOLS` in
@@ -76,8 +82,9 @@ The table is derived from `TOOLS` in
   not tried.
 - **Active** programs send packets to the target.
 - **Local** programs have no target and send nothing. They work on what you give them, on the command line only:
-  see [jq, on what you give it](#jq-on-what-you-give-it) and
-  [git, on a repository you do not trust](#git-on-a-repository-you-do-not-trust).
+  see [jq, on what you give it](#jq-on-what-you-give-it),
+  [git, on a repository you do not trust](#git-on-a-repository-you-do-not-trust) and
+  [ffmpeg, on a film you do not trust](#ffmpeg-on-a-film-you-do-not-trust).
 
 ## What a run needs
 
@@ -126,8 +133,8 @@ nmap, and a configuration file can do the same. So it starts with
 - an empty folder as its home, its configuration folder and its working directory, which is removed
   after the run.
 
-A local program gets less: no variable of yours and no home. jq gets no variable at all, and git only those that
-weapon sets to shut it in.
+A local program gets less: no variable of yours and no home. jq and ffmpeg get no variable at all, and git only
+those that weapon sets to shut it in.
 
 **Your own configuration and API keys are not used**, by the passive programs either: subfinder and
 gau ask only the sources that need no key. A proxy set in the environment is not used.
@@ -191,7 +198,7 @@ attributes can name programs, and a plain `git log` starts one of them to check 
 none, fetch nothing and change nothing.
 
 <!-- derived:git -->
-| Read | Value | Needed | What it is |
+| Program | Value | Needed | What it is |
 | --- | --- | --- | --- |
 | all | `repo` | no | The folder of the repository, or one inside it; without it, the folder you are in |
 | `git-log` | `count` | no | How many commits at most; without it, 100 |
@@ -232,6 +239,51 @@ none, fetch nothing and change nothing.
 
 git 2.45 or newer is needed; an older one ends with 129 before it looks at the repository.
 [ADR 0028](adr/0028-git-only-reads-and-trusts-no-repository.md) names the switch for each of these.
+
+## ffmpeg, on a film you do not trust
+
+```sh
+weapon arsenal local ffmpeg-probe input=film.mov
+weapon arsenal local ffmpeg-convert input=film.mov output=small.mp4 height=720 --seconds 900
+weapon arsenal local ffmpeg-cut input=film.mov output=part.mkv from=90 length=30
+```
+
+A media file can be a list in disguise: it names other files or addresses, and ffmpeg opens them and puts what it finds
+into the new film. ffmpeg goes by the content, so the list can be called `film.mp4`. These five jobs open the one file
+that you name and nothing else.
+
+<!-- derived:ffmpeg -->
+| Program | Value | Needed | What it is |
+| --- | --- | --- | --- |
+| all | `input` | no | The film or recording; without it, the file that stdin comes from, never a pipe |
+| `ffmpeg-convert` | `height` | no | The most lines of pixels in the picture, which is never enlarged; without it, 2160 |
+| `ffmpeg-convert` | `quality` | no | How much is lost: 16 little and a large file, 40 much; without it, 23 |
+| `ffmpeg-convert` | `output` | yes | The new file, which ends with `.mp4`; one that exists is refused |
+| `ffmpeg-cut` | `from` | no | The second where the part begins; a film begins at the key picture before it. Without it, at the start |
+| `ffmpeg-cut` | `length` | yes | How many seconds the part has |
+| `ffmpeg-cut` | `output` | yes | The new file, which ends with `.mkv`; one that exists is refused |
+| `ffmpeg-audio` | `output` | yes | The new file, which ends with `.m4a`; one that exists is refused |
+| `ffmpeg-picture` | `at` | no | The second of the film that the picture shows; without it, the first picture |
+| `ffmpeg-picture` | `height` | no | The most lines of pixels in the picture, which is never enlarged; without it, 2160 |
+| `ffmpeg-picture` | `output` | yes | The new file, which ends with `.png`; one that exists is refused |
+<!-- /derived -->
+
+- **What is made.** `ffmpeg-convert` makes H.264 and AAC in an MP4, `ffmpeg-cut` copies what is there without loss
+  into Matroska, `ffmpeg-audio` makes an M4A and `ffmpeg-picture` a PNG. Title, place, chapters and subtitles of the film are
+  left out. `ffmpeg-probe` tells its JSON as events `line`.
+- **The film** has to be a file, since ffmpeg jumps back and forth in it. A pipe is refused. It may be MP4, MOV, Matroska,
+  WebM, AVI, MPEG-TS, Ogg, MP3, FLAC, WAV or AAC. A playlist is refused, also a harmless one.
+- **The new file** is made by weapon, and one that exists is never written over. When the run fails or is stopped,
+  weapon removes it, unless weapon itself was killed by force.
+- **What is closed.** The network, every other file, devices, filters of your own, reports, and every variable of your
+  environment.
+- **The end.** A job that makes a file is stopped after a minute, or after as long as you say with `--seconds`, at
+  most an hour, and when the file grows over 4 GiB. Two threads decode and two encode. Its memory has no bound.
+- **The exit code** is the one of ffmpeg, and `means` explains it. 0 does not say that the film was whole: what
+  ffmpeg could not read of a damaged one is missing, and only its error output tells.
+
+ffmpeg 6.0 or newer is needed; an older one ends before it reads the film. `ffmpeg-convert` needs one that was built with x264.
+[ADR 0029](adr/0029-ffmpeg-opens-the-one-file-it-is-handed.md) names the switch for each of these.
 
 ## Who stops it
 

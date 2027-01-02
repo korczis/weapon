@@ -39,7 +39,8 @@ programs whose ports and rate nobody bounded.
 - A local program has no target and sends nothing. It gets its values only from `weapon arsenal local`, its input as
   bytes and never as a path, and no variable but those its entry of the catalog names. git alone gets the path of a
   repository, which is untrusted: a new read of git is added only when a test shows that a hostile one starts nothing,
-  reaches no remote and stays as it is (ADR 0028). It is refused over HTTP, MCP and Rhai until a decision record
+  reaches no remote and stays as it is (ADR 0028). ffmpeg gets the one file that weapon opened for it and no path; a new
+  job or format is added only when a test shows that a hostile file opens no other one and calls nobody (ADR 0029). It is refused over HTTP, MCP and Rhai until a decision record
   opens it there. So is every mode that `Mode::answers_callers` does not name.
 - An active program is asked over HTTP, MCP and Rhai only as a server in `Config.locals`, so the checks of
   a federated scanner hold for it too.
@@ -71,6 +72,8 @@ cargo test -p weapon-arsenal -p weapon-flow -p weapon
     "crates/weapon-arsenal/src/catalog.rs::a_caller_reaches_only_the_passive_mode",
     "crates/weapon/tests/local.rs::a_local_program_is_reached_from_the_command_line_only",
     "crates/weapon/tests/git.rs::a_hostile_repository_starts_nothing_and_stays_as_it_is",
+    "crates/weapon/tests/media.rs::a_file_that_names_others_opens_none_of_them",
+    "crates/weapon/tests/media.rs::nobody_is_called",
     "crates/weapon/tests/arsenal.rs::whatever_ends_weapon_ends_the_program",
     "crates/weapon/tests/lookup.rs::a_program_ends_with_a_server_that_is_killed"
   ]

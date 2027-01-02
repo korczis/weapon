@@ -155,6 +155,8 @@ fn facts() -> Value {
     all["arsenal"] = json!({ "version": version.expect("the version nmap needs"),
         "targets": constant(&read("crates/weapon-arsenal/src/target.rs"), "MOST"),
         "mib": constant(&keep, "LARGEST") });
+    let gate = read("crates/weapon-arsenal/src/gate.rs");
+    all["made"] = json!({ "gib": constant(&gate, "LARGEST_FILE") });
     let lookup = read("crates/weapon-flow/src/lookup.rs");
     all["lookup"] = json!({ "seconds": constant(&lookup, "LONGEST"),
         "mib": constant(&lookup, "LARGEST"),

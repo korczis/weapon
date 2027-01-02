@@ -2,7 +2,7 @@
 
 use std::fs::File;
 use std::io::{self, BufReader, Read, Write};
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
@@ -17,7 +17,7 @@ use chrono::{DateTime, Utc};
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::json;
 use tokio::signal::unix::{signal, SignalKind};
-use weapon_arsenal::{catalog, Cleared, Mode, Parser, Plan, Run};
+use weapon_arsenal::{catalog, gate, Cleared, Mode, Parser, Plan, Run};
 use weapon_core::audit::{After, Ending};
 
 use crate::input::{feed, take};
@@ -40,14 +40,23 @@ const GATE: &str = r#"read -r go && exec "$@" </dev/null"#;
 /// environment is what the catalog says and nothing else, not even what the shell adds.
 const LOCAL: &str = r#"read -r go && exec /usr/bin/env -i "$@""#;
 
+/// The same for one whose stdin is a file. The word comes the other way on its error output, which is a
+/// socket.
+const HANDED: &str = r#"read -r go <&2 && exec /usr/bin/env -i "$@""#;
+
+/// Why a run that ended without an error has still failed.
+const EMPTY: &str = "it ended without an error and wrote nothing into the new file";
+
 /// Run what was cleared and print what happens. The end is in the log before this returns the
 /// exit code. Must be called inside a tokio runtime with threads, and with the wire of
 /// [`crate::follow`] as its input. The turn of an active program is held until
 /// the program is killed.
 pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
-    let fed = cleared.plan().input.is_some();
-    let (wire, home, input) = prepare(&to, fed).map_err(|e| format!("not started: {e}"))?;
+    let prepared = prepare(&to, cleared.plan());
+    let (wire, home, files) = prepared.map_err(|e| format!("not started: {e}"))?;
+    let made = files.output.as_ref().map(File::try_clone).transpose();
+    let made = made.map_err(|e| format!("not started: {e}"))?;
     let run = cleared.begin(Utc::now())?;
     // Whoever has to write the end in the place of this process names that line.
     say(&wire, &format!("begun {}", run.begun.line()));
@@ -57,7 +66,7 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
         &run,
         &home,
         &mut child,
-        (opened, input),
+        (opened, files),
         (&over, &short),
         (&wire, to),
         turn.as_ref(),
@@ -72,6 +81,9 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     // The next run need not wait until somebody has read what is left of the output.
     drop(turn);
     over.store(true, Ordering::SeqCst);
+    let empty = |file: File| file.metadata().is_ok_and(|of| of.len() == 0);
+    let nothing = code == Some(0) && made.is_some_and(empty);
+    let why = why.or_else(|| nothing.then(|| EMPTY.into()));
     let end = match (why, trouble) {
         (None, None) => BoxEvent::Exited {
             code,
@@ -130,10 +142,16 @@ impl Drop for Home {
     }
 }
 
+/// The files that the first process opened for the program.
+struct Files {
+    input: Option<File>,
+    output: Option<File>,
+}
+
 /// Everything that can fail before the start is logged: the signals, the wire from the first
-/// process with the input that a program is `fed`, and an empty home for the program, so that it finds no
+/// process with the files that the plan names, and an empty home for the program, so that it finds no
 /// configuration.
-fn prepare(to: &Sender<Word>, fed: bool) -> io::Result<(UnixStream, Home, Option<File>)> {
+fn prepare(to: &Sender<Word>, plan: &Plan) -> io::Result<(UnixStream, Home, Files)> {
     hear_signals(to)?;
     // A guard that stands still would guard nothing. Listening replaces the signal's effect.
     for quiet in [Signal::TSTP, Signal::TTIN, Signal::TTOU] {
@@ -142,8 +160,9 @@ fn prepare(to: &Sender<Word>, fed: bool) -> io::Result<(UnixStream, Home, Option
     let wire = UnixStream::from(io::stdin().as_fd().try_clone_to_owned()?);
     // Anything else, such as a terminal, could not answer.
     wire.peer_addr()?;
-    // It lies there already, before anything that the thread below reads.
-    let input = fed.then(|| take(&wire)).transpose()?;
+    // They lie there already, before anything that the thread below reads, in this order.
+    let one = |named: &Option<String>| named.as_ref().map(|_| take(&wire)).transpose();
+    let (input, output) = (one(&plan.input)?, one(&plan.output)?);
     let (mut from, to) = (wire.try_clone()?, to.clone());
     let hear = move || {
         while from.read_exact(&mut [0]).is_ok() {
@@ -157,7 +176,7 @@ fn prepare(to: &Sender<Word>, fed: bool) -> io::Result<(UnixStream, Home, Option
     // The program works in this folder, where a relative path would mean something else.
     let home = std::path::absolute(std::env::temp_dir())?.join(name);
     std::fs::DirBuilder::new().mode(0o700).create(&home)?;
-    Ok((wire, Home(home), input))
+    Ok((wire, Home(home), Files { input, output }))
 }
 
 /// Start the gate of the program and the threads around it.
@@ -165,14 +184,15 @@ fn start(
     run: &Run,
     home: &Home,
     child: &mut Option<Child>,
-    (opened, input): (Receiver<()>, Option<File>),
+    (opened, mut files): (Receiver<()>, Files),
     (over, short): (&Arc<AtomicBool>, &Arc<OnceLock<&'static str>>),
     (wire, to): (&UnixStream, Sender<Word>),
     turn: Option<&Turn>,
 ) -> io::Result<()> {
     let mut command = Command::new("/bin/sh");
-    let gate = match run.plan.mode {
-        Mode::Local => LOCAL,
+    let gate = match (run.plan.handed, run.plan.mode) {
+        (true, _) => HANDED,
+        (_, Mode::Local) => LOCAL,
         _ => GATE,
     };
     command.args(["-c", gate, "sh"]);
@@ -184,9 +204,24 @@ fn start(
         .envs(run.env.iter().map(|(n, v)| (n, v)));
     command.env("HOME", &home.0).env("XDG_CONFIG_HOME", &home.0);
     command.stdin(Stdio::piped()).stdout(Stdio::piped());
-    let child = child.insert(command.stderr(Stdio::piped()).process_group(0).spawn()?);
+    command.stderr(Stdio::piped()).process_group(0);
+    let mut both = None;
+    if let Some(input) = files.input.take_if(|_| run.plan.handed) {
+        let (ours, theirs) = UnixStream::pair()?;
+        command.stdin(input).stderr(OwnedFd::from(theirs));
+        both = Some((file(ours.try_clone()?), file(ours)));
+    }
+    if let Some(output) = files.output {
+        bounded(output.try_clone()?, Arc::clone(over), to.clone())?;
+        command.stdout(output);
+    }
+    let child = child.insert(command.spawn()?);
+    // It still holds the other end of the error output, which would never end.
+    drop(command);
     hear_end(child, to.clone())?;
-    let (gate, stop) = (child.stdin.take(), to.clone());
+    let pipes = (child.stdin.take().map(file), child.stderr.take().map(file));
+    let (gate, err) = both.map_or(pipes, |(gate, err)| (Some(gate), Some(err)));
+    let (input, stop) = (files.input, to.clone());
     apart(move || {
         // Without the word nothing is written, and the shell reads the end.
         let mut gate = gate.filter(|_| opened.recv().is_ok());
@@ -211,8 +246,8 @@ fn start(
         most: run.most.unwrap_or(u64::MAX),
         to: to.clone(),
     };
-    let out = child.stdout.take().map(|out| Pipe::new(out, over));
-    let err = child.stderr.take().map(|err| Pipe::new(err, over));
+    let out = child.stdout.take().map(|out| Pipe::new(file(out), over));
+    let err = err.map(|err| Pipe::new(err, over));
     apart(move || {
         let told = tell(&BoxEvent::Started { plan, pid, log }).and_then(|()| {
             let room = Arc::new(room);
@@ -231,6 +266,30 @@ fn start(
     })
 }
 
+/// A pipe or a socket, as something that is read and written.
+fn file(from: impl Into<OwnedFd>) -> File {
+    File::from(from.into())
+}
+
+/// Stop a program whose file grows too large. It may write some more until somebody looks again.
+fn bounded(made: File, over: Arc<AtomicBool>, to: Sender<Word>) -> io::Result<()> {
+    let small = move || {
+        made.metadata()
+            .is_ok_and(|of| of.len() <= gate::LARGEST_FILE)
+    };
+    apart(move || {
+        while !over.load(Ordering::SeqCst) {
+            if !small() {
+                let most = gate::LARGEST_FILE >> 30;
+                let why = format!("stopped, its file grew over {most} GiB");
+                let _ = to.send(Word::Stop(why));
+                break;
+            }
+            std::thread::sleep(TICK);
+        }
+    })
+}
+
 /// What the end of the reading means for the run.
 fn read(told: io::Result<()>) -> Word {
     match told {
@@ -239,7 +298,7 @@ fn read(told: io::Result<()>) -> Word {
     }
 }
 
-type From<T> = Option<Pipe<T>>;
+type From = Option<Pipe<File>>;
 
 /// How much a program may still write, on both ways together.
 struct Room {
@@ -265,12 +324,12 @@ impl Room {
     }
 }
 
-fn results(
-    from: From<std::process::ChildStdout>,
-    parser: &mut Parser,
-    room: &Room,
-) -> io::Result<()> {
-    let mut from = BufReader::new(from.ok_or(io::ErrorKind::NotFound)?);
+fn results(from: From, parser: &mut Parser, room: &Room) -> io::Result<()> {
+    // The output of one that makes a file is that file.
+    let Some(from) = from else {
+        return Ok(());
+    };
+    let mut from = BufReader::new(from);
     while let Some(text) = line(&mut from)? {
         room.take(&text)?;
         for finding in parser.push(&text) {
@@ -282,7 +341,7 @@ fn results(
     Ok(())
 }
 
-fn remarks(from: From<std::process::ChildStderr>, room: &Room) -> io::Result<()> {
+fn remarks(from: From, room: &Room) -> io::Result<()> {
     let mut from = BufReader::new(from.ok_or(io::ErrorKind::NotFound)?);
     while let Some(text) = line(&mut from)? {
         room.take(&text)?;

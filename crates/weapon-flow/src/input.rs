@@ -1,13 +1,15 @@
-//! What a local program works on: a file that the user names, or what weapon gets on its stdin.
+//! What a local program works on, a file that the user names or what weapon gets on its stdin, and the
+//! file that it makes.
 //!
 //! The first process opens it, since it is the one that has the folder and the stdin of the user, and
 //! hands the open file to the guard over the wire between the two. The program gets the bytes on its
-//! own stdin and never a path.
+//! own stdin, or the open file there when it has to jump back and forth in it, and never a path.
 
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, IoSlice, IoSliceMut, IsTerminal, Read, Write};
 use std::mem::MaybeUninit;
 use std::os::fd::AsFd;
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::net::UnixStream;
 
 use rustix::io::{fcntl_setfd, FdFlags};
@@ -25,16 +27,50 @@ pub fn input(plan: &Plan) -> Result<Option<File>, String> {
     };
     let file = if named == STDIN {
         let stdin = io::stdin();
-        piped(plan.tool, stdin.is_terminal())?;
+        // One that is handed the file itself needs more than that, see below.
+        piped(plan.tool, !plan.handed && stdin.is_terminal())?;
         stdin.as_fd().try_clone_to_owned().map(File::from)
     } else {
         File::open(named)
     };
     let file = file.map_err(|e| format!("the input {named}: {e}"))?;
     // It can be opened and not read, and the program would take it for an empty file.
-    match file.metadata().is_ok_and(|of| of.is_dir()) {
-        true => Err(format!("the input {named}: it is a folder")),
-        false => Ok(Some(file)),
+    match file.metadata() {
+        Ok(of) if of.is_dir() => Err(format!("the input {named}: it is a folder")),
+        Ok(of) if plan.handed && !of.is_file() => Err(format!(
+            "the input {named}: `{}` jumps back and forth in it, so it has to be a file and no pipe or \
+             terminal; save it first",
+            plan.tool
+        )),
+        _ => Ok(Some(file)),
+    }
+}
+
+/// The file that weapon makes for a program.
+pub struct Output {
+    path: String,
+    pub file: File,
+}
+
+/// Make the file that this plan names, if its program writes one. One that exists stays as it is, and so
+/// does what a link points to.
+pub fn output(plan: &Plan) -> Result<Option<Output>, String> {
+    let Some(path) = plan.output.clone() else {
+        return Ok(None);
+    };
+    let file = OpenOptions::new().write(true).create_new(true).open(&path);
+    let file = file.map_err(|e| format!("the new file {path}: {e}"))?;
+    Ok(Some(Output { path, file }))
+}
+
+impl Output {
+    /// Remove it, because what it holds is not whole. Another one that took its name meanwhile stays.
+    pub fn discard(self) {
+        let of = |of: std::fs::Metadata| (of.dev(), of.ino());
+        let ours = self.file.metadata().map(of).ok();
+        if ours.is_some() && ours == std::fs::symlink_metadata(&self.path).map(of).ok() {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 

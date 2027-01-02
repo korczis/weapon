@@ -502,6 +502,26 @@ fn arsenal_in_czech() -> String {
             "Větve, značky a další odkazy repozitáře, každý na svém řádku: otisk, typ a jméno",
         ),
         (
+            "What a film or recording holds, as JSON: format, length, pictures and sound",
+            "Co je ve filmu nebo nahrávce, jako JSON: formát, délka, obraz a zvuk",
+        ),
+        (
+            "A film as an MP4 that plays nearly everywhere (H.264 and AAC), smaller if you like",
+            "Film jako MP4, které přehraje skoro cokoli (H.264 a AAC), na přání menší",
+        ),
+        (
+            "A part of a film or recording as it is, without loss, as Matroska",
+            "Část filmu nebo nahrávky tak, jak je, beze ztráty, ve formátu Matroska",
+        ),
+        (
+            "The first sound track alone, as AAC in an M4A file",
+            "Samotná první zvuková stopa, jako AAC v souboru M4A",
+        ),
+        (
+            "One still picture of a film, as PNG",
+            "Jeden snímek z filmu, jako PNG",
+        ),
+        (
             "Who registered a domain or an address, from the registry",
             "Kdo si zaregistroval doménu nebo adresu, podle registru",
         ),
@@ -548,31 +568,31 @@ fn values(tool: &str, czech: bool) -> String {
     format!("{head}\n| --- | --- | --- |\n{}", rows.join("\n"))
 }
 
-/// What the reads of git take, each by itself. What all of them take stands first and once.
-fn reads(czech: bool) -> String {
+/// What the reads of git or the jobs of ffmpeg take, each by itself. What all of them take stands first and once.
+fn reads(of: &str, czech: bool) -> String {
     let reads = weapon_arsenal::TOOLS.iter();
-    let reads: Vec<_> = reads.filter(|t| t.program == "git").collect();
+    let reads: Vec<_> = reads.filter(|t| t.id.starts_with(of)).collect();
     let shared = |name: &str| {
         reads
             .iter()
             .all(|t| t.params().iter().any(|p| p.name == name))
     };
-    let row = |of: &str, p: &weapon_arsenal::Param| {
+    let row = |whose: &str, p: &weapon_arsenal::Param| {
         let help = if czech { p.help.cs } else { p.help.en };
         let (name, needed) = (p.name, yes(p.required, czech));
-        format!("| {of} | `{name}` | {needed} | {help} |")
+        format!("| {whose} | `{name}` | {needed} | {help} |")
     };
     let first = reads[0].params().into_iter().filter(|p| shared(p.name));
     let mut rows: Vec<_> = first
-        .map(|p| row(["all", "všechna"][czech as usize], p))
+        .map(|p| row(["all", "všechny"][czech as usize], p))
         .collect();
     for tool in &reads {
         let own = tool.params().into_iter().filter(|p| !shared(p.name));
         rows.extend(own.map(|p| row(&format!("`{}`", tool.id), p)));
     }
     let head = [
-        "| Read | Value | Needed | What it is |",
-        "| Čtení | Hodnota | Nutná | Co to je |",
+        "| Program | Value | Needed | What it is |",
+        "| Program | Hodnota | Nutná | Co to je |",
     ][czech as usize];
     format!("{head}\n| --- | --- | --- | --- |\n{}", rows.join("\n"))
 }
@@ -920,7 +940,8 @@ fn derived(name: &str) -> String {
         "arsenal-cs" => arsenal_in_czech(),
         "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
         "jq" | "jq-cs" => values("jq", name == "jq-cs"),
-        "git" | "git-cs" => reads(name == "git-cs"),
+        "git" | "git-cs" => reads("git-", name == "git-cs"),
+        "ffmpeg" | "ffmpeg-cs" => reads("ffmpeg-", name == "ffmpeg-cs"),
         "kinds" | "kinds-cs" => kinds(name == "kinds-cs"),
         "acquisitions" | "acquisitions-cs" => acquisitions(name == "acquisitions-cs"),
         "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),

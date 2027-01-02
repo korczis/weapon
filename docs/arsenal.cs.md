@@ -1,4 +1,4 @@
-<!-- of: f9f616a4 -->
+<!-- of: 66bfa4f9 -->
 # Arzenál: programy, které weapon spouští na tomto stroji
 
 *[English](arsenal.md)*
@@ -11,6 +11,7 @@ weapon arsenal tools                       # tabulka níže
 weapon arsenal run whois example.com       # pasivní program
 weapon arsenal local jq filter=.name input=people.json   # místní program
 weapon arsenal local git-log repo=some/clone              # další
+weapon arsenal local ffmpeg-probe input=film.mov          # a ještě jeden
 ```
 
 Aktivní program, tedy takový, který posílá pakety na cíl, od vás nejdřív potřebuje dvě věci: režim elevated
@@ -65,6 +66,11 @@ některý chybí, je to chyba, i s `--plan`.
 | `git-files` | místní | Soubory commitu, každý na svém řádku: práva, typ, otisk a cesta | `git --no-lazy-fetch -C REPO ls-tree -r --end-of-options AT PATH` |
 | `git-blame` | místní | Každý řádek souboru s commitem, autorem a časem, ze kterých pochází | `git --no-lazy-fetch -C REPO blame --no-textconv --date=iso-strict AT -- FILE` |
 | `git-refs` | místní | Větve, značky a další odkazy repozitáře, každý na svém řádku: otisk, typ a jméno | `git --no-lazy-fetch -C REPO for-each-ref --format=%(objectname)%09%(objecttype)%09%(refname) --end-of-options UNDER` |
+| `ffmpeg-probe` | místní | Co je ve filmu nebo nahrávce, jako JSON: formát, délka, obraz a zvuk | `ffprobe -hide_banner -loglevel warning -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -show_format -show_streams -of json=compact=1 -i fd: < INPUT` |
+| `ffmpeg-convert` | místní | Film jako MP4, které přehraje skoro cokoli (H.264 a AAC), na přání menší | `ffmpeg -nostdin -hide_banner -nostats -loglevel warning -filter_threads 1 -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -i fd: < INPUT -map_metadata -1 -map_chapters -1 -sn -dn -map 0:V:0 -map 0:a:0? -vf scale=-2:2*trunc(min(ih\,HEIGHT)/2) -c:v libx264 -pix_fmt yuv420p -crf QUALITY -c:a aac -threads 2 -f mp4 fd: > OUTPUT` |
+| `ffmpeg-cut` | místní | Část filmu nebo nahrávky tak, jak je, beze ztráty, ve formátu Matroska | `ffmpeg -nostdin -hide_banner -nostats -loglevel warning -filter_threads 1 -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -ss FROM -i fd: < INPUT -map_metadata -1 -map_chapters -1 -sn -dn -t LENGTH -map 0:V? -map 0:a? -c copy -f matroska fd: > OUTPUT` |
+| `ffmpeg-audio` | místní | Samotná první zvuková stopa, jako AAC v souboru M4A | `ffmpeg -nostdin -hide_banner -nostats -loglevel warning -filter_threads 1 -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -i fd: < INPUT -map_metadata -1 -map_chapters -1 -sn -dn -map 0:a:0 -c:a aac -f mp4 fd: > OUTPUT` |
+| `ffmpeg-picture` | místní | Jeden snímek z filmu, jako PNG | `ffmpeg -nostdin -hide_banner -nostats -loglevel warning -filter_threads 1 -protocol_whitelist fd -format_whitelist mov,matroska,avi,mpegts,ogg,mp3,flac,wav,aac -max_pixels 67108864 -threads 2 -ss AT -i fd: < INPUT -map_metadata -1 -map_chapters -1 -sn -dn -map 0:V:0 -vf scale=-2:2*trunc(min(ih\,HEIGHT)/2) -frames:v 1 -c:v png -f image2pipe fd: > OUTPUT` |
 <!-- /derived -->
 
 Tabulka se odvozuje z `TOOLS` v souboru
@@ -76,8 +82,9 @@ Tabulka se odvozuje z `TOOLS` v souboru
   držitel adres. To druhé plyne z toho, jak whois funguje; nezkoušelo se to.
 - **Aktivní** programy posílají pakety na cíl.
 - **Místní** programy nemají cíl a nic neposílají. Pracují s tím, co jim dáte, a to jen z příkazového řádku:
-  viz [jq nad tím, co mu dáte](#jq-nad-tím-co-mu-dáte) a
-  [git nad repozitářem, kterému nevěříte](#git-nad-repozitářem-kterému-nevěříte).
+  viz [jq nad tím, co mu dáte](#jq-nad-tím-co-mu-dáte),
+  [git nad repozitářem, kterému nevěříte](#git-nad-repozitářem-kterému-nevěříte) a
+  [ffmpeg nad filmem, kterému nevěříte](#ffmpeg-nad-filmem-kterému-nevěříte).
 
 ## Co běh potřebuje
 
@@ -187,9 +194,9 @@ mohou jmenovat programy a obyčejný `git log` jeden z nich spustí, aby ověři
 nic nestáhne a nic nezmění.
 
 <!-- derived:git-cs -->
-| Čtení | Hodnota | Nutná | Co to je |
+| Program | Hodnota | Nutná | Co to je |
 | --- | --- | --- | --- |
-| všechna | `repo` | ne | Složka repozitáře nebo složka v něm; bez ní ta, ve které jste |
+| všechny | `repo` | ne | Složka repozitáře nebo složka v něm; bez ní ta, ve které jste |
 | `git-log` | `count` | ne | Nejvýš kolik commitů; bez něj 100 |
 | `git-log` | `author` | ne | Jen commity s tímto textem ve jménu nebo adrese autora |
 | `git-log` | `message` | ne | Jen commity s tímto textem ve zprávě |
@@ -228,6 +235,51 @@ nic nestáhne a nic nezmění.
 
 Je potřeba git 2.45 nebo novější; starší skončí s kódem 129 dřív, než se na repozitář podívá. Který přepínač co z toho
 zavírá, říká [ADR 0028](adr/0028-git-only-reads-and-trusts-no-repository.md).
+
+## ffmpeg nad filmem, kterému nevěříte
+
+```sh
+weapon arsenal local ffmpeg-probe input=film.mov
+weapon arsenal local ffmpeg-convert input=film.mov output=small.mp4 height=720 --seconds 900
+weapon arsenal local ffmpeg-cut input=film.mov output=part.mkv from=90 length=30
+```
+
+Za filmem se může skrývat seznam: jmenuje další soubory nebo adresy, ffmpeg je otevře a co v nich najde, vloží do nového
+filmu. Řídí se obsahem, takže se seznam může jmenovat `film.mp4`. Těchto pět úloh otevře jen ten soubor, který uvedete,
+a nic jiného.
+
+<!-- derived:ffmpeg-cs -->
+| Program | Hodnota | Nutná | Co to je |
+| --- | --- | --- | --- |
+| všechny | `input` | ne | Film nebo nahrávka; bez něj soubor, ze kterého jde stdin, nikdy roura |
+| `ffmpeg-convert` | `height` | ne | Nejvýš kolik řádků pixelů má obraz, který se nikdy nezvětší; bez nich 2160 |
+| `ffmpeg-convert` | `quality` | ne | Kolik se ztratí: 16 málo a velký soubor, 40 hodně; bez ní 23 |
+| `ffmpeg-convert` | `output` | ano | Nový soubor s koncovkou `.mp4`; existující se odmítne |
+| `ffmpeg-cut` | `from` | ne | Sekunda, kde část začíná; film začne klíčovým snímkem před tím. Bez ní od začátku |
+| `ffmpeg-cut` | `length` | ano | Kolik má část sekund |
+| `ffmpeg-cut` | `output` | ano | Nový soubor s koncovkou `.mkv`; existující se odmítne |
+| `ffmpeg-audio` | `output` | ano | Nový soubor s koncovkou `.m4a`; existující se odmítne |
+| `ffmpeg-picture` | `at` | ne | Sekunda filmu, ze které snímek je; bez ní první snímek |
+| `ffmpeg-picture` | `height` | ne | Nejvýš kolik řádků pixelů má obraz, který se nikdy nezvětší; bez nich 2160 |
+| `ffmpeg-picture` | `output` | ano | Nový soubor s koncovkou `.png`; existující se odmítne |
+<!-- /derived -->
+
+- **Co vznikne.** `ffmpeg-convert` udělá H.264 a AAC v MP4, `ffmpeg-cut` beze ztráty zkopíruje, co v souboru je, do
+  formátu Matroska, `ffmpeg-audio` udělá M4A a `ffmpeg-picture` PNG. Název, místo, kapitoly a titulky filmu se vynechají.
+  `ffmpeg-probe` vypíše svůj JSON jako události `line`.
+- **Film** musí být soubor, protože ffmpeg v něm skáče tam a zpátky. Roura se odmítne. Může to být MP4, MOV, Matroska,
+  WebM, AVI, MPEG-TS, Ogg, MP3, FLAC, WAV nebo AAC. Playlist se odmítne, i když je neškodný.
+- **Nový soubor** zakládá weapon a existující nikdy nepřepíše. Když běh selže nebo se zastaví, weapon ho smaže, pokud
+  sám nebyl ukončen násilně.
+- **Co je zavřené.** Síť, každý další soubor, zařízení, vlastní filtry, hlášení do souboru a každá proměnná vašeho
+  prostředí.
+- **Konec.** Úloha, která dělá soubor, se zastaví po minutě nebo po době, kterou určíte pomocí `--seconds`, nejvýš po hodině,
+  a také když soubor přeroste 4 GiB. Dvě vlákna dekódují a dvě kódují. Paměť omezená není.
+- **Návratový kód** je ten od ffmpegu a `means` ho vysvětlí. 0 neříká, že byl film celý: co ffmpeg z poškozeného
+  nepřečetl, to chybí a dozvíte se to jen z jeho chybového výstupu.
+
+Je potřeba ffmpeg 6.0 nebo novější; starší skončí dřív, než film začne číst. `ffmpeg-convert` potřebuje takový, který je
+sestavený s x264. Který přepínač co z toho zavírá, říká [ADR 0029](adr/0029-ffmpeg-opens-the-one-file-it-is-handed.md).
 
 ## Kdo ho zastaví
 

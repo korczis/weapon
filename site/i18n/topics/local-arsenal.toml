@@ -1,6 +1,6 @@
 lab = "lookup"
 requires = ["command-line"]
-sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/git.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md", "docs/adr/0027-a-local-program-runs-from-the-command-line-only.md", "docs/adr/0028-git-only-reads-and-trusts-no-repository.md"]
+sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/git.rs", "crates/weapon-arsenal/src/media.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md", "docs/adr/0027-a-local-program-runs-from-the-command-line-only.md", "docs/adr/0028-git-only-reads-and-trusts-no-repository.md", "docs/adr/0029-ffmpeg-opens-the-one-file-it-is-handed.md"]
 title = { en = "The arsenal: programs on your own machine", cs = "Arzenál: programy na vašem stroji" }
 about = { en = "How weapon runs nmap, whois and other installed programs: what each may do, what a run needs and where the control ends.", cs = "Jak weapon spouští nmap, whois a další nainstalované programy: co který smí, co běh potřebuje a kde kontrola končí." }
 [abstract]
@@ -19,7 +19,7 @@ en = '''
 
 **Active** programs open connections to the target. Today there is one, `nmap`. A run of it has to state its ports, its rate and its longest duration. Finding which services answer is a technique that attackers use as well [@t1046], so it needs permission.
 
-**Local** programs have no target and send nothing. Today there are two, `jq` and `git`. They work on what you give them, and only [from the command line](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): nobody asks them over HTTP, MCP or Rhai. `jq` takes JSON apart, from a file or from what you pipe into weapon:
+**Local** programs have no target and send nothing. Today there are three, `jq`, `git` and `ffmpeg`. They work on what you give them, and only [from the command line](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): nobody asks them over HTTP, MCP or Rhai. `jq` takes JSON apart, from a file or from what you pipe into weapon:
 
 ```sh
 weapon arsenal local jq filter=.name input=people.json
@@ -32,13 +32,19 @@ The filter may come from somebody else. So it [reads nothing but its input](test
 ```sh
 weapon arsenal local git-log repo=some/clone count=20
 ```
+
+`ffmpeg` works on a film or a recording, which may be a list in disguise. Such a list names other files or addresses, and ffmpeg puts what it finds there into the new film. The five jobs, `ffmpeg-probe`, `ffmpeg-convert`, `ffmpeg-cut`, `ffmpeg-audio` and `ffmpeg-picture`, [open no other file](test:weapon/media::a_file_that_names_others_opens_none_of_them) and [call nobody](test:weapon/media::nobody_is_called). The new file is [never written over another](test:weapon/media::a_new_file_is_never_written_over_another), and [half a file is not left behind](test:weapon/media::a_part_of_a_file_is_not_left_behind).
+
+```sh
+weapon arsenal local ffmpeg-convert input=film.mov output=small.mp4 height=720
+```
 '''
 cs = '''
 **Pasivní** programy se ptají registrů, webových archivů nebo jmenného serveru: `whois`, `dig`, `subfinder`, `gau` a `dnstwist`. Cíl si jich přesto může všimnout ve dvou případech. Jmenný server na vašem stroji, který překládá sám, se ptá jmenných serverů cíle. A `whois` jde za odkazem registru na server, který záznam má, a ten může provozovat držitel adres; plyne to z toho, jak whois funguje, a nezkoušeli jsme to. Pasivní neznamená nepozorovaný, protože ten, koho se ptáte, se dozví, na co.
 
 **Aktivní** programy otevírají spojení na cíl. Dnes je tu jeden, `nmap`. Jeho běh musí uvést porty, rychlost a nejdelší dobu trvání. Zjišťování, které služby odpovídají, používají i útočníci [@t1046], a proto k němu patří povolení.
 
-**Místní** programy nemají cíl a nic neposílají. Dnes jsou tu dva, `jq` a `git`. Pracují s tím, co jim dáte, a to jen [z příkazového řádku](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): přes HTTP, MCP ani Rhai se jich nikdo nezeptá. `jq` rozebírá JSON ze souboru nebo z toho, co do weaponu pošlete rourou:
+**Místní** programy nemají cíl a nic neposílají. Dnes jsou tu tři, `jq`, `git` a `ffmpeg`. Pracují s tím, co jim dáte, a to jen [z příkazového řádku](test:weapon/local::a_local_program_is_reached_from_the_command_line_only): přes HTTP, MCP ani Rhai se jich nikdo nezeptá. `jq` rozebírá JSON ze souboru nebo z toho, co do weaponu pošlete rourou:
 
 ```sh
 weapon arsenal local jq filter=.name input=people.json
@@ -50,6 +56,12 @@ Filtr může napsat někdo jiný. Proto [nečte nic kromě svého vstupu](test:w
 
 ```sh
 weapon arsenal local git-log repo=some/clone count=20
+```
+
+`ffmpeg` pracuje s filmem nebo nahrávkou, za kterými se může skrývat seznam. Ten jmenuje další soubory nebo adresy a ffmpeg vloží do nového filmu, co v nich najde. Pět úloh, `ffmpeg-probe`, `ffmpeg-convert`, `ffmpeg-cut`, `ffmpeg-audio` a `ffmpeg-picture`, [žádný další soubor neotevře](test:weapon/media::a_file_that_names_others_opens_none_of_them) a [nikomu se neozve](test:weapon/media::nobody_is_called). Nový soubor [nikdy nepřepíše jiný](test:weapon/media::a_new_file_is_never_written_over_another) a [půlka souboru po něm nezůstane](test:weapon/media::a_part_of_a_file_is_not_left_behind).
+
+```sh
+weapon arsenal local ffmpeg-convert input=film.mov output=small.mp4 height=720
 ```
 '''
 [[sections]]
