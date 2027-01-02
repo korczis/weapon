@@ -57,7 +57,8 @@ where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
-    let mut reader = BufReader::new(input).lines();
+    // Lines of bytes: one that is no text is a broken message, and not the end of the session.
+    let mut reader = BufReader::new(input).split(b'\n');
     // Dropped on an error of the output, they end every call.
     let mut calls = JoinSet::new();
     let mut running = HashMap::new();
@@ -65,11 +66,16 @@ where
     loop {
         let answer = tokio::select! {
             Some(done) = calls.join_next() => answered(done, &mut running),
-            line = reader.next_line() => {
+            line = reader.next_segment() => {
                 let Some(line) = line? else { break };
-                match serde_json::from_str::<Value>(&line) {
-                    _ if line.trim().is_empty() => None,
+                match serde_json::from_slice::<Value>(&line) {
+                    _ if line.trim_ascii().is_empty() => None,
                     Err(e) => Some(err(Value::Null, -32700, &format!("parse error: {e}"))),
+                    // Without a word, whoever sent a list of requests would wait for ever.
+                    Ok(asked) if !asked.is_object() => {
+                        let why = "invalid request: a message is one JSON object, and a list of them is not taken";
+                        Some(err(Value::Null, -32600, why))
+                    }
                     Ok(asked) if asked["method"] == "notifications/cancelled" => {
                         let id = asked["params"]["requestId"].to_string();
                         if let Some(call) = running.remove(&id) {
@@ -638,6 +644,39 @@ mod tests {
         assert!(out.contains(PROTOCOL_VERSION), "got: {out}");
         assert!(out.contains("parse error"), "got: {out}");
         task.await.unwrap().unwrap();
+    }
+
+    /// Whoever sends something that is no message is told so, and the next question is still answered.
+    #[tokio::test]
+    async fn a_broken_message_is_answered_and_ends_nothing() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (mut client, server) = tokio::io::duplex(8192);
+        let (sr, sw) = tokio::io::split(server);
+        let task = tokio::spawn(async move { run(state(), sr, sw).await });
+        let sent: [&[u8]; 6] = [
+            b"[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]\n",
+            b"42\n",
+            b"{\"\xff\xfe\"}\n",
+            b"{\"jsonrpc\":\"2.0\",\n",
+            b" \r\n",
+            b"{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}\r\n",
+        ];
+        for line in sent {
+            client.write_all(line).await.unwrap();
+        }
+        client.shutdown().await.unwrap();
+        let mut out = String::new();
+        client.read_to_string(&mut out).await.unwrap();
+        task.await.unwrap().unwrap();
+        let told: Vec<Value> = out
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        let codes: Vec<_> = told.iter().map(|a| a["error"]["code"].clone()).collect();
+        let wanted = json!([-32600, -32600, -32700, -32700, null]);
+        assert_eq!(json!(codes), wanted, "{out}");
+        assert!(told[..4].iter().all(|a| a["id"].is_null()), "{out}");
+        assert_eq!(told[4]["id"], 2, "{out}");
     }
 
     #[tokio::test]

@@ -1742,3 +1742,21 @@ by = "A. Golmohammadi, M. Zhang, A. Arcuri, 2023"
 work = "Testing RESTful APIs: A Survey"
 venue = "ACM Transactions on Software Engineering and Methodology"
 href = "https://doi.org/10.1145/3617175"
+[rfc9413]
+by = "M. Thomson, D. Schinazi, 2023"
+work = "RFC 9413: Maintaining Robust Protocols"
+href = "https://www.rfc-editor.org/rfc/rfc9413"
+[langsec]
+by = "L. Sassaman, M. L. Patterson, S. Bratus, M. E. Locasto, 2013"
+work = "Security Applications of Formal Language Theory"
+venue = "IEEE Systems Journal"
+href = "https://doi.org/10.1109/JSYST.2012.2222000"
+[mcp-landscape]
+by = "X. Hou, Y. Zhao, S. Wang, H. Wang, 2025"
+work = "Model Context Protocol (MCP): Landscape, Security Threats, and Future Research Directions"
+venue = "arXiv"
+href = "https://arxiv.org/abs/2503.23278"
+[mcp-2025-11]
+by = "Model Context Protocol"
+work = "Specification, revision 2025-11-25: Tools"
+href = "https://modelcontextprotocol.io/specification/2025-11-25/server/tools"

@@ -220,6 +220,49 @@ cs = [
 ]
 
 [[claim]]
+file = "site/i18n/topics/mcp-server.toml"
+en = [
+  "| a request for the tools | {topic-mcp-server/answers/the tools are asked for=result?result|another} |",
+  "| a call of a tool that succeeds | {topic-mcp-server/answers/a tool that succeeds=result?result|another} |",
+  "| a call of a recipe that fails | {topic-mcp-server/answers/a recipe that fails=result?result|another} |",
+  "| a call of a recipe marked `high` | {topic-mcp-server/answers/a recipe marked high=tool error?tool error|another} |",
+  "| an unknown capability | {topic-mcp-server/answers/an unknown capability=tool error?tool error|another} |",
+  "| a misspelt argument | {topic-mcp-server/answers/a misspelt argument=tool error?tool error|another} |",
+  "| an unknown tool | {topic-mcp-server/answers/an unknown tool=tool error?tool error|another} |",
+  "| a misspelt name beside the arguments | {topic-mcp-server/answers/a misspelt name in the call=error -32602?`-32602`|another} |",
+  "| an unknown method | {topic-mcp-server/answers/an unknown method=error -32601?`-32601`|another} |",
+  "| a request without a method | {topic-mcp-server/answers/a request without a method=error -32601?`-32601`|another} |",
+  "| a request without the version of JSON-RPC | {topic-mcp-server/answers/a request without the version of JSON-RPC=result?result|another} |",
+  "| a request before the greeting | {topic-mcp-server/answers/a request before the greeting=result?result|another} |",
+  "| a notification | {topic-mcp-server/answers/a notification=silence?none|another} |",
+  "| half a message | {topic-mcp-server/answers/half a message=error -32700?`-32700`|another} |",
+  "| a line that is no text | {topic-mcp-server/answers/a line that is not in UTF-8=error -32700?`-32700`|another} |",
+  "| a number | {topic-mcp-server/answers/a number in place of a message=error -32600?`-32600`|another} |",
+  "| two requests in one list | {topic-mcp-server/answers/two requests in one list=error -32600?`-32600`|another} |",
+  "We send {topic-mcp-server/messages:w} messages",
+]
+cs = [
+  "| žádost o nástroje | {topic-mcp-server/answers/the tools are asked for=result?výsledek|jiná} |",
+  "| volání nástroje, který uspěje | {topic-mcp-server/answers/a tool that succeeds=result?výsledek|jiná} |",
+  "| volání receptu, který selže | {topic-mcp-server/answers/a recipe that fails=result?výsledek|jiná} |",
+  "| volání receptu se stupněm `high` | {topic-mcp-server/answers/a recipe marked high=tool error?chyba nástroje|jiná} |",
+  "| neznámá schopnost | {topic-mcp-server/answers/an unknown capability=tool error?chyba nástroje|jiná} |",
+  "| překlep v názvu argumentu | {topic-mcp-server/answers/a misspelt argument=tool error?chyba nástroje|jiná} |",
+  "| neznámý nástroj | {topic-mcp-server/answers/an unknown tool=tool error?chyba nástroje|jiná} |",
+  "| překlep ve jméně vedle argumentů | {topic-mcp-server/answers/a misspelt name in the call=error -32602?`-32602`|jiná} |",
+  "| neznámá metoda | {topic-mcp-server/answers/an unknown method=error -32601?`-32601`|jiná} |",
+  "| požadavek bez metody | {topic-mcp-server/answers/a request without a method=error -32601?`-32601`|jiná} |",
+  "| požadavek bez verze JSON-RPC | {topic-mcp-server/answers/a request without the version of JSON-RPC=result?výsledek|jiná} |",
+  "| požadavek před pozdravem | {topic-mcp-server/answers/a request before the greeting=result?výsledek|jiná} |",
+  "| oznámení | {topic-mcp-server/answers/a notification=silence?žádná|jiná} |",
+  "| půlka zprávy | {topic-mcp-server/answers/half a message=error -32700?`-32700`|jiná} |",
+  "| řádek, který není textem | {topic-mcp-server/answers/a line that is not in UTF-8=error -32700?`-32700`|jiná} |",
+  "| číslo | {topic-mcp-server/answers/a number in place of a message=error -32600?`-32600`|jiná} |",
+  "| dva požadavky v jednom seznamu | {topic-mcp-server/answers/two requests in one list=error -32600?`-32600`|jiná} |",
+  "Posíláme {topic-mcp-server/messages:w} zpráv",
+]
+
+[[claim]]
 file = "docs/arsenal.md"
 says = [
   "Up to {arsenal/targets} addresses, networks and ranges can be given",

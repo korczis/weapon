@@ -2,16 +2,78 @@ lab = "rpc"
 requires = ["capability-contract", "http-openapi"]
 sources = ["crates/weapon/src/mcp.rs", "crates/weapon/assets/webmcp.js", "crates/weapon-core/src/operations.rs", "crates/weapon/src/app.rs"]
 title = { en = "The MCP server: capabilities for an agent", cs = "Server MCP: schopnosti pro agenta" }
-about = { en = "How weapon speaks the Model Context Protocol over standard input and output: framing, the two kinds of failure, its tools and their gaps.", cs = "Jak weapon mluví protokolem Model Context Protocol přes standardní vstup a výstup: rámce, dva druhy selhání, jeho nástroje a jejich mezery." }
+about = { en = "What a strict client gets from weapon's MCP server for right, wrong and broken messages, and who learns of each failure.", cs = "Co dostane přísný klient od serveru MCP na správné, chybné a rozbité zprávy a kdo se o kterém selhání dozví." }
+keywords = { en = "Model Context Protocol, JSON-RPC, error handling, protocol conformance, language-model agents, tool calls", cs = "Model Context Protocol, JSON-RPC, zpracování chyb, shoda s protokolem, agenti s jazykovým modelem, volání nástrojů" }
+
 [abstract]
 en = '''
-The Model Context Protocol gives language-model agents a uniform way to find and call tools. weapon implements the part it needs, tools, as a process that reads requests from standard input and writes replies to standard output. The page explains the messages, separates protocol errors from tool errors, and lists where the implementation is narrower than the protocol.
+The Model Context Protocol gives language-model agents a uniform way to find and call tools. weapon implements the part it needs as a process that reads requests from standard input and writes replies to standard output. An agent reaches it through a client program, so a failure has two possible readers: the client or the model. This paper asks whether every message of a strict client gets a valid answer, and whether the answer reaches the one who can mend the fault. We send seventeen messages, from right ones to broken ones. Before this work a list of requests and a bare number were met with silence, and a line that is no text ended the server. Both are repaired. What stays is a choice that no revision of the protocol shares in full: an unknown tool is told to the model, where the protocol tells the client.
 '''
 cs = '''
-Model Context Protocol dává agentům s jazykovým modelem jednotný způsob, jak najít a zavolat nástroje. weapon z něj implementuje část, kterou potřebuje, tedy nástroje, jako proces, který čte požadavky ze standardního vstupu a odpovědi píše na standardní výstup. Stránka vysvětluje zprávy, odlišuje chyby protokolu od chyb nástroje a uvádí, kde je implementace užší než protokol.
+Model Context Protocol dává agentům s jazykovým modelem jednotný způsob, jak najít a zavolat nástroje. weapon z něj implementuje část, kterou potřebuje, jako proces, který čte požadavky ze standardního vstupu a odpovědi píše na standardní výstup. Agent se k němu dostane přes klientský program, takže selhání může číst buď klient, nebo model. Text se ptá, jestli každá zpráva přísného klienta dostane platnou odpověď a jestli se ta odpověď dostane k tomu, kdo může chybu napravit. Posíláme sedmnáct zpráv, od správných po rozbité. Před touto prací server na seznam požadavků a na holé číslo mlčel a řádek, který nebyl textem, ho ukončil. Obojí je opravené. Zůstává volba, kterou s námi celou nesdílí žádná revize protokolu: o neznámém nástroji se dozví model, kdežto podle protokolu klient.
 '''
+
+[question]
+en = '''
+Does every message of a strict client get a valid answer, and does a failure reach the one who can mend it?
+'''
+cs = '''
+Dostane každá zpráva přísného klienta platnou odpověď a dostane se selhání k tomu, kdo ho může napravit?
+'''
+
+[[contributions]]
+en = "The answers to seventeen messages, each judged by the rules that a strict client applies ([tab:judged])."
+cs = "Odpovědi na sedmnáct zpráv, každá posouzená podle pravidel přísného klienta ([tab:judged])."
+[[contributions]]
+en = "The repair of two cases in which a client waited for ever or lost the server."
+cs = "Oprava dvou případů, kdy klient čekal navždy nebo o server přišel."
+[[contributions]]
+en = "A comparison of weapon's choice between the two kinds of error with three revisions of the protocol ([tab:revisions])."
+cs = "Porovnání toho, jak weapon volí mezi dvěma druhy chyb, se třemi revizemi protokolu ([tab:revisions])."
+
+[evidence]
+en = '''
+The answers were [taken from the built server](test:experiments/topic-mcp-server), one process for each message. Whether a model really corrects itself after a tool error better than after an error of its client was not measured, and no model took part. That the order of messages does not matter is held by other tests, not by this experiment.
+'''
+cs = '''
+Odpovědi pocházejí [ze sestaveného serveru](test:experiments/topic-mcp-server), pro každou zprávu z vlastního procesu. Jestli se model po chybě nástroje opraví lépe než po chybě svého klienta, jsme neměřili a žádný model se toho neúčastnil. Že na pořadí zpráv nezáleží, hlídají jiné testy, ne tento experiment.
+'''
+
+[situation]
+en = '''
+An agent is to run the tests of a project. It calls `weapon_invoke` and misspells the name of the recipe. Somebody has to notice. If the client program gets the error, it may show a red line to a person, or end the conversation, or swallow it. If the model gets it as text, it can list the recipes and try the right one.
+
+Now turn it round. The client, and not the model, has a fault: it sends two requests as one list, because an older revision of the protocol allowed that. The model cannot help here and is not even told. The client must learn of it, and the worst answer is none. A request without an answer looks exactly like a tool that takes long, so the client waits, the model waits for the client, and the person sees an agent that is "working". Until this page was written, weapon gave that answer. The situation is constructed, the silence was real.
+'''
+cs = '''
+Agent má spustit testy projektu. Zavolá `weapon_invoke` a splete si jméno receptu. Někdo si toho musí všimnout. Když chybu dostane klientský program, ukáže možná člověku červený řádek, možná ukončí rozhovor, možná ji spolkne. Když ji jako text dostane model, může si vypsat recepty a zkusit ten správný.
+
+A teď obráceně. Chybu nemá model, ale klient: posílá dva požadavky jako jeden seznam, protože to starší revize protokolu dovolovala. Model tu nepomůže a ani se o tom nedozví. Dozvědět se to musí klient a nejhorší odpověď je žádná. Požadavek bez odpovědi vypadá úplně stejně jako nástroj, kterému to dlouho trvá, takže klient čeká, model čeká na klienta a člověk vidí agenta, který „pracuje“. Dokud nevznikla tahle stránka, odpovídal weapon přesně takhle. Situace je smyšlená, to mlčení bylo skutečné.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**The layers below.** JSON-RPC 2.0 says that a request gets a response, that a notification gets none, and that a message which cannot be read or is no request is answered with an error whose `id` is null [@jsonrpc]. MCP adds its own rules for the channel and a second way to fail, inside a successful answer [@mcp-2024].
+
+**How strict to be.** An old advice tells programs to be liberal in what they accept. RFC 9413 argues that tolerating unexpected input is no longer the best practice in all situations, since faults that nobody reports settle in and later become part of the protocol [@rfc9413]. Sassaman and co-authors go further and treat the input of a program as a language: what is not in the language is to be refused by the reader, before anything works with it [@langsec]. A refusal also has to be spoken, and that is where weapon fell short.
+
+**Agents as readers.** Greshake and co-authors showed that text from elsewhere can give orders to a model which reads it [@injection]. AgentDojo made a test bed of such attacks on agents that call tools [@agentdojo]. Hou and co-authors describe the life of an MCP server in four phases and list 16 threat scenarios [@mcp-landscape]. The text of an error is such a text as well. weapon writes its own, and the words of other programs in it stay marked as data.
+'''
+cs = '''
+**Vrstvy pod tím.** JSON-RPC 2.0 říká, že požadavek dostane odpověď, oznámení ne a zpráva, kterou nelze přečíst nebo která není požadavkem, dostane chybu s prázdným `id` [@jsonrpc]. MCP přidává vlastní pravidla pro kanál a druhý způsob selhání, uvnitř úspěšné odpovědi [@mcp-2024].
+
+**Jak být přísný.** Stará rada říká, aby programy byly shovívavé v tom, co přijímají. RFC 9413 tvrdí, že tolerovat neočekávaný vstup už není nejlepší postup za všech okolností, protože chyby, které nikdo neohlásí, se usadí a časem se stanou součástí protokolu [@rfc9413]. Sassaman se spoluautory jde dál a vstup programu bere jako jazyk: co do jazyka nepatří, má odmítnout už čtení, dřív, než s tím začne cokoli pracovat [@langsec]. Odmítnutí se ale také musí vyslovit a právě v tom měl weapon mezeru.
+
+**Agent jako čtenář.** Greshake se spoluautory ukázal, že cizí text může modelu, který ho čte, dávat příkazy [@injection]. AgentDojo z takových útoků na agenty volající nástroje udělal zkušební prostředí [@agentdojo]. Hou se spoluautory popisuje život serveru MCP ve čtyřech fázích a uvádí 16 scénářů hrozeb [@mcp-landscape]. I text chyby je takový text. weapon píše vlastní a slova cizích programů v něm zůstávají označená jako data.
+'''
+
 [[sections]]
 id = "framing"
+role = "model"
 title = { en = "One line, one message", cs = "Jeden řádek, jedna zpráva" }
 [sections.text]
 en = '''
@@ -32,22 +94,49 @@ Standardní výstup nese protokol, takže nic jiného na něj nesmí: vlastní h
 
 Klient se musí dozvědět, jak server spustit. Repozitář weaponu to pro sebe říká v souboru `.mcp.json`: agent, který v něm pracuje, [najde nástroje](test:weapon/registration::an_agent_in_this_repository_finds_the_tools_of_weapon), jakmile je program nainstalovaný a člověk server schválil. Záznam jmenuje jen tuto složku a [nechává `exec` i `elevated` vypnuté](test:weapon/registration::the_registration_opens_nothing_that_is_closed).
 '''
+
 [[sections]]
 id = "failures"
+role = "model"
 title = { en = "Two ways to fail", cs = "Dva způsoby selhání" }
 [sections.text]
 en = '''
 The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON [has the code -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [an unknown method -32601](test:weapon/mcp::tests::unknown_method_errors). A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command, a missing argument and [an unknown tool end this way](test:weapon/mcp::tests::unknown_tool_errors). So does [a misspelt argument](test:weapon/mcp::tests::every_tool_refuses_an_argument_it_does_not_know), in every tool: `weapon_list` with a misspelt filter names the ones it knows and returns no list. The lab knows only the names of the tools and does not judge their arguments.
 
 The difference decides who learns of it. A protocol error is handled by the client program. A tool error is text that the model reads and can act on, for example by listing the capabilities and choosing an existing one.
+
+[fig:failures] shows both ways. A message that is no object, such as a number or a list of requests, [gets the code `-32600`](test:weapon/mcp::tests::a_broken_message_is_answered_and_ends_nothing), and a line that is no text gets `-32700`; the process goes on with the next line.
 '''
 cs = '''
 Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON [má kód -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [neznámá metoda -32601](test:weapon/mcp::tests::unknown_method_errors). **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz, chybějící argument i [neznámý nástroj](test:weapon/mcp::tests::unknown_tool_errors). [Překlep v názvu argumentu](test:weapon/mcp::tests::every_tool_refuses_an_argument_it_does_not_know) také, a to u každého nástroje: `weapon_list` s překlepem ve filtru vyjmenuje ty, které zná, a žádný seznam nevrátí. Laboratoř zná jen názvy nástrojů a jejich argumenty neposuzuje.
 
 Na rozdílu záleží, kdo se o selhání dozví. Chybu protokolu zpracuje klientský program. Chyba nástroje je text, který čte model a může podle něj jednat, například vypsat schopnosti a vybrat existující.
+
+Oba způsoby ukazuje [fig:failures]. Zpráva, která není objektem, třeba číslo nebo seznam požadavků, [má kód `-32600`](test:weapon/mcp::tests::a_broken_message_is_answered_and_ends_nothing) a řádek v nečitelném kódování `-32700`; proces pak pokračuje dalším řádkem.
 '''
+[sections.figure]
+caption = { en = "Who reads a failure. An error of the protocol ends at the client, an error of a tool goes on to the model", cs = "Kdo čte selhání. Chyba protokolu končí u klienta, chyba nástroje jde dál k modelu" }
+nodes = [
+  { id = "model", kind = "surface", label = { en = "language model", cs = "jazykový model" } },
+  { id = "client", kind = "surface", label = { en = "client program", cs = "klientský program" } },
+  { id = "reader", kind = "defense", label = { en = "weapon reads the line", cs = "weapon čte řádek" } },
+  { id = "tool", kind = "core", label = { en = "tool and its rules", cs = "nástroj a jeho pravidla" } },
+  { id = "protocol", kind = "defense", label = { en = "protocol error", cs = "chyba protokolu" } },
+  { id = "result", kind = "core", label = { en = "result or tool error", cs = "výsledek nebo chyba nástroje" } },
+]
+edges = [
+  ["model", "client", "default"],
+  ["client", "reader", "default"],
+  ["reader", "tool", "default"],
+  ["reader", "protocol", "default"],
+  ["tool", "result", "default"],
+  ["protocol", "client", "default"],
+  ["result", "model", "default"],
+]
+
 [[sections]]
 id = "tools"
+role = "model"
 title = { en = "The tools", cs = "Nástroje" }
 [sections.text]
 en = '''
@@ -64,6 +153,8 @@ en = '''
 A request that one of these rules turns down leaves a `refused` line in the [audit log](topic:audit-log). Reading weapon's own registry leaves none when it succeeds. A call to a joined server or a library always leaves one, even when it only reads.
 
 The number of tools stays the same however many capabilities there are. An agent does not receive a hundred tool definitions in its context; it lists and then invokes. The price is that the arguments of a recipe are not described by a schema.
+
+With orchestration off none of the operations runs, whatever else is open; [a theorem on the model](test:proofs/Tools.nothing_without_orchestrate) says so for all combinations of [the modes](src:docs/settings.md). The list of operations also gives [`lookup`](op:lookup) and the others their form in the console. Reading long answers costs time too: [a benchmark asks for one of ten thousand values](test:benchmarks/operation_call_10000_values).
 '''
 cs = '''
 - `weapon_summary`, `weapon_list` a `weapon_describe` čtou [registr](topic:capability-contract), `weapon_discover` ho sestaví znovu. Kromě souhrnu vyžadují zapnutou introspekci. Seznam lze filtrovat podle druhu, štítku a textu a neznámý druh je chyba.
@@ -79,9 +170,13 @@ cs = '''
 Požadavek, který některé z těchto pravidel odmítne, zanechá v [auditním logu](topic:audit-log) řádek `refused`. Čtení vlastního registru weaponu, které projde, žádný. Volání připojeného serveru nebo knihovny ho zanechá vždy, i když jen čte.
 
 Počet nástrojů je stejný, ať je schopností kolik chce. Agent nedostane do kontextu sto definic, nejdřív si vypíše seznam a pak volá. Cenou je, že argumenty receptu nepopisuje žádné schéma.
+
+Při vypnutém řízení schopností neproběhne žádná operace, ať je otevřené cokoli jiného; pro všechny kombinace [režimů](src:docs/settings.md) to říká [věta o modelu](test:proofs/Tools.nothing_without_orchestrate). Ze seznamu operací pochází i formulář, který má [`lookup`](op:lookup) a ostatní v konzoli. Čas stojí i čtení dlouhých odpovědí: [benchmark si říká o odpověď s deseti tisíci hodnotami](test:benchmarks/operation_call_10000_values).
 '''
+
 [[sections]]
 id = "webmcp"
+role = "model"
 title = { en = "The agent of a browser", cs = "Agent v prohlížeči" }
 [sections.text]
 en = '''
@@ -114,15 +209,181 @@ Agent, který umí ve vašem prohlížeči i klikat, může tlačítko stisknout
 
 Návrh pojmenovává rozhraní `window.toolManager`. Chrome 153 až 161 má místo něj `document.modelContext`, a to za přepínačem nebo ve zkušebním provozu. Konzole zná obojí. V prohlížeči, který nemá ani jedno, to řekne a formuláře fungují jako dřív. Tento veřejný web žádnému agentovi nic nenabízí.
 '''
+
 [[sections]]
-id = "gaps"
-title = { en = "Where it is narrower than the protocol", cs = "Kde je užší než protokol" }
+id = "strict"
+role = "method"
+title = { en = "A strict client", cs = "Přísný klient" }
 [sections.text]
+en = '''
+The experiment plays a client that forgives nothing. For each message it starts `weapon mcp` in a folder with three recipes, writes one line, and after it a `ping` with an `id` of its own. When the ping is answered and nothing else has come, the message was met with silence; when the ping stays without an answer, the server has ended.
+
+An answer counts as valid when it is exactly one, says version 2.0 of JSON-RPC, has either a result or an error and not both, and carries the `id` of the request, or null for a message whose `id` cannot be known. A valid answer is then sorted: a result, a tool error, or a protocol error with its code.
+
+```sh
+node docs/experiments/topic-mcp-server/run.mjs target/debug/weapon
+```
+
+The messages follow the two specifications and the faults that we expect of clients: a misspelt name at three levels, a method that weapon does not have, missing parts, half a line, bytes that are no text. They are no sample of what real clients send.
+'''
+cs = '''
+Experiment hraje klienta, který nic neodpouští. Pro každou zprávu spustí `weapon mcp` ve složce se třemi recepty, zapíše jeden řádek a za něj `ping` s vlastním `id`. Když na ping přijde odpověď a nic jiného nepřišlo, server na zprávu mlčel; když zůstane bez odpovědi i ping, server skončil.
+
+Odpověď uznáme za platnou, když je právě jedna, hlásí se k JSON-RPC 2.0, má buď výsledek, nebo chybu a ne obojí, a nese `id` požadavku, případně null u zprávy, jejíž `id` poznat nelze. Platnou odpověď pak zařadíme: výsledek, chyba nástroje, nebo chyba protokolu s kódem.
+
+```sh
+node docs/experiments/topic-mcp-server/run.mjs target/debug/weapon
+```
+
+Zprávy vycházejí z obou specifikací a z chyb, které u klientů čekáme: překlep na třech úrovních, metoda, kterou weapon nemá, chybějící části, půlka řádku, bajty, které nejsou textem. Vzorkem toho, co posílají skuteční klienti, nejsou.
+'''
+
+[[sections]]
+id = "judged"
+role = "evaluation"
+title = { en = "What comes back", cs = "Co se vrátí" }
+[sections.text]
+en = '''
+[tab:judged] has the answers after the repair. Every request and every broken message gets one valid answer, and the only silence is the one that the protocol asks for. Before it the last two rows were silent and the row above them ended the process, with every call that was still at work.
+
+Two rows are worth a pause. A recipe that fails is a **result**, and its exit code stands in the answer: the tool did its work, and that work was to report a failure. A model that looks only at `isError` takes a broken build for a good one, as a client of the [HTTP surface](topic:http-openapi) does with the status 200. And a misspelt name of a parameter beside `arguments` is a fault of the client, which the model did not write, so the client gets it, with `-32602`.
+
+The client asked for the revision 2025-06-18 and was offered 2024-11-05. The protocol allows that: a server names a revision that it speaks, and a client that does not speak it closes the connection [@mcp-2024].
+'''
+cs = '''
+Odpovědi po opravě uvádí [tab:judged]. Každý požadavek i každá rozbitá zpráva dostane jednu platnou odpověď a server mlčí jen tam, kde to protokol žádá. Před opravou mlčel v posledních dvou řádcích a řádek nad nimi proces ukončil i se všemi voláními, která ještě běžela.
+
+U dvou řádků stojí za to se zastavit. Recept, který selže, je **výsledek** a jeho návratový kód je v odpovědi: nástroj svou práci udělal a tou prací bylo ohlásit selhání. Model, který se dívá jen na `isError`, bude nepovedený překlad pokládat za dobrý, stejně jako klient [rozhraní HTTP](topic:http-openapi) u stavu 200. A překlep ve jméně parametru vedle `arguments` je chyba klienta, model ho nenapsal, takže ji s kódem `-32602` dostane klient.
+
+Klient žádal o revizi 2025-06-18 a server nabídl 2024-11-05. Protokol to dovoluje: server jmenuje revizi, kterou umí, a klient, který ji neumí, spojení ukončí [@mcp-2024].
+'''
+[sections.table]
+caption = { en = "What a strict client gets for each message, and who reads it. Measured after the repair", cs = "Co přísný klient dostane na kterou zprávu a kdo to čte. Změřeno po opravě" }
+[sections.table.body]
+en = '''
+| The message | The answer | Read by |
+|---|---|---|
+| a request for the tools | result | the client |
+| a call of a tool that succeeds | result | the model |
+| a call of a recipe that fails | result | the model |
+| a call of a recipe marked `high` | tool error | the model |
+| an unknown capability | tool error | the model |
+| a misspelt argument | tool error | the model |
+| an unknown tool | tool error | the model |
+| a misspelt name beside the arguments | `-32602` | the client |
+| an unknown method | `-32601` | the client |
+| a request without a method | `-32601` | the client |
+| a request without the version of JSON-RPC | result | the client |
+| a request before the greeting | result | the client |
+| a notification | none | nobody |
+| half a message | `-32700` | the client |
+| a line that is no text | `-32700` | the client |
+| a number | `-32600` | the client |
+| two requests in one list | `-32600` | the client |
+'''
+cs = '''
+| Zpráva | Odpověď | Čte ji |
+|---|---|---|
+| žádost o nástroje | výsledek | klient |
+| volání nástroje, který uspěje | výsledek | model |
+| volání receptu, který selže | výsledek | model |
+| volání receptu se stupněm `high` | chyba nástroje | model |
+| neznámá schopnost | chyba nástroje | model |
+| překlep v názvu argumentu | chyba nástroje | model |
+| neznámý nástroj | chyba nástroje | model |
+| překlep ve jméně vedle argumentů | `-32602` | klient |
+| neznámá metoda | `-32601` | klient |
+| požadavek bez metody | `-32601` | klient |
+| požadavek bez verze JSON-RPC | výsledek | klient |
+| požadavek před pozdravem | výsledek | klient |
+| oznámení | žádná | nikdo |
+| půlka zprávy | `-32700` | klient |
+| řádek, který není textem | `-32700` | klient |
+| číslo | `-32600` | klient |
+| dva požadavky v jednom seznamu | `-32600` | klient |
+'''
+
+[[sections]]
+id = "revisions"
+role = "evaluation"
+title = { en = "Against three revisions of the protocol", cs = "Proti třem revizím protokolu" }
+[sections.text]
+en = '''
+The protocol changed its mind about wrong arguments. The revisions of 2024 and of June 2025 list unknown tools and invalid arguments among the protocol errors [@mcp-2024] [@mcp-tools]. The revision of November 2025 says that a wrong input is to be told as a tool error, so that the model can correct itself, and leaves unknown tools with the protocol [@mcp-2025-11]. weapon tells the model both, and did so before the change. [tab:revisions] sets them side by side.
+
+By the letter of the revision that weapon announces, it is wrong twice, and by the newest once. We keep the choice for the unknown tool. A model that invents the name of a tool is the one who can choose another, and the answer names what was not found. A strict client loses nothing by it, since the answer is valid. It only cannot tell this case from other failures of a tool without reading the text.
+
+Lists of requests were required for a while, by the revision of March 2025, and then removed again. weapon never took them. Now it says so.
+'''
+cs = '''
+Na chybné argumenty protokol svůj názor změnil. Revize z roku 2024 a z června 2025 řadí neznámé nástroje i neplatné argumenty mezi chyby protokolu [@mcp-2024] [@mcp-tools]. Revize z listopadu 2025 chce, aby se chybný vstup hlásil jako chyba nástroje, protože model se pak může opravit, a neznámé nástroje nechává protokolu [@mcp-2025-11]. weapon říká modelu obojí a dělal to už před tou změnou. Vedle sebe je staví [tab:revisions].
+
+Podle litery revize, ke které se weapon hlásí, chybuje dvakrát, podle nejnovější jednou. U neznámého nástroje na své volbě trváme. Když si model jméno nástroje vymyslí, jen on může vybrat jiné, a odpověď uvádí, co se nenašlo. Přísný klient tím nic neztratí, protože odpověď je platná. Jen tento případ bez čtení textu neodliší od jiných selhání nástroje.
+
+Seznamy požadavků byly chvíli povinné, podle revize z března 2025, a pak zase zmizely. weapon je nikdy nebral. Teď to i říká.
+'''
+[sections.table]
+caption = { en = "Who is told of a fault, by weapon and by three revisions. The columns of the revisions are our reading of their texts", cs = "Komu se chyba hlásí podle weaponu a podle tří revizí. Sloupce revizí jsou naším čtením jejich textů" }
+[sections.table.body]
+en = '''
+| Fault | weapon | 2024-11-05 | 2025-06-18 | 2025-11-25 |
+|---|---|---|---|---|
+| unknown tool | the model | the client | the client | the client |
+| wrong arguments | the model | the client | the client | the model |
+| unknown method | the client | the client | the client | the client |
+'''
+cs = '''
+| Chyba | weapon | 2024-11-05 | 2025-06-18 | 2025-11-25 |
+|---|---|---|---|---|
+| neznámý nástroj | modelu | klientovi | klientovi | klientovi |
+| chybné argumenty | modelu | klientovi | klientovi | modelu |
+| neznámá metoda | klientovi | klientovi | klientovi | klientovi |
+'''
+
+[[sections]]
+id = "silence"
+role = "discussion"
+title = { en = "Why silence is the worst answer", cs = "Proč je mlčení nejhorší odpověď" }
+[sections.text]
+en = '''
+The silence came from a line that was right by itself: a message without an `id` is a notification and gets no answer. A list and a number have no `id` either, so they fell under the same rule. Nobody had decided to ignore them. It is the sort of tolerance that RFC 9413 warns of: the input is unexpected, the program goes on, and the fault of the sender stays hidden [@rfc9413].
+
+The line that is no text was the opposite, a strictness in the wrong place. One bad byte ended the session with all its calls. A refusal should cost the sender the message and nobody else anything.
+
+Both had the same cause in the tests. The shared cases held messages that are objects, and one that is no JSON. What lies between them, valid JSON that is no message, was nobody's case. The two new ones are now in the [list that the lab and the server share](src:tests/lab-vectors.json), so you can try them above.
+'''
+cs = '''
+To mlčení způsobil řádek, který byl sám o sobě správně: zpráva bez `id` je oznámení a odpověď nedostane. Seznam ani číslo `id` také nemají, a tak spadly pod totéž pravidlo. Nikdo se nerozhodl, že je bude ignorovat. Přesně před takovou tolerancí varuje RFC 9413: vstup je neočekávaný, program jde dál a chyba odesílatele zůstane skrytá [@rfc9413].
+
+S řádkem, který není textem, to bylo naopak, šlo o přísnost na nesprávném místě. Jediný špatný bajt ukončil relaci se všemi voláními. Odmítnutí má odesílatele stát tu jednu zprávu a nikoho jiného nic.
+
+V testech měly obě chyby stejnou příčinu. Společné případy obsahovaly zprávy, které jsou objekty, a jednu, která není JSON. Co leží mezi tím, platný JSON, který není zprávou, nikdo za případ nepokládal. Dva nové jsou teď v [seznamu, který sdílí laboratoř a server](src:tests/lab-vectors.json), takže si je můžete vyzkoušet nahoře.
+'''
+
+[boundary]
 en = '''
 - A bounded number of tool calls runs at a time, and a further one waits for a free place. A `ping` never waits.
 - The server does not check that `initialize` came first.
+- **The version of JSON-RPC is not checked.** A request that leaves it out is served, where the specification wants it there.
+- **A request without a method** is told as an unknown method, with `-32601`. By the specification it is no valid request, `-32600`.
+- **Only tools are offered.** Resources, prompts and the other parts of the protocol are unknown methods here.
+- **One message per process.** The experiment does not show how long a fault in one message disturbs the next ones; for the broken lines a test does.
+- **No real client was asked.** The judge is a script that follows our reading of the specifications.
 '''
 cs = '''
 - Najednou běží jen omezený počet volání nástrojů a další čeká na volné místo. `ping` nečeká nikdy.
 - Server nekontroluje, zda jako první přišlo `initialize`.
+- **Verzi JSON-RPC nikdo nekontroluje.** Požadavek, který ji neuvede, server obslouží, i když ji specifikace chce.
+- **Požadavek bez metody** se hlásí jako neznámá metoda s kódem `-32601`. Podle specifikace to platný požadavek není a patří k němu `-32600`.
+- **Nabízejí se jen nástroje.** Zdroje, prompty a ostatní části protokolu jsou tu neznámé metody.
+- **Jedna zpráva na proces.** Experiment neukazuje, jak dlouho chyba v jedné zprávě ruší ty další; u rozbitých řádků to ukazuje test.
+- **Skutečného klienta jsme se neptali.** Posuzuje skript, který se drží našeho čtení specifikací.
+'''
+
+[outcome]
+en = '''
+Yes, since two repairs: each of the seventeen messages gets what the rules call for, and only the notification gets nothing. Where a failure goes is a choice. weapon tells the model what a model can mend, including a tool that does not exist, and there it departs from the protocol on purpose. Whoever writes a client should look at the exit code inside a result as well as at `isError`.
+'''
+cs = '''
+Od dvou oprav ano: každá ze sedmnácti zpráv dostane, co jí podle pravidel patří, a bez odpovědi zůstane jen oznámení. Kam selhání míří, je věc volby. weapon říká modelu to, co model může napravit, včetně nástroje, který neexistuje, a v tom se od protokolu odchyluje záměrně. Kdo píše klienta, ať se kromě `isError` dívá i na návratový kód uvnitř výsledku.
 '''

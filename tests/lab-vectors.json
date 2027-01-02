@@ -31,7 +31,9 @@
     { "in": "{\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"nmap\"}}", "out": { "id": 3, "failed": true, "text": "unknown tool: nmap" } },
     { "in": "{\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"weapon_summary\"}}", "out": { "id": 3, "failed": false } },
     { "in": "{\"id\":6,\"method\":\"tools/call\"}", "out": { "id": 6, "failed": true, "text": "unknown tool: " } },
-    { "in": "{\"id\":4,", "out": { "id": null, "code": -32700 } }
+    { "in": "{\"id\":4,", "out": { "id": null, "code": -32700 } },
+    { "in": "[{\"id\":5,\"method\":\"ping\"}]", "out": { "id": null, "code": -32600 } },
+    { "in": "42", "out": { "id": null, "code": -32600 } }
   ],
   "correlate": [
     { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":2,"replay":false,"mixed":false}, "out": 20 },

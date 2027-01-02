@@ -1,0 +1,25 @@
+{
+  "asked_version": "2025-06-18",
+  "answered_version": "2024-11-05",
+  "messages": 17,
+  "answers": {
+    "the tools are asked for": "result",
+    "a tool that succeeds": "result",
+    "a recipe that fails": "result",
+    "a recipe marked high": "tool error",
+    "an unknown capability": "tool error",
+    "a misspelt argument": "tool error",
+    "an unknown tool": "tool error",
+    "a misspelt name in the call": "error -32602",
+    "an unknown method": "error -32601",
+    "a request without a method": "error -32601",
+    "a request without the version of JSON-RPC": "result",
+    "a request before the greeting": "result",
+    "a notification": "silence",
+    "half a message": "error -32700",
+    "a line that is not in UTF-8": "error -32700",
+    "a number in place of a message": "error -32600",
+    "two requests in one list": "error -32600"
+  },
+  "exit_of_the_failed_recipe": 3
+}
