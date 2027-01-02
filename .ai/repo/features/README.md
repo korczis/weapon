@@ -108,10 +108,10 @@ model on those cases, not on all.
 <!-- operations -->
 | Operation | command | http | mcp | rhai | benchmark | theorems |
 | --- | --- | --- | --- | --- | --- | --- |
-| `tools` | 9 | 5 | 7 | 3 | `operation_tools_200` | `Weapon.Catalogue.shown_fits`, `Weapon.Catalogue.page_moves_on`, `Weapon.Catalogue.changed_is_closed`, `Weapon.Catalogue.new_is_closed` |
+| `tools` | 10 | 5 | 7 | 3 | `operation_tools_200` | `Weapon.Catalogue.shown_fits`, `Weapon.Catalogue.page_moves_on`, `Weapon.Catalogue.changed_is_closed`, `Weapon.Catalogue.new_is_closed` |
 | `find_tools` | 3 | 3 | 3 | 3 | `operation_find_tools_200` | `Weapon.Catalogue.shown_fits`, `Weapon.Catalogue.page_moves_on`, `Weapon.Catalogue.changed_is_closed`, `Weapon.Catalogue.new_is_closed` |
 | `read_tools` | 3 | 3 | 3 | 3 | `operation_read_tools_200` | `Weapon.Catalogue.changed_is_closed`, `Weapon.Catalogue.new_is_closed` |
-| `call` | 9 | 6 | 6 | 5 | `operation_call_10000_values` | `Weapon.Catalogue.changed_is_closed`, `Weapon.Catalogue.new_is_closed`, `Weapon.Tools.open_world_never_runs`, `Weapon.Tools.operator_never_lowers`, `Weapon.Tools.silence_emits` |
+| `call` | 10 | 6 | 6 | 5 | `operation_call_10000_values` | `Weapon.Catalogue.changed_is_closed`, `Weapon.Catalogue.new_is_closed`, `Weapon.Tools.open_world_never_runs`, `Weapon.Tools.operator_never_lowers`, `Weapon.Tools.silence_emits` |
 | `scan` | 11 | 3 | 5 | 3 | `operation_scan_without_1000_addresses` | `Weapon.contained_in_budget_permits`, `Weapon.out_of_scope_refused`, `Weapon.expired_refused`, `Weapon.rate_exceeded_refused` |
 | `jobs` | 8 | 1 with the neighbours | 1 with the neighbours | 1 with the neighbours | `operation_jobs_1000` | none: It copies the pages of the scanner's list and stops after a fixed number of them. Only a test holds that bound. |
 | `records` | 7 | 2 | 1 with the neighbours | 1 with the neighbours | `operation_records_page_of_1000` | none: It shows one page of records as the scanner gave it. The theorems on reading whole scans belong to `compare`. |

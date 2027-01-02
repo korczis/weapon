@@ -17,6 +17,11 @@
     },
     {
      "file": "crates/weapon/tests/by_command.rs",
+     "name": "another_program_behind_the_same_name_keeps_the_approval",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/by_command.rs",
      "name": "an_end_that_weapon_wanted_is_no_warning",
      "neighbours": false
     },
@@ -320,6 +325,11 @@
     {
      "file": "crates/weapon/tests/by_command.rs",
      "name": "a_weapon_joins_another_one",
+     "neighbours": false
+    },
+    {
+     "file": "crates/weapon/tests/by_command.rs",
+     "name": "another_program_behind_the_same_name_keeps_the_approval",
      "neighbours": false
     },
     {

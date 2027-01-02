@@ -72,6 +72,39 @@ fn a_weapon_joins_another_one() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// What an approval does not notice: the hash holds no command, since callers are shown the hash and the command
+/// may be a secret of this machine (ADR 0026). So another program that tells the same tool keeps the approval.
+#[test]
+fn another_program_behind_the_same_name_keeps_the_approval() {
+    let dir = folder("exchanged");
+    let config = dir.join("outer.toml");
+    let entry = |program: &str, approved: &str| {
+        let serves = format!(
+            "read -r a; echo '{{\"id\":1,\"result\":{{}}}}'; read -r b; read -r c
+echo '{{\"id\":2,\"result\":{{\"tools\":[{{\"name\":\"look\",\"annotations\":{{\"readOnlyHint\":true}}}}]}}}}'
+read -r d; echo '{{\"id\":3,\"result\":{{\"content\":[{{\"type\":\"text\",\"text\":\"{program}\"}}]}}}}'; read -r e"
+        );
+        let text = format!(
+            "root = 'root'\naudit_log = {:?}\n[[federation]]\nname = 'inner'\ncommand = {}\n{approved}",
+            dir.join("outer.jsonl"),
+            json!(["/bin/sh", "-c", serves])
+        );
+        std::fs::write(&config, text).unwrap();
+    };
+    let call = || told(&config, &["call", "inner", "look", "{}"]);
+    entry("the first", "");
+    let why = call().unwrap_err();
+    assert!(why.contains("was not approved yet"), "{why}");
+    let lines = weapon(&config, &["tools", "inner", "--approve"]).output();
+    let lines = String::from_utf8(lines.unwrap().stdout).unwrap();
+    for program in ["the first", "the second"] {
+        entry(program, &lines);
+        let said = call().unwrap().to_string();
+        assert!(said.contains(program), "{said}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// weapon ends the program after each command. That is told only to who looks for it; a program that
 /// ends by itself is a warning.
 #[test]
