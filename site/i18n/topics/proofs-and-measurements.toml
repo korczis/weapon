@@ -81,7 +81,7 @@ cs = '''
 id = "proof"
 role = "model"
 title = { en = "Proof: all inputs, one model", cs = "Důkaz: všechny vstupy, jeden model" }
-formula = "∀ c, execAllowed c = true ↔ c.modes.exec = true ∧ c.execToken.isEmpty = false"
+formula = "∀ c, execAllowed c = true ↔ c.modes.exec = true ∧ shortest ≤ c.execToken.length"
 [sections.text]
 en = '''
 A theorem in Lean 4 [@lean4] holds for every input, including those nobody thought of, and a small kernel checks the proof. weapon proves statements about the [exec gate](topic:exec-gate), about the [guard of reactions](topic:bounded-automation), about the [scope gate](topic:scoped-recon), about the [addresses a program gets](topic:local-arsenal) once the excluded ones are cut out, about the [hosts a flow hands on](topic:scan-flows), about the [difference of two scans](topic:mcp-federation) and the reading of their records, about [which web page may ask](topic:http-openapi), about [following a scan](topic:scan-console) over a connection that may be lost, about [what a tool of a joined server may do](topic:mcp-federation), when its approval ends and which modes an operation needs, about what [the chain of the log](topic:audit-log) shows, about how [the danger of a capability](topic:read-only-discovery) is settled once its signs are given and when a call of it begins, about when [a program of the arsenal](topic:local-arsenal) starts, about whose right is in force, about how long a caller waits who [guesses the exec token](topic:exec-gate), about what the log tells of a provider, about what may be entered of [the material of a case](topic:cases), about [where the review of a case may lead](topic:cases) and what several runs say together, about what [an export](topic:cases) shows its recipient and what a witness signs, about when [a disk image](topic:cases) is whole, and about the confidence of a link between radio and network observations.
@@ -152,19 +152,21 @@ Na co se která metoda dívá, uvádí [tab:methods]. První dva sloupce vysvět
 [sections.figure]
 caption = { en = "The three judges. Only the cases touch both the model and the code", cs = "Tři soudci. Modelu i kódu se dotýkají jen případy" }
 nodes = [
+  { id = "rule", kind = "surface", label = { en = "the rule as meant", cs = "zamýšlené pravidlo" } },
   { id = "proof", kind = "defense", label = { en = "theorems", cs = "věty" } },
   { id = "model", kind = "core", label = { en = "model in Lean", cs = "model v Leanu" } },
   { id = "cases", kind = "defense", label = { en = "shared cases", cs = "společné případy" } },
   { id = "code", kind = "core", label = { en = "code in Rust", cs = "kód v Rustu" } },
   { id = "tests", kind = "defense", label = { en = "unit tests", cs = "jednotkové testy" } },
-  { id = "fault", kind = "peer", label = { en = "planted fault", cs = "nasazená chyba" } },
 ]
 edges = [
+  ["rule", "proof", "default"],
+  ["rule", "cases", "default"],
+  ["rule", "tests", "default"],
   ["proof", "model", "default"],
   ["cases", "model", "default"],
   ["cases", "code", "default"],
   ["tests", "code", "default"],
-  ["fault", "code", "default"],
 ]
 [sections.table]
 caption = { en = "What each method looks at, and what it cannot say", cs = "Na co se která metoda dívá a co říct nemůže" }
