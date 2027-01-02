@@ -184,8 +184,12 @@ fn stdin_has_to_be_a_file() {
     assert!(out.status.success());
     assert!(String::from_utf8(out.stdout).unwrap().contains("mpeg4"));
     let bytes = fs::read(desk.0.join("film.mp4")).unwrap();
-    let odd = "jumps back and forth in it, so it has to be a file and no pipe or terminal";
-    for (input, stdin) in [(None, &*bytes), (Some("input=/dev/null"), b"")] {
+    let odd = "jumps back and forth in it, so it has to be a file and no pipe, terminal or folder";
+    for (input, stdin) in [
+        (None, &*bytes),
+        (Some("input=/dev/null"), b""),
+        (Some("input=home"), b""),
+    ] {
         let words = [Some("output=new.m4a"), input];
         let words: Vec<_> = words.into_iter().flatten().collect();
         let told = desk.run("ffmpeg-audio", &words, stdin);

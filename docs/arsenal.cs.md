@@ -1,4 +1,4 @@
-<!-- of: 66bfa4f9 -->
+<!-- of: 5b979649 -->
 # Arzenál: programy, které weapon spouští na tomto stroji
 
 *[English](arsenal.md)*
@@ -168,13 +168,13 @@ Každý výsledek jq je událost `line`, jakmile je na světě, i když vstup je
 
 - **Vstup.** weapon soubor otevře a předá jeho obsah. Cestu se jq nedozví a složka se odmítne. Stejně tak
   terminál na stdin, kde byste vy čekali na jq a jq na vás; `</dev/null` mu nedá nic.
-- **Filtr** je jeden řádek, nejvýš 4096 bajtů. Ten, který začíná na `-`, se odmítne, takže pište `(-1)`. Odmítne se
+- **Filtr** je jeden řádek, nejvýš 4 096 bajtů. Ten, který začíná na `-`, se odmítne, takže pište `(-1)`. Odmítne se
   i ten, který začíná slovem `import`, `include` nebo `module`, protože umí přečíst kterýkoli váš soubor. `env` je
   ve filtru prázdné.
 - **Konec.** Běh se zastaví po 60 sekundách, s `--seconds` i dřív, a po 16 MiB výstupu. Paměť omezená není.
 - **Návratový kód** je ten od jq a `means` v události `exited` říká, co znamená: 0 skončil sám, 2 nerozuměl
-  svému příkazu, 3 filtr není platný, 5 vstup není JSON nebo na něm filtr selhal. S `exit-status` znamená 1, že
-  poslední hodnota je false nebo null, a 4, že žádná nebyla. Filtr si může zvolit vlastní kód pomocí `halt_error`.
+  svému příkazu, 3 filtr není platný, 5 vstup není JSON nebo na něm filtr selhal. S `exit-status` znamená `1`, že
+  poslední hodnota je false nebo null, a `4`, že žádná nebyla. Filtr si může zvolit vlastní kód pomocí `halt_error`.
   Když běh zastavil weapon, je kód 1 a událost je `failed`.
 - **Log** obsahuje filtr a seznam procesů ho ukáže i jiným uživatelům tohoto stroje. Heslo do něj nepatří.
 

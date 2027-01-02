@@ -20,29 +20,37 @@ use rustix::net::{
 use weapon_arsenal::catalog::STDIN;
 use weapon_arsenal::Plan;
 
-/// Open what this plan names, if its program gets an input.
-pub fn input(plan: &Plan) -> Result<Option<File>, String> {
-    let Some(named) = &plan.input else {
-        return Ok(None);
+/// What an input is called, opened.
+fn open(named: &str) -> Result<File, String> {
+    let file = match named {
+        STDIN => io::stdin().as_fd().try_clone_to_owned().map(File::from),
+        _ => File::open(named),
     };
-    let file = if named == STDIN {
-        let stdin = io::stdin();
-        // One that is handed the file itself needs more than that, see below.
-        piped(plan.tool, !plan.handed && stdin.is_terminal())?;
-        stdin.as_fd().try_clone_to_owned().map(File::from)
-    } else {
-        File::open(named)
-    };
-    let file = file.map_err(|e| format!("the input {named}: {e}"))?;
+    file.map_err(|e| format!("the input {named}: {e}"))
+}
+
+/// Open what a plan of this tool names as its input.
+pub fn input(tool: &str, named: &str) -> Result<File, String> {
+    if named == STDIN {
+        piped(tool, io::stdin().is_terminal())?;
+    }
+    let file = open(named)?;
     // It can be opened and not read, and the program would take it for an empty file.
-    match file.metadata() {
-        Ok(of) if of.is_dir() => Err(format!("the input {named}: it is a folder")),
-        Ok(of) if plan.handed && !of.is_file() => Err(format!(
-            "the input {named}: `{}` jumps back and forth in it, so it has to be a file and no pipe or \
-             terminal; save it first",
-            plan.tool
+    match file.metadata().is_ok_and(|of| of.is_dir()) {
+        true => Err(format!("the input {named}: it is a folder")),
+        false => Ok(file),
+    }
+}
+
+/// The same for a tool that is handed the file itself, and not its content.
+pub fn handed(tool: &str, named: &str) -> Result<File, String> {
+    let file = open(named)?;
+    match file.metadata().is_ok_and(|of| of.is_file()) {
+        true => Ok(file),
+        false => Err(format!(
+            "the input {named}: `{tool}` jumps back and forth in it, so it has to be a file and no pipe, \
+             terminal or folder; save it first"
         )),
-        _ => Ok(Some(file)),
     }
 }
 
@@ -126,29 +134,18 @@ pub(crate) fn feed(from: &mut dyn Read, to: &mut dyn Write) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use weapon_arsenal::catalog::{get, Wrapped};
-
-    fn plan(tool: &str, input: &str) -> Plan {
-        let given = [("filter", "."), ("input", input)];
-        Wrapped::plan(get(tool).unwrap(), None, &given, None).unwrap()
-    }
 
     #[test]
     fn an_input_is_opened_where_it_is_named() {
         let here = env!("CARGO_MANIFEST_DIR");
-        let file = input(&plan("jq", &format!("{here}/Cargo.toml"))).unwrap();
+        let mut file = input("jq", &format!("{here}/Cargo.toml")).unwrap();
         let mut text = String::new();
-        file.unwrap().read_to_string(&mut text).unwrap();
+        file.read_to_string(&mut text).unwrap();
         assert!(text.contains("weapon-flow"));
-        let why = input(&plan("jq", here)).unwrap_err();
+        let why = input("jq", here).unwrap_err();
         assert!(why.ends_with("it is a folder"), "{why}");
-        let why = input(&plan("jq", "/nowhere/a.json")).unwrap_err();
+        let why = input("jq", "/nowhere/a.json").unwrap_err();
         assert!(why.starts_with("the input /nowhere/a.json: "), "{why}");
-        let none = Plan {
-            input: None,
-            ..plan("jq", "/nowhere")
-        };
-        assert!(input(&none).unwrap().is_none());
         assert!(piped("jq", false).is_ok());
         assert!(piped("jq", true).unwrap_err().contains("is a terminal"));
     }

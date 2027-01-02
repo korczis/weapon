@@ -453,8 +453,14 @@ fn arsenal(
     let (mut files, mut made) = (Vec::new(), None);
     if asked.given.is_some() {
         let cleared = judge().map_err(anyhow::Error::msg)?;
-        files.extend(weapon_flow::input(cleared.plan()).map_err(anyhow::Error::msg)?);
-        made = weapon_flow::output(cleared.plan()).map_err(anyhow::Error::msg)?;
+        let plan = cleared.plan();
+        let open = match plan.handed {
+            true => weapon_flow::handed,
+            false => weapon_flow::input,
+        };
+        let input = plan.input.as_ref().map(|named| open(plan.tool, named));
+        files.extend(input.transpose().map_err(anyhow::Error::msg)?);
+        made = weapon_flow::output(plan).map_err(anyhow::Error::msg)?;
     }
     if let Some(made) = &made {
         files.push(made.file.try_clone()?);
