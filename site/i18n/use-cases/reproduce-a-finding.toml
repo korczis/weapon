@@ -292,12 +292,12 @@ cs = '''
 
 [boundary]
 en = '''
-weapon provides the generator, the discovery, the pipelines, the log and the proofs. It has no command that normalizes or compares artifacts; for this paper a [script in the repository](src:docs/experiments/reproduce-finding/README.md) does it, and a reviewer can run it.
+weapon provides the generator, the discovery, the pipelines, the log and the proofs. It has no command that normalizes or compares logs and results; for this paper a [script in the repository](src:docs/experiments/reproduce-finding/README.md) does it, and a reviewer can run it. For the definitions alone [`drift`](op:drift) is enough. [Equal trees give equal manifests wherever they lie](test:weapon-core/manifest::tests::the_same_tree_gives_the_same_bytes_wherever_it_lies), and a recipe is called the same [only if its hash is equal and all of it was read](test:proofs/Danger.same_is_equal). The edited recipe would therefore be noticed, though not what it printed.
 
 The protocol covers a workspace that is enumerated offline. It does not reproduce a network scan: the answers of a network depend on its state at the time, and the demo sends nothing. It does not claim that two builds of weapon are identical bit for bit, which we did not test. The log holds the calls that were admitted and [the requests that were refused](topic:audit-log), but of the malformed ones only a mistyped `invoke`, so a difference among the others would stay unnoticed. All secrets in the lab are inert strings, and the protocol must not be pointed at a workspace whose recipes do real work, because step 4 runs them.
 '''
 cs = '''
-weapon poskytuje generátor, objevování, pipeline, log a důkazy. Příkaz, který by artefakty normalizoval nebo porovnal, nemá. Pro tento text to dělá [skript v repozitáři](src:docs/experiments/reproduce-finding/README.md) a posuzovatel ho může spustit.
+weapon poskytuje generátor, objevování, pipeline, log a důkazy. Příkaz, který by normalizoval nebo porovnal logy a výsledky, nemá. Pro tento text to dělá [skript v repozitáři](src:docs/experiments/reproduce-finding/README.md) a posuzovatel ho může spustit. Na samotné definice stačí operace [`drift`](op:drift). [Stejné stromy dají stejný manifest, ať leží kdekoli](test:weapon-core/manifest::tests::the_same_tree_gives_the_same_bytes_wherever_it_lies), a recept platí za stejný, [jen když se shoduje jeho otisk a přečetl se celý](test:proofs/Danger.same_is_equal). Upraveného receptu by si tedy všimla, toho, co vypsal, ne.
 
 Postup se týká pracovního prostoru, který se vypisuje bez připojení. Síťový sken nereprodukuje: odpovědi sítě závisejí na jejím okamžitém stavu a ukázka nic neposílá. Netvrdíme, že dvě sestavení weaponu jsou shodná do posledního bitu, to jsme nezkoušeli. Log obsahuje volání, která prošla, i [odmítnuté žádosti](topic:audit-log), z chybně zadaných ale jen chybné `invoke`, rozdíl mezi ostatními by tedy zůstal bez povšimnutí. Všechna tajemství v laboratoři jsou neškodné řetězce. Postup se nesmí namířit na pracovní prostor, jehož recepty dělají skutečnou práci, protože čtvrtý krok je spouští.
 '''
@@ -313,3 +313,7 @@ Druhý běh potvrzuje nález tehdy, když se artefakty shodují podle pravidla, 
 
 Postup je připravený, aby ho použil někdo jiný. Nejvíc bychom ocenili zprávu, v níž se normalizované otisky liší.
 '''
+
+# What it leads nowhere for, and why.
+[without]
+benchmarks = { en = "The comparison leaves durations out on purpose. They differ from run to run, and a speed that had to be equal would make two honest runs disagree.", cs = "Porovnání doby trvání záměrně vynechává. Liší se běh od běhu, a kdyby se musely shodovat, neshodly by se ani dva poctivé běhy." }

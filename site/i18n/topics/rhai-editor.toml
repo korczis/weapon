@@ -1,17 +1,131 @@
 lab = "editor"
 requires = ["rhai-pipelines", "http-openapi"]
-sources = ["crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/scripts.rs", "site/static/assets/editor.js", "lean/Weapon/Live.lean"]
+sources = ["crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon/src/outbox.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/scripts.rs", "site/static/assets/editor.js", "lean/Weapon/Live.lean"]
+
 title = { en = "The Rhai editor: a script you run as you write", cs = "Editor Rhai: skript, který spouštíte při psaní" }
 about = { en = "A browser editor for weapon's Rhai scripts: highlighting, completion, faults as you type and live runs over one WebSocket, with the rule on who may open it.", cs = "Editor skriptů Rhai v prohlížeči: zvýraznění, doplňování, chyby při psaní, živé spouštění přes jeden WebSocket a pravidlo, kdo ho smí otevřít." }
+keywords = { en = "WebSocket, origin, cross-site hijacking, DNS rebinding, live programming, back pressure", cs = "WebSocket, původ, převzetí z cizí stránky, DNS rebinding, živé programování, zpětný tlak" }
+
 [abstract]
 en = '''
-A script that composes capabilities is written by trying it. The editor on this page shortens the loop: it marks a fault while you type, completes the identifiers your workspace really has, and shows each call as it happens. It works through one WebSocket to a weapon on your own machine. The page explains the protocol, what stopping a script means, and why the server has to choose its visitors itself.
+A script that composes capabilities is written by trying it. The editor on this page shortens the loop: it marks a fault while you type, completes the identifiers your workspace really has, and shows each call as it happens. It works through one WebSocket to a weapon on your own machine, and whoever holds that socket can run programs as you. This paper asks whether the browser keeps foreign pages away from it. The browser does not: it lets any page open the socket and only says which page it is. So the server decides, by a rule that is proven on a model and tried here with real handshakes. Two of the six kinds of visitor are turned away. Those who get through can read and check, and need a secret of the server to run anything.
 '''
 cs = '''
-Skript, který skládá schopnosti, vzniká zkoušením. Editor na této stránce smyčku zkracuje: označí chybu už při psaní, doplňuje identifikátory, které váš workspace opravdu má, a ukazuje každé volání ve chvíli, kdy nastane. Pracuje přes jeden WebSocket s programem weapon na vašem stroji. Stránka vysvětluje protokol, co znamená zastavit skript a proč si server musí návštěvníky vybírat sám.
+Skript, který skládá schopnosti, vzniká zkoušením. Editor na této stránce smyčku zkracuje: označí chybu už při psaní, doplňuje identifikátory, které váš workspace opravdu má, a ukazuje každé volání ve chvíli, kdy nastane. Pracuje přes jeden WebSocket s programem weapon na vašem stroji a kdo ten socket drží, může spouštět programy vaším jménem. Text se ptá, jestli od něj prohlížeč udrží cizí stránky. Neudrží: otevřít socket dovolí kterékoli a jen řekne, která to je. Rozhoduje proto server, a to podle pravidla, které je dokázané na modelu a tady vyzkoušené skutečnými handshaky. Ze šesti druhů návštěvníků dva odmítne. Kdo projde, může číst uložené skripty a kontrolovat, co napsal, a aby něco spustil, potřebuje tajemství serveru.
 '''
+
+[question]
+en = '''
+Does the browser keep a foreign web page from running a script in the weapon on your machine?
+'''
+cs = '''
+Zabrání prohlížeč cizí webové stránce, aby spustila skript ve weaponu na vašem stroji?
+'''
+
+[[contributions]]
+en = "A rule on who may open the socket, as a formula and as a model with proofs ([eq:origin], [fig:origin])."
+cs = "Pravidlo, kdo smí socket otevřít, jako vzorec i jako model s důkazy ([eq:origin], [fig:origin])."
+[[contributions]]
+en = "An experiment that knocks with six kinds of handshake and then tries to run a script ([tab:knocks])."
+cs = "Experiment, který klepe šesti druhy handshaku a pak zkouší spustit skript ([tab:knocks])."
+[[contributions]]
+en = "A list of every request of the protocol with what it needs ([tab:power])."
+cs = "Seznam všech požadavků protokolu i s tím, co který potřebuje ([tab:power])."
+
+[evidence]
+en = '''
+The rule on visitors is [proven on a model in Lean](src:lean/Weapon/Live.lean), compared with the program [case by case](test:weapon/door::tests::the_door_answers_as_its_model), and [tried from outside](test:experiments/socket-origins) on a running server. The experiment writes the headers itself, as the standard says a browser does; no browser took part in it. Nobody measured whether the editor makes anybody faster.
+'''
+cs = '''
+Pravidlo o návštěvnících je [dokázané na modelu v Leanu](src:lean/Weapon/Live.lean), porovnané s programem [případ po případu](test:weapon/door::tests::the_door_answers_as_its_model) a [vyzkoušené zvenku](test:experiments/socket-origins) na běžícím serveru. Hlavičky zapisuje experiment sám tak, jak to podle normy dělá prohlížeč; žádný prohlížeč se ho neúčastnil. Jestli s editorem někdo pracuje rychleji, neměřil nikdo.
+'''
+
+[situation]
+en = '''
+Somebody writes a script of eight lines. They save it, switch to the terminal, run it, read that a bracket is missing, switch back. The second run stops at a name with a typing error. The third one calls a recipe that takes minutes, and nothing shows that it is under way.
+
+An editor in the browser, connected to the weapon that runs beside it, shortens all of that. The fault stands at its line, the names come from the real workspace, the calls appear as they happen.
+
+In the next tab the same browser has a page of a stranger open. It runs scripts of its own, and it can send something to the same address. What keeps it from asking for the same thing?
+'''
+cs = '''
+Někdo píše skript o osmi řádcích. Uloží ho, přepne do terminálu, spustí, přečte si, že chybí závorka, a přepne zpátky. Druhé spuštění skončí na jménu s překlepem. Třetí zavolá recept, který trvá minuty, a nic neukazuje, že se na něm pracuje.
+
+Editor v prohlížeči připojený k weaponu, který běží vedle, to všechno zkrátí. Chyba stojí u svého řádku, jména pocházejí ze skutečného workspace a volání se objevují, když nastanou.
+
+Ve vedlejší kartě má tentýž prohlížeč otevřenou stránku někoho cizího. Běží na ní její vlastní skripty a na tutéž adresu může něco poslat i ona. Co jí brání chtít totéž?
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Programs that answer while they are written.** Tanimoto traces the idea of liveness in programming environments, and sees it as one form of a wider class of feedback on what is being built [@live-programming]. By that measure this editor is modest. It checks while you type, and it runs when you ask.
+
+**A page that acts for its visitor.** Barth, Jackson and Mitchell examined the defences against requests that a foreign page sends in the name of its visitor, and proposed a header that names the origin of a request [@csrf]. WebSocket has such a header. Its standard says that a server which does not validate the origin accepts connections from anywhere [@websocket], and CWE-1385 lists the omission as a weakness of its own [@cwe1385]. For ordinary requests a browser gives a foreign page the answer only if the server permits it [@fetch]; for a socket nobody but the server asks.
+
+**A name that changes its meaning.** Jackson and co-authors describe how an attacker points a name of his own at the address of the victim's network, so that page and server seem to be one, and propose among the defences that a server check the name it is called by [@rebinding].
+
+**The old form of the trap.** Hardy's confused deputy has rights of its own and is led to use them for somebody else [@hardy]. A server on loopback that obeys every tab is one.
+'''
+cs = '''
+**Programy, které odpovídají, zatímco vznikají.** Tanimoto sleduje myšlenku živosti programovacích prostředí a vidí v ní jednu podobu širší třídy zpětné vazby o tom, co právě vzniká [@live-programming]. Podle toho je tento editor skromný. Kontroluje při psaní a spouští, když ho požádáte.
+
+**Stránka, která jedná za návštěvníka.** Barth, Jackson a Mitchell zkoumali obrany proti požadavkům, které cizí stránka posílá jménem svého návštěvníka, a navrhli hlavičku s původem požadavku [@csrf]. WebSocket takovou hlavičku má. Jeho norma říká, že server, který původ neověřuje, přijímá spojení odkudkoli [@websocket], a CWE-1385 vede takové opomenutí jako samostatnou slabinu [@cwe1385]. U běžných požadavků vydá prohlížeč cizí stránce odpověď, jen když to server dovolí [@fetch]; u socketu se na původ neptá nikdo jiný než server.
+
+**Jméno, které změní význam.** Jackson a spoluautoři popisují, jak útočník nasměruje vlastní jméno na adresu v síti oběti, takže stránka a server vypadají jako jedno, a mezi obranami navrhují, aby server kontroloval, jakým jménem ho kdo volá [@rebinding].
+
+**Stará podoba téže pasti.** Hardyho zmatený zástupce má vlastní práva a dá se svést k tomu, aby je použil pro někoho jiného [@hardy]. Server na adrese smyčky, který poslechne každou kartu, je jedním z nich.
+'''
+
+[[sections]]
+id = "origin"
+role = "model"
+title = { en = "Who may knock", cs = "Kdo smí zaklepat" }
+formula = "welcome(o, h) ⇔ o = ∅ ∨ (loopback(h) ∧ o = page(h)) ∨ o ∈ live_origins"
+[sections.text]
+en = '''
+A browser lets any page open a WebSocket to any address; the same-origin policy that guards ordinary requests does not apply. It only names the page in the `Origin` header and leaves the decision to the server [@websocket]. A server that does not decide gives every open tab the power to run scripts.
+
+weapon lets in its own page and the origins you list. The condition on loopback names closes a side door: a hostile name can be made to resolve to your machine, and page and host then agree. The [Lean model](src:lean/Weapon/Live.lean) proves that [such a page is refused](test:proofs/rebinding_refused), and that [one that names a foreign page is refused while the list is empty](test:proofs/foreign_page_refused).
+
+A client that sends no `Origin` is no browser, and this rule lets it in. A listed page and such a client can then read and check; to run or save they need the local token. Every other address of the server follows [the same rule](topic:http-openapi) with an empty list.
+
+In [eq:origin] *o* is the page that the visitor names and *h* the name by which it calls the server. [fig:origin] shows the two walls in their order. The first one asks who you are, and believes the browser. The second asks what you know, and believes nobody.
+'''
+cs = '''
+Prohlížeč dovolí kterékoli stránce otevřít WebSocket na libovolnou adresu. Pravidlo stejného původu, které hlídá běžné požadavky, tu neplatí. Prohlížeč jen uvede stránku v hlavičce `Origin` a rozhodnutí nechá na serveru [@websocket]. Server, který nerozhoduje, dává každé otevřené kartě moc spouštět skripty.
+
+weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model živého spojení v Leanu](src:lean/Weapon/Live.lean) dokazuje, že [taková stránka je odmítnutá](test:proofs/rebinding_refused) a že [při prázdném seznamu je odmítnutá každá, která uvádí cizí stránku](test:proofs/foreign_page_refused).
+
+Klient, který `Origin` nepošle, není prohlížeč a tímto pravidlem projde. Povolená stránka i takový klient pak mohou číst a kontrolovat. Ke spuštění a uložení potřebují místní token. Pro všechny ostatní adresy serveru platí [totéž pravidlo](topic:http-openapi) s prázdným seznamem.
+
+V [eq:origin] je *o* stránka, kterou návštěvník uvádí, a *h* jméno, kterým server volá. [fig:origin] ukazuje obě zdi v jejich pořadí. První se ptá, kdo jste, a věří prohlížeči. Druhá se ptá, co víte, a nevěří nikomu.
+'''
+[sections.figure]
+caption = { en = "Two walls before a script runs. The door trusts what the browser says of the page", cs = "Dvě zdi, než se skript spustí. Dveře věří tomu, co o stránce řekne prohlížeč" }
+nodes = [
+  { id = "own", kind = "surface", label = { en = "The server's own page", cs = "Vlastní stránka serveru" } },
+  { id = "foreign", kind = "offense", label = { en = "Foreign page", cs = "Cizí stránka" } },
+  { id = "program", kind = "peer", label = { en = "A program, no browser", cs = "Program, ne prohlížeč" } },
+  { id = "door", kind = "defense", label = { en = "Door: origin and name", cs = "Dveře: původ a jméno" } },
+  { id = "token", kind = "defense", label = { en = "Local token", cs = "Místní token" } },
+  { id = "run", kind = "core", label = { en = "Script runs", cs = "Skript běží" } },
+]
+edges = [
+  ["own", "door", "default"],
+  ["foreign", "door", "offense"],
+  ["program", "door", "default"],
+  ["door", "token", "default"],
+  ["token", "run", "default"],
+]
+legend.offense = { en = "ends at the door", cs = "končí u dveří" }
+
 [[sections]]
 id = "start"
+role = "method"
 title = { en = "Two ways to open it", cs = "Dvě cesty, jak ho otevřít" }
 [sections.text]
 en = '''
@@ -27,7 +141,7 @@ The page connects by itself. The part after `#` is the [local token](topic:http-
 The editor above is the same component. It takes the token in the field beside its address; the server prints the path of the file that holds it. To connect it, the server must first allow this site, because by default it accepts only its own page:
 
 ```sh
-WEAPON_LIVE_ORIGINS=https://korczis.github.io weapon --root . serve
+WEAPON_LIVE_ORIGINS=https://weaponized.dev weapon --root . serve
 ```
 
 An origin is a whole host, not one page: this setting lets in every page under that address. The browser may also ask whether the site may reach your local network, and some browsers refuse a plain connection from an encrypted page altogether. The server's own page has neither problem. Without a connection you can still write, highlight and complete; nothing is run or checked, and the page does not pretend otherwise.
@@ -45,13 +159,15 @@ Stránka se připojí sama. Část za `#` je [místní token](topic:http-openapi
 Editor výše je tatáž komponenta. Token přijímá v poli vedle adresy a cestu k souboru, ve kterém je, server vypíše. Aby se připojil, musí server nejdřív tento web povolit, protože ve výchozím stavu přijímá jen vlastní stránku:
 
 ```sh
-WEAPON_LIVE_ORIGINS=https://korczis.github.io weapon --root . serve
+WEAPON_LIVE_ORIGINS=https://weaponized.dev weapon --root . serve
 ```
 
 Původ (origin) je celý hostitel, ne jedna stránka: toto nastavení pustí dovnitř každou stránku na dané adrese. Prohlížeč se také může zeptat, zda web smí do vaší místní sítě, a některé prohlížeče nešifrované spojení ze šifrované stránky odmítnou úplně. Vlastní stránka serveru nemá ani jeden z těch problémů. Bez spojení můžete dál psát, zvýrazňovat a doplňovat. Nic se ale nespouští ani nekontroluje a stránka nic takového nepředstírá.
 '''
+
 [[sections]]
 id = "protocol"
+role = "method"
 title = { en = "The protocol", cs = "Protokol" }
 [sections.text]
 en = '''
@@ -70,6 +186,8 @@ After a lost connection a new `follow` goes on from the last cursor, so [no even
 The parser stops at the first fault, so there is never more than one mark. A misspelt function is no fault of syntax and shows up only in a run. A saved script becomes a [capability](topic:capability-contract), so an agent can call it by name.
 
 Programs without a socket can check a script and list the functions too: `POST /rhai/check` and `GET /rhai/functions` over [HTTP](topic:http-openapi), `weapon_rhai_check` and `weapon_rhai_functions` over [MCP](topic:mcp-server).
+
+Checking happens while you type, so it has to be quick; [a benchmark follows it](test:benchmarks/rhai_check_200_lines) on a script of two hundred lines. Following a scan is the same reading as the operation [`events`](op:events), page after page.
 '''
 cs = '''
 WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kterákoli strana [@websocket]. Každý textový rámec nese jeden objekt JSON. Požadavek má číslo a [každá odpověď na něj nese stejné](test:weapon/live::tests::a_script_is_checked_run_saved_and_opened):
@@ -87,46 +205,80 @@ Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže [ž�
 Parser se zastaví u první chyby, takže značka není nikdy víc než jedna. Překlep v názvu funkce není syntaktická chyba a ukáže se až při běhu. Uložený skript se stane [schopností](topic:capability-contract), takže ho agent může zavolat jménem.
 
 Zkontrolovat skript a vypsat funkce mohou i programy bez socketu: `POST /rhai/check` a `GET /rhai/functions` přes [HTTP](topic:http-openapi), `weapon_rhai_check` a `weapon_rhai_functions` přes [MCP](topic:mcp-server).
+
+Kontroluje se při psaní, takže to musí být rychlé; [sleduje to benchmark](test:benchmarks/rhai_check_200_lines) na skriptu o dvou stech řádcích. Sledování skenu je totéž čtení jako operace [`events`](op:events), stránku po stránce.
 '''
+
 [[sections]]
-id = "origin"
-title = { en = "Who may knock", cs = "Kdo smí zaklepat" }
-formula = "welcome(o, h) ⇔ o = ∅ ∨ (loopback(h) ∧ o = page(h)) ∨ o ∈ live_origins"
+id = "knocks"
+role = "evaluation"
+title = { en = "Six visitors at a running server", cs = "Šest návštěvníků u běžícího serveru" }
 [sections.text]
 en = '''
-A browser lets any page open a WebSocket to any address; the same-origin policy that guards ordinary requests does not apply. It only names the page in the `Origin` header and leaves the decision to the server [@websocket]. A server that does not decide gives every open tab the power to run scripts.
+The experiment starts a server that lists one foreign origin and knocks six times ([tab:knocks]). The answers are those of the model. The third row is the reason for asking the name as well as the page: there the two agree, and only the name gives the visitor away.
 
-weapon lets in its own page and the origins you list. The condition on loopback names closes a side door: a hostile name can be made to resolve to your machine, and page and host then agree. The [Lean model](src:lean/Weapon/Live.lean) proves that [such a page is refused](test:proofs/rebinding_refused), and that [one that names a foreign page is refused while the list is empty](test:proofs/foreign_page_refused).
+The fifth row is a warning about the setting. An origin says which host a page comes from and not which page. Whoever lists a host trusts everything that will ever be published there.
 
-A client that sends no `Origin` is no browser, and this rule lets it in. A listed page and such a client can then read and check; to run or save they need the local token. Every other address of the server follows [the same rule](topic:http-openapi) with an empty list.
+The last row passes the door without naming anything. Then the experiment went on with such a visitor: it could check a script, was refused when it tried to run one, and ran it after it had shown the token.
 '''
 cs = '''
-Prohlížeč dovolí kterékoli stránce otevřít WebSocket na libovolnou adresu. Pravidlo stejného původu, které hlídá běžné požadavky, tu neplatí. Prohlížeč jen uvede stránku v hlavičce `Origin` a rozhodnutí nechá na serveru [@websocket]. Server, který nerozhoduje, dává každé otevřené kartě moc spouštět skripty.
+Experiment spustí server, který povoluje jeden cizí původ, a šestkrát zaklepe ([tab:knocks]). Odpovědi jsou ty z modelu. Kvůli třetímu řádku se server ptá kromě stránky i na jméno: tam obojí souhlasí a návštěvníka prozradí jen jméno.
 
-weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model živého spojení v Leanu](src:lean/Weapon/Live.lean) dokazuje, že [taková stránka je odmítnutá](test:proofs/rebinding_refused) a že [při prázdném seznamu je odmítnutá každá, která uvádí cizí stránku](test:proofs/foreign_page_refused).
+Pátý řádek varuje před nastavením. Původ říká, z kterého hostitele stránka je, ne která stránka to je. Kdo povolí hostitele, věří všemu, co na něm kdy kdo vystaví.
 
-Klient, který `Origin` nepošle, není prohlížeč a tímto pravidlem projde. Povolená stránka i takový klient pak mohou číst a kontrolovat. Ke spuštění a uložení potřebují místní token. Pro všechny ostatní adresy serveru platí [totéž pravidlo](topic:http-openapi) s prázdným seznamem.
+Poslední řádek projde dveřmi, aniž by cokoli uvedl. S takovým návštěvníkem pak experiment pokračoval: skript zkontrolovat mohl, při pokusu o spuštění byl odmítnut a spustil ho, až když předložil token.
 '''
+[sections.table]
+caption = { en = "What a running server answered to each handshake", cs = "Co běžící server odpověděl na který handshake" }
+[sections.table.body]
+en = '''
+| Visitor | Page it names | Name it calls | Answer |
+|---|---|---|---|
+| The server's own page | its own | loopback | opened |
+| A foreign page | foreign | loopback | refused |
+| A foreign name that leads here | the same foreign name | foreign | refused |
+| A listed page | listed | loopback | opened |
+| Another page of the listed host | listed | loopback | opened |
+| A program | none | loopback | opened |
+'''
+cs = '''
+| Návštěvník | Stránka, kterou uvádí | Jméno, které volá | Odpověď |
+|---|---|---|---|
+| Vlastní stránka serveru | vlastní | loopback | otevřeno |
+| Cizí stránka | cizí | loopback | odmítnuto |
+| Cizí jméno, které vede sem | totéž cizí jméno | cizí | odmítnuto |
+| Povolená stránka | povolená | loopback | otevřeno |
+| Jiná stránka povoleného hostitele | povolená | loopback | otevřeno |
+| Program | žádná | loopback | otevřeno |
+'''
+
 [[sections]]
 id = "stop"
+role = "evaluation"
 title = { en = "What stopping means", cs = "Co znamená zastavit" }
 [sections.text]
 en = '''
 The engine asks between two steps of the script whether it should go on [@rhai-safety]. Stop therefore [ends an endless loop at once](test:weapon/live::tests::one_script_runs_at_a_time_and_stops_when_asked_or_left). It does not kill a capability that is already running: the script ends when that program does. The same happens when you close the page, since a script without a reader is stopped too.
 
 One script runs at a time on a connection. When it prints faster than the browser reads, it waits. What waits is [bounded in lines and in bytes](test:weapon/outbox::tests::what_waits_is_bounded_in_frames_and_in_bytes), so a flood of output cannot fill the memory of the server, and a connection that [stops reading is closed](test:weapon/live::tests::a_socket_that_takes_no_frame_is_closed).
+
+A socket costs the server something even when nothing runs on it. So [their number is bounded](test:weapon/live::tests::a_server_keeps_a_bounded_number_of_sockets), and [one that shows no token and says nothing is closed after a while](test:weapon/live::tests::a_socket_without_a_token_does_not_stay_in_silence).
 '''
 cs = '''
 Engine se mezi dvěma kroky skriptu ptá, zda má pokračovat [@rhai-safety]. Zastavení proto [nekonečnou smyčku ukončí hned](test:weapon/live::tests::one_script_runs_at_a_time_and_stops_when_asked_or_left). Neukončí ale schopnost, která už běží: skript skončí, až skončí ona. Totéž nastane, když stránku zavřete, protože skript bez čtenáře se zastaví také.
 
 Na jednom spojení běží jeden skript. Když vypisuje rychleji, než prohlížeč čte, počká. Co čeká, má [mez v řádcích i v bajtech](test:weapon/outbox::tests::what_waits_is_bounded_in_frames_and_in_bytes), takže záplava výstupu nezaplní paměť serveru, a spojení, které [přestane číst, se zavře](test:weapon/live::tests::a_socket_that_takes_no_frame_is_closed).
+
+Socket server něco stojí, i když na něm nic neběží. Proto je [jejich počet omezený](test:weapon/live::tests::a_server_keeps_a_bounded_number_of_sockets) a [ten, který nepředloží token a mlčí, se po čase zavře](test:weapon/live::tests::a_socket_without_a_token_does_not_stay_in_silence).
 '''
+
 [[sections]]
 id = "power"
+role = "evaluation"
 title = { en = "What it can do to you", cs = "Co vám může udělat" }
 [sections.text]
 en = '''
-Running a script here runs real programs with your rights. The editor adds no isolation to what the [pipeline topic](topic:rhai-pipelines) describes. Four things narrow it:
+Running a script here runs real programs with your rights. The editor adds no isolation to what the [pipeline topic](topic:rhai-pipelines) describes. Four things narrow it, and [tab:power] sets them against the requests:
 
 - `run` and `save` [need the local token](test:weapon/live::tests::a_script_is_run_or_saved_only_with_the_local_token), so another user of the machine cannot start a script here; a program that runs as you can read the token;
 - with orchestration off, the server refuses `run` and `save`;
@@ -136,7 +288,7 @@ Running a script here runs real programs with your rights. The editor adds no is
 Every call, every save and every refusal by a mode or a token is written to the [audit log](topic:audit-log) with the caller `live`; refusals a stranger can cause are only counted past 60 a minute. A malformed request and a second script at the same time are only answered.
 '''
 cs = '''
-Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co popisuje [výklad o pipeline](topic:rhai-pipelines), editor žádnou izolaci nepřidává. Zužují to čtyři věci:
+Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co popisuje [výklad o pipeline](topic:rhai-pipelines), editor žádnou izolaci nepřidává. Zužují to čtyři věci a [tab:power] je staví proti jednotlivým požadavkům:
 
 - `run` a `save` [vyžadují místní token](test:weapon/live::tests::a_script_is_run_or_saved_only_with_the_local_token), takže jiný uživatel stroje tu skript nespustí. Program, který běží pod vaším uživatelem, si token přečíst může;
 - s vypnutým řízením schopností server odmítne `run` i `save`;
@@ -144,4 +296,71 @@ Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co
 - název souboru tvoří písmena, číslice, pomlčky a podtržítka, takže uložení nemůže opustit složku skriptů. Skript stejného jména přepíše bez ptaní.
 
 Každé volání, uložení i odmítnutí kvůli režimu nebo tokenu se zapíše do [auditního logu](topic:audit-log) s volajícím `live`. Odmítnutí, která může vyvolat kdokoli cizí, se nad 60 za minutu jen počítají. Na chybný požadavek nebo druhý skript najednou server jen odpoví.
+'''
+[sections.table]
+caption = { en = "The requests of the protocol and what each needs", cs = "Požadavky protokolu a co který potřebuje" }
+[sections.table.body]
+en = '''
+| Request | Local token | Mode | What it can do |
+|---|---|---|---|
+| `check` | no | none | tells a fault in a text |
+| `files`, `open` | no | introspection | names and reads the saved scripts |
+| `stop`, `unfollow` | no | none | ends what runs on the same socket |
+| `follow` | yes | orchestration | reads a scan through a joined server |
+| `save` | yes | orchestration | writes a script that then is a capability |
+| `run` | yes | orchestration; for `sh()` also exec | starts programs |
+'''
+cs = '''
+| Požadavek | Místní token | Režim | Co umí |
+|---|---|---|---|
+| `check` | ne | žádný | řekne chybu v textu |
+| `files`, `open` | ne | introspekce | vyjmenuje a přečte uložené skripty |
+| `stop`, `unfollow` | ne | žádný | ukončí, co běží na témže socketu |
+| `follow` | ano | řízení schopností | čte sken přes připojený server |
+| `save` | ano | řízení schopností | zapíše skript, ze kterého je pak schopnost |
+| `run` | ano | řízení schopností, pro `sh()` i exec | spouští programy |
+'''
+
+[[sections]]
+id = "objection"
+role = "discussion"
+title = { en = "The objection, and what would refute this", cs = "Námitka a co by text vyvrátilo" }
+[sections.text]
+en = '''
+**The best objection.** If running needs the token anyway, the rule on origins is superfluous. A foreign page does not have the token, so let it in and it can do nothing. That is nearly right, and the rest is why the door stays. Without it every page you visit could ask for the names of your capabilities and read your saved scripts, since `files` and `open` ask for no token. It could also take up the sockets. And the token can leak, for instance through a listed page with a fault of its own. Two walls that fail for different reasons are worth more than one. [The decision record on the token](src:docs/adr/0004-local-token-and-elevated-mode.md) keeps both.
+
+The reverse also holds. A program on your machine names no page and passes the door, so against it the door does nothing and the token is all there is. A program that runs as you can read the token.
+
+**What would refute this paper.** A browser page whose origin is neither the server's own nor listed, and that gets an answer over the socket. Or a script that ran without the token.
+'''
+cs = '''
+**Nejlepší námitka.** Když spuštění stejně potřebuje token, je pravidlo o původu zbytečné. Cizí stránka token nemá, tak ať klidně vejde, nic nesvede. To je skoro pravda a kvůli tomu zbytku tu dveře jsou. Bez nich by se každá stránka, kterou navštívíte, mohla zeptat na názvy vašich schopností a přečíst uložené skripty, protože `files` a `open` token nechtějí. Mohla by také obsadit sockety. A token může uniknout, třeba přes povolenou stránku s vlastní chybou. Dvě zdi, které selhávají z různých důvodů, mají větší cenu než jedna. [Záznam o rozhodnutí o tokenu](src:docs/adr/0004-local-token-and-elevated-mode.md) nechává obě.
+
+Platí to i naopak. Program na vašem stroji žádnou stránku neuvádí a dveřmi projde, takže proti němu dveře nedělají nic a zbývá jen token. Program, který běží pod vaším uživatelem, si ho může přečíst.
+
+**Co by tento text vyvrátilo.** Stránka v prohlížeči, jejíž původ není ani vlastní, ani povolený, a která přes socket dostane odpověď. Nebo skript, který běžel bez tokenu.
+'''
+
+[boundary]
+en = '''
+- **The door believes the browser.** A browser with a fault, or an extension that changes headers, can say anything.
+- **A listed page reads without the token.** It sees the names of capabilities and the text of saved scripts.
+- **The model leaves out the rule on names.** That a loopback server [answers to loopback names only](test:weapon/door::tests::a_loopback_server_answers_to_loopback_names_only) is tested and not proven.
+- **The check sees only syntax.** A script without a mark can still fail at its first call.
+- **A server that you bind to another address is not what this page describes.** The names of loopback then no longer decide.
+'''
+cs = '''
+- **Dveře věří prohlížeči.** Prohlížeč s chybou nebo rozšíření, které mění hlavičky, může tvrdit cokoli.
+- **Povolená stránka čte bez tokenu.** Vidí názvy schopností i text uložených skriptů.
+- **Model vynechává pravidlo o jménech.** Že server na adrese smyčky [odpovídá jen na její jména](test:weapon/door::tests::a_loopback_server_answers_to_loopback_names_only), je otestované, ne dokázané.
+- **Kontrola vidí jen syntaxi.** Skript bez značky může pořád selhat při prvním volání.
+- **Server, který spustíte na jiné adrese, tato stránka nepopisuje.** Jména smyčky pak už nerozhodují.
+'''
+
+[outcome]
+en = '''
+No. The browser says who is asking and leaves the answer to the server. weapon turns away foreign pages and foreign names, and asks everybody else for its token before anything runs. Use the server's own page where you can, list another origin only if you trust everything on that host, and type the token into no page that you would not let run programs as you.
+'''
+cs = '''
+Ne. Prohlížeč řekne, kdo se ptá, a odpověď nechá na serveru. weapon odmítne cizí stránky a cizí jména a všech ostatních se zeptá na svůj token dřív, než se něco spustí. Kde to jde, používejte vlastní stránku serveru, jiný původ povolte, jen když věříte všemu na daném hostiteli, a token nezadávejte na stránce, kterou byste nenechali spouštět programy vaším jménem.
 '''

@@ -116,7 +116,10 @@ fn facts() -> Value {
     let limits = Limits::default();
     let burst: usize = (0..=limits.depth).map(|d| limits.calls.pow(d)).sum();
     all["limits"] = json!({ "depth": limits.depth, "per_minute": limits.per_minute, "burst": burst,
+        "cascade": limits.cascade,
         "calls": limits.calls, "steps": limits.script.operations, "seconds": limits.script.time.as_secs() });
+    let starts = all["effect-places"]["process"].as_array().unwrap().len();
+    all["effect-places"]["files"] = json!(starts);
     let findings = read("crates/weapon-core/src/findings.rs");
     for name in ["MOST_PORTS", "MOST_RECORDS", "MOST_PAGES", "MOST_RANGES"] {
         all["findings"][name] = constant(&findings, name).into();
@@ -166,11 +169,15 @@ fn facts() -> Value {
     let reader = read("crates/weapon-flow/src/document.rs");
     all["reader"] = json!({ "seconds": constant(&reader, "LONGEST"),
         "mib": constant(&reader, "LARGEST") });
+    let steps = read("crates/weapon-flow/src/steps.rs");
     let intake = read("crates/weapon-cases/src/intake.rs");
     all["intake"] =
         json!({ "tib": constant(&intake, "MOST_TAKEN"), "gib": constant(&intake, "SPARE") });
-    all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"),
+    all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"), "slice": constant(&steps, "SLICE"),
+        "ranges": constant(&read("crates/weapon-arsenal/src/target.rs"), "MOST"),
         "patience": constant(&flow, "PATIENCE") });
+    let config = read("crates/weapon-core/src/config.rs");
+    all["token"] = json!({ "shortest": constant(&config, "SHORTEST") });
     let desk = read("crates/weapon-core/src/operations.rs");
     all["rehearsal"] = json!({ "firings": constant(&desk, "FIRINGS"),
         "seconds": constant(&desk, "REHEARSAL"), "each": constant(&desk, "ONE_FIRING") });
@@ -240,13 +247,26 @@ fn filled(sentence: &str, facts: &Value, czech: bool, used: &mut BTreeSet<String
     let mut out = parts.next().unwrap().to_string();
     for part in parts {
         let (place, rest) = part.split_once('}').expect("a fact ends with }");
+        // `{fact=403?refused|opened}`: what a text says in words of a result.
+        let (place, choice) = place
+            .split_once('=')
+            .map_or((place, None), |(p, c)| (p, Some(c)));
         let (place, words) = place
             .strip_suffix(":w")
             .map_or((place, false), |p| (p, true));
         let fact = facts.pointer(&format!("/{place}"));
         let fact = fact.unwrap_or_else(|| panic!("there is no fact `{place}`"));
         used.insert(place.split('/').next().unwrap().to_string());
-        out += &(told(fact, words, czech) + rest);
+        out += &match choice {
+            Some(choice) => {
+                let (wanted, said) = choice.split_once('?').expect("a value, then ?");
+                let (yes, no) = said.split_once('|').expect("two sayings with | between");
+                let is = told(fact, false, false) == wanted;
+                if is { yes } else { no }.to_string()
+            }
+            None => told(fact, words, czech),
+        };
+        out += rest;
     }
     out
 }
@@ -375,12 +395,17 @@ fn a_theorem_that_a_text_names_exists_and_rests_on_what_it_says() {
         2
     );
 
-    // A name in code marks with an underscore is a theorem, or it stands somewhere in the sources.
+    // A name in code marks with an underscore is a theorem, or it stands somewhere in the sources, also as
+    // the variant that serde writes that way.
     let folders = ["lean/Weapon", "crates/weapon-core/src", "crates/weapon/src"];
     let sources = folders
         .iter()
         .flat_map(|f| names(f).into_iter().map(move |n| format!("{f}/{n}")));
     let sources: String = sources.map(|f| read(&f)).collect();
+    let variant = |name: &str| -> String {
+        let big = |part: &str| part[..1].to_uppercase() + &part[1..];
+        name.split('_').map(big).collect()
+    };
     let mut gone = Vec::new();
     for file in [
         "PAPER.md",
@@ -394,7 +419,9 @@ fn a_theorem_that_a_text_names_exists_and_rests_on_what_it_says() {
         let named = named.filter(|n| n.contains('_') && n.chars().all(word));
         gone.extend(
             named
-                .filter(|n| !sources.contains(*n))
+                .filter(|n| {
+                    !sources.contains(*n) && !sources.contains(&format!("    {},\n", variant(n)))
+                })
                 .map(|n| format!("{file}: `{n}`")),
         );
     }

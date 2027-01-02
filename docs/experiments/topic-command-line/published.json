@@ -1,0 +1,100 @@
+{
+  "root": {
+    "file": "file",
+    "variable": "variable",
+    "file + variable": "variable",
+    "option": "option",
+    "file + option": "option",
+    "variable + option": "option",
+    "file + variable + option": "option"
+  },
+  "elevated": {
+    "left out, unset": "off",
+    "left out, 0": "off",
+    "left out, 1": "on",
+    "false, unset": "off",
+    "false, 0": "off",
+    "false, 1": "on",
+    "true, unset": "on",
+    "true, 0": "off",
+    "true, 1": "on"
+  },
+  "exec": {
+    "left out, unset": "off",
+    "left out, 0": "off",
+    "left out, 1": "on",
+    "false, unset": "off",
+    "false, 0": "off",
+    "false, 1": "on",
+    "true, unset": "on",
+    "true, 0": "off",
+    "true, 1": "on"
+  },
+  "answers": {
+    "the list": {
+      "code": 0,
+      "out": "JSON",
+      "err": "nothing"
+    },
+    "a recipe that succeeds": {
+      "code": 0,
+      "out": "JSON",
+      "err": "nothing"
+    },
+    "a recipe that ends with 1": {
+      "code": 1,
+      "out": "JSON",
+      "err": "nothing"
+    },
+    "a recipe that ends with 2": {
+      "code": 2,
+      "out": "JSON",
+      "err": "nothing"
+    },
+    "a recipe that ends with 3": {
+      "code": 3,
+      "out": "JSON",
+      "err": "nothing"
+    },
+    "a recipe that a signal ends": {
+      "code": 1,
+      "out": "JSON",
+      "err": "nothing"
+    },
+    "a recipe that weapon refuses": {
+      "code": 1,
+      "out": "nothing",
+      "err": "text"
+    },
+    "an unknown recipe": {
+      "code": 1,
+      "out": "nothing",
+      "err": "text"
+    },
+    "an option that is none": {
+      "code": 2,
+      "out": "nothing",
+      "err": "text"
+    },
+    "a variable that cannot be read": {
+      "code": 1,
+      "out": "nothing",
+      "err": "text"
+    },
+    "a configuration that is not there": {
+      "code": 1,
+      "out": "nothing",
+      "err": "text"
+    },
+    "the list, and nobody reads it": {
+      "code": 0,
+      "out": "nothing",
+      "err": "nothing"
+    },
+    "a recipe that ends with 3, and nobody reads it": {
+      "code": 3,
+      "out": "nothing",
+      "err": "nothing"
+    }
+  }
+}

@@ -69,6 +69,7 @@ local-translations-mjs = { cs = "Odmítne český dokument, jehož anglický ori
 local-numbers-mjs = { cs = "Odmítne nové číslo ve zveřejněném textu, které nedokládá měření, program ani citovaná práce. Starší drží seznam, který se jen zkracuje.", of = "8f3e01db" }
 local-papers-mjs = { cs = "Odmítne článek, který není v obou jazycích úplnou odbornou prací, nebo který bez důvodu nevede k dokumentu, testu, větě, benchmarku, experimentu či operaci API.", of = "ad129095" }
 local-uses-mjs = { cs = "Odmítne schopnost, kterou nespouští žádný test, kontrola, hook ani workflow, pokud důvod neuvádí seznam, který se jen zkracuje.", of = "acb61168" }
+local-regions-mjs = { cs = "Odmítne část provedeného řádku, kterou žádný test nespustil, pokud důvod neuvádí seznam, který se jen zkracuje.", of = "ae8aee17" }
 local-read-mjs = { cs = "Odmítne novou verzi, dokud není zapsané čtení jejích zveřejněných textů, a také stav, kdy je poslední čtení příliš staré.", of = "e8d52885" }
 local-ci-model-mjs = { cs = "Porovná deklarované kontroly s workflow, hooky a pravidly a odmítne rozdíl v kterémkoli směru.", of = "88f648d6" }
 local-done-mjs = { cs = "Zeptá se gitu, produkce a GitHubu, jestli je commit začleněný, vydávaný a ověřený. Odpověď čte Majordomus.", of = "0a3c69c4" }

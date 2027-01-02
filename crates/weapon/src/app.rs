@@ -12,12 +12,12 @@ use tokio::sync::{OwnedSemaphorePermit, RwLock, Semaphore};
 use tokio::task::JoinHandle;
 use weapon_core::audit::{Audit, Start};
 use weapon_core::capability::execute_raw;
-use weapon_core::config::NO_EXEC;
+use weapon_core::config::SHORT_TOKEN;
 use weapon_core::operations::Desk;
 use weapon_core::registry::{Call, Filter};
 use weapon_core::request::{Invoke, Request, UNREAD};
 use weapon_core::rhai_engine::{self, By, Event, Fault, Said};
-use weapon_core::secret::{Known, Shown};
+use weapon_core::secret::{Known, Shell, Shown, Tries, NOT_SHOWN};
 use weapon_core::Who;
 use weapon_core::{scripts, Config, Registry};
 
@@ -66,6 +66,7 @@ pub struct AppState {
     knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
     strangers: Arc<Semaphore>,
     awaited: Arc<Mutex<Awaited>>,
+    tries: Arc<Mutex<Tries>>,
     began: Instant,
 }
 
@@ -88,6 +89,9 @@ impl AppState {
     /// Start with what is judged in time, or else with the names, which are high until they are judged.
     fn within(cfg: Config, patience: Duration) -> Self {
         let cfg = Arc::new(cfg);
+        if cfg.exec_closed() == Some(SHORT_TOKEN) {
+            tracing::warn!("{SHORT_TOKEN}");
+        }
         let (done, judged) = mpsc::channel();
         let all = cfg.clone();
         std::thread::spawn(move || done.send(Registry::discover(&all)));
@@ -116,6 +120,7 @@ impl AppState {
             knocks: Arc::default(),
             strangers: Arc::new(Semaphore::new(WAITING)),
             awaited: Arc::default(),
+            tries: Arc::default(),
             began: Instant::now(),
         }
     }
@@ -368,11 +373,8 @@ impl AppState {
                 return Err(why);
             }
         };
-        let (reg, cfg, shell) = (
-            self.registry().await,
-            self.cfg.clone(),
-            self.cfg.shell(token),
-        );
+        let shell = self.shell(token, "invoke", caller, &detail).await?;
+        let (reg, cfg) = (self.registry().await, self.cfg.clone());
         let (audit, caller) = (self.audit.clone(), caller.to_string());
         let wait = self.wait();
         let stop = wait.0.clone();
@@ -393,6 +395,7 @@ impl AppState {
                     let by = By {
                         caller,
                         shell: None,
+                        without: None,
                         stop,
                     };
                     rhai_engine::run_saved(&cfg, reg.clone(), audit, &saved, by, begun)
@@ -408,8 +411,8 @@ impl AppState {
     /// a caller that knows the exec token.
     pub async fn rhai(&self, script: String, token: &Shown, caller: &str) -> Result<Said, String> {
         self.may_orchestrate("rhai", caller, json!({})).await?;
-        let reg = self.registry().await;
-        let (cfg, shell) = (self.cfg.clone(), self.cfg.shell(token));
+        let shell = self.shell(token, "rhai", caller, &json!({})).await?;
+        let (reg, cfg) = (self.registry().await, self.cfg.clone());
         let audit = self.audit.clone();
         let caller = caller.to_string();
         let wait = self.wait();
@@ -419,6 +422,7 @@ impl AppState {
             let by = By {
                 caller,
                 shell,
+                without: None,
                 stop,
             };
             rhai_engine::run_script(&cfg, reg, audit, &script, by)
@@ -475,13 +479,15 @@ impl AppState {
         tell: impl Fn(Event) + Send + 'static,
     ) -> Result<JoinHandle<Result<String, Fault>>, String> {
         self.may_orchestrate("rhai", "live", json!({})).await?;
-        let (cfg, shell) = (self.cfg.clone(), self.cfg.shell(token));
+        let shell = self.shell(token, "rhai", "live", &json!({})).await?;
+        let cfg = self.cfg.clone();
         let (reg, audit) = (self.registry().await, self.audit.clone());
         Ok(tokio::task::spawn_blocking(move || {
             let caller = "live";
             let by = By {
                 caller,
                 shell,
+                without: None,
                 stop,
             };
             rhai_engine::run(&cfg, reg, audit, &script, by, tell)
@@ -504,6 +510,29 @@ impl AppState {
         Ok(())
     }
 
+    /// The shell for whoever shows the exec token. Too many wrong ones are refused and logged, whatever
+    /// was asked with them.
+    async fn shell(
+        &self,
+        token: &Shown,
+        asked: &str,
+        caller: &str,
+        detail: &Value,
+    ) -> Result<Option<Shell>, String> {
+        let now = self.began.elapsed().as_millis() as u64;
+        let found = {
+            let mut tries = self.tries.lock().unwrap_or_else(PoisonError::into_inner);
+            self.cfg.shell(token, self.audit.who(), &mut tries, now)
+        };
+        match found {
+            Ok(shell) => Ok(shell),
+            Err(wait) => {
+                let why = wait.to_string();
+                Err(self.refuse(asked, caller, detail.clone(), &why).await)
+            }
+        }
+    }
+
     pub async fn exec(
         &self,
         command: String,
@@ -514,12 +543,11 @@ impl AppState {
         if let Err(why) = self.cfg.in_force(self.audit.who()) {
             return Err(self.refuse("exec", caller, detail, &why).await);
         }
-        if !self.cfg.exec_allowed() {
-            return Err(self.refuse("exec", caller, detail, NO_EXEC).await);
-        }
-        let Some(shell) = self.cfg.shell(token) else {
-            let why = "invalid or missing exec token";
+        if let Some(why) = self.cfg.exec_closed() {
             return Err(self.refuse("exec", caller, detail, why).await);
+        }
+        let Some(shell) = self.shell(token, "exec", caller, &detail).await? else {
+            return Err(self.refuse("exec", caller, detail, NOT_SHOWN).await);
         };
         let (audit, caller) = (self.audit.clone(), caller.to_string());
         let (root, hidden) = (self.cfg.root.clone(), self.cfg.secrets());
@@ -576,6 +604,8 @@ pub(crate) mod tests {
     use super::*;
     use weapon_core::config::RemoteMcp;
     use weapon_core::{Danger, Modes};
+
+    pub(crate) const TOKEN: &str = "exec-token-of-thirty-two-letters";
 
     /// A server that cannot be told goes on to its end, and only says so.
     #[test]
@@ -697,7 +727,7 @@ pub(crate) mod tests {
         let why = s.exec("echo x".into(), &"".into(), "t").await;
         assert_eq!(
             why.unwrap_err(),
-            "exec mode is disabled; it takes `exec = true` under `[modes]` of the configuration or WEAPON_EXEC=1, and a token in WEAPON_EXEC_TOKEN"
+            "exec mode is disabled; it takes `exec = true` under `[modes]` of the configuration or WEAPON_EXEC=1, and a token in WEAPON_EXEC_TOKEN; WEAPON_EXEC=0 keeps it closed whatever the file says"
         );
         // enabled but wrong token
         let s = state_with(
@@ -707,12 +737,12 @@ pub(crate) mod tests {
                 exec: true,
                 elevated: false,
             },
-            "secret",
+            TOKEN,
         );
         assert!(s.exec("echo x".into(), &"wrong".into(), "t").await.is_err());
         // enabled, right token
         let ok = s
-            .exec("printf ok".into(), &"secret".into(), "t")
+            .exec("printf ok".into(), &TOKEN.into(), "t")
             .await
             .unwrap();
         assert_eq!(ok["stdout"], "ok");
@@ -796,7 +826,7 @@ pub(crate) mod tests {
         for _ in 0..4 {
             held.lock().unwrap();
             let free = async { held.unlock().unwrap() };
-            let (stranger, look) = ("x".into(), "t".into());
+            let (stranger, look) = ("x".into(), TOKEN.into());
             let known = state.knows(&stranger, "run", "live");
             let (_, exec, ()) = tokio::join!(known, state.exec("true".into(), &look, "http"), free);
             assert_eq!(exec.unwrap()["exit"], 0);
@@ -929,7 +959,7 @@ pub(crate) mod tests {
         };
         for case in all["audit"].as_array().unwrap() {
             let _ = std::fs::remove_file(&log);
-            let s = state(true, "t");
+            let s = state(true, TOKEN);
             let id = s.registry().await.all()[0].id.clone();
             match case["in"].as_str().unwrap() {
                 "invoke" => drop(run(&s, json!({ "id": id })).await),
@@ -938,7 +968,7 @@ pub(crate) mod tests {
                     s.rhai(format!("invoke(\"{id}\")"), &"".into(), "http")
                         .await,
                 ),
-                "exec_ok" => drop(s.exec("uname".into(), &"t".into(), "http").await),
+                "exec_ok" => drop(s.exec("uname".into(), &TOKEN.into(), "http").await),
                 "exec_bad" => drop(s.exec("uname".into(), &"x".into(), "http").await),
                 _ => drop(s.list_json(|_| None, "http").await),
             }
@@ -958,8 +988,8 @@ pub(crate) mod tests {
         }
         for case in all["doors"].as_array().unwrap() {
             let set = |key: &str| case["in"][key] == true;
-            let s = state(set("on"), if set("set") { "t" } else { "" });
-            let sent = if set("sent") { "t" } else { "" };
+            let s = state(set("on"), if set("set") { TOKEN } else { "" });
+            let sent = if set("sent") { TOKEN } else { "" };
             let exec = s.exec("true".into(), &sent.into(), "http").await.is_ok();
             let sh = s
                 .rhai("sh(\"true\")".into(), &sent.into(), "http")
@@ -998,7 +1028,7 @@ pub(crate) mod tests {
     }
 
     /// A workspace with a recipe that gives its argument to a shell, a script that prints what it
-    /// gets, and a neighbour that is only described. Exec mode is on, with the token `t`.
+    /// gets, and a neighbour that is only described. Exec mode is on, with the token [`TOKEN`].
     pub(crate) fn with_a_recipe() -> AppState {
         let dir = empty_root();
         let root = dir.join("root");
@@ -1013,7 +1043,7 @@ pub(crate) mod tests {
             root,
             audit_log: dir.join("audit.jsonl"),
             local_token: "local".into(),
-            exec_token: "t".into(),
+            exec_token: TOKEN.into(),
             federation: vec![RemoteMcp {
                 name: "masscan".into(),
                 ..RemoteMcp::default()
@@ -1022,6 +1052,55 @@ pub(crate) mod tests {
         };
         cfg.modes.exec = true;
         AppState::new(cfg)
+    }
+
+    /// Show wrong exec tokens in every way there is, until the next one has to wait.
+    pub(crate) async fn guessed(state: &AppState) {
+        for n in 0..weapon_core::secret::WRONG {
+            let wrong = Shown::from(format!("wrong {n}").as_str());
+            let said = match n % 3 {
+                0 => state.exec("true".into(), &wrong, "test").await,
+                1 => state.invoke(&json!({ "id": "none" }), &wrong, "test").await,
+                _ => {
+                    let said = state.rhai("sh(\"true\")".into(), &wrong, "test").await;
+                    said.map(|said| json!(said))
+                }
+            };
+            assert!(!said.unwrap_err().contains("too many"), "{n}");
+        }
+    }
+
+    pub(crate) const MANY: &str = "too many wrong exec tokens; try again in ";
+
+    #[tokio::test]
+    async fn wrong_tokens_count_together_and_the_wait_is_logged() {
+        let state = with_a_recipe();
+        guessed(&state).await;
+        let token = Shown::from(TOKEN);
+        let exec = state.exec("true".into(), &token, "test").await;
+        assert!(exec.unwrap_err().starts_with(MANY));
+        assert_eq!(last_refusal(&state, "exec")["command"], "true");
+        let why = last(&state)["detail"]["why"].clone();
+        assert!(why.as_str().unwrap().starts_with(MANY), "{why}");
+        let greet = json!({ "id": "local-root-just-greet", "args": ["you"] });
+        let run = state.invoke(&greet, &token, "test").await;
+        assert!(run.unwrap_err().starts_with(MANY));
+        let script = state.rhai("1".into(), &token, "test").await;
+        assert!(script.unwrap_err().starts_with(MANY));
+        // Without a token both are what they were.
+        assert!(state.invoke(&greet, &"".into(), "test").await.is_ok());
+        assert!(state.rhai("1".into(), &"".into(), "test").await.is_ok());
+        std::fs::remove_dir_all(&state.cfg.root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_short_token_opens_to_nobody() {
+        let mut cfg = (*with_a_recipe().cfg).clone();
+        cfg.exec_token = "short".into();
+        let state = AppState::new(cfg);
+        let why = state.exec("true".into(), &"short".into(), "test").await;
+        assert_eq!(why.unwrap_err(), SHORT_TOKEN);
+        std::fs::remove_dir_all(&state.cfg.root).unwrap();
     }
 
     /// What the program says, or a part of the refusal.
@@ -1045,7 +1124,7 @@ pub(crate) mod tests {
             // Whoever may run any command may write one here too.
             (
                 greet(json!(["x; echo injected"])),
-                "t",
+                TOKEN,
                 Ok("hello x\ninjected\n"),
             ),
             (say, "", Ok("said x; echo injected\n")),

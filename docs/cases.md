@@ -107,7 +107,7 @@ cargo install --locked --path crates/weapon-verify
 weapon-verify FOLDER --head HASH --signers FILE
 ```
 
-It ends with 0 when all holds and is confirmed from outside, with 10 when something is broken and with 12 when it cannot tell.
+It ends with 0 when all holds and is confirmed from outside, with 10 when something is broken and with 12 when it cannot tell, or cannot write its answer. A reader that leaves early, such as `head`, changes none of them.
 Without a reference it cannot tell, because the parts of a folder that somebody made anew fit each other as well. The program is a crate of its own that
 takes no code from the one that writes exports, and `README.txt` in the folder says how to do the same with `shasum` and
 `ssh-keygen` alone. `weapon-verify statement FOLDER --by NAME` prints what a recipient signs to confirm the receipt.

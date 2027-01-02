@@ -1409,7 +1409,7 @@ fn nmap_is_a_scanner_for_every_operation() {
     let end: Value = serde_json::from_slice(&out.stderr).unwrap();
     assert_eq!(
         end,
-        json!({ "state": "succeeded", "records": 2, "partial": false, "missed": 0, "lost": false })
+        json!({ "state": "succeeded", "records": 2, "partial": false, "missed": 0, "lost": false, "unsure": false })
     );
     let past = desk
         .ask(&["records", "nmap", &id, "--offset", "999"])

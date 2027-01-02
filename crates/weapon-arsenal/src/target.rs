@@ -17,7 +17,7 @@ pub enum Target {
 }
 
 /// The most ranges of one list. They end up on a command line, whose length is limited.
-const MOST: usize = 256;
+pub const MOST: usize = 256;
 /// The longest name DNS knows.
 const LONGEST: usize = 253;
 

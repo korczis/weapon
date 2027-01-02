@@ -108,6 +108,10 @@ Weapon.Findings.told_all: Classical.choice, Quot.sound, propext
     Weapon.Findings.told_all {Port : Type} (before after silentBefore silentAfter : Port → Prop) (p : Port) : Findings.opened before after p ∨ Findings.closed before after p ↔ Findings.toldOpened before after silentBefore p ∨ Findings.toldClosed before after silentAfter p ∨ Findings.unanswered before after silentBefore silentAfter p
 Weapon.Findings.told_once: none
     Weapon.Findings.told_once {Port : Type} (before after silentBefore silentAfter : Port → Prop) (p : Port) : ¬((Findings.toldOpened before after silentBefore p ∨ Findings.toldClosed before after silentAfter p) ∧ Findings.unanswered before after silentBefore silentAfter p)
+Weapon.Follow.a_cursor_alone_hides_a_loss: none
+    Weapon.Follow.a_cursor_alone_hides_a_loss : 0 < Follow.records (List.take 1 [true]) ∧ Follow.toldLost [false] [true] 1 1 = false
+Weapon.Follow.a_loss_is_told: Classical.choice, Quot.sound, propext
+    Weapon.Follow.a_loss_is_told (old new : List Bool) (start : Nat) : Follow.toldLost old new start (Follow.records (List.take start old)) = true ↔ 0 < Follow.records (List.take old.length new) ∨ new.length < old.length
 Weapon.Follow.kept_is_the_stretch: Classical.choice, Quot.sound, propext
     Weapon.Follow.kept_is_the_stretch {Event : Type} (log : List Event) (pages : List Nat) (cursor : Nat) : List.take cursor log ++ (Follow.follow log cursor pages).fst = List.take (Follow.follow log cursor pages).snd log
 Weapon.Follow.resumed_is_whole: Classical.choice, Quot.sound, propext
@@ -190,6 +194,16 @@ Weapon.Tools.unnamed_never_asks: propext
     Weapon.Tools.unnamed_never_asks (r d : Option Bool) (o : Option Tools.Effect) : Tools.asks r d o false = false
 Weapon.Tools.writer_never_asks: propext
     Weapon.Tools.writer_never_asks (r d : Option Bool) (o : Option Tools.Effect) (named : Bool) (h : r ≠ some true) : Tools.asks r d o named = false
+Weapon.Tries.shown_reached: none
+    Weapon.Tries.shown_reached (g : Guard) {last : Nat} {state : List Nat × List Nat} (h : Tries.Shown g last state) : ∃ before, before ≤ last ∧ Reached g before state
+Weapon.Tries.wait_ends: Quot.sound, propext
+    Weapon.Tries.wait_ends (g : Guard) {now t : Nat} {recent : List Nat} (most : recent.length ≤ g.limit) (one : t ∈ recent) (past : t + g.window ≤ now) : admits g 0 now recent
+Weapon.Tries.waiting_is_not_counted: propext
+    Weapon.Tries.waiting_is_not_counted (g : Guard) (now : Nat) (right : Bool) (state : List Nat × List Nat) (h : ¬admits g 0 now state.fst) : Tries.after g now right state = state
+Weapon.Tries.waiting_tells_nothing: propext
+    Weapon.Tries.waiting_tells_nothing (g : Guard) (now : Nat) (recent : List Nat) (h : ¬admits g 0 now recent) : Tries.answer g now true recent = Tries.answer g now false recent
+Weapon.Tries.wrong_bounded: Quot.sound, propext
+    Weapon.Tries.wrong_bounded (g : Guard) {last : Nat} {state : List Nat × List Nat} (h : Tries.Shown g last state) {now : Nat} (later : last ≤ now) : (kept g now state.snd).length ≤ g.limit
 Weapon.Who.an_agent_ends_with_its_person: Classical.choice, Quot.sound, propext
     Weapon.Who.an_agent_ends_with_its_person (all : List Who.Principal) (now last : Nat) (agent : Who.Asks) (p : Who.Principal) (here : p ∈ all) (acts : agent.actsFor = some p.id) (ends : p.ends = some last) (over : last ≤ now) : Who.inForce all now (some agent) = false
 Weapon.Who.an_end_is_final: Classical.choice, Quot.sound, propext
@@ -198,12 +212,16 @@ Weapon.Who.only_their_own_end_refuses: Classical.choice, Quot.sound, propext
     Weapon.Who.only_their_own_end_refuses (all : List Who.Principal) (now : Nat) (who : Who.Asks) (over : Who.inForce all now (some who) = false) : ∃ p, p ∈ all ∧ (p.id = who.id ∨ who.actsFor = some p.id) ∧ ∃ last, p.ends = some last ∧ last ≤ now
 Weapon.after_sound: Classical.choice, Quot.sound, propext
     Weapon.after_sound (ok : Nat → Prop) [DecidablePred ok] (l : Line) (h : Happens) (s : (∀ (x : Nat), x ∈ l.known → ok x) ∧ l.known.Nodup) : (∀ (x : Nat), x ∈ (Line.after ok l h).known → ok x) ∧ (Line.after ok l h).known.Nodup
-Weapon.allowed_iff: propext
-    Weapon.allowed_iff (c : Config) : execAllowed c = true ↔ c.modes.exec = true ∧ c.execToken.isEmpty = false
-Weapon.allowed_implies_flag: propext
+Weapon.allowed_iff: Classical.choice, Quot.sound, propext
+    Weapon.allowed_iff (c : Config) : execAllowed c = true ↔ c.modes.exec = true ∧ shortest ≤ c.execToken.length
+Weapon.allowed_implies_flag: Classical.choice, Quot.sound, propext
     Weapon.allowed_implies_flag (c : Config) (h : execAllowed c = true) : c.modes.exec = true
-Weapon.allowed_implies_token: propext
-    Weapon.allowed_implies_token (c : Config) (h : execAllowed c = true) : c.execToken.isEmpty = false
+Weapon.allowed_implies_token: Classical.choice, Quot.sound, propext
+    Weapon.allowed_implies_token (c : Config) (h : execAllowed c = true) : shortest ≤ c.execToken.length
+Weapon.alone_has_all: Quot.sound, propext
+    Weapon.alone_has_all (rate : Nat) (steps : List Uses) (hs : 0 < steps.length) (hr : steps.length ≤ rate) (none : inUse steps = 0) (one : could steps = 1) : lent rate steps = rate
+Weapon.apart_once: Classical.choice, Quot.sound, propext
+    Weapon.apart_once (rs : List Range) (h : List.Pairwise (fun a b => a.snd < b.fst) rs) : (addresses rs).Nodup
 Weapon.batch_stays_in_engagement: Classical.choice, Quot.sound, propext
     Weapon.batch_stays_in_engagement (t : Token) (r : Request) (now : Nat) (hp : permits t r now) (holes : List Range) (all : List Happens) (batch : List Nat) (hb : batch ∈ (Line.run (allowed r.ranges holes) all).begun) (x : Nat) (hx : x ∈ batch) : ∃ g, g ∈ t.ranges ∧ holds g x
 Weapon.batch_stays_inside: Classical.choice, Quot.sound, propext
@@ -212,22 +230,26 @@ Weapon.blocks_aligned: Quot.sound, propext
     Weapon.blocks_aligned (n e : Nat) (b : Nat × Nat) : b ∈ blocks n e → 2 ^ b.snd ∣ b.fst
 Weapon.blocks_exact: Classical.choice, Quot.sound, propext
     Weapon.blocks_exact (n e x : Nat) : among (List.map network (blocks n e)) x ↔ holds (n, e) x
+Weapon.cascade_bounded: Quot.sound, propext
+    Weapon.cascade_bounded {Due : Type} (causes : Nat → Due → List Due) (most : Nat) (queue : List Due) : (cascade causes most queue).fst.length ≤ most
+Weapon.cascade_counted: Quot.sound, propext
+    Weapon.cascade_counted {Due : Type} (causes : Nat → Due → List Due) (most : Nat) (queue : List Due) : queue.length + (List.map (fun x => x.snd.length) (cascade causes most queue).fst).sum = (cascade causes most queue).fst.length + (cascade causes most queue).snd
 Weapon.chain_bounded: Quot.sound, propext
     Weapon.chain_bounded (g : Guard) {depth length : Nat} (h : Chain g depth length) : length ≤ g.maxDepth + 1
 Weapon.contained_in_budget_permits: none
     Weapon.contained_in_budget_permits (t : Token) (r : Request) (now : Nat) (hexp : now < t.expiresAt) (hnonce : r.nonce = t.nonce) (htarget : r.ranges ≠ []) (hrate : r.ratePps ≤ t.ratePps) (hdl : r.deadline ≤ t.deadline) (hcontained : ∀ (rng : Range), rng ∈ r.ranges → ∃ g, g ∈ t.ranges ∧ within rng g) : permits t r now
 Weapon.cut_all_exact: Classical.choice, Quot.sound, propext
     Weapon.cut_all_exact (rs : List Range) (h : Range) (x : Nat) : among (List.flatMap (fun x => cut x h) rs) x ↔ among rs x ∧ ¬holds h x
+Weapon.cut_apart: Classical.choice, Quot.sound, propext
+    Weapon.cut_apart (rs : List Range) (h : Range) (hh : h.fst ≤ h.snd) (ok : List.Pairwise (fun a b => a.snd < b.fst) rs) : List.Pairwise (fun a b => a.snd < b.fst) (List.flatMap (fun x => cut x h) rs)
 Weapon.cut_exact: Classical.choice, Quot.sound, propext
     Weapon.cut_exact (r h : Range) (x : Nat) : among (cut r h) x ↔ holds r x ∧ ¬holds h x
 Weapon.deadline_exceeded_refused: Quot.sound, propext
     Weapon.deadline_exceeded_refused (t : Token) (r : Request) (now : Nat) (h : t.deadline < r.deadline) : ¬permits t r now
-Weapon.default_exec_off: propext
+Weapon.default_exec_off: Classical.choice, Quot.sound, propext
     Weapon.default_exec_off (t : String) : execAllowed { modes := defaultModes, execToken := t } = false
-Weapon.disabled_exec_stays_off: propext
+Weapon.disabled_exec_stays_off: Classical.choice, Quot.sound, propext
     Weapon.disabled_exec_stays_off (c : Config) (h : c.modes.exec = false) : execAllowed c = false
-Weapon.empty_token_blocks: propext
-    Weapon.empty_token_blocks (c : Config) (h : c.execToken.isEmpty = true) : execAllowed c = false
 Weapon.excluded_address_unplanned: none
     Weapon.excluded_address_unplanned (scope excluded planned : List Range) (h : covers scope excluded planned) (e : Range) (he : e ∈ excluded) (x : Nat) (hx : holds e x) (p : Range) : p ∈ planned → ¬holds p x
 Weapon.excluded_never_handed: Classical.choice, Quot.sound, propext
@@ -256,8 +278,12 @@ Weapon.handed_exact: Classical.choice, Quot.sound, propext
     Weapon.handed_exact (targets holes : List Range) (x : Nat) : among (handed targets holes) x ↔ among targets x ∧ ∀ (h : Range), h ∈ holes → ¬holds h x
 Weapon.handed_stays_in_engagement: Classical.choice, Quot.sound, propext
     Weapon.handed_stays_in_engagement (t : Token) (r : Request) (now : Nat) (hp : permits t r now) (targets : List Range) (hm : ∀ (a : Range), a ∈ targets → a ∈ r.ranges) (holes : List Range) (x : Nat) (hx : among (handed targets holes) x) : ∃ g, g ∈ t.ranges ∧ holds g x
+Weapon.idle_can_start: Quot.sound, propext
+    Weapon.idle_can_start (rate : Nat) (steps : List Uses) (hs : 0 < steps.length) (hr : steps.length ≤ rate) (none : inUse steps = 0) : 0 < lent rate steps
 Weapon.idle_keeps: Classical.choice, Quot.sound, propext
     Weapon.idle_keeps (ok : Nat → Prop) [DecidablePred ok] (l : Line) (n : Nat) : (Line.after ok l (Happens.idle n)).known = l.known
+Weapon.inUse_set: Quot.sound, propext
+    Weapon.inUse_set (steps : List Uses) (n : Nat) (s t : Uses) (h : steps[n]? = some s) : inUse (steps.set n t) + s.rate = inUse steps + t.rate
 Weapon.joined_apart: Quot.sound, propext
     Weapon.joined_apart (rs : List Range) (h : List.Pairwise (fun x1 x2 => x1.fst ≤ x2.fst) rs) : List.Pairwise (fun a b => a.snd + 1 < b.fst) (joined rs)
 Weapon.joined_exact: Classical.choice, Quot.sound, propext
@@ -268,8 +294,14 @@ Weapon.kept_kept: Quot.sound, propext
     Weapon.kept_kept (g : Guard) {now later : Nat} (h : now ≤ later) (recent : List Nat) : kept g later (kept g now recent) = kept g later recent
 Weapon.known_grows: Classical.choice, Quot.sound, propext
     Weapon.known_grows (ok : Nat → Prop) [DecidablePred ok] (l : Line) (h : Happens) (x : Nat) (hx : x ∈ l.known) : x ∈ (Line.after ok l h).known
+Weapon.lent_fits: propext
+    Weapon.lent_fits (rate : Nat) (steps : List Uses) : lent rate steps ≤ rate - inUse steps
 Weapon.listing_is_monotone: Classical.choice, Quot.sound, propext
     Weapon.listing_is_monotone (ownPage : String → String → Bool) (loopback : String → Bool) (listed : List String) (more : String) (k : Knock) (h : welcome ownPage loopback listed k = true) : welcome ownPage loopback (more :: listed) k = true
+Weapon.mem_addresses: Classical.choice, Quot.sound, propext
+    Weapon.mem_addresses (rs : List Range) (x : Nat) : x ∈ addresses rs ↔ among rs x
+Weapon.no_address_twice: Classical.choice, Quot.sound, propext
+    Weapon.no_address_twice (ports : Nat) (rates : List Nat) (targets holes : List Range) (ok : List.Pairwise (fun a b => a.snd < b.fst) targets) (hh : ∀ (h : Range), h ∈ holes → h.fst ≤ h.snd) : (List.flatMap addresses (slices ports rates (without targets holes)).fst).Nodup
 Weapon.no_host_twice: Classical.choice, Quot.sound, propext
     Weapon.no_host_twice (ok : Nat → Prop) [DecidablePred ok] (all : List Happens) : (Line.run ok all).begun.flatten.Nodup
 Weapon.no_targets_refused: none
@@ -286,12 +318,16 @@ Weapon.out_of_scope_refused: none
     Weapon.out_of_scope_refused (t : Token) (r : Request) (now : Nat) (rng : Range) (hmem : rng ∈ r.ranges) (hout : ∀ (g : Range), g ∈ t.ranges → ¬within rng g) : ¬permits t r now
 Weapon.page_welcome_iff: Classical.choice, Quot.sound, propext
     Weapon.page_welcome_iff (ownPage : String → String → Bool) (loopback : String → Bool) (listed : List String) (o h : String) : welcome ownPage loopback listed { origin := some o, host := h } = true ↔ loopback h = true ∧ ownPage o h = true ∨ o ∈ listed
+Weapon.part_keeps: Quot.sound, propext
+    Weapon.part_keeps (most many : Nat) (rs : List Range) : addresses (part most many rs).fst ++ addresses (part most many rs).snd = addresses rs
 Weapon.plan_stays_in_engagement: none
     Weapon.plan_stays_in_engagement (t : Token) (r : Request) (now : Nat) (excluded planned : List Range) (hp : permits t r now) (hc : covers r.ranges excluded planned) (p : Range) (hm : p ∈ planned) (x : Nat) (hx : holds p x) : ∃ g, g ∈ t.ranges ∧ holds g x
 Weapon.planned_address_permitted: none
     Weapon.planned_address_permitted (scope excluded planned : List Range) (h : covers scope excluded planned) (p : Range) (hp : p ∈ planned) (x : Nat) (hx : holds p x) : ∃ g, g ∈ scope ∧ holds g x
 Weapon.rate_exceeded_refused: Quot.sound, propext
     Weapon.rate_exceeded_refused (t : Token) (r : Request) (now : Nat) (h : t.ratePps < r.ratePps) : ¬permits t r now
+Weapon.rate_is_kept: Quot.sound, propext
+    Weapon.rate_is_kept (rate count : Nat) (all : List Turns) : inUse (turns rate count all) ≤ rate
 Weapon.reached_bounded: Quot.sound, propext
     Weapon.reached_bounded (g : Guard) {last : Nat} {state : List Nat × List Nat} (h : Reached g last state) : state.fst.length ≤ g.limit
 Weapon.rebinding_refused: Classical.choice, Quot.sound, propext
@@ -300,9 +336,23 @@ Weapon.run_sound: Classical.choice, Quot.sound, propext
     Weapon.run_sound (ok : Nat → Prop) [DecidablePred ok] (all : List Happens) : (∀ (x : Nat), x ∈ (Line.run ok all).known → ok x) ∧ (Line.run ok all).known.Nodup
 Weapon.share_is_positive: propext
     Weapon.share_is_positive (rate steps : Nat) (hs : 0 < steps) (hr : steps ≤ rate) : 0 < rate / steps
-Weapon.shares_fit: propext
-    Weapon.shares_fit (rate steps : Nat) : steps * (rate / steps) ≤ rate
+Weapon.short_token_blocks: Classical.choice, Quot.sound, propext
+    Weapon.short_token_blocks (c : Config) (h : c.execToken.length < shortest) : execAllowed c = false
+Weapon.slice_goes_on: Quot.sound, propext
+    Weapon.slice_goes_on (waiting ports rate : Nat) (hw : 0 < waiting) (hp : 0 < ports) : 0 < slice waiting ports rate ∧ slice waiting ports rate ≤ waiting ∧ (slice waiting ports rate = waiting ∨ rate * 60 ≤ slice waiting ports rate * ports)
+Weapon.slice_stays_inside: Classical.choice, Quot.sound, propext
+    Weapon.slice_stays_inside (ports : Nat) (rates : List Nat) (targets holes job : List Range) (hj : job ∈ (slices ports rates (without targets holes)).fst) (x : Nat) (hx : among job x) : allowed targets holes x
+Weapon.slices_hold_all: Classical.choice, Quot.sound, propext
+    Weapon.slices_hold_all (ports : Nat) (rates : List Nat) (targets holes : List Range) (done : (slices ports rates (without targets holes)).snd = []) (x : Nat) : (∃ job, job ∈ (slices ports rates (without targets holes)).fst ∧ among job x) ↔ allowed targets holes x
+Weapon.slices_keep: Quot.sound, propext
+    Weapon.slices_keep (ports : Nat) (rates : List Nat) (rs : List Range) : List.flatMap addresses (slices ports rates rs).fst ++ addresses (slices ports rates rs).snd = addresses rs
+Weapon.start_has_a_share: propext
+    Weapon.start_has_a_share (rate : Nat) (steps : List Uses) (h : lent rate steps ≠ 0) : 0 < rate / steps.length ∧ rate / steps.length ≤ lent rate steps
 Weapon.step_bounded: Quot.sound, propext
     Weapon.step_bounded (g : Guard) (depth now : Nat) (recent : List Nat) (h : recent.length ≤ g.limit) : (step g depth now recent).length ≤ g.limit
+Weapon.turn_keeps: Quot.sound, propext
+    Weapon.turn_keeps (rate : Nat) (steps : List Uses) (h : Turns) (ok : inUse steps ≤ rate) : inUse (turn rate steps h) ≤ rate
+Weapon.without_apart: Classical.choice, Quot.sound, propext
+    Weapon.without_apart (holes rs : List Range) (hh : ∀ (h : Range), h ∈ holes → h.fst ≤ h.snd) (ok : List.Pairwise (fun a b => a.snd < b.fst) rs) : List.Pairwise (fun a b => a.snd < b.fst) (without rs holes)
 Weapon.without_exact: Classical.choice, Quot.sound, propext
     Weapon.without_exact (holes rs : List Range) (x : Nat) : among (without rs holes) x ↔ among rs x ∧ ∀ (h : Range), h ∈ holes → ¬holds h x

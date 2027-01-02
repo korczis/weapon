@@ -18,4 +18,5 @@ import Weapon.Live
 import Weapon.Log
 import Weapon.Seen
 import Weapon.Tools
+import Weapon.Tries
 import Weapon.Who

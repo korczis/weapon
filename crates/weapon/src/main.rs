@@ -17,7 +17,7 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
@@ -31,7 +31,7 @@ use weapon_core::engagement::Engagement;
 use weapon_core::jobs;
 use weapon_core::lookup::Lookups;
 use weapon_core::operations::Desk;
-use weapon_core::reactor::{Event, Limits, Reactor};
+use weapon_core::reactor::{Event, Limits, Reactor, Told};
 use weapon_core::registry::{unknown, Call};
 use weapon_core::remote::Hub;
 use weapon_core::request::Invoke;
@@ -246,6 +246,10 @@ enum Command {
         /// Go on until the job is over.
         #[arg(long)]
         follow: bool,
+        /// How many records you hold from before the cursor, as the command told it when it broke off. Without
+        /// it a loss before the cursor may stay unseen, and the end says so.
+        #[arg(long, requires = "follow")]
+        held: Option<u64>,
     },
     /// What opened, closed or gave no answer between two scans, and which hosts of the later answered alike
     /// (their texts are untrusted).
@@ -469,10 +473,24 @@ fn leave(done: anyhow::Result<()>) -> ! {
     std::process::exit(done.is_err().into())
 }
 
+/// Write an answer. A reader that has gone, as `head` goes after a few lines, is no fault of the command: it ends
+/// with the code it would have had.
+fn written(mut to: impl Write, text: &str) -> std::io::Result<()> {
+    match to.write_all(text.as_bytes()).and_then(|()| to.flush()) {
+        Err(why) if why.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        done => done,
+    }
+}
+
+/// Print the whole answer of a command.
+fn print(text: &str) {
+    written(std::io::stdout().lock(), text).expect("standard output takes the answer");
+}
+
 /// Print JSON. What a scanned host answered can be a part of it, and a terminal obeys some
 /// characters that JSON leaves as they are.
 fn say(json: &str) {
-    print!("{}", weapon_flow::line(json));
+    print(&weapon_flow::line(json));
 }
 
 /// A refusal, for the operator at this command line, with the file of an engagement that has ended.
@@ -558,12 +576,12 @@ fn answer(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result<
 }
 
 /// Print each event as a line of JSON until the job is over; how it ended goes to stderr.
-fn follow(cfg: &Config, remote: &str, job: &str, after: u64) -> anyhow::Result<()> {
+fn follow(cfg: &Config, remote: &str, job: &str, from: jobs::Heard) -> anyhow::Result<()> {
     let mut hub = Hub::new(cfg, log(cfg), "cli");
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
-    let mut heard = jobs::Heard::after(after);
+    let mut heard = from;
     let mut read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
-    let mut tell = |events: Vec<Event>, _| {
+    let mut tell = |events: Vec<Event>, _: &jobs::Heard| {
         let mut out = std::io::stdout().lock();
         events
             .iter()
@@ -571,8 +589,11 @@ fn follow(cfg: &Config, remote: &str, job: &str, after: u64) -> anyhow::Result<(
     };
     let told = jobs::follow_from(&mut heard, &mut read, &mut tell);
     let told = told.and_then(|()| jobs::end(&mut hub, cfg, remote, job, &heard));
-    let after = heard.cursor;
-    let end = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
+    let mut on = format!("--after {}", heard.cursor);
+    if let Some(held) = heard.held() {
+        on += &format!(" --held {held}");
+    }
+    let end = told.map_err(|why| anyhow::anyhow!("{why}; go on with {on}"))?;
     if heard.whole {
         say_end(remote, job, &end);
     }
@@ -584,6 +605,20 @@ fn say_end(remote: &str, job: &str, end: &jobs::End) {
     eprint!("{}", weapon_flow::line(&json!(end).to_string()));
     if end.lost || end.missed > 0 {
         eprintln!("events were lost; `weapon records {remote} {job}` has what the job found");
+    } else if end.unsure {
+        eprintln!("whether events were lost cannot be known here; `weapon records {remote} {job}` has what the job found");
+    }
+}
+
+/// What the handlers of this run have come to. A watch has no end but a signal, and that is heard
+/// elsewhere.
+static REACTED: OnceLock<Told> = OnceLock::new();
+
+/// How many events ran and how many each rule refused, on stderr, once the reaction is over.
+fn say_sum() {
+    if let Some(told) = REACTED.get() {
+        let sum = json!({ "sum": told.sum() }).to_string();
+        eprint!("{}", weapon_flow::line(&sum));
     }
 }
 
@@ -599,17 +634,20 @@ fn react(
     let hub = Rc::new(RefCell::new(Hub::new(cfg, audit.clone(), "cli")));
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
     let mut reactor = Reactor::load(script, hub.clone(), Limits::of(&cfg.script), live, audit)?;
+    REACTED.get_or_init(|| reactor.told.clone());
     reactor.loaded.iter().for_each(|text| eprintln!("{text}"));
     let started = Instant::now();
     let Some(job) = job else {
         eprintln!("watching {remote} for jobs; Ctrl-C ends it");
         let mut watch = jobs::Watch::new(cfg, remote).map_err(anyhow::Error::msg)?;
-        let mut tell = |firing| say(&json!(firing).to_string());
+        // A watch has no end of its own, so a reader that has gone ends it.
+        let mut tell = |firing| print!("{}", weapon_flow::line(&json!(firing).to_string()));
         let mut rest = |pause| {
             std::thread::sleep(pause);
             true
         };
         let done = watch.react(&*hub, &mut reactor, &mut tell, &mut rest);
+        say_sum();
         return done.map_err(anyhow::Error::msg);
     };
     let mut read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
@@ -618,6 +656,7 @@ fn react(
             say(&json!(firing).to_string());
         }
     });
+    say_sum();
     let end = heard.and_then(|h| jobs::end(&mut *hub.borrow_mut(), cfg, remote, job, &h));
     say_end(remote, job, &end.map_err(anyhow::Error::msg)?);
     Ok(())
@@ -726,7 +765,9 @@ async fn main() -> anyhow::Result<()> {
             cli.command,
             Command::Arsenal { .. } | Command::Serve | Command::Mcp
         );
-        if !hears && cli.kept.is_none() && cfg.federation.iter().any(|e| !e.command.is_empty()) {
+        let joined = cfg.federation.iter().any(|e| !e.command.is_empty());
+        let has_to_end = joined || matches!(cli.command, Command::React { .. });
+        if !hears && cli.kept.is_none() && has_to_end {
             end_when_told(&programs)?;
         }
     }
@@ -736,7 +777,7 @@ async fn main() -> anyhow::Result<()> {
 }
 
 /// A signal ends weapon as it always does, but its joined programs end first, each with its line in the
-/// log. SIGHUP is left alone, because `nohup` says by it that weapon stays.
+/// log, and a reaction says what it came to. SIGHUP is left alone, because `nohup` says by it that weapon stays.
 #[cfg(unix)]
 fn end_when_told(programs: &weapon_core::program::Programs) -> std::io::Result<()> {
     use tokio::signal::unix::{signal, SignalKind};
@@ -745,6 +786,7 @@ fn end_when_told(programs: &weapon_core::program::Programs) -> std::io::Result<(
         tokio::spawn(async move {
             told.recv().await;
             tokio::task::block_in_place(|| programs.end());
+            say_sum();
             std::process::exit(128 + kind.as_raw_value());
         });
     }
@@ -814,22 +856,23 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             let reg = Registry::discover(&cfg);
             let found = reg.get(&id);
             let found = found.ok_or_else(|| anyhow::Error::msg(unknown(&id)))?;
-            println!("{}", serde_json::to_string_pretty(found)?);
+            print(&format!("{}\n", serde_json::to_string_pretty(found)?));
         }
         Command::Summary => {
             let told = app::AppState::new(cfg).summary().await;
-            println!("{}", serde_json::to_string_pretty(&told)?);
+            print(&format!("{}\n", serde_json::to_string_pretty(&told)?));
         }
         Command::Functions => {
-            println!("{}", serde_json::to_string_pretty(&rhai_engine::FUNCTIONS)?);
+            let all = serde_json::to_string_pretty(&rhai_engine::FUNCTIONS)?;
+            print(&format!("{all}\n"));
         }
         Command::List { query, kind, tag } => {
             // The list shows no danger, so none is judged for it.
             let reg = Registry::names(&cfg);
             let filter = weapon_core::registry::Filter { kind, tag, query };
-            for c in reg.list(&filter) {
-                println!("{:<40}  {:<13}  {}", c.id, c.kind.word(), c.name);
-            }
+            let rows = reg.list(&filter).into_iter();
+            let rows = rows.map(|c| format!("{:<40}  {:<13}  {}\n", c.id, c.kind.word(), c.name));
+            print(&rows.collect::<String>());
         }
         Command::Manifest => {
             operate(&cfg, "manifest", json!({}))?;
@@ -888,10 +931,8 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
                 ..rhai_engine::By::new("cli")
             };
             let end = rhai_engine::run(&cfg, reg, audit, &script, by, show);
-            println!(
-                "{}",
-                end.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?
-            );
+            let value = end.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?;
+            print(&format!("{value}\n"));
         }
         Command::Tools { remote, approve } => {
             let told = every_tool(&cfg, &remote)?;
@@ -987,7 +1028,11 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             job,
             after,
             follow: true,
-        } => tokio::task::block_in_place(|| follow(&cfg, &remote, &job, after))?,
+            held,
+        } => {
+            let from = jobs::Heard::holding(after, held);
+            tokio::task::block_in_place(|| follow(&cfg, &remote, &job, from))?
+        }
         Command::Events {
             remote, job, after, ..
         } => {
@@ -1043,7 +1088,7 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             export.map_err(anyhow::Error::msg)?;
         }
         Command::Arsenal { what } => match what {
-            Arsenal::Tools => print!("{}", catalog::table()),
+            Arsenal::Tools => print(&catalog::table()),
             Arsenal::Run {
                 tool,
                 target,
@@ -1126,6 +1171,29 @@ mod tests {
         let open = open.map(|a| format!("{path} {}", a.get_id()));
         let below = command.get_subcommands().flat_map(|c| silent(c, &path));
         own.into_iter().chain(open).chain(below).collect()
+    }
+
+    /// A full disk is a fault, and a reader that has gone is none.
+    #[test]
+    fn only_a_reader_that_has_gone_is_no_fault() {
+        struct Fails(std::io::ErrorKind);
+        impl Write for Fails {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(self.0.into())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let fails = |kind| {
+            let mut to = Fails(kind);
+            to.flush().and_then(|()| written(to, "an answer"))
+        };
+        assert!(fails(std::io::ErrorKind::BrokenPipe).is_ok());
+        assert!(fails(std::io::ErrorKind::StorageFull).is_err());
+        let mut kept = Vec::new();
+        written(&mut kept, "an answer").unwrap();
+        assert_eq!(kept, b"an answer");
     }
 
     #[test]

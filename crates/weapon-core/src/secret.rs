@@ -4,6 +4,7 @@
 //! [`Secret::opens`], and never with `==`. The right that follows is a value, [`Known`] or [`Shell`]:
 //! what needs it asks for the value, so a path that forgot the comparison does not compile.
 
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
 
 use serde::Deserialize;
@@ -42,6 +43,12 @@ pub struct Secret(String);
 /// ```
 #[derive(Default, Deserialize)]
 pub struct Shown(String);
+
+impl Shown {
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
 
 impl Secret {
     pub fn is_set(&self) -> bool {
@@ -119,6 +126,56 @@ pub struct Shell {
     _seen: (),
 }
 
+/// Why a caller gets no shell although exec mode is on.
+pub const NOT_SHOWN: &str = "invalid or missing exec token";
+
+/// The wrong exec tokens that are answered within [`WINDOW_MS`]. After them the caller waits.
+pub const WRONG: usize = 10;
+pub const WINDOW_MS: u64 = 60_000;
+
+/// The times of the wrong exec tokens, for all surfaces of a server together.
+///
+/// A named caller is counted alone, so the wrong tokens of one shut out nobody else who has a name. All who
+/// show the local token are one caller. What is asked while a caller has to wait is not compared and not
+/// counted, so the wait ends by itself. `lean/Weapon/Tries.lean` proves the bound on a model of this.
+#[derive(Debug, Default)]
+pub struct Tries(HashMap<Option<String>, VecDeque<u64>>);
+
+/// That too many tokens were wrong, and how long the caller has to wait.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Wait {
+    pub ms: u64,
+}
+
+impl fmt::Display for Wait {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let seconds = self.ms.div_ceil(1000);
+        write!(f, "too many wrong exec tokens; try again in {seconds} s")
+    }
+}
+
+impl Tries {
+    /// Answer whether a token is right, unless too many were wrong before.
+    fn judge(
+        &mut self,
+        who: Option<String>,
+        now_ms: u64,
+        right: impl FnOnce() -> bool,
+    ) -> Result<bool, Wait> {
+        let wrong = self.0.entry(who).or_default();
+        wrong.retain(|t| now_ms < t + WINDOW_MS);
+        if wrong.len() >= WRONG {
+            let ms = wrong[0] + WINDOW_MS - now_ms;
+            return Err(Wait { ms });
+        }
+        let right = right();
+        if !right {
+            wrong.push_back(now_ms);
+        }
+        Ok(right)
+    }
+}
+
 impl Config {
     pub fn knows(&self, shown: &Shown) -> Option<Known> {
         let own = self.local_token.opens(shown);
@@ -129,10 +186,21 @@ impl Config {
         (own || who.is_some()).then_some(Known { who })
     }
 
-    /// The shell for a caller of a server, who has to show the exec token.
-    pub fn shell(&self, shown: &Shown) -> Option<Shell> {
-        let open = self.modes.exec && self.exec_token.opens(shown);
-        open.then_some(Shell { _seen: () })
+    /// The shell for a caller of a server, who has to show the exec token. Who shows none gets none, and
+    /// that is no try.
+    pub fn shell(
+        &self,
+        shown: &Shown,
+        who: Option<&Who>,
+        tries: &mut Tries,
+        now_ms: u64,
+    ) -> Result<Option<Shell>, Wait> {
+        if shown.is_empty() || !self.exec_allowed() {
+            return Ok(None);
+        }
+        let who = who.map(|who| who.id.clone());
+        let right = tries.judge(who, now_ms, || self.exec_token.opens(shown))?;
+        Ok(right.then_some(Shell { _seen: () }))
     }
 
     /// The shell for the command line. Whoever starts it has one already, so no token is asked; the
@@ -146,11 +214,13 @@ impl Config {
 pub(crate) mod tests {
     use super::*;
 
-    /// A configuration whose shell opens to the token `t`.
+    pub(crate) const TOKEN: &str = "exec-token-of-thirty-two-letters";
+
+    /// A configuration whose shell opens to [`TOKEN`].
     pub(crate) fn with_shell() -> Config {
         let mut cfg = Config::default();
         cfg.modes.exec = true;
-        cfg.exec_token = "t".into();
+        cfg.exec_token = TOKEN.into();
         cfg
     }
 
@@ -184,11 +254,67 @@ pub(crate) mod tests {
     fn the_shell_opens_to_the_right_caller_while_the_mode_is_on() {
         let mut cfg = with_shell();
         cfg.local_token = "l".into();
-        assert!(cfg.shell(&"t".into()).is_some() && cfg.operators_shell().is_some());
+        let shell = |cfg: &Config, shown: &str| {
+            let found = cfg.shell(&shown.into(), None, &mut Tries::default(), 0);
+            found.unwrap().is_some()
+        };
+        assert!(shell(&cfg, TOKEN) && cfg.operators_shell().is_some());
         // One token does not stand for the other.
-        assert!(cfg.shell(&"l".into()).is_none() && cfg.knows(&"t".into()).is_none());
+        assert!(!shell(&cfg, "l") && cfg.knows(&TOKEN.into()).is_none());
         assert!(cfg.knows(&"l".into()).is_some());
         cfg.modes.exec = false;
-        assert!(cfg.shell(&"t".into()).is_none() && cfg.operators_shell().is_none());
+        assert!(!shell(&cfg, TOKEN) && cfg.operators_shell().is_none());
+        cfg.modes.exec = true;
+        cfg.exec_token = "short".into();
+        assert!(!shell(&cfg, "short") && cfg.operators_shell().is_none());
+    }
+
+    #[test]
+    fn wrong_tokens_make_their_caller_wait_and_nobody_else() {
+        let cfg = with_shell();
+        let ann = Who {
+            id: "ann".into(),
+            kind: weapon_cases::who::Kind::Person,
+            acts_for: None,
+        };
+        let mut tries = Tries::default();
+        let mut ask = |shown: &str, who: Option<&Who>, now: u64| {
+            let found = cfg.shell(&shown.into(), who, &mut tries, now);
+            found.map(|shell| shell.is_some()).map_err(|wait| wait.ms)
+        };
+        for now in 0..WRONG as u64 {
+            assert_eq!(ask("wrong", None, now), Ok(false));
+            // Whoever shows nothing does not guess.
+            assert_eq!(ask("", None, now), Ok(false));
+        }
+        // The right one waits too, or the answer would tell which one it is.
+        assert_eq!(ask(TOKEN, None, 1000), Err(WINDOW_MS - 1000));
+        assert_eq!(ask("wrong", None, 1000), Err(WINDOW_MS - 1000));
+        assert_eq!(ask("", None, 1000), Ok(false));
+        assert_eq!(ask(TOKEN, Some(&ann), 1000), Ok(true));
+        // What was asked meanwhile does not make the wait longer.
+        assert_eq!(ask(TOKEN, None, WINDOW_MS - 1), Err(1));
+        assert_eq!(ask(TOKEN, None, WINDOW_MS), Ok(true));
+        let said = Wait { ms: 1001 }.to_string();
+        assert_eq!(said, "too many wrong exec tokens; try again in 2 s");
+    }
+
+    /// lean/Check.lean puts the same histories to the model.
+    #[test]
+    fn the_tries_are_those_of_the_model() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        for case in all["tries"].as_array().unwrap() {
+            let asked: Vec<(bool, u64)> = serde_json::from_value(case["in"].clone()).unwrap();
+            let (mut tries, mut now) = (Tries::default(), 0);
+            let answers = asked.into_iter().map(|(right, later)| {
+                now += later;
+                match tries.judge(None, now, || right) {
+                    Ok(right) => serde_json::json!(right),
+                    Err(wait) => serde_json::json!(wait.ms),
+                }
+            });
+            assert_eq!(serde_json::Value::from_iter(answers), case["out"], "{case}");
+        }
     }
 }

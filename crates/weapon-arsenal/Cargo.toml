@@ -23,3 +23,6 @@ bench = false
 [[bench]]
 name = "arsenal"
 harness = false
+
+[lints.rust]
+unsafe_code = "forbid"

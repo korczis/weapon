@@ -21,7 +21,7 @@ fn examined(name: &str) -> PathBuf {
 fn asked(dir: &Path, log: &str, tool: &str, args: Value) -> String {
     let config = dir.join("weapon.toml");
     let text = format!(
-        "root = {:?}\naudit_log = {:?}\nexec_token = 'first'\n[modes]\nexec = true\nelevated = true\n",
+        "root = {:?}\naudit_log = {:?}\nexec_token = 'exec-token-of-thirty-two-letters'\n[modes]\nexec = true\nelevated = true\n",
         dir.join("root"),
         dir.join(log)
     );
@@ -51,7 +51,7 @@ fn both(dir: &Path, log: &str) -> [String; 2] {
         "touch {ran:?}; grep -c '\"action\":\"exec\"' {:?}",
         dir.join(log)
     );
-    let exec = json!({ "command": command, "token": "first" });
+    let exec = json!({ "command": command, "token": "exec-token-of-thirty-two-letters" });
     [("weapon_invoke", invoke), ("weapon_exec", exec)].map(|(tool, args)| {
         let _ = std::fs::remove_file(&ran);
         let answer = asked(dir, log, tool, args);

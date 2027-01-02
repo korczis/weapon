@@ -408,6 +408,7 @@ impl Session {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::app::tests::TOKEN;
     use futures_util::{SinkExt, StreamExt};
     use std::sync::atomic::AtomicU64;
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -785,7 +786,7 @@ pub(crate) mod tests {
     async fn the_shell_needs_the_callers_token_and_a_closed_mode_refuses() {
         let open = |cfg: &mut Config| {
             cfg.modes.exec = true;
-            cfg.exec_token = "t".into();
+            cfg.exec_token = TOKEN.into();
         };
         let (host, root) = server("token", open).await;
         let mut c = join(&host, None).await.unwrap();
@@ -795,8 +796,17 @@ pub(crate) mod tests {
         assert!(said["message"]
             .as_str()
             .unwrap()
-            .contains("exec mode is disabled"));
-        assert_eq!(ask(&mut c, sh("t")).await["type"], "call");
+            .contains("invalid or missing exec token"));
+        assert_eq!(ask(&mut c, sh(TOKEN)).await["type"], "call");
+        // The call ends with its run, and then nine more wrong ones are answered.
+        assert_eq!(next(&mut c).await["type"], "done");
+        assert_eq!(next(&mut c).await["type"], "result");
+        for _ in 1..weapon_core::secret::WRONG {
+            ask(&mut c, sh("wrong")).await;
+        }
+        let said = ask(&mut c, sh(TOKEN)).await;
+        let why = said["message"].as_str().unwrap();
+        assert!(why.starts_with(crate::app::tests::MANY), "{said}");
         std::fs::remove_dir_all(root).unwrap();
 
         let (host, root) = server("closed", |cfg| cfg.modes.orchestrate = false).await;

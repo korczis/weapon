@@ -1,0 +1,7 @@
+{
+  "list": { "accepted": true, "library": false, "program": false },
+  "closed": { "accepted": false, "library": false, "program": false },
+  "same": { "accepted": true, "library": true, "program": true },
+  "another": { "accepted": false, "library": true, "program": false },
+  "version": { "accepted": false, "library": true, "program": false }
+}

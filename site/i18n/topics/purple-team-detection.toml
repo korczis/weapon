@@ -1,66 +1,297 @@
+# A topic is a paper, as a use case is: a question, contributions, evidence, five section roles, numbered
+# floats and cited work. The numbers of the example are calculated by
+# docs/experiments/topic-purple-team-detection/run.mjs.
+
 lab = "detection"
 requires = ["audit-log"]
 sources = ["demo/detect/README.md", "demo/detect/weapon-lotl.bt", "demo/detect/auditd.rules", "demo/detect/sysmon-weapon.xml", "PAPER.md"]
+
 title = { en = "Detection without signatures", cs = "Detekce bez signatur" }
 about = { en = "When trusted tools do the harm there is no malware to match. Watching what starts a tool helps, and the base rate decides whether the alerts are usable.", cs = "Když škodí důvěryhodné nástroje, není malware, který by šlo poznat. Pomáhá sledovat, co nástroj spustilo, a o použitelnosti poplachů rozhoduje základní četnost." }
+keywords = { en = "intrusion detection, base rate, false alarms, purple team, living off the land, decoys", cs = "detekce průniků, základní četnost, plané poplachy, purple team, zneužití běžných nástrojů, návnady" }
+
 [abstract]
 en = '''
-The defensive half of a purple team asks how the offensive half would have been noticed. For an agent that uses a team's own recipes, the programs and their files are the usual ones. This page describes signals that remain, tests one of them against the arithmetic of rare events, and explains why a rule that catches nine attacks in ten can still be unusable.
+The defensive half of a purple team asks how the offensive half would have been noticed. For an agent that uses a team's own recipes, the programs and their files are the usual ones, and no signature matches. This paper describes signals that remain and asks whether a rule that catches nine attacks in ten is a usable rule. In a constructed day of two thousand program starts it is not: about one alert in forty-five is real, and catching every attack would hardly change that. What changes it is the share of normal starts that the rule reports by mistake. Two signals that must agree lower that share, but only as far as their mistakes have different causes. The paper gives the formula, the limits and the places in this repository to begin.
 '''
 cs = '''
-Obranná polovina purple teamu se ptá, podle čeho by se na útočnou přišlo. Když agent používá vlastní recepty týmu, jsou programy i jejich soubory obvyklé. Stránka popisuje signály, které přesto zbývají, jeden z nich podrobuje aritmetice vzácných jevů a vysvětluje, proč může být pravidlo, které zachytí devět útoků z deseti, přesto nepoužitelné.
+Obranná polovina purple teamu se ptá, podle čeho by se na útočnou přišlo. Když agent používá vlastní recepty týmu, jsou programy i jejich soubory obvyklé a žádná signatura nesedí. Článek popisuje signály, které přesto zbývají, a ptá se, zda je pravidlo, které zachytí devět útoků z deseti, použitelné. V sestaveném dni s dvěma tisíci spuštění programů není: skutečný je asi jeden poplach ze čtyřiceti pěti a zachytit úplně všechny útoky by na tom skoro nic nezměnilo. Mění to podíl běžných spuštění, která pravidlo ohlásí omylem. Dva signály, které se musejí shodnout, ho sníží, ale jen natolik, nakolik mají jejich omyly různé příčiny. Článek uvádí vzorec, meze a místa v tomto repozitáři, kde začít.
 '''
+
+[question]
+en = '''
+Is a rule that catches nine attacks in ten a rule that somebody can work with?
+'''
+cs = '''
+Dá se s pravidlem, které zachytí devět útoků z deseti, pracovat?
+'''
+
+[[contributions]]
+en = "A formula for the share of alerts that are real, and the largest share of false alarms that a wanted share allows ([eq:base-rate], [tab:one])."
+cs = "Vzorec pro podíl skutečných poplachů a největší podíl planých, jaký požadovaný výsledek připouští ([eq:base-rate], [tab:one])."
+
+[[contributions]]
+en = "A calculation of what two agreeing signals gain, and how the gain goes when they err together ([tab:combine])."
+cs = "Výpočet, co získají dva signály, které se shodnou, a jak zisk mizí, když se mýlí společně ([tab:combine])."
+
+[[contributions]]
+en = "A list of the signals this repository offers, each with what it cannot see."
+cs = "Seznam signálů, které tento repozitář nabízí, a u každého to, co nevidí."
+
+[evidence]
+en = '''
+Two kinds of numbers stand here and should not be mixed. Those of the day with two thousand starts are constructed: we chose them, and [a script calculates what follows from them](test:experiments/topic-purple-team-detection). Those about the parent of a program come from [a measurement of fifteen ways to start one recipe](test:experiments/parent-process-callers), and the verdicts of two rules from [two recorded runs in a synthetic lab](test:experiments/detection-rules). None of them is a rate of detection or of false alarms in a real network. We have no such rate and give none.
+'''
+cs = '''
+Stojí tu dva druhy čísel a neměly by se míchat. Čísla ke dni s dvěma tisíci spuštění jsou sestavená: zvolili jsme je a [co z nich plyne, počítá skript](test:experiments/topic-purple-team-detection). Čísla o rodiči programu pocházejí z [měření patnácti způsobů, jak spustit jeden recept](test:experiments/parent-process-callers), a verdikty dvou pravidel ze [dvou zaznamenaných běhů v umělé laboratoři](test:experiments/detection-rules). Žádné z nich není četností detekce ani planých poplachů ve skutečné síti. Takovou nemáme a žádnou neuvádíme.
+'''
+
+[situation]
+en = '''
+The exercise went well for the attacking side. An agent read the team's justfile, started three of its recipes and left. No foreign program was brought in, and the antivirus had nothing to say, because nothing unusual lay on the disk.
+
+Afterwards both sides sit together, and somebody proposes a rule: report every program that a server process starts. They try it on the recording, and it finds nearly everything the agent did. The mood is good, and the rule goes into operation on Friday.
+
+On Monday there are more than a hundred alerts. By Wednesday nobody opens them. The rule is as good as it was in the exercise, and it is useless. This paper is about what the exercise did not show, and about how to see it before Friday.
+'''
+cs = '''
+Cvičení se útočné straně povedlo. Agent si přečetl justfile týmu, spustil tři jeho recepty a odešel. Žádný cizí program s sebou nepřinesl a antivir neměl co říct, protože na disku neleželo nic neobvyklého.
+
+Potom si obě strany sednou a někdo navrhne pravidlo: hlásit každý program, který spustí proces serveru. Zkusí ho na záznamu a najde skoro všechno, co agent dělal. Nálada je dobrá a pravidlo jde v pátek do provozu.
+
+V pondělí je tu přes sto poplachů. Ve středu už je nikdo neotevírá. Pravidlo je stejně dobré jako při cvičení, a není k ničemu. Článek je o tom, co cvičení neukázalo, a jak to poznat ještě před pátkem.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**The arithmetic.** Axelsson applied the base-rate fallacy to intrusion detection: when attacks are rare, the share of false alarms decides what an alert is worth [@axelsson]. Ulvila and Gaffney added the costs of both mistakes, so that two rules can be compared by the expected loss [@ids-decision].
+
+**Attacks without malware.** Running commands through the interpreters a system already has is a catalogued technique [@t1059], and there are public lists of trusted programs that lend themselves to it, for Unix [@gtfobins] and for Windows [@lolbas]. Barr-Smith and co-authors examined Windows malware at scale and found such programs in use by 9 % of the samples on average [@survivalism].
+
+**What analysts say.** Alahmadi and co-authors asked people who read alarms for a living. They attribute most of their false alarms to legitimate behaviour that matches the rule [@soc-alarms]. This is the case here: the rule is right about the process and wrong about the intent.
+
+**Rules and coverage.** Uetz and co-authors found that almost half of the widespread rules they analysed could be evaded easily [@siem-evasion]. Virkud and co-authors found that two products which cover the same technique do not consistently cover the same threats [@virkud]. A tick beside a technique is therefore not yet a detection.
+
+**Joining signals.** HOLMES correlates suspicious information flows into a picture of the attacker's actions [@holmes], and NoDoze scores an alert by how unusual the chain of events behind it is [@nodoze]. **Decoys** are an older answer. Honeywords are false passwords beside the real one, and using one raises an alarm [@honeywords].
+'''
+cs = '''
+**Aritmetika.** Axelsson použil klam základní četnosti na detekci průniků: když jsou útoky vzácné, rozhoduje o ceně poplachu podíl planých [@axelsson]. Ulvila a Gaffney přidali náklady obou druhů omylu, takže se dvě pravidla dají porovnat podle očekávané ztráty [@ids-decision].
+
+**Útoky bez malwaru.** Spouštět příkazy přes interprety, které v systému už jsou, je zapsaná technika [@t1059] a existují veřejné seznamy důvěryhodných programů, které se k tomu hodí, pro Unix [@gtfobins] i pro Windows [@lolbas]. Barr-Smith a spoluautoři prozkoumali malware pro Windows ve velkém a zjistili, že takové programy používalo v průměru 9 % vzorků [@survivalism].
+
+**Co říkají analytici.** Alahmadi a spoluautoři se ptali lidí, kteří se čtením poplachů živí. Většinu planých připisují oprávněnému chování, které pravidlu vyhovuje [@soc-alarms]. To je i náš případ: pravidlo má pravdu o procesu a mýlí se o úmyslu.
+
+**Pravidla a pokrytí.** Uetz a spoluautoři zjistili, že téměř polovinu rozšířených pravidel, která rozebrali, lze snadno obejít [@siem-evasion]. Virkud a spoluautoři zjistili, že dva produkty, které pokrývají stejnou techniku, nepokrývají vždy stejné hrozby [@virkud]. Zaškrtnutá technika tedy ještě není detekce.
+
+**Spojování signálů.** HOLMES skládá podezřelé toky informací do obrazu útočníkových akcí [@holmes] a NoDoze hodnotí poplach podle toho, jak neobvyklý řetězec událostí za ním stojí [@nodoze]. **Návnady** jsou starší odpověď. Honeywords jsou falešná hesla vedle pravého a použití některého spustí poplach [@honeywords].
+'''
+
+[[sections]]
+id = "base-rate"
+role = "model"
+title = { en = "The arithmetic of rare events", cs = "Aritmetika vzácných jevů" }
+formula = "P(attack | alert) = p·h / (p·h + (1 − p)·f)"
+[sections.text]
+en = '''
+Let `p` be the share of starts driven by an attacker, `h` the share of those the rule catches and `f` the share of normal starts it reports by mistake. [eq:base-rate] gives the share of alerts that are real. When attacks are rare, the second term of the denominator dominates, and the result depends almost only on `f`.
+
+Turned around, it says how careful a rule has to be. If half of its alerts are to be real, `f` may be at most `p·h / (1 − p)`. With five attacks in ten thousand starts that is less than one false alarm in two thousand.
+
+[fig:base-rate] shows where the alerts of one day come from. Nearly everything flows through the lower branch, and the rule sees the two branches as one.
+'''
+cs = '''
+Ať `p` je podíl spuštění, která řídí útočník, `h` podíl těch, která pravidlo zachytí, a `f` podíl běžných spuštění, která ohlásí omylem. [eq:base-rate] dává podíl poplachů, které jsou skutečné. Když jsou útoky vzácné, převáží ve jmenovateli druhý člen a výsledek závisí téměř jen na `f`.
+
+Obráceně vzorec říká, jak opatrné pravidlo musí být. Má-li být skutečná polovina jeho poplachů, smí být `f` nejvýš `p·h / (1 − p)`. Při pěti útocích na deset tisíc spuštění je to méně než jeden planý poplach na dva tisíce.
+
+Odkud se berou poplachy jednoho dne, ukazuje [fig:base-rate]. Skoro všechno teče spodní větví a pravidlo vidí obě větve jako jednu.
+'''
+[sections.figure]
+caption = { en = "Where the alerts of a day come from. Both branches end in the same list", cs = "Odkud se berou poplachy jednoho dne. Obě větve končí ve stejném seznamu" }
+nodes = [
+  { id = "starts", kind = "surface", label = { en = "All starts of a day", cs = "Všechna spuštění za den" } },
+  { id = "attack", kind = "offense", label = { en = "Started by an attacker", cs = "Spustil útočník" } },
+  { id = "normal", kind = "core", label = { en = "Ordinary work", cs = "Běžná práce" } },
+  { id = "caught", kind = "defense", label = { en = "Caught: the share h", cs = "Zachyceno: podíl h" } },
+  { id = "mistaken", kind = "core", label = { en = "By mistake: the share f", cs = "Omylem: podíl f" } },
+  { id = "missed", kind = "offense", label = { en = "Missed", cs = "Přehlédnuto" } },
+  { id = "list", kind = "defense", label = { en = "The list of alerts", cs = "Seznam poplachů" } },
+  { id = "reader", kind = "peer", label = { en = "Somebody who reads it", cs = "Kdo ho čte" } },
+]
+edges = [
+  ["starts", "attack", "offense"],
+  ["starts", "normal", "default"],
+  ["attack", "caught", "offense"],
+  ["attack", "missed", "offense"],
+  ["normal", "mistaken", "default"],
+  ["caught", "list", "offense"],
+  ["mistaken", "list", "default"],
+  ["list", "reader", "default"],
+]
+legend.offense = { en = "attacks: few", cs = "útoky: málo" }
+legend.default = { en = "ordinary work: nearly all", cs = "běžná práce: skoro vše" }
+
 [[sections]]
 id = "parent"
+role = "method"
 title = { en = "Who started it", cs = "Kdo to spustil" }
 [sections.text]
 en = '''
 A developer starts `just` from a shell in a terminal or from an editor. An agent starts it through a server process. The program is the same; its parent differs. The repository contains the [probe for Linux](src:demo/detect/weapon-lotl.bt) that the lab models: it reports a program start when the calling process is `weapon`, `node`, `python3` or `sh`.
 
 Its weakness is visible in the list. Build tools start `sh` and `node` all day, so [honest work matches as well](test:experiments/parent-process-callers). And whoever renames the server is not in the list at all. The rule is a starting point to be fitted to one environment, and the repository says so.
+
+In that measurement the list matched all five ways through weapon, and five of the ten others. The absence of a terminal is a second sign. It held for three of the five and four of the ten. Asking for both left three and two. So the second signal removed false alarms and attacks together, which is the usual price.
 '''
 cs = '''
 Vývojář spouští `just` ze shellu v terminálu nebo z editoru. Agent ho spouští přes proces serveru. Program je týž, liší se jeho rodič. Repozitář obsahuje [sondu pro Linux](src:demo/detect/weapon-lotl.bt), kterou laboratoř modeluje: ohlásí spuštění programu, když je volajícím procesem `weapon`, `node`, `python3` nebo `sh`.
 
 Slabina je vidět v tom seznamu. Sestavovací nástroje spouštějí `sh` a `node` celý den, takže [vyhoví i poctivá práce](test:experiments/parent-process-callers). A kdo server přejmenuje, v seznamu vůbec není. Pravidlo je výchozí bod, který se musí přizpůsobit konkrétnímu prostředí, a repozitář to říká.
+
+V tomto měření seznam vyhověl všem pěti způsobům přes weapon a pěti z deseti ostatních. Druhým znakem je chybějící terminál. Platil u tří z pěti a u čtyř z deseti. Když se žádaly oba, zůstaly tři a dva. Druhý signál tedy ubral plané poplachy i útoky zároveň, a to je obvyklá cena.
 '''
+
 [[sections]]
-id = "base-rate"
-title = { en = "The arithmetic of rare events", cs = "Aritmetika vzácných jevů" }
-formula = "P(attack | alert) = p·h / (p·h + (1 − p)·f)"
+id = "signals"
+role = "method"
+title = { en = "Signals that remain", cs = "Signály, které zbývají" }
 [sections.text]
 en = '''
-Let `p` be the share of starts driven by an attacker, `h` the share of those the rule catches and `f` the share of normal starts it reports by mistake. The formula gives the share of alerts that are real. When attacks are rare, the second term of the denominator dominates, and the result depends almost only on `f`.
+- **weapon's own [audit log](topic:audit-log).** An `exec` or a `rhai.sh` line is worth a look where nobody scripts that way, and several `refused` lines in a row show somebody trying doors. [Each refusal says what was asked and why](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). [`audit`](op:audit) checks the log and shows its last lines. It knows nothing of what was started without weapon.
+- **The time and the pace.** An unusual hour, or a burst of calls no person could type. A scheduled job looks the same.
+- **A local server** that this machine has never run before. On a developer's machine that happens with every new project.
+- **A decoy:** a recipe or a credential without a legitimate use. People have no reason to touch it. Programs that read everything, such as a backup or a search index, do, so watch its use and not only its reading.
 
-The lab starts with two thousand starts a day, 5 attacks in 10,000 starts, a rule that catches 90 % of them and a false alarm in 2 % of normal starts. That sounds good and means about 41 alerts a day, of which about 2 % are real. Improving `h` to 100 % changes little; lowering `f` to 0.1 % raises the share to about 31 %. This is the base-rate fallacy in intrusion detection [@axelsson].
+[The folder with the rules](src:demo/detect/README.md) holds them for Linux, for Windows and for the audit log, and the head of each rule names what it is blind to. They are starting points. Two are [evaluated step by step on recorded runs](src:docs/experiments/detection-rules/README.md); the others were never run by us.
+
+Before a rule goes into operation, take a week of ordinary days, count how many starts there were and how many the rule would have reported. That gives `f`, the one number that an exercise never gives. Put it into the lab above.
 '''
 cs = '''
-Ať `p` je podíl spuštění, která řídí útočník, `h` podíl těch, která pravidlo zachytí, a `f` podíl běžných spuštění, která ohlásí omylem. Vzorec dává podíl poplachů, které jsou skutečné. Když jsou útoky vzácné, převáží ve jmenovateli druhý člen a výsledek závisí téměř jen na `f`.
+- **Vlastní [auditní log](topic:audit-log) weaponu.** Řádek `exec` nebo `rhai.sh` stojí za pohled tam, kde tak nikdo neskriptuje, a několik řádků `refused` za sebou ukazuje, že někdo zkouší dveře. [Každé odmítnutí říká, co kdo chtěl a proč neuspěl](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). [`audit`](op:audit) log ověří a ukáže jeho poslední řádky. O tom, co se spustilo bez weaponu, neví nic.
+- **Čas a tempo.** Neobvyklá hodina nebo dávka volání, kterou by člověk nenapsal. Naplánovaná úloha vypadá stejně.
+- **Místní server,** který na tomto stroji nikdy předtím neběžel. U vývojáře se to stane s každým novým projektem.
+- **Návnada:** recept nebo přihlašovací údaj bez oprávněného použití. Lidé nemají důvod na ni sahat. Programy, které čtou všechno, třeba zálohování nebo vyhledávací index, ano, a tak sledujte její použití, nejen čtení.
 
-Laboratoř začíná s dvěma tisíci spuštění denně, 5 útoky na 10 000 spuštění, pravidlem, které jich zachytí 90 %, a planým poplachem u 2 % běžných spuštění. Zní to dobře a znamená to asi 41 poplachů denně, z nichž jsou skutečná asi 2 %. Zlepšit `h` na 100 % změní málo, snížit `f` na 0,1 % zvedne podíl asi na 31 %. Jde o klam základní četnosti při detekci průniků [@axelsson].
+[Složka s pravidly](src:demo/detect/README.md) je obsahuje pro Linux, pro Windows i pro auditní log a hlavička každého pravidla jmenuje, co nevidí. Jsou to výchozí body. Dvě jsou [krok po kroku vyhodnocená na zaznamenaných bězích](src:docs/experiments/detection-rules/README.md), ostatní jsme nikdy nespustili.
+
+Než pravidlo pustíte do provozu, vezměte týden běžných dní a spočítejte, kolik bylo spuštění a kolik by jich pravidlo ohlásilo. Tím získáte `f`, jediné číslo, které cvičení nikdy nedá. Zadejte ho do laboratoře nahoře.
 '''
+
+[[sections]]
+id = "one"
+role = "evaluation"
+title = { en = "Constructed example: improving one rule", cs = "Sestavený příklad: zlepšování jednoho pravidla" }
+[sections.text]
+en = '''
+Take two thousand starts a day, five attacks in ten thousand of them, a rule that catches 90 % and errs in 2 % of normal starts. These are the values with which the lab above begins. The first row of [tab:one] is that rule, and each of the others changes one number.
+
+It sounds good and means about 41 alerts a day, one of them real. To catch every attack changes almost nothing. To make a twentieth of the mistakes changes everything: three alerts a day, one in three real. To get half of them real, the rule may err in 0.045 % of the normal starts at most.
+
+The last row explains the good mood after the exercise. There attacks are not rare. The same rule looks far better in a week full of them, and nothing about it has improved.
+'''
+cs = '''
+Vezměme dva tisíce spuštění denně, pět útoků na deset tisíc z nich, pravidlo, které zachytí 90 % a mýlí se u 2 % běžných spuštění. S těmito hodnotami začíná laboratoř nahoře. První řádek [tab:one] je toto pravidlo a každý další mění jedno číslo.
+
+Zní to dobře a znamená to asi 41 poplachů denně, z nich jeden skutečný. Zachytit každý útok nezmění skoro nic. Mýlit se dvacetkrát méně změní všechno: tři poplachy denně a každý třetí skutečný. Aby jich byla skutečná polovina, smí se pravidlo mýlit nejvýš u 0,045 % běžných spuštění.
+
+Poslední řádek vysvětluje dobrou náladu po cvičení. Při něm útoky vzácné nejsou. Totéž pravidlo vypadá v týdnu, který je jich plný, mnohem lépe, a přitom se na něm nic nezlepšilo.
+'''
+[sections.table]
+caption = { en = "Two thousand starts a day: one rule, and what one changed number does", cs = "Dva tisíce spuštění denně: jedno pravidlo a co udělá jedno změněné číslo" }
+[sections.table.body]
+en = '''
+| The rule | Caught | By mistake | Attacks in 10,000 starts | Alerts a day | Real | Read for one real |
+|---|---:|---:|---:|---:|---:|---:|
+| the rule of the lab | 90 % | 2 % | 5 | 41 | 2.2 % | 45 |
+| it misses no attack | 100 % | 2 % | 5 | 41 | 2.4 % | 41 |
+| it catches only half | 50 % | 2 % | 5 | 40 | 1.2 % | 81 |
+| a twentieth of the false alarms | 90 % | 0.1 % | 5 | 2.9 | 31 % | 3.2 |
+| ten times as many attacks | 90 % | 2 % | 50 | 49 | 18 % | 5.4 |
+'''
+cs = '''
+| Pravidlo | Zachytí | Omylem | Útoků na 10 000 spuštění | Poplachů denně | Skutečných | Přečíst na jeden skutečný |
+|---|---:|---:|---:|---:|---:|---:|
+| pravidlo z laboratoře | 90 % | 2 % | 5 | 41 | 2,2 % | 45 |
+| nemine žádný útok | 100 % | 2 % | 5 | 41 | 2,4 % | 41 |
+| zachytí jen polovinu | 50 % | 2 % | 5 | 40 | 1,2 % | 81 |
+| dvacetina planých poplachů | 90 % | 0,1 % | 5 | 2,9 | 31 % | 3,2 |
+| desetkrát víc útoků | 90 % | 2 % | 50 | 49 | 18 % | 5,4 |
+'''
+
 [[sections]]
 id = "combine"
-title = { en = "Signals that combine", cs = "Signály, které se doplňují" }
+role = "evaluation"
+title = { en = "Constructed example: signals that combine", cs = "Sestavený příklad: signály, které se doplňují" }
 [sections.text]
 en = '''
-A rare false alarm is easier to reach with several signals than with one better rule:
+A rare false alarm is easier to reach with two signals than with one better rule. Take a second signal as good and as bad as the first, and report only what both see. If they have nothing to do with each other, they catch 81 % of the attacks, and the alerts fall from 41 a day to fewer than two, every other one real.
 
-- weapon's own [audit log](topic:audit-log): an `exec` or a `rhai.sh` line is rare in normal work, and several `refused` lines in a row show somebody trying doors;
-- an unusual time, or a burst of calls no person could type;
-- a local server that this machine has never run before;
-- a decoy: a recipe or a credential without a legitimate use. Its false alarm rate is close to zero, because nobody has a reason to touch it.
+That "if" carries the whole result. [tab:combine] asks how often the second signal is wrong where the first one already is. When a build tool starts a shell, without a terminal, at night, all three signs come from one cause. If they share half of their mistakes, 26 alerts have to be read for one that is real. If they share all, the second signal gave nothing and cost a tenth of the attacks.
+
+So choose a second signal that errs for another reason. The parent of a process and the absence of a terminal are close relatives. A parent and a refused request are less so, and a decoy is related to neither.
 '''
 cs = '''
-Vzácného planého poplachu se snáz dosáhne několika signály než jedním lepším pravidlem:
+Vzácného planého poplachu se snáz dosáhne dvěma signály než jedním lepším pravidlem. Vezměme druhý signál, stejně dobrý a stejně špatný jako první, a hlasme jen to, co vidí oba. Když spolu nijak nesouvisejí, zachytí 81 % útoků a poplachů ubude ze 41 denně na méně než dva, z nichž je skutečný každý druhý.
 
-- vlastní [auditní log](topic:audit-log) weapon: řádek `exec` nebo `rhai.sh` je při běžné práci vzácný a několik řádků `refused` za sebou ukazuje, že někdo zkouší dveře;
-- neobvyklá hodina nebo dávka volání, kterou by člověk nenapsal;
-- místní server, který na tomto stroji nikdy předtím neběžel;
-- návnada: recept nebo přihlašovací údaj bez oprávněného použití. Plané poplachy jsou u ní téměř nulové, protože na ni nikdo nemá důvod sahat.
+Na tom „když“ stojí celý výsledek. [tab:combine] se ptá, jak často se druhý signál mýlí tam, kde se už mýlí první. Když sestavovací nástroj v noci spustí shell bez terminálu, mají všechny tři znaky jedinou příčinu. Pokud sdílejí polovinu omylů, musí se na jeden skutečný přečíst 26 poplachů. Pokud všechny, druhý signál nedal nic a stál desetinu útoků.
+
+Vybírejte proto druhý signál, který se mýlí z jiného důvodu. Rodič procesu a chybějící terminál jsou blízcí příbuzní. Rodič a odmítnutý požadavek už méně a návnada není příbuzná ani s jedním.
 '''
+[sections.table]
+caption = { en = "Two signals that must agree, each catching 90 % and erring in 2 %, by how many mistakes they share", cs = "Dva signály, které se musejí shodnout, každý zachytí 90 % a mýlí se u 2 %, podle podílu společných omylů" }
+[sections.table.body]
+en = '''
+| Mistakes of the first that the second shares | Alerts a day | Real | Read for one real |
+|---:|---:|---:|---:|
+| 2 % | 1.6 | 50 % | 2 |
+| 10 % | 4.8 | 17 % | 5.9 |
+| 50 % | 21 | 3.9 % | 26 |
+| 100 % | 41 | 2 % | 50 |
+'''
+cs = '''
+| Omyly prvního, které druhý sdílí | Poplachů denně | Skutečných | Přečíst na jeden skutečný |
+|---:|---:|---:|---:|
+| 2 % | 1,6 | 50 % | 2 |
+| 10 % | 4,8 | 17 % | 5,9 |
+| 50 % | 21 | 3,9 % | 26 |
+| 100 % | 41 | 2 % | 50 |
+'''
+
+[[sections]]
+id = "usable"
+role = "discussion"
+title = { en = "What makes a rule usable", cs = "Co dělá pravidlo použitelným" }
+[sections.text]
+en = '''
+**The answer.** Not by that number alone. Nine in ten says how much of the rare thing is caught. Whether somebody can work with the alerts is decided by the common thing.
+
+**The best objection.** An intrusion is not one start. Who comes in starts many programs, and it is enough to notice one. That is right, and it makes the case for careful rules stronger. A rule that catches only three starts in ten still sees at least one in 97 % of intrusions with ten starts, if each start is an independent chance. Often it is not, because whoever avoids the rule once avoids it every time.
+
+**Is the share of real alerts the right measure?** Not always. Where a missed attack costs very much and reading an alert costs seconds, forty alerts a day may be a good bargain. The formula then still says what one is buying.
+
+**What about a program that learns?** Sommer and Paxson argue that finding attacks differs from the tasks at which learning succeeds, and the cost of errors is among their reasons [@outside-closed-world]. The arithmetic above does not ask how a rule came about.
+
+**What would refute this paper.** A count over ordinary days in which the alerts of such a rule are mostly real although attacks are as rare as here, or two rules that share their mistakes and still gain by agreeing.
+'''
+cs = '''
+**Odpověď.** Jen podle toho čísla ne. Devět z deseti říká, kolik se zachytí z toho vzácného. O tom, zda se s poplachy dá pracovat, rozhoduje to běžné.
+
+**Nejlepší námitka.** Průnik není jedno spuštění. Kdo se dostane dovnitř, spustí mnoho programů a stačí si všimnout jednoho. To je pravda a mluví to pro opatrná pravidla ještě víc. Pravidlo, které zachytí jen tři spuštění z deseti, uvidí aspoň jedno v 97 % průniků o deseti spuštěních, pokud je každé spuštění nezávislou příležitostí. Často není, protože kdo se pravidlu vyhne jednou, vyhne se mu pokaždé.
+
+**Je podíl skutečných poplachů správné měřítko?** Ne vždy. Kde přehlédnutý útok stojí velmi mnoho a přečíst poplach trvá pár sekund, může být čtyřicet denně dobrý obchod. Vzorec i pak říká, co kupujete.
+
+**A co program, který se učí?** Sommer a Paxson dovozují, že hledání útoků se liší od úloh, ve kterých učení uspělo, a mezi důvody uvádějí cenu omylů [@outside-closed-world]. Aritmetika výše se neptá, jak pravidlo vzniklo.
+
+**Co by tento článek vyvrátilo.** Součet za běžné dny, ve kterém je většina poplachů takového pravidla skutečná, ačkoli jsou útoky stejně vzácné jako tady, nebo dvě pravidla, která sdílejí omyly, a přesto shodou něco získají.
+'''
+
 [[sections]]
 id = "catalogue"
+role = "discussion"
 title = { en = "From a finding to coverage", cs = "Od nálezu k pokrytí" }
 [sections.text]
 en = '''
@@ -69,3 +300,37 @@ A single detection answers a single technique. The neighbouring [defensive catal
 cs = '''
 Jedna detekce odpovídá na jednu techniku. Sousední [obranný katalog](https://korczis.github.io/weapon-ceh-site/) jde opačně: začíná u technik, přiřazuje je k publikovaným rámcům a ptá se, které z nich vaše opatření pokrývají. Používejte obojí spolu: [mapa vašeho workspace](topic:workspace-attack-surface) říká, co se tu může stát, a katalog, čeho byste si všimli.
 '''
+
+[boundary]
+en = '''
+- **All rates are assumed.** How many starts there are, how many belong to an attacker and how often the rule errs differ between places. Only yours count.
+- **Starts are treated as independent and alike.** In real work they come in bursts from a few programs, and one exception in the rule can remove many alerts at once.
+- **The probe for Linux was not run.** The measurement compared the names on macOS, and the head of the probe says that it may miss what weapon's servers start.
+- **The parent is a name.** Whoever renames a program is not in the list.
+- **The audit log belongs to the same account as weapon.** Whoever holds the account can write to it. What a whole chain then still shows is the subject of [its own paper](topic:audit-log).
+- **An evaluation on recorded steps judges those steps.** The lab, the intruder and the rules have the same authors.
+'''
+cs = '''
+- **Všechny četnosti jsou předpoklad.** Kolik je spuštění, kolik jich patří útočníkovi a jak často se pravidlo mýlí, je všude jiné. Počítají se jen ta vaše.
+- **Spuštění se berou jako nezávislá a stejná.** Ve skutečné práci přicházejí v dávkách z několika programů a jediná výjimka v pravidle může ubrat mnoho poplachů naráz.
+- **Sonda pro Linux se nespouštěla.** Měření porovnávalo názvy na macOS a hlavička sondy říká, že jí může uniknout, co spouštějí servery weaponu.
+- **Rodič je název.** Kdo program přejmenuje, v seznamu není.
+- **Auditní log patří stejnému účtu jako weapon.** Kdo má účet, může do něj psát. Co pak ještě ukáže celý řetěz, je tématem [samostatného článku](topic:audit-log).
+- **Vyhodnocení na zaznamenaných krocích posuzuje tyto kroky.** Laboratoř, vetřelec i pravidla mají stejné autory.
+'''
+
+[outcome]
+en = '''
+An exercise tells how much a rule catches. Ordinary days tell whether anybody will read it. Measure both before the rule goes into operation, and if there is time for only one improvement, spend it on false alarms.
+
+Then add a signal that errs for another reason, and lay out a decoy. And let the people who will read the alerts have the last word on how many a day are too many.
+'''
+cs = '''
+Cvičení řekne, kolik pravidlo zachytí. Běžné dny řeknou, zda ho bude někdo číst. Změřte obojí, než pravidlo pustíte do provozu, a pokud máte čas jen na jedno zlepšení, věnujte ho planým poplachům.
+
+Potom přidejte signál, který se mýlí z jiného důvodu, a položte návnadu. A o tom, kolik poplachů denně už je moc, nechte rozhodnout ty, kdo je budou číst.
+'''
+
+[without]
+theorems = { en = "The share of real alerts follows from school arithmetic, and the rates that go into it are assumptions no proof can check.", cs = "Podíl skutečných poplachů plyne ze školní aritmetiky a četnosti, které do ní vstupují, jsou předpoklady, jež žádný důkaz neověří." }
+benchmarks = { en = "What limits a detection here is how many alerts a person can read, and not how fast weapon works.", cs = "Detekci tu omezuje, kolik poplachů člověk stihne přečíst, a ne rychlost weaponu." }

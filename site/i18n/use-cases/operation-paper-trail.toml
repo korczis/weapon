@@ -195,7 +195,7 @@ The review runs in the steps of [fig:procedure].
 7. **Questions.** Turn every gap and every contradiction into a question that a document can answer.
 8. **File and corrections.** Hand over the file with a way to correct it. A correction enters as a new document with its own origin. The earlier entry stays visible with its date.
 
-weapon does none of the registry work. It does not query ARES, the commercial register or the insolvency register, does not resolve who is who and does not calculate shares. prismatic, a sibling engine, is meant for registers and entity resolution, and no connection to it is configured in weapon. What weapon offers is general: it can [call a tool of a server that is joined to it](topic:mcp-federation) and [write that call to its log](topic:audit-log). The shares in this paper were calculated by a separate script.
+weapon does none of the registry work. It does not query ARES, the commercial register or the insolvency register, does not resolve who is who and does not calculate shares. prismatic, a sibling engine, is meant for registers and entity resolution, and no connection to it is configured in weapon. What weapon offers is general: it can [call a tool of a server that is joined to it](topic:mcp-federation) and [write that call to its log](topic:audit-log). It can also keep the file of a review as a [case](src:docs/cases.md). [`state`](op:state) enters a claim with the place that supports it, and in the model [every cited place is there](test:proofs/Cases.accepted_cites_what_is_there). A relation that rests only on a shared name [cannot be confirmed](test:weapon-cases/item::tests::a_shared_name_joins_nobody). The shares in this paper were calculated by a separate script.
 '''
 cs = '''
 Prověrka probíhá v krocích podle [fig:procedure].
@@ -209,7 +209,7 @@ Prověrka probíhá v krocích podle [fig:procedure].
 7. **Otázky.** Z každé mezery a z každého rozporu udělejte otázku, na kterou se dá odpovědět listinou.
 8. **Spis a opravy.** Předejte spis a s ním i způsob, jak ho opravit. Oprava se zapíše jako nový dokument s vlastním původem. Dřívější zápis zůstane vidět i s datem.
 
-Práci s rejstříky weapon nedělá. Neptá se ARES, obchodního ani insolvenčního rejstříku, neurčuje, kdo je kdo, a nepočítá podíly. Na rejstříky a určování totožnosti je sesterský engine prismatic a ve weaponu není nastavené žádné spojení s ním. weapon nabízí jen obecné věci: umí [zavolat nástroj serveru, který je k němu připojený](topic:mcp-federation), a [zapsat to volání do svého logu](topic:audit-log). Podíly v tomto textu spočítal samostatný skript.
+Práci s rejstříky weapon nedělá. Neptá se ARES, obchodního ani insolvenčního rejstříku, neurčuje, kdo je kdo, a nepočítá podíly. Na rejstříky a určování totožnosti je sesterský engine prismatic a ve weaponu není nastavené žádné spojení s ním. weapon nabízí jen obecné věci: umí [zavolat nástroj serveru, který je k němu připojený](topic:mcp-federation), a [zapsat to volání do svého logu](topic:audit-log). Spis prověrky umí také vést jako [případ](src:docs/cases.md). Operace [`state`](op:state) do něj zapíše tvrzení i s místem, o které se opírá, a v modelu platí, že [každé citované místo existuje](test:proofs/Cases.accepted_cites_what_is_there). Vztah, který stojí jen na stejném jménu, [nejde potvrdit](test:weapon-cases/item::tests::a_shared_name_joins_nobody). Podíly v tomto textu spočítal samostatný skript.
 '''
 [sections.figure]
 caption = { en = "The review, from the mandate to corrections that return to the evidence", cs = "Prověrka od mandátu po opravy, které se vracejí mezi důkazy" }
@@ -440,3 +440,7 @@ Z veřejných záznamů se dá zjistit, kdo za firmou stojí, i o kus dál, než
 
 Na konci máte spis, kde má každé zjištění zdroj a datum, každá mezera je zapsaná jako mezera a otevřené otázky jsou seřazené. Položte je druhé straně dřív, než podepíšete. Příklad dokazuje jen počty. Jak často se takové struktury vyskytují a jak často je podobná prověrka přehlédne, by se muselo změřit na firmách, jejichž vlastníci jsou známí.
 '''
+
+# What it leads nowhere for, and why.
+[without]
+benchmarks = { en = "The ring has three companies and the file eight claims, so a person can check both on paper. In a real review the hours go into finding and reading deeds, and weapon does neither.", cs = "V kruhu jsou tři firmy a ve spisu osm tvrzení, takže obojí jde zkontrolovat na papíře. Ve skutečné prověrce zaberou hodiny hledání a čtení listin a weapon nedělá ani jedno." }

@@ -201,7 +201,7 @@ Every capability carries a stable slug `id`, a `kind`, human-readable `name` and
 with no invocation is descriptive only and cannot be run. A Rhai pipeline has
 none either; the command line and the two servers run it through the engine. Every discovered
 capability that is a process is started by one function,
-`capability::execute`. Raw shell goes through `execute_raw`, and a program of the arsenal through
+`capability::execute`, which no other crate can call. Raw shell goes through `execute_raw`, and a program of the arsenal through
 `weapon-flow`.
 
 ### 3.4 Surfaces
@@ -243,21 +243,24 @@ capabilities marked `High`. How danger is settled and what the switch then opens
 The execution gate is:
 
 ```
-execAllowed(c) ≜ c.modes.exec ∧ (c.execToken ≠ "")
+execAllowed(c) ≜ c.modes.exec ∧ (32 ≤ |c.execToken|)
 ```
 
-i.e. arbitrary execution requires the flag *and* a non-empty, out-of-band token
+i.e. arbitrary execution requires the flag *and* an out-of-band token of at least 32 characters
 (set in `WEAPON_EXEC_TOKEN`, or as `exec_token` in the configuration, which then must not be
 committed).
 
 We state the invariant in Lean 4 (`lean/Weapon/Basic.lean`) and prove:
 
-- `allowed_iff`: `execAllowed c ↔ c.modes.exec ∧ ¬c.execToken.isEmpty`
+- `allowed_iff`: `execAllowed c ↔ c.modes.exec ∧ shortest ≤ c.execToken.length`
 - `default_exec_off`: the default config never allows exec, for any token;
 - `disabled_exec_stays_off`: if the flag is off, no token enables exec;
-- `empty_token_blocks`: an empty token never enables exec;
+- `short_token_blocks`: a token that is too short never enables exec;
 - `allowed_implies_flag`: allowing exec implies the flag is on;
-- `allowed_implies_token`: allowing exec implies the token is not empty.
+- `allowed_implies_token`: allowing exec implies the token is long enough.
+
+A server answers ten wrong tokens of a caller within a minute, and then the caller waits
+(`secret.rs::Tries`). `lean/Weapon/Tries.lean` proves that bound, and that the wait ends by itself.
 
 The Rust implementation (`config.rs::exec_allowed`) mirrors the Lean definition
 verbatim and is unit-tested against the same facts. **A critical qualification,
@@ -519,7 +522,7 @@ difference between a promise and an architecture.
 
 *Implementation status (honest, per §8.6).* Proven on a model in
 Lean are the exec gate, the scan scope with the comparison of the scanner's plan, the addresses that
-are left once the excluded ones are cut out, when a program of the arsenal starts (`lean/Weapon/Arsenal.lean`), whose right is in force (`lean/Weapon/Who.lean`), what the log tells of a provider (`lean/Weapon/Seen.lean`), the hosts a flow hands from one scanner to the next, the
+are left once the excluded ones are cut out, when a program of the arsenal starts (`lean/Weapon/Arsenal.lean`), whose right is in force (`lean/Weapon/Who.lean`), how long a caller waits who guesses the exec token (`lean/Weapon/Tries.lean`), what the log tells of a provider (`lean/Weapon/Seen.lean`), the hosts a flow hands from one scanner to the next, the
 bounds on reactions, the effect of a joined server's tool with the modes an operation needs
 (`lean/Weapon/Tools.lean`), the decision about a tool that changed and the length of a page of tools
 (`lean/Weapon/Catalogue.lean`), how danger is settled once the signs are given (`lean/Weapon/Danger.lean`),
@@ -656,8 +659,8 @@ network one may be of one device, `weapon audit` checks the chain of the log and
 the state of each program, library and server behind weapon without asking it, `weapon manifest` lists
 every capability with its danger and the hash of what defines it, `weapon drift` says what changed since such a list, and
 `weapon react` follows masscan's jobs
-and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
-bounds are proven in `lean/Weapon/Guard.lean`). `weapon case` keeps the case of a client: `open_case`, `cases` and `case` open, list and show it, `add_evidence`,
+and runs bounded, audited Rhai handlers that call them (the bounds on
+depth, on rate and on all firings of one event are proven in `lean/Weapon/Guard.lean`). `weapon case` keeps the case of a client: `open_case`, `cases` and `case` open, list and show it, `add_evidence`,
 `evidence` and `read_evidence` take, show and read a document, `take_over` and `working_copy` take an image or a recording over from one folder and copy what was found whole, `source` keeps how a source that somebody asked answered, `state` and `review` add a statement and judge it,
 `report` writes the report, `gather` keeps the whole answer of a call or a lookup, `handle` enters a handover, `witness` has somebody elsewhere sign
 how far the case stands, `export_case` writes a folder that its recipient verifies without weapon, and `forget_case` deletes the case. Whoever shows a token of
@@ -665,7 +668,7 @@ their own is noted beside the typed name; a name alone is what the caller wrote,
 there `react` only rehearses the handlers on what a job has told so far. `weapon arsenal` runs an installed program: nmap inside the engagement, and passive ones such as
 `whois` and `dig`. nmap is a scanner as well, `local:nmap`, so `weapon scan` starts it and the commands for
 jobs reach it on every surface. A flow, `local:flow`, joins scanners in a line and hands the hosts one
-finds to the next while the first still runs. What v0.1
+finds to the next, in a wide range while the first still runs. What v0.1
 does not do is list a neighbour's tools as capabilities of its own, so `invoke` does not reach them. The plugin
 loader is the one unavoidable native-code path; a call in elevated mode opens a library, and only from a
 folder the operator names outside the scanned tree (F3). Future work: a proxying federation
@@ -707,7 +710,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Arsenal.lean` (when a program of the arsenal starts), `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Evidence.lean` (export, witness, whose eyes a review had), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Cases.lean` (review of a case, outcome of several runs), `lean/Weapon/Catalogue.lean` (approval of a joined server's tool, length of a page of tools), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Danger.lean` (how danger is settled), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Handling.lean` (what is entered of the material of a case), `lean/Weapon/Images.lean` (when a disk image is whole and may be copied), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation), `lean/Weapon/Seen.lean` (what the log tells of a provider), `lean/Weapon/Who.lean` (whose right is in force) |
+| Formal model and proofs | `lean/Weapon/Arsenal.lean` (when a program of the arsenal starts), `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Evidence.lean` (export, witness, whose eyes a review had), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Cases.lean` (review of a case, outcome of several runs), `lean/Weapon/Catalogue.lean` (approval of a joined server's tool, length of a page of tools), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Danger.lean` (how danger is settled), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Handling.lean` (what is entered of the material of a case), `lean/Weapon/Images.lean` (when a disk image is whole and may be copied), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation), `lean/Weapon/Seen.lean` (what the log tells of a provider), `lean/Weapon/Tries.lean` (how long a caller waits who guesses the exec token), `lean/Weapon/Who.lean` (whose right is in force) |
 | Installed programs: their catalogue and gate, the process that runs and stops them, their jobs, and flows | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Cases of clients: documents, statements, reviews, services as data, reports | `crates/weapon-cases/` |
 | Verification of an exported case, and a witness | `crates/weapon-verify/` |

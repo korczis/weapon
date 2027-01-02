@@ -85,8 +85,10 @@
     const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
     let request;
     try { request = JSON.parse(line); } catch { return error(null, -32700, 'parse error'); }
-    if (request?.id === undefined) return null;
-    const { id, method = '', params } = request;
+    const { id, method, params, jsonrpc } = request ?? {};
+    const named = typeof method === 'string';
+    if (named && id === undefined) return null;
+    if (!named || jsonrpc !== '2.0') return error(['string', 'number'].includes(typeof id) ? id : null, -32600, 'invalid request');
     const result = (value) => ({ jsonrpc: '2.0', id, result: value });
     if (method === 'ping') return result({});
     if (method === 'initialize') {
@@ -203,7 +205,8 @@
     });
   }
 
-  // reactor.rs, matches and key, then the guard, for events within one window.
+  // reactor.rs, matches and key, then the guard, for events within one window. An event without a field
+  // of `once` has no key, so it is no duplicate.
   function reactions({ pattern, once, limit, events }) {
     const fields = once.split(',').map((f) => f.trim()).filter(Boolean);
     const seen = new Set();
@@ -214,12 +217,14 @@
       let data;
       try { data = JSON.parse(json || '{}'); } catch { return { line, verdict: 'invalid' }; }
       if (!fits) return { line, verdict: 'ignored' };
-      const key = JSON.stringify(fields.map((f) => data?.[f] ?? null));
-      if (fields.length && seen.has(key)) return { line, verdict: 'duplicate' };
-      if (ran >= Math.min(limit, 60)) return { line, verdict: 'rate_limited' };
+      const has = (f) => data !== null && typeof data === 'object' && !Array.isArray(data) && Object.hasOwn(data, f);
+      const without = fields.filter((f) => !has(f));
+      const key = fields.length && !without.length ? JSON.stringify(fields.map((f) => data[f])) : null;
+      if (key && seen.has(key)) return { line, without, verdict: 'duplicate' };
+      if (ran >= Math.min(limit, 60)) return { line, without, verdict: 'rate_limited' };
       ran += 1;
-      seen.add(key);
-      return { line, verdict: 'run' };
+      if (key) seen.add(key);
+      return { line, without, verdict: 'run' };
     });
   }
 
@@ -401,6 +406,8 @@
         for (let d = 0; d <= Math.min(this.depth, 20); d++, level *= this.fanout) sum += level;
         return sum;
       },
+      // reactor.rs counts everything one event leads to, and ends it here.
+      get counted() { return Math.min(this.cascade, 500); },
     }),
     auditLab: () => ({
       lines: [],

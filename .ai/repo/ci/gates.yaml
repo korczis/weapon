@@ -20,7 +20,7 @@ gates:
   - id: coverage
     job: rust
     runs: bash scripts/coverage.sh --lcov --output-path lcov.info
-    summary: every Rust test passes and runs every line outside the listed exemptions; the documents follow the code
+    summary: every Rust test passes and runs every line outside the listed exemptions, and every part of a line that no test ran is listed with its reason; the documents follow the code
   - id: demo
     job: rust
     runs: bash demo/tests/e2e.test.sh

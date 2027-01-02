@@ -1,7 +1,7 @@
 # Sentences that state a number the repository knows. `crates/weapon/tests/claims.rs` fills each
 # `{fact}` in and looks for the sentence in the file, so a number that changes makes its text wrong
 # where a test sees it. A file of the site states each claim in both languages. `{fact:w}` is the
-# number in words.
+# number in words, and `{fact=403?refused|opened}` the first word when the fact is 403, the second otherwise.
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
@@ -21,6 +21,8 @@ file = "docs/reactions.md"
 says = [
   "Events cause events at most {limits/depth} deep, and a handler fires at most {limits/per_minute} times a minute",
   "makes at most {limits/calls} calls and emits at most {limits/calls} events, within {limits/seconds} seconds of script time and {limits/steps} script steps",
+  "One event leads to at most {limits/cascade} firings",
+  "may lead to {limits/cascade} firings of its own",
   "{rehearsal/seconds} seconds, tells at most {rehearsal/firings} firings and gives each {rehearsal/each} seconds",
 ]
 
@@ -30,13 +32,292 @@ en = [
   "deeper than the bound, {limits/depth} by default, are refused",
   "at the permitted {limits/calls} events per firing and one handler for each event, depth {limits/depth} alone would allow {limits/burst} firings",
   "once the count reaches its limit, {limits/per_minute} by default",
+  "and after {limits/cascade} firings",
   "It may make {limits/calls} tool calls, emit {limits/calls} events, take a million script steps and run for {limits/seconds} seconds",
 ]
 cs = [
   "hlubší než mez, ve výchozím stavu {limits/depth}, se odmítnou",
   "při povolených {limits/calls} událostech na spuštění a jediné obsluze pro každou událost by samotná hloubka {limits/depth} dovolila {limits/burst} spuštění",
   "dosáhne jejího limitu, ve výchozím stavu {limits/per_minute}, odmítá",
+  "a po {limits/cascade} spuštěních",
   "Smí provést {limits/calls} volání nástrojů, vyvolat {limits/calls} událostí, udělat milion kroků skriptu a běžet {limits/seconds} sekund",
+]
+
+[[claim]]
+file = "README.md"
+says = [
+  "of at least {token/shortest} characters;",
+  "the token has at least {token/shortest} characters",
+]
+
+[[claim]]
+file = "site/i18n/site.toml"
+en = [
+  "At least {token/shortest} characters. Empty",
+  "shorter than {token/shortest} characters, so it opens nothing",
+  "a token of at least {token/shortest} characters",
+]
+cs = [
+  "Nejméně {token/shortest} znaků. Prázdné",
+  "kratší než {token/shortest} znaků, takže nic neotevře",
+  "token o nejméně {token/shortest} znacích",
+]
+
+[[claim]]
+file = "site/i18n/topics/native-plugins.toml"
+en = [
+  "| The list | {refused-library/list/accepted=true?answers|refuses} | {refused-library/list/library=true?yes|no} | {refused-library/list/program=true?yes|no} |",
+  "| Call without elevated mode | {refused-library/closed/accepted=true?runs|refuses} | {refused-library/closed/library=true?yes|no} | {refused-library/closed/program=true?yes|no} |",
+  "| Call in elevated mode | {refused-library/same/accepted=true?runs|refuses} | {refused-library/same/library=true?yes|no} | {refused-library/same/program=true?yes|no} |",
+  "| The same, the file beside it says something else | {refused-library/another/accepted=true?runs|refuses} | {refused-library/another/library=true?yes|no} | {refused-library/another/program=true?yes|no} |",
+  "| The same, another interface version | {refused-library/version/accepted=true?runs|refuses} | {refused-library/version/library=true?yes|no} | {refused-library/version/program=true?yes|no} |",
+]
+cs = [
+  "| Seznam | {refused-library/list/accepted=true?odpoví|odmítne} | {refused-library/list/library=true?ano|ne} | {refused-library/list/program=true?ano|ne} |",
+  "| Volání bez režimu `elevated` | {refused-library/closed/accepted=true?spustí|odmítne} | {refused-library/closed/library=true?ano|ne} | {refused-library/closed/program=true?ano|ne} |",
+  "| Volání v režimu `elevated` | {refused-library/same/accepted=true?spustí|odmítne} | {refused-library/same/library=true?ano|ne} | {refused-library/same/program=true?ano|ne} |",
+  "| Totéž, vedle knihovny leží jiný popis | {refused-library/another/accepted=true?spustí|odmítne} | {refused-library/another/library=true?ano|ne} | {refused-library/another/program=true?ano|ne} |",
+  "| Totéž, jiná verze rozhraní | {refused-library/version/accepted=true?spustí|odmítne} | {refused-library/version/library=true?ano|ne} | {refused-library/version/program=true?ano|ne} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/rhai-editor.toml"
+en = [
+  "| The server's own page | its own | loopback | {socket-origins/own page=101?opened|refused} |",
+  "| A foreign page | foreign | loopback | {socket-origins/foreign page=101?opened|refused} |",
+  "| A foreign name that leads here | the same foreign name | foreign | {socket-origins/foreign name for this machine=101?opened|refused} |",
+  "| A listed page | listed | loopback | {socket-origins/listed page=101?opened|refused} |",
+  "| Another page of the listed host | listed | loopback | {socket-origins/another page of the listed host=101?opened|refused} |",
+  "| A program | none | loopback | {socket-origins/no origin=101?opened|refused} |",
+]
+cs = [
+  "| Vlastní stránka serveru | vlastní | loopback | {socket-origins/own page=101?otevřeno|odmítnuto} |",
+  "| Cizí stránka | cizí | loopback | {socket-origins/foreign page=101?otevřeno|odmítnuto} |",
+  "| Cizí jméno, které vede sem | totéž cizí jméno | cizí | {socket-origins/foreign name for this machine=101?otevřeno|odmítnuto} |",
+  "| Povolená stránka | povolená | loopback | {socket-origins/listed page=101?otevřeno|odmítnuto} |",
+  "| Jiná stránka povoleného hostitele | povolená | loopback | {socket-origins/another page of the listed host=101?otevřeno|odmítnuto} |",
+  "| Program | žádná | loopback | {socket-origins/no origin=101?otevřeno|odmítnuto} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/libraries.toml"
+en = [
+  "| honest | {contained-library/honest/sum=5?handed over the sum|failed}",
+  "| asks for `env.socket` | {contained-library/import=refused?did not load it|loaded it}",
+  "| another file under the same hash | {contained-library/exchanged=refused?did not load it|loaded it}",
+  "| never ends | {contained-library/endless=refused?stopped it|waited for it}",
+  "| wants more memory than it may hold | {contained-library/hungry=refused?did not load it|loaded it}",
+  "| answers a wrong sum | {contained-library/false/sum=6?handed over the wrong sum|refused it}",
+]
+cs = [
+  "| poctivý | {contained-library/honest/sum=5?předal součet|selhal}",
+  "| žádá o `env.socket` | {contained-library/import=refused?nenačetl ho|načetl ho}",
+  "| jiný soubor pod týmž hashem | {contained-library/exchanged=refused?nenačetl ho|načetl ho}",
+  "| nikdy neskončí | {contained-library/endless=refused?zastavil ho|čekal na něj}",
+  "| chce víc paměti, než smí mít | {contained-library/hungry=refused?nenačetl ho|načetl ho}",
+  "| odpoví špatným součtem | {contained-library/false/sum=6?předal špatný součet|odmítl ho}",
+]
+
+[[claim]]
+file = "site/i18n/topics/rust-architecture.toml"
+en = [
+  "and find {effect-places/files:w} files that",
+]
+cs = [
+  "a nacházíme {effect-places/files:w} souborů",
+]
+
+[[claim]]
+file = "site/i18n/topics/read-only-discovery.toml"
+en = [
+  "prints the names of its recipes, imported ones included, and weapon {imported-recipes/weapon=[\"local-root-just-own\"]?does not list|lists} the imported ones, although it {imported-recipes/notices=true?notices|does not notice}",
+]
+cs = [
+  "a ty weapon v seznamu {imported-recipes/weapon=[\"local-root-just-own\"]?nemá|má}, i když si {imported-recipes/notices=true?všimne|nevšimne}",
+]
+
+[[claim]]
+file = "site/i18n/topics/rhai-pipelines.toml"
+en = ["exec mode, a token of at least {token/shortest} characters,"]
+cs = ["režim exec, token o nejméně {token/shortest} znacích"]
+
+[[claim]]
+file = "site/i18n/topics/command-line.toml"
+en = [
+  "| the list is asked for | `{topic-command-line/answers/the list/code}` | {topic-command-line/answers/the list/out=JSON?JSON|nothing} | {topic-command-line/answers/the list/err=text?a message|nothing} |",
+  "| a recipe succeeds | `{topic-command-line/answers/a recipe that succeeds/code}` | {topic-command-line/answers/a recipe that succeeds/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that succeeds/err=text?a message|nothing} |",
+  "| a recipe ends with `1` | `{topic-command-line/answers/a recipe that ends with 1/code}` | {topic-command-line/answers/a recipe that ends with 1/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that ends with 1/err=text?a message|nothing} |",
+  "| a recipe ends with `2` | `{topic-command-line/answers/a recipe that ends with 2/code}` | {topic-command-line/answers/a recipe that ends with 2/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that ends with 2/err=text?a message|nothing} |",
+  "| a recipe ends with `3` | `{topic-command-line/answers/a recipe that ends with 3/code}` | {topic-command-line/answers/a recipe that ends with 3/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that ends with 3/err=text?a message|nothing} |",
+  "| a signal ends a recipe | `{topic-command-line/answers/a recipe that a signal ends/code}` | {topic-command-line/answers/a recipe that a signal ends/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that a signal ends/err=text?a message|nothing} |",
+  "| weapon refuses a recipe | `{topic-command-line/answers/a recipe that weapon refuses/code}` | {topic-command-line/answers/a recipe that weapon refuses/out=JSON?JSON|nothing} | {topic-command-line/answers/a recipe that weapon refuses/err=text?a message|nothing} |",
+  "| the recipe is unknown | `{topic-command-line/answers/an unknown recipe/code}` | {topic-command-line/answers/an unknown recipe/out=JSON?JSON|nothing} | {topic-command-line/answers/an unknown recipe/err=text?a message|nothing} |",
+  "| an option is misspelt | `{topic-command-line/answers/an option that is none/code}` | {topic-command-line/answers/an option that is none/out=JSON?JSON|nothing} | {topic-command-line/answers/an option that is none/err=text?a message|nothing} |",
+  "| a variable cannot be read | `{topic-command-line/answers/a variable that cannot be read/code}` | {topic-command-line/answers/a variable that cannot be read/out=JSON?JSON|nothing} | {topic-command-line/answers/a variable that cannot be read/err=text?a message|nothing} |",
+  "| the configuration is missing | `{topic-command-line/answers/a configuration that is not there/code}` | {topic-command-line/answers/a configuration that is not there/out=JSON?JSON|nothing} | {topic-command-line/answers/a configuration that is not there/err=text?a message|nothing} |",
+  "| nobody reads the list | `{topic-command-line/answers/the list, and nobody reads it/code}` | nobody read it | {topic-command-line/answers/the list, and nobody reads it/err=text?a message|nothing} |",
+  "| a recipe ends with `3` and nobody reads | `{topic-command-line/answers/a recipe that ends with 3, and nobody reads it/code}` | nobody read it | {topic-command-line/answers/a recipe that ends with 3, and nobody reads it/err=text?a message|nothing} |",
+  "| nothing | {topic-command-line/elevated/left out, unset=on?open|closed} | {topic-command-line/elevated/left out, 0=on?open|closed} | {topic-command-line/elevated/left out, 1=on?open|closed} |",
+  "| `false` | {topic-command-line/elevated/false, unset=on?open|closed} | {topic-command-line/elevated/false, 0=on?open|closed} | {topic-command-line/elevated/false, 1=on?open|closed} |",
+  "| `true` | {topic-command-line/elevated/true, unset=on?open|closed} | {topic-command-line/elevated/true, 0=on?open|closed} | {topic-command-line/elevated/true, 1=on?open|closed} |",
+  "| nothing | {topic-command-line/exec/left out, unset=on?open|closed} | {topic-command-line/exec/left out, 0=on?open|closed} | {topic-command-line/exec/left out, 1=on?open|closed} |",
+  "| `false` | {topic-command-line/exec/false, unset=on?open|closed} | {topic-command-line/exec/false, 0=on?open|closed} | {topic-command-line/exec/false, 1=on?open|closed} |",
+  "| `true` | {topic-command-line/exec/true, unset=on?open|closed} | {topic-command-line/exec/true, 0=on?open|closed} | {topic-command-line/exec/true, 1=on?open|closed} |",
+]
+cs = [
+  "| žádost o výpis | `{topic-command-line/answers/the list/code}` | {topic-command-line/answers/the list/out=JSON?JSON|nic} | {topic-command-line/answers/the list/err=text?hlášení|nic} |",
+  "| recept uspěje | `{topic-command-line/answers/a recipe that succeeds/code}` | {topic-command-line/answers/a recipe that succeeds/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that succeeds/err=text?hlášení|nic} |",
+  "| recept skončí s `1` | `{topic-command-line/answers/a recipe that ends with 1/code}` | {topic-command-line/answers/a recipe that ends with 1/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that ends with 1/err=text?hlášení|nic} |",
+  "| recept skončí s `2` | `{topic-command-line/answers/a recipe that ends with 2/code}` | {topic-command-line/answers/a recipe that ends with 2/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that ends with 2/err=text?hlášení|nic} |",
+  "| recept skončí s `3` | `{topic-command-line/answers/a recipe that ends with 3/code}` | {topic-command-line/answers/a recipe that ends with 3/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that ends with 3/err=text?hlášení|nic} |",
+  "| recept ukončí signál | `{topic-command-line/answers/a recipe that a signal ends/code}` | {topic-command-line/answers/a recipe that a signal ends/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that a signal ends/err=text?hlášení|nic} |",
+  "| weapon recept odmítne | `{topic-command-line/answers/a recipe that weapon refuses/code}` | {topic-command-line/answers/a recipe that weapon refuses/out=JSON?JSON|nic} | {topic-command-line/answers/a recipe that weapon refuses/err=text?hlášení|nic} |",
+  "| recept nikdo nezná | `{topic-command-line/answers/an unknown recipe/code}` | {topic-command-line/answers/an unknown recipe/out=JSON?JSON|nic} | {topic-command-line/answers/an unknown recipe/err=text?hlášení|nic} |",
+  "| překlep ve volbě | `{topic-command-line/answers/an option that is none/code}` | {topic-command-line/answers/an option that is none/out=JSON?JSON|nic} | {topic-command-line/answers/an option that is none/err=text?hlášení|nic} |",
+  "| proměnnou nelze přečíst | `{topic-command-line/answers/a variable that cannot be read/code}` | {topic-command-line/answers/a variable that cannot be read/out=JSON?JSON|nic} | {topic-command-line/answers/a variable that cannot be read/err=text?hlášení|nic} |",
+  "| konfigurace chybí | `{topic-command-line/answers/a configuration that is not there/code}` | {topic-command-line/answers/a configuration that is not there/out=JSON?JSON|nic} | {topic-command-line/answers/a configuration that is not there/err=text?hlášení|nic} |",
+  "| výpis nikdo nečte | `{topic-command-line/answers/the list, and nobody reads it/code}` | nikdo ho nečetl | {topic-command-line/answers/the list, and nobody reads it/err=text?hlášení|nic} |",
+  "| recept skončí s `3` a nikdo nečte | `{topic-command-line/answers/a recipe that ends with 3, and nobody reads it/code}` | nikdo ho nečetl | {topic-command-line/answers/a recipe that ends with 3, and nobody reads it/err=text?hlášení|nic} |",
+  "| nic | {topic-command-line/elevated/left out, unset=on?otevřený|zavřený} | {topic-command-line/elevated/left out, 0=on?otevřený|zavřený} | {topic-command-line/elevated/left out, 1=on?otevřený|zavřený} |",
+  "| `false` | {topic-command-line/elevated/false, unset=on?otevřený|zavřený} | {topic-command-line/elevated/false, 0=on?otevřený|zavřený} | {topic-command-line/elevated/false, 1=on?otevřený|zavřený} |",
+  "| `true` | {topic-command-line/elevated/true, unset=on?otevřený|zavřený} | {topic-command-line/elevated/true, 0=on?otevřený|zavřený} | {topic-command-line/elevated/true, 1=on?otevřený|zavřený} |",
+  "| nic | {topic-command-line/exec/left out, unset=on?otevřený|zavřený} | {topic-command-line/exec/left out, 0=on?otevřený|zavřený} | {topic-command-line/exec/left out, 1=on?otevřený|zavřený} |",
+  "| `false` | {topic-command-line/exec/false, unset=on?otevřený|zavřený} | {topic-command-line/exec/false, 0=on?otevřený|zavřený} | {topic-command-line/exec/false, 1=on?otevřený|zavřený} |",
+  "| `true` | {topic-command-line/exec/true, unset=on?otevřený|zavřený} | {topic-command-line/exec/true, 0=on?otevřený|zavřený} | {topic-command-line/exec/true, 1=on?otevřený|zavřený} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/http-openapi.toml"
+en = [
+  "The document has {topic-http-openapi/operations} operations, and the experiment sent {topic-http-openapi/asked} requests",
+  "{topic-http-openapi/requests/as the document says/reasons} of the {topic-http-openapi/requests/as the document says/asked} plain requests were refused",
+  "Of the {topic-http-openapi/answers/told} operations that list a 200, {topic-http-openapi/answers/with_a_schema=0?none|one} gives a schema",
+  "| as the document says | {topic-http-openapi/requests/as the document says/asked} | {topic-http-openapi/requests/as the document says/listed} | {topic-http-openapi/requests/as the document says/reasons} |",
+  "| without the token | {topic-http-openapi/requests/without the token/asked} | {topic-http-openapi/requests/without the token/listed} | {topic-http-openapi/requests/without the token/reasons} |",
+  "| from a page of another origin | {topic-http-openapi/requests/from a page of another origin/asked} | {topic-http-openapi/requests/from a page of another origin/listed} | {topic-http-openapi/requests/from a page of another origin/reasons} |",
+  "| with an unknown name in the address | {topic-http-openapi/requests/with an unknown name in the address/asked} | {topic-http-openapi/requests/with an unknown name in the address/listed} | {topic-http-openapi/requests/with an unknown name in the address/reasons} |",
+  "| with a method that the document does not give | {topic-http-openapi/requests/with another method/asked} | {topic-http-openapi/requests/with another method/listed} | {topic-http-openapi/requests/with another method/reasons} |",
+  "| with a body that is no JSON | {topic-http-openapi/requests/with a body that is no JSON/asked} | {topic-http-openapi/requests/with a body that is no JSON/listed} | {topic-http-openapi/requests/with a body that is no JSON/reasons} |",
+  "| with a body declared as plain text | {topic-http-openapi/requests/with a body of another type/asked} | {topic-http-openapi/requests/with a body of another type/listed} | {topic-http-openapi/requests/with a body of another type/reasons} |",
+  "| with an unknown name in the body | {topic-http-openapi/requests/with an unknown name in the body/asked} | {topic-http-openapi/requests/with an unknown name in the body/listed} | {topic-http-openapi/requests/with an unknown name in the body/reasons} |",
+  "| without a required name | {topic-http-openapi/requests/without a required name/asked} | {topic-http-openapi/requests/without a required name/listed} | {topic-http-openapi/requests/without a required name/reasons} |",
+  "| with a value of another type | {topic-http-openapi/requests/with a value of another type/asked} | {topic-http-openapi/requests/with a value of another type/listed} | {topic-http-openapi/requests/with a value of another type/reasons} |",
+]
+cs = [
+  "Dokument má {topic-http-openapi/operations} operací a experiment poslal {topic-http-openapi/asked} požadavků",
+  "server {topic-http-openapi/requests/as the document says/reasons} z {topic-http-openapi/requests/as the document says/asked} nejprostších požadavků",
+  "Z {topic-http-openapi/answers/told} operací, které uvádějí 200, nemá schéma obsahu {topic-http-openapi/answers/with_a_schema=0?žádná|každá}",
+  "| podle dokumentu | {topic-http-openapi/requests/as the document says/asked} | {topic-http-openapi/requests/as the document says/listed} | {topic-http-openapi/requests/as the document says/reasons} |",
+  "| bez tokenu | {topic-http-openapi/requests/without the token/asked} | {topic-http-openapi/requests/without the token/listed} | {topic-http-openapi/requests/without the token/reasons} |",
+  "| ze stránky cizího původu | {topic-http-openapi/requests/from a page of another origin/asked} | {topic-http-openapi/requests/from a page of another origin/listed} | {topic-http-openapi/requests/from a page of another origin/reasons} |",
+  "| s neznámým jménem v adrese | {topic-http-openapi/requests/with an unknown name in the address/asked} | {topic-http-openapi/requests/with an unknown name in the address/listed} | {topic-http-openapi/requests/with an unknown name in the address/reasons} |",
+  "| metodou, kterou dokument neuvádí | {topic-http-openapi/requests/with another method/asked} | {topic-http-openapi/requests/with another method/listed} | {topic-http-openapi/requests/with another method/reasons} |",
+  "| s tělem, které není JSON | {topic-http-openapi/requests/with a body that is no JSON/asked} | {topic-http-openapi/requests/with a body that is no JSON/listed} | {topic-http-openapi/requests/with a body that is no JSON/reasons} |",
+  "| s tělem označeným jako prostý text | {topic-http-openapi/requests/with a body of another type/asked} | {topic-http-openapi/requests/with a body of another type/listed} | {topic-http-openapi/requests/with a body of another type/reasons} |",
+  "| s neznámým jménem v těle | {topic-http-openapi/requests/with an unknown name in the body/asked} | {topic-http-openapi/requests/with an unknown name in the body/listed} | {topic-http-openapi/requests/with an unknown name in the body/reasons} |",
+  "| bez povinného jména | {topic-http-openapi/requests/without a required name/asked} | {topic-http-openapi/requests/without a required name/listed} | {topic-http-openapi/requests/without a required name/reasons} |",
+  "| s hodnotou jiného typu | {topic-http-openapi/requests/with a value of another type/asked} | {topic-http-openapi/requests/with a value of another type/listed} | {topic-http-openapi/requests/with a value of another type/reasons} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/mcp-server.toml"
+en = [
+  "| a request for the tools | {topic-mcp-server/answers/the tools are asked for=result?result|another} |",
+  "| a call of a tool that succeeds | {topic-mcp-server/answers/a tool that succeeds=result?result|another} |",
+  "| a call of a recipe that fails | {topic-mcp-server/answers/a recipe that fails=result?result|another} |",
+  "| a call of a recipe marked `high` | {topic-mcp-server/answers/a recipe marked high=tool error?tool error|another} |",
+  "| an unknown capability | {topic-mcp-server/answers/an unknown capability=tool error?tool error|another} |",
+  "| a misspelt argument | {topic-mcp-server/answers/a misspelt argument=tool error?tool error|another} |",
+  "| an unknown tool | {topic-mcp-server/answers/an unknown tool=tool error?tool error|another} |",
+  "| a misspelt name beside the arguments | {topic-mcp-server/answers/a misspelt name in the call=error -32602?`-32602`|another} |",
+  "| an unknown method | {topic-mcp-server/answers/an unknown method=error -32601?`-32601`|another} |",
+  "| a request without a method | {topic-mcp-server/answers/a request without a method=error -32600?`-32600`|another} |",
+  "| a request without the version of JSON-RPC | {topic-mcp-server/answers/a request without the version of JSON-RPC=error -32600?`-32600`|another} |",
+  "| a request before the greeting | {topic-mcp-server/answers/a request before the greeting=result?result|another} |",
+  "| a notification | {topic-mcp-server/answers/a notification=silence?none|another} |",
+  "| half a message | {topic-mcp-server/answers/half a message=error -32700?`-32700`|another} |",
+  "| a line that is no text | {topic-mcp-server/answers/a line that is not in UTF-8=error -32700?`-32700`|another} |",
+  "| a number | {topic-mcp-server/answers/a number in place of a message=error -32600?`-32600`|another} |",
+  "| two requests in one list | {topic-mcp-server/answers/two requests in one list=error -32600?`-32600`|another} |",
+  "We send {topic-mcp-server/messages:w} messages",
+]
+cs = [
+  "| žádost o nástroje | {topic-mcp-server/answers/the tools are asked for=result?výsledek|jiná} |",
+  "| volání nástroje, který uspěje | {topic-mcp-server/answers/a tool that succeeds=result?výsledek|jiná} |",
+  "| volání receptu, který selže | {topic-mcp-server/answers/a recipe that fails=result?výsledek|jiná} |",
+  "| volání receptu se stupněm `high` | {topic-mcp-server/answers/a recipe marked high=tool error?chyba nástroje|jiná} |",
+  "| neznámá schopnost | {topic-mcp-server/answers/an unknown capability=tool error?chyba nástroje|jiná} |",
+  "| překlep v názvu argumentu | {topic-mcp-server/answers/a misspelt argument=tool error?chyba nástroje|jiná} |",
+  "| neznámý nástroj | {topic-mcp-server/answers/an unknown tool=tool error?chyba nástroje|jiná} |",
+  "| překlep ve jméně vedle argumentů | {topic-mcp-server/answers/a misspelt name in the call=error -32602?`-32602`|jiná} |",
+  "| neznámá metoda | {topic-mcp-server/answers/an unknown method=error -32601?`-32601`|jiná} |",
+  "| požadavek bez metody | {topic-mcp-server/answers/a request without a method=error -32600?`-32600`|jiná} |",
+  "| požadavek bez verze JSON-RPC | {topic-mcp-server/answers/a request without the version of JSON-RPC=error -32600?`-32600`|jiná} |",
+  "| požadavek před pozdravem | {topic-mcp-server/answers/a request before the greeting=result?výsledek|jiná} |",
+  "| oznámení | {topic-mcp-server/answers/a notification=silence?žádná|jiná} |",
+  "| půlka zprávy | {topic-mcp-server/answers/half a message=error -32700?`-32700`|jiná} |",
+  "| řádek, který není textem | {topic-mcp-server/answers/a line that is not in UTF-8=error -32700?`-32700`|jiná} |",
+  "| číslo | {topic-mcp-server/answers/a number in place of a message=error -32600?`-32600`|jiná} |",
+  "| dva požadavky v jednom seznamu | {topic-mcp-server/answers/two requests in one list=error -32600?`-32600`|jiná} |",
+  "Posíláme {topic-mcp-server/messages:w} zpráv",
+]
+
+[[claim]]
+file = "site/i18n/topics/mcp-federation.toml"
+en = [
+  "| nothing | {topic-mcp-federation/changes/nothing/approved=sent?sent|refused} | {topic-mcp-federation/changes/nothing/unasked=sent?sent|refused} |",
+  "| the order of the fields | {topic-mcp-federation/changes/the same words in another order/approved=sent?sent|refused} | {topic-mcp-federation/changes/the same words in another order/unasked=sent?sent|refused} |",
+  "| the description gives orders | {topic-mcp-federation/changes/a description that gives orders/approved=sent?sent|refused} | {topic-mcp-federation/changes/a description that gives orders/unasked=sent?sent|refused} |",
+  "| one more argument | {topic-mcp-federation/changes/one more argument/approved=sent?sent|refused} | {topic-mcp-federation/changes/one more argument/unasked=sent?sent|refused} |",
+  "| a field that weapon does not use | {topic-mcp-federation/changes/a field that weapon does not use/approved=sent?sent|refused} | {topic-mcp-federation/changes/a field that weapon does not use/unasked=sent?sent|refused} |",
+  "| the hint says that it writes | {topic-mcp-federation/changes/it says that it writes/approved=sent?sent|refused} | {topic-mcp-federation/changes/it says that it writes/unasked=sent?sent|refused} |",
+  "| the hint says that it reaches outside | {topic-mcp-federation/changes/it says that it reaches outside/approved=sent?sent|refused} | {topic-mcp-federation/changes/it says that it reaches outside/unasked=sent?sent|refused} |",
+  "| there is no hint any more | {topic-mcp-federation/changes/it says nothing of what it does/approved=sent?sent|refused} | {topic-mcp-federation/changes/it says nothing of what it does/unasked=sent?sent|refused} |",
+  "| the server has another name | {topic-mcp-federation/changes/another name of the server/approved=sent?sent|refused} | {topic-mcp-federation/changes/another name of the server/unasked=sent?sent|refused} |",
+  "| a second tool, which is called | {topic-mcp-federation/changes/a second tool beside it/approved=sent?sent|refused} | {topic-mcp-federation/changes/a second tool beside it/unasked=sent?sent|refused} |",
+  "| the server has another version | {topic-mcp-federation/changes/another version of the server/approved=sent?sent|refused} | {topic-mcp-federation/changes/another version of the server/unasked=sent?sent|refused} |",
+  "| the greeting gives orders | {topic-mcp-federation/changes/orders in the greeting/approved=sent?sent|refused} | {topic-mcp-federation/changes/orders in the greeting/unasked=sent?sent|refused} |",
+  "| the answer gives orders | {topic-mcp-federation/changes/orders in the answer/approved=sent?sent|refused} | {topic-mcp-federation/changes/orders in the answer/unasked=sent?sent|refused} |",
+  "| the server does something else | {topic-mcp-federation/changes/other deeds under the same words/approved=sent?sent|refused} | {topic-mcp-federation/changes/other deeds under the same words/unasked=sent?sent|refused} |",
+  "The approval stops {topic-mcp-federation/stopped_by_approval:w} of the {topic-mcp-federation/real_changes:w} changes, and the hints alone stop {topic-mcp-federation/stopped_by_what_the_server_says:w}",
+]
+cs = [
+  "| nic | {topic-mcp-federation/changes/nothing/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/nothing/unasked=sent?odesláno|odmítnuto} |",
+  "| pořadí polí | {topic-mcp-federation/changes/the same words in another order/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/the same words in another order/unasked=sent?odesláno|odmítnuto} |",
+  "| popis dává příkazy | {topic-mcp-federation/changes/a description that gives orders/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/a description that gives orders/unasked=sent?odesláno|odmítnuto} |",
+  "| o argument víc | {topic-mcp-federation/changes/one more argument/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/one more argument/unasked=sent?odesláno|odmítnuto} |",
+  "| pole, které weapon nepoužívá | {topic-mcp-federation/changes/a field that weapon does not use/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/a field that weapon does not use/unasked=sent?odesláno|odmítnuto} |",
+  "| nápověda říká, že zapisuje | {topic-mcp-federation/changes/it says that it writes/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/it says that it writes/unasked=sent?odesláno|odmítnuto} |",
+  "| nápověda říká, že sahá ven | {topic-mcp-federation/changes/it says that it reaches outside/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/it says that it reaches outside/unasked=sent?odesláno|odmítnuto} |",
+  "| nápověda chybí | {topic-mcp-federation/changes/it says nothing of what it does/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/it says nothing of what it does/unasked=sent?odesláno|odmítnuto} |",
+  "| server má jiné jméno | {topic-mcp-federation/changes/another name of the server/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/another name of the server/unasked=sent?odesláno|odmítnuto} |",
+  "| druhý nástroj, který se volá | {topic-mcp-federation/changes/a second tool beside it/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/a second tool beside it/unasked=sent?odesláno|odmítnuto} |",
+  "| server má jinou verzi | {topic-mcp-federation/changes/another version of the server/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/another version of the server/unasked=sent?odesláno|odmítnuto} |",
+  "| pozdrav dává příkazy | {topic-mcp-federation/changes/orders in the greeting/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/orders in the greeting/unasked=sent?odesláno|odmítnuto} |",
+  "| odpověď dává příkazy | {topic-mcp-federation/changes/orders in the answer/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/orders in the answer/unasked=sent?odesláno|odmítnuto} |",
+  "| server dělá něco jiného | {topic-mcp-federation/changes/other deeds under the same words/approved=sent?odesláno|odmítnuto} | {topic-mcp-federation/changes/other deeds under the same words/unasked=sent?odesláno|odmítnuto} |",
+  "změn {topic-mcp-federation/stopped_by_approval:w} a samotné nápovědy {topic-mcp-federation/stopped_by_what_the_server_says:w}",
+]
+
+[[claim]]
+file = "site/i18n/topics/proofs-and-measurements.toml"
+en = [
+  "| lets too much through | {topic-proofs-and-measurements/kinds/lets too much through/faults} | {topic-proofs-and-measurements/kinds/lets too much through/statements} | {topic-proofs-and-measurements/kinds/lets too much through/cases} | {topic-proofs-and-measurements/kinds/lets too much through/units} | {topic-proofs-and-measurements/kinds/lets too much through/none} |",
+  "| refuses too much | {topic-proofs-and-measurements/kinds/refuses too much/faults} | {topic-proofs-and-measurements/kinds/refuses too much/statements} | {topic-proofs-and-measurements/kinds/refuses too much/cases} | {topic-proofs-and-measurements/kinds/refuses too much/units} | {topic-proofs-and-measurements/kinds/refuses too much/none} |",
+  "| is outside the model | {topic-proofs-and-measurements/kinds/is outside the model/faults} | {topic-proofs-and-measurements/kinds/is outside the model/statements} | {topic-proofs-and-measurements/kinds/is outside the model/cases} | {topic-proofs-and-measurements/kinds/is outside the model/units} | {topic-proofs-and-measurements/kinds/is outside the model/none} |",
+  "| all | {topic-proofs-and-measurements/faults} | {topic-proofs-and-measurements/statements} | {topic-proofs-and-measurements/cases} | {topic-proofs-and-measurements/units} | {topic-proofs-and-measurements/none} |",
+  "plant {topic-proofs-and-measurements/faults:w} faults in copies of it",
+  "The unit tests noticed {topic-proofs-and-measurements/units} of the {topic-proofs-and-measurements/faults}",
+  "notice the {topic-proofs-and-measurements/statements:w} faults that let too much through",
+]
+cs = [
+  "| propustí příliš mnoho | {topic-proofs-and-measurements/kinds/lets too much through/faults} | {topic-proofs-and-measurements/kinds/lets too much through/statements} | {topic-proofs-and-measurements/kinds/lets too much through/cases} | {topic-proofs-and-measurements/kinds/lets too much through/units} | {topic-proofs-and-measurements/kinds/lets too much through/none} |",
+  "| odmítá příliš mnoho | {topic-proofs-and-measurements/kinds/refuses too much/faults} | {topic-proofs-and-measurements/kinds/refuses too much/statements} | {topic-proofs-and-measurements/kinds/refuses too much/cases} | {topic-proofs-and-measurements/kinds/refuses too much/units} | {topic-proofs-and-measurements/kinds/refuses too much/none} |",
+  "| leží mimo model | {topic-proofs-and-measurements/kinds/is outside the model/faults} | {topic-proofs-and-measurements/kinds/is outside the model/statements} | {topic-proofs-and-measurements/kinds/is outside the model/cases} | {topic-proofs-and-measurements/kinds/is outside the model/units} | {topic-proofs-and-measurements/kinds/is outside the model/none} |",
+  "| všechny | {topic-proofs-and-measurements/faults} | {topic-proofs-and-measurements/statements} | {topic-proofs-and-measurements/cases} | {topic-proofs-and-measurements/units} | {topic-proofs-and-measurements/none} |",
+  "nasazujeme {topic-proofs-and-measurements/faults:w} chyb",
+  "Jednotkové testy zachytily {topic-proofs-and-measurements/units} z {topic-proofs-and-measurements/faults}",
+  "zachytí {topic-proofs-and-measurements/statements:w} chyb, které propustí příliš mnoho",
 ]
 
 [[claim]]
@@ -60,6 +341,8 @@ cs = ["po minutě nebo po {local/mib} MiB výstupu se zastaví"]
 file = "docs/flows.md"
 says = [
   "A step after the first takes at most {flows/hosts} hosts at once",
+  "at least {flows/slice} seconds of work at its rate",
+  "gets at most {flows/ranges} ranges at once",
   "cannot be asked** for {flows/patience} seconds ends the flow",
 ]
 
@@ -173,6 +456,25 @@ cs = [
   "je to {reproduce-finding/lines_differ} řádků ze {reproduce-finding/lines}.",
   "| Katalog | {reproduce-finding/distinct/catalog/0} | {reproduce-finding/distinct/catalog/1} |",
   "| Auditní log | {reproduce-finding/distinct/log/0} | {reproduce-finding/distinct/log/1} |",
+]
+
+[[claim]]
+file = "site/i18n/topics/read-only-discovery.toml"
+en = [
+  "weapon found {host-inventory/weapon} of {host-inventory/present} entry points",
+  "builds a tree with {host-inventory/present} entry points",
+  "weapon reported {host-inventory/weapon}, all of them real. With a depth of six it reported {host-inventory/depth6}.",
+  "give {host-inventory/second}, of which {host-inventory/both} are in both lists",
+  "In all {quiet-reading/discover/entries} entries",
+  "did move {quiet-reading/discover/atime} access times",
+]
+cs = [
+  "našel weapon {host-inventory/weapon} z {host-inventory/present} vstupních bodů",
+  "postaví strom s {host-inventory/present} vstupními body",
+  "weapon jich uvedl {host-inventory/weapon}, všechny skutečné. S hloubkou šest jich uvedl {host-inventory/depth6}.",
+  "dávají {host-inventory/second} položek a {host-inventory/both} z nich je v obou seznamech",
+  "U všech {quiet-reading/discover/entries} položek",
+  "posunulo {quiet-reading/discover/atime} časů přístupu",
 ]
 
 [[claim]]
@@ -347,6 +649,7 @@ Arsenal = { en = "a program of the arsenal](topic:local-arsenal) starts", cs = "
 Handling = { en = "what may be entered of", cs = "co se smí zapsat o" }
 Seen = { en = "what the log tells of a provider", cs = "co log říká o poskytovateli" }
 Who = { en = "whose right is in force", cs = "čí oprávnění platí" }
+Tries = { en = "who [guesses the exec token]", cs = "kdo [hádá token pro exec]" }
 Cases = { en = "where the review of a case may lead", cs = "kam smí vést revize případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scope gate", cs = "bráně rozsahu" }
@@ -373,6 +676,7 @@ Arsenal = { en = "a program of the arsenal begins", cs = "nebo program arzenálu
 Handling = { en = "what may be entered of", cs = "co se smí zapsat o" }
 Seen = { en = "what the log tells of a provider", cs = "co log říká o poskytovateli" }
 Who = { en = "whose right is in force", cs = "čí oprávnění platí" }
+Tries = { en = "guesses the exec token", cs = "hádá token pro exec" }
 Cases = { en = "the review of a case", cs = "revizi případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scan scope", cs = "rozsahu skenu" }
@@ -548,6 +852,7 @@ of = "proofs"
 Arsenal = "when a program of the arsenal starts"
 Seen = "what the log tells of a provider"
 Who = "whose right is in force"
+Tries = "guesses the exec token"
 Basic = "the exec gate"
 Egress = "the scan scope"
 Exclusion = "once the excluded ones are cut out"

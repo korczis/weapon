@@ -585,7 +585,7 @@ mod tests {
         let now = sha(&Registry::discover(&tree.0), "local-root-just-a");
         let one = format!("To open this one alone, as it is now, give it a `level`, a `why` and `sha256 = \"{now}\"` under `[danger.\"local-root-just-a\"]` in the configuration.");
         let why = why.strip_suffix(&one).expect("the whole rule");
-        assert_eq!(why, "capability `local-root-just-a` is marked high danger and needs elevated mode: line 2: `git push` changes something on another machine. To open all that is high for one start, set WEAPON_ELEVATED=1; for every start, write `elevated = true` under `[modes]` of the configuration. ");
+        assert_eq!(why, "capability `local-root-just-a` is marked high danger and needs elevated mode: line 2: `git push` changes something on another machine. To open all that is high for one start, set WEAPON_ELEVATED=1; for every start, write `elevated = true` under `[modes]` of the configuration, which WEAPON_ELEVATED=0 overrules. ");
         let why = invoke(&reg, &modes, "local-a-sh").unwrap_err();
         assert!(why.contains("line 1: `sudo`"), "{why}");
         std::fs::remove_file(tree.0.root.join("scripts/a.sh")).unwrap();

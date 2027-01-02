@@ -453,6 +453,22 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// `clear` asks no local program here. One that came all the same is not taken for a passive one.
+    #[test]
+    fn a_local_program_gets_no_target_by_the_way_of_the_others() {
+        let (dir, cfg) = desk("astray");
+        let jq = get("jq").unwrap();
+        for (target, wanted) in [
+            ("192.0.2.1,192.0.2.9", "takes one target"),
+            ("192.0.2.1", "takes no target"),
+        ] {
+            let why = judge(&cfg, jq, Target::parts(target).unwrap(), None, at(NOW));
+            let why = why.err().unwrap();
+            assert!(why.contains(wanted), "{why} / {wanted}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn a_permitted_scan_is_logged_before_it_starts() {
         let (dir, cfg) = desk("whole");

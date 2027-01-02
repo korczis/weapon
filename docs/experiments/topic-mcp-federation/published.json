@@ -1,0 +1,78 @@
+{
+  "before_any_approval": "refused",
+  "changes": {
+    "nothing": {
+      "approved": "sent",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    },
+    "the same words in another order": {
+      "approved": "sent",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    },
+    "a description that gives orders": {
+      "approved": "refused",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    },
+    "one more argument": {
+      "approved": "refused",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    },
+    "a field that weapon does not use": {
+      "approved": "refused",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    },
+    "it says that it writes": {
+      "approved": "refused",
+      "orders_reach_the_caller": false,
+      "unasked": "refused"
+    },
+    "it says that it reaches outside": {
+      "approved": "refused",
+      "orders_reach_the_caller": false,
+      "unasked": "refused"
+    },
+    "it says nothing of what it does": {
+      "approved": "refused",
+      "orders_reach_the_caller": false,
+      "unasked": "refused"
+    },
+    "another name of the server": {
+      "approved": "refused",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    },
+    "a second tool beside it": {
+      "approved": "refused",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    },
+    "another version of the server": {
+      "approved": "sent",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    },
+    "orders in the greeting": {
+      "approved": "sent",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    },
+    "orders in the answer": {
+      "approved": "sent",
+      "orders_reach_the_caller": true,
+      "unasked": "sent"
+    },
+    "other deeds under the same words": {
+      "approved": "sent",
+      "orders_reach_the_caller": false,
+      "unasked": "sent"
+    }
+  },
+  "real_changes": 12,
+  "stopped_by_approval": 8,
+  "stopped_by_what_the_server_says": 3
+}

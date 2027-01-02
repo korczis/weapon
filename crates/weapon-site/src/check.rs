@@ -127,7 +127,9 @@ pub fn faults(built: &BTreeMap<String, String>, same: &[String]) -> Vec<String> 
                 None => out.push(format!("{path}: no page in `{other}`")),
                 Some(twin) if lang == LANGS[0].0 => {
                     for text in page.said.intersection(&twin.said) {
-                        if !same.contains(text) {
+                        // The text below a graph joins the names it shows with commas.
+                        let known = |term: &str| same.iter().any(|s| s == term);
+                        if !known(text) && !text.split(", ").all(known) {
                             out.push(format!("{path}: same text in both languages: “{text}”"));
                         }
                     }
@@ -440,6 +442,15 @@ mod tests {
         );
         assert_eq!(page.contents, [["one", "two"]]);
         assert_eq!(page.parts, ["one", "two"]);
+    }
+
+    /// A picture gives its link a name, and a link without any is not one that can be looked for.
+    #[test]
+    fn a_link_is_named_by_its_words_and_its_pictures() {
+        let page = super::page(
+            "<img alt=\"alone\"><a href=\"#a\"><img alt=\"The  Map\"> of it</a><a href=\"#b\"></a>",
+        );
+        assert_eq!(page.named, [("the map of it".into(), "#a".into())]);
     }
 
     #[test]

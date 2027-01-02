@@ -57,7 +57,8 @@ where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
-    let mut reader = BufReader::new(input).lines();
+    // Lines of bytes: one that is no text is a broken message, and not the end of the session.
+    let mut reader = BufReader::new(input).split(b'\n');
     // Dropped on an error of the output, they end every call.
     let mut calls = JoinSet::new();
     let mut running = HashMap::new();
@@ -65,11 +66,11 @@ where
     loop {
         let answer = tokio::select! {
             Some(done) = calls.join_next() => answered(done, &mut running),
-            line = reader.next_line() => {
+            line = reader.next_segment() => {
                 let Some(line) = line? else { break };
-                match serde_json::from_str::<Value>(&line) {
-                    _ if line.trim().is_empty() => None,
-                    Err(e) => Some(err(Value::Null, -32700, &format!("parse error: {e}"))),
+                match message(&line) {
+                    _ if line.trim_ascii().is_empty() => None,
+                    Err(told) => Some(told),
                     Ok(asked) if asked["method"] == "notifications/cancelled" => {
                         let id = asked["params"]["requestId"].to_string();
                         if let Some(call) = running.remove(&id) {
@@ -105,6 +106,29 @@ where
     }
     ending.abort();
     Ok(())
+}
+
+/// The message of a line, or the error that answers what is none. Without a word, whoever sent a list of
+/// requests would wait for ever.
+fn message(line: &[u8]) -> Result<Value, Value> {
+    let asked: Value = serde_json::from_slice(line)
+        .map_err(|e| err(Value::Null, -32700, &format!("parse error: {e}")))?;
+    let named = asked["method"].is_string();
+    let why = match named && asked["jsonrpc"] == "2.0" {
+        true => return Ok(asked),
+        // A notification is never answered, not even one that leaves out the version.
+        false if named && asked.get("id").is_none() => return Ok(asked),
+        false if !asked.is_object() => {
+            "a message is one JSON object, and a list of them is not taken"
+        }
+        false if !named => "`method` is missing or is no text",
+        false => "`jsonrpc` has to be \"2.0\"",
+    };
+    let id = match &asked["id"] {
+        id @ (Value::String(_) | Value::Number(_)) => id.clone(),
+        _ => Value::Null,
+    };
+    Err(err(id, -32600, &format!("invalid request: {why}")))
 }
 
 /// Write an answer, where there is one.
@@ -367,6 +391,7 @@ fn pretty(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::tests::TOKEN;
     use weapon_core::Config;
 
     /// Kept from a page, and why. A new tool stands here or is an operation.
@@ -527,7 +552,7 @@ mod tests {
         }
         let (why, _) = call_tool(&s, "weapon_list", &json!({ "knd": "script" })).await;
         assert!(why.contains("`kind`"), "{why}");
-        let asked = |params: Value| json!({ "id": 1, "method": "tools/call", "params": params });
+        let asked = |params: Value| json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params });
         let wrong = asked(json!({ "name": "weapon_list", "argument": { "kind": "script" } }));
         let told = handle(&s, &wrong).await.unwrap();
         assert_eq!(told["error"]["code"], -32602, "{told}");
@@ -639,6 +664,71 @@ mod tests {
         task.await.unwrap().unwrap();
     }
 
+    /// Whoever sends something that is no message is told so, and the next question is still answered.
+    #[tokio::test]
+    async fn a_broken_message_is_answered_and_ends_nothing() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (mut client, server) = tokio::io::duplex(8192);
+        let (sr, sw) = tokio::io::split(server);
+        let task = tokio::spawn(async move { run(state(), sr, sw).await });
+        let sent: [&[u8]; 6] = [
+            b"[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]\n",
+            b"42\n",
+            b"{\"\xff\xfe\"}\n",
+            b"{\"jsonrpc\":\"2.0\",\n",
+            b" \r\n",
+            b"{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}\r\n",
+        ];
+        for line in sent {
+            client.write_all(line).await.unwrap();
+        }
+        client.shutdown().await.unwrap();
+        let mut out = String::new();
+        client.read_to_string(&mut out).await.unwrap();
+        task.await.unwrap().unwrap();
+        let told: Vec<Value> = out
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        let codes: Vec<_> = told.iter().map(|a| a["error"]["code"].clone()).collect();
+        let wanted = json!([-32600, -32600, -32700, -32700, null]);
+        assert_eq!(json!(codes), wanted, "{out}");
+        assert!(told[..4].iter().all(|a| a["id"].is_null()), "{out}");
+        assert_eq!(told[4]["id"], 2, "{out}");
+    }
+
+    /// A request that breaks the rules of JSON-RPC is not served. Its answer carries its id, where that is one.
+    #[tokio::test]
+    async fn a_request_without_its_version_or_its_method_is_refused_by_its_id() {
+        let call = r#""method":"tools/call","params":{"name":"weapon_summary"}}"#;
+        let sent = [
+            (r#"{"jsonrpc":"2.0","id":3}"#.into(), json!(3)),
+            (
+                r#"{"jsonrpc":"2.0","id":"c","method":5}"#.into(),
+                json!("c"),
+            ),
+            (r#"{"jsonrpc":"2.0","method":1}"#.into(), Value::Null),
+            (r#"{"jsonrpc":"2.0","id":[4]}"#.into(), Value::Null),
+            (r#"{"id":5,"method":"ping"}"#.into(), json!(5)),
+            (
+                r#"{"jsonrpc":"1.0","id":6,"method":"ping"}"#.into(),
+                json!(6),
+            ),
+            (format!(r#"{{"id":7,{call}"#), json!(7)),
+        ];
+        for (line, id) in sent {
+            let mut out = Vec::new();
+            run(state(), line.as_bytes(), &mut out).await.unwrap();
+            let told: Value = serde_json::from_slice(&out).unwrap();
+            let refused = told["error"]["code"] == -32600 && told["id"] == id;
+            assert!(refused, "{line}: {told}");
+        }
+        let mut out = Vec::new();
+        let note: &[u8] = br#"{"method":"notifications/initialized"}"#;
+        run(state(), note, &mut out).await.unwrap();
+        assert!(out.is_empty(), "a notification is not answered");
+    }
+
     #[tokio::test]
     async fn tools_call_wraps_the_answer_of_a_tool() {
         let s = state();
@@ -680,11 +770,21 @@ mod tests {
     async fn exec_runs_with_the_token() {
         let mut cfg = (*state().cfg).clone();
         cfg.modes.exec = true;
-        cfg.exec_token = "secret".into();
-        let args = json!({"command":"printf ok","token":"secret"});
+        cfg.exec_token = TOKEN.into();
+        let args = json!({"command":"printf ok","token":TOKEN});
         let (text, is_error) = call_tool(&AppState::new(cfg), "weapon_exec", &args).await;
         assert!(!is_error);
         assert!(text.contains("\"ok\""), "got: {text}");
+    }
+
+    #[tokio::test]
+    async fn whoever_guessed_too_often_waits() {
+        use crate::app::tests::{guessed, with_a_recipe, MANY};
+        let state = with_a_recipe();
+        guessed(&state).await;
+        let args = json!({"command":"printf ok","token":TOKEN});
+        let (text, is_error) = call_tool(&state, "weapon_exec", &args).await;
+        assert!(is_error && text.contains(MANY), "{text}");
     }
 
     /// The site's lab answers these lines with its own model of `run` and `handle`.
@@ -795,11 +895,11 @@ mod tests {
         let mut client = Client::new(s.clone());
         let params = json!({ "name": "weapon_scan", "arguments": a_scan() });
         client
-            .send(json!({ "id": 1, "method": "tools/call", "params": params }))
+            .send(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params }))
             .await;
         plans(&seen).await;
         client
-            .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 1 } }))
+            .send(json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1 } }))
             .await;
         nothing_started(&s, &seen).await;
     }
@@ -843,8 +943,10 @@ mod tests {
 
         async fn script(&mut self, id: i64, script: &str) {
             let params = json!({ "name": "weapon_rhai", "arguments": { "script": script } });
-            self.send(json!({ "id": id, "method": "tools/call", "params": params }))
-                .await;
+            self.send(
+                json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": params }),
+            )
+            .await;
         }
 
         /// The next answer. The limit is longer than [`GRACE`] and than a busy script.
@@ -861,15 +963,26 @@ mod tests {
         let s = logged();
         let mut client = Client::new(s.clone());
         client.script(1, crate::app::tests::BUSY).await;
-        client.send(json!({ "id": 2, "method": "ping" })).await;
+        client
+            .send(json!({ "jsonrpc": "2.0", "id": 2, "method": "ping" }))
+            .await;
         let first = client
             .answer()
             .await
             .expect("an answer while the script runs");
         assert_eq!(first["id"], 2);
         writes(&s).await;
+        // Nobody asked number 9, so nothing ends by its name.
         client
-            .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 1 } }))
+            .send(json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 9 } }))
+            .await;
+        client
+            .send(json!({ "jsonrpc": "2.0", "id": 2, "method": "ping" }))
+            .await;
+        assert_eq!(client.answer().await.unwrap()["id"], 2);
+        assert!(!crate::app::tests::rests(&s).await, "it ended");
+        client
+            .send(json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1 } }))
             .await;
         assert!(crate::app::tests::rests(&s).await, "the script goes on");
         // It gets no answer, and the next call gets its own.

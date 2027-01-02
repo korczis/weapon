@@ -1,4 +1,4 @@
-<!-- of: a211b0c6 -->
+<!-- of: d27c6482 -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -105,7 +105,7 @@ cargo install --locked --path crates/weapon-verify
 weapon-verify FOLDER --head HASH --signers FILE
 ```
 
-Program skončí kódem 0, když vše sedí a je to potvrzené zvenčí, kódem 10, když je něco porušené, a kódem 12, když to nejde poznat.
+Program skončí kódem 0, když vše sedí a je to potvrzené zvenčí, kódem 10, když je něco porušené, a kódem 12, když to nejde poznat nebo když odpověď nejde zapsat. Čtenář, který odejde dřív, třeba `head`, na kódu nic nezmění.
 Bez údaje zvenčí to poznat nejde, protože k sobě sedí i části složky, kterou někdo celou vyrobil znovu. Je to samostatný crate, který nepřebírá žádný kód od
 toho, co exporty zapisuje, a `README.txt` ve složce popisuje totéž jen se `shasum` a `ssh-keygen`. `weapon-verify statement FOLDER --by NAME` vypíše
 text, jehož podpisem příjemce potvrdí převzetí.

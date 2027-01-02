@@ -50,7 +50,7 @@ engagement = ""
 # (whois, dig, subfinder, gau, dnstwist) and those that read a document for a case. 0: none.
 # lookups = 4
 
-# Exec also needs a non-empty token, supplied out of band.
+# Exec also needs a token of at least 32 characters, supplied out of band; `openssl rand -hex 16` makes one.
 # Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
 # exec_token = ""
 
@@ -71,8 +71,8 @@ introspect = true    # list, describe and discover again
 # Off, no capability, script or program of the arsenal runs, and every operation is refused: no library and
 # no neighbour is asked, not even for the list of its tools, and the engagement is not shown.
 orchestrate = true   # run capabilities, Rhai and the arsenal, work with a neighbour, ask a library
-exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on
-elevated = false     # start what is marked high danger: native plugins, nmap, all with a sign; WEAPON_ELEVATED=1 turns it on
+exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on, 0 off
+elevated = false     # start what is marked high danger: native plugins, nmap, all with a sign; WEAPON_ELEVATED=1 turns it on, 0 off
 
 # The danger of one capability by its identifier, where you know better than the signs weapon finds in
 # its text (`git push`, `sudo`, …). `level` is low, medium or high; only high waits for elevated mode.
@@ -102,6 +102,7 @@ seconds = 3600           # the longest it runs, waiting included
 operations = 100000000   # the most steps it takes, as Rhai counts them
 reaction_seconds = 120        # the same two for one handler of `weapon react` and one event
 reaction_operations = 1000000
+reaction_firings = 500   # the most firings one event leads to, with everything the handlers cause
 text_bytes = 1048576     # the most text in one value, with everything inside it
 items = 100000           # the most entries of lists, and of maps, in one value
 variables = 64           # the most variables of the script, and of each function that runs
@@ -292,6 +293,7 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # output = "ag_lab_output"
 # fuel = 200000000000           # the lab builds a large registry; the default 2e9 is too little
 # memory_mib = 512
+# questions = 1000             # the most of one call; each has its own fuel
 #
 # With it, `weapon compare` groups hosts that answered alike. The limits are the capability's own.
 # [groups]

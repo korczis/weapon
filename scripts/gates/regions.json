@@ -1,0 +1,252 @@
+{
+ "reason": "The arm of `?` hands the error on as it came. Each needs a failure of the system or of a neighbour that no test makes.",
+ "arms": {
+  "crates/weapon-arsenal/src/catalog.rs": 2,
+  "crates/weapon-arsenal/src/gate.rs": 1,
+  "crates/weapon-arsenal/src/parse.rs": 1,
+  "crates/weapon-arsenal/src/surroundings.rs": 1,
+  "crates/weapon-cases/src/acquisition.rs": 3,
+  "crates/weapon-cases/src/case.rs": 6,
+  "crates/weapon-cases/src/cite.rs": 2,
+  "crates/weapon-cases/src/document.rs": 1,
+  "crates/weapon-cases/src/export.rs": 16,
+  "crates/weapon-cases/src/image.rs": 3,
+  "crates/weapon-cases/src/intake.rs": 30,
+  "crates/weapon-cases/src/item.rs": 1,
+  "crates/weapon-cases/src/journal.rs": 3,
+  "crates/weapon-cases/src/read.rs": 2,
+  "crates/weapon-cases/src/recording.rs": 3,
+  "crates/weapon-cases/src/report.rs": 9,
+  "crates/weapon-cases/src/store.rs": 14,
+  "crates/weapon-core/src/audit.rs": 22,
+  "crates/weapon-core/src/cases.rs": 27,
+  "crates/weapon-core/src/chain.rs": 1,
+  "crates/weapon-core/src/config.rs": 3,
+  "crates/weapon-core/src/correlation.rs": 1,
+  "crates/weapon-core/src/definition.rs": 2,
+  "crates/weapon-core/src/discovery.rs": 3,
+  "crates/weapon-core/src/egress.rs": 1,
+  "crates/weapon-core/src/engagement.rs": 2,
+  "crates/weapon-core/src/evidence.rs": 28,
+  "crates/weapon-core/src/findings.rs": 3,
+  "crates/weapon-core/src/images.rs": 24,
+  "crates/weapon-core/src/jobs.rs": 5,
+  "crates/weapon-core/src/just_words.rs": 17,
+  "crates/weapon-core/src/justfile.rs": 21,
+  "crates/weapon-core/src/library.rs": 16,
+  "crates/weapon-core/src/lookup.rs": 2,
+  "crates/weapon-core/src/operations.rs": 7,
+  "crates/weapon-core/src/plugin.rs": 2,
+  "crates/weapon-core/src/plugin_ffi.rs": 2,
+  "crates/weapon-core/src/program.rs": 3,
+  "crates/weapon-core/src/providers.rs": 1,
+  "crates/weapon-core/src/reactor.rs": 3,
+  "crates/weapon-core/src/remote.rs": 21,
+  "crates/weapon-core/src/rhai_engine.rs": 7,
+  "crates/weapon-core/src/rhai_guards.rs": 10,
+  "crates/weapon-core/src/running.rs": 5,
+  "crates/weapon-core/src/scripts.rs": 4,
+  "crates/weapon-core/src/signs.rs": 2,
+  "crates/weapon-core/src/trace.rs": 3,
+  "crates/weapon-core/src/transport.rs": 2,
+  "crates/weapon-flow/src/flow.rs": 46,
+  "crates/weapon-flow/src/front.rs": 13,
+  "crates/weapon-flow/src/guard.rs": 20,
+  "crates/weapon-flow/src/keep.rs": 8,
+  "crates/weapon-flow/src/lib.rs": 2,
+  "crates/weapon-flow/src/lookup.rs": 1,
+  "crates/weapon-flow/src/pipe.rs": 3,
+  "crates/weapon-flow/src/server.rs": 33,
+  "crates/weapon-flow/src/store.rs": 22,
+  "crates/weapon-flow/src/turn.rs": 13,
+  "crates/weapon-site/src/check.rs": 3,
+  "crates/weapon-site/src/held.rs": 2,
+  "crates/weapon-site/src/lib.rs": 32,
+  "crates/weapon-site/src/look.rs": 6,
+  "crates/weapon-site/src/project.rs": 6,
+  "crates/weapon-site/src/rules.rs": 3,
+  "crates/weapon-site/src/scripts.rs": 1,
+  "crates/weapon-site/src/suites.rs": 13,
+  "crates/weapon-site/src/typeset.rs": 3,
+  "crates/weapon-site/src/uses.rs": 6,
+  "crates/weapon-verify/src/lib.rs": 3,
+  "crates/weapon-verify/src/main.rs": 2,
+  "crates/weapon-verify/src/statement.rs": 8,
+  "crates/weapon-verify/src/witness.rs": 6,
+  "crates/weapon/src/app.rs": 9,
+  "crates/weapon/src/case.rs": 2,
+  "crates/weapon/src/follow.rs": 1,
+  "crates/weapon/src/http.rs": 3,
+  "crates/weapon/src/live.rs": 3,
+  "crates/weapon/src/main.rs": 39,
+  "crates/weapon/src/mcp.rs": 3,
+  "crates/weapon/src/token.rs": 4
+ },
+ "lines": [
+  {
+   "file": "crates/weapon-cases/src/report.rs",
+   "line": "}",
+   "reason": "The other side of `if let`: the statement was read whole before the case took it."
+  },
+  {
+   "file": "crates/weapon-core/src/audit.rs",
+   "line": "tracing::warn!(error = %e, path = %self.path.display(), \"audit write failed\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/audit.rs",
+   "line": "tracing::warn!(place = %place.display(), \"open to other users\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/audit.rs",
+   "line": "tracing::warn!(link = %link.display(), \"not followed\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/discovery.rs",
+   "line": "Err(why) => tracing::warn!(\"no plugin is known: {why}\"),",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/discovery.rs",
+   "line": "tracing::warn!(path = %path.display(), %why, \"not listed\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/images.rs",
+   "line": "let name = format!(\"{}.raw\", if plain(name) { name } else { \"image\" });",
+   "reason": "The name was checked when the image was taken over. Only a case brought in from another place could hold an odd one."
+  },
+  {
+   "file": "crates/weapon-core/src/jobs.rs",
+   "line": "tracing::warn!(job = %id, \"the job is gone, its last events may be missing\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/jobs.rs",
+   "line": "tracing::warn!(job = %id, %error, left = job.over, \"the job was not read\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/jobs.rs",
+   "line": "tracing::warn!(remote = %self.remote, %error, \"the jobs were not listed\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/plugin_ffi.rs",
+   "line": "anyhow::bail!(\"plugin {} returned a null manifest\", path.display());",
+   "reason": "Only a library built to tell nothing gets here. The one the test builds tells its description, and no library of a stranger is loaded."
+  },
+  {
+   "file": "crates/weapon-core/src/program.rs",
+   "line": "tracing::warn!(remote = ?self.remote, %why, \"a joined program cannot be started\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/program.rs",
+   "line": "}",
+   "reason": "The other side of `if let`: only a server that never started has no beginning in the log, and that one has no end to tell."
+  },
+  {
+   "file": "crates/weapon-core/src/program.rs",
+   "line": "tracing::debug!(?remote, %why, ?last, \"a joined program ended\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/program.rs",
+   "line": "tracing::warn!(?remote, %why, ?last, gone, \"a joined program ended\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/reactor.rs",
+   "line": "}",
+   "reason": "The other side of `if let`: the call it looks for was pushed a few lines above."
+  },
+  {
+   "file": "crates/weapon-core/src/registry.rs",
+   "line": "tracing::warn!(\"[danger.\\\"{id}\\\"] names no capability that was found\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon-core/src/trace.rs",
+   "line": "}",
+   "reason": "The other side of `if let`: code is noted only for a command that was noted before it."
+  },
+  {
+   "file": "crates/weapon-flow/src/document.rs",
+   "line": "}",
+   "reason": "The other side of `if let`: both streams are always piped, and the type of the standard library allows none."
+  },
+  {
+   "file": "crates/weapon-flow/src/flow.rs",
+   "line": "return Ok((news || !whole, false));",
+   "reason": "The second half is asked only when a job told nothing new while more of its records wait than one look reads. The next look goes on either way."
+  },
+  {
+   "file": "crates/weapon-flow/src/flow.rs",
+   "line": "}",
+   "reason": "The other side of `if let`: the beginning is taken once, and a job ends once."
+  },
+  {
+   "file": "crates/weapon-flow/src/front.rs",
+   "line": "}",
+   "reason": "The other side of `if`: the guard names the group of every program it starts, and one without a group is not let go."
+  },
+  {
+   "file": "crates/weapon/src/app.rs",
+   "line": "}",
+   "reason": "The other side of `if let`: the thread that judges ends without an answer only when it panics."
+  },
+  {
+   "file": "crates/weapon/src/app.rs",
+   "line": "tracing::warn!(\"{SHORT_TOKEN}\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon/src/app.rs",
+   "line": "tracing::info!(\"the danger of what was found is still being judged\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon/src/app.rs",
+   "line": "tracing::warn!(\"weapon cannot be told to stop: {e}\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon/src/http.rs",
+   "line": "tracing::info!(capabilities = n, %addr, \"weapon HTTP listening; Swagger at http://{addr}/swagger\");",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon/src/main.rs",
+   "line": "tracing::warn!(\"{why}\")",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon/src/main.rs",
+   "line": "capabilities = state.registry().await.len(),",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon/src/main.rs",
+   "line": "\"MCP stdio ready\"",
+   "reason": "It writes to the log of the program, and in the tests nobody listens to it."
+  },
+  {
+   "file": "crates/weapon/src/main.rs",
+   "line": "given.map_err(|why| anyhow::Error::msg(refuse(&why)))?;",
+   "reason": "Only a starter that ends between the start of the keeper and its word to begin leads here."
+  },
+  {
+   "file": "crates/weapon/src/main.rs",
+   "line": "anyhow::bail!(\"{remote} changed its tools while they were read; ask once more\");",
+   "reason": "Only a server that changes its tools between two pages of one list leads here."
+  },
+  {
+   "file": "crates/weapon/src/main.rs",
+   "line": "}",
+   "reason": "The other side of `if let`: the sum is asked for once the handlers are loaded, except by a signal that comes before that."
+  }
+ ]
+}

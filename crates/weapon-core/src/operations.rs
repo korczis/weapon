@@ -304,7 +304,7 @@ pub const OPERATIONS: &[Operation] = &[
                 &["name", "questions"],
                 json!({
                     "name": text("The library's name in the configuration"),
-                    "questions": { "type": "array", "items": {}, "description": "Asked in turn" },
+                    "questions": { "type": "array", "items": {}, "description": "Asked in turn, at most as many as the library allows" },
                 }),
                 json!({ "name": "survey", "questions": [{ "op": "ask", "question": "emissions",
                     "args": {}, "here": 0 }] }),
@@ -589,8 +589,9 @@ pub const OPERATIONS: &[Operation] = &[
     },
 ];
 
-/// What one rehearsal does at most, so that a request ends: firings it tells, the time after which it
-/// takes no further event, and the time of one firing.
+/// What one rehearsal does at most, so that a request ends: the firings it makes, the time after which it
+/// makes no further one, and the time of one firing. The first two are asked before every firing, also
+/// inside of what one event causes.
 const FIRINGS: usize = 500;
 const REHEARSAL: Duration = Duration::from_secs(30);
 const ONE_FIRING: Duration = Duration::from_secs(10);
@@ -1015,30 +1016,36 @@ impl Desk<'_> {
         )
         .map_err(|why| why.to_string())?;
         let started = Instant::now();
+        let ends = started + REHEARSAL;
+        let ends = self.until.map_or(ends, |until| until.min(ends));
+        let gone = || self.gone.load(Ordering::Relaxed);
+        let more = |made| made < FIRINGS && Instant::now() < ends && !gone();
         let (mut firings, mut events, mut cursor) = (Vec::new(), 0, 0);
-        loop {
+        let (finished, cut) = 'pages: loop {
             let page = jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor)?;
             cursor = page.cursor;
             for event in page.events {
-                let passed = started.elapsed();
-                if firings.len() >= FIRINGS || passed >= REHEARSAL {
-                    firings.truncate(FIRINGS);
-                    return Ok(
-                        json!({ "firings": firings, "events": events, "finished": false,
-                        "cut": true }),
-                    );
+                // An event that no handler wants asks nobody, so this is asked here as well.
+                if !more(firings.len()) {
+                    break 'pages (false, true);
                 }
                 events += 1;
-                firings.extend(reactor.dispatch(event, passed.as_millis() as u64));
+                let (now_ms, before) = (started.elapsed().as_millis() as u64, firings.len());
+                let (made, ended) = reactor.cascade(event, now_ms, &mut |made| more(before + made));
+                firings.extend(made);
+                if ended {
+                    break 'pages (false, true);
+                }
             }
             // An open job is read as far as it has got. To follow it is for the command.
             if page.finished || !page.full {
-                let cut = firings.len() > FIRINGS;
-                firings.truncate(FIRINGS);
-                return Ok(json!({ "firings": firings, "events": events,
-                    "finished": page.finished, "cut": cut }));
+                break (page.finished, false);
             }
-        }
+        };
+        Ok(
+            json!({ "firings": firings, "events": events, "finished": finished, "cut": cut,
+            "sum": reactor.told.sum() }),
+        )
     }
 
     fn lookup(&self, asked: Lookup) -> Result<Value, String> {
@@ -1094,16 +1101,30 @@ impl Desk<'_> {
     fn library(&self, asked: Ask) -> Result<Value, String> {
         let name = &asked.name;
         let entry = self.cfg.libraries.iter().find(|l| l.name == *name);
-        let mut library = Library::open(entry.ok_or_else(|| {
+        let entry = entry.ok_or_else(|| {
             // The operation needs no introspect mode, so without it the names stay untold.
             if self.cfg.may_look().is_err() {
                 return format!("no library `{name}`");
             }
             let names = crate::remote::known(self.cfg.libraries.iter().map(|l| &l.name));
             format!("no library `{name}`; {names} in `[[library]]`")
-        })?)?;
+        })?;
+        let (all, most) = (asked.questions.len(), entry.questions);
+        if all > most {
+            return Err(format!(
+                "nothing was asked: {all} questions in one call, and `questions` of the library `{name}` allows {most}"
+            ));
+        }
+        let mut library = Library::open(entry)?;
         let mut answers = Vec::new();
         for question in &asked.questions {
+            // Each has its fuel, and a caller who left asks for no more.
+            if !self.waited() {
+                return Err(format!(
+                    "the library was not asked: {}",
+                    crate::chain::ALONE
+                ));
+            }
             let detail = json!({ "library": name, "question": question });
             let begun = self.audit.begin(Start::Library, self.caller, detail);
             let begun =
@@ -1701,6 +1722,68 @@ mod tests {
     }
 
     #[test]
+    fn nobody_waits_so_the_next_question_is_not_asked() {
+        let dir = dir("library-gone");
+        let bytes = library::module(&library::FROM_ZERO, &library::answers("{\"ok\":7}"), false);
+        let mut entry = library::entry(&bytes);
+        entry.path = dir.join("l.wasm");
+        std::fs::write(&entry.path, &bytes).unwrap();
+        let cfg = Config {
+            libraries: vec![entry],
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let mut desk = Desk {
+            cfg: &cfg,
+            audit: Audit::new(&cfg.audit_log),
+            caller: "test",
+            gone: Arc::default(),
+            until: Some(Instant::now()),
+        };
+        let asked = json!({ "name": "l", "questions": [{ "q": 1 }] });
+        let late = desk.run("library", asked.clone()).unwrap_err();
+        assert!(late.contains("time for it is over"), "{late}");
+        desk.until = None;
+        desk.gone.store(true, Ordering::Relaxed);
+        assert_eq!(desk.run("library", asked.clone()).unwrap_err(), late);
+        // Nothing was asked, so nothing is in the log.
+        assert!(!cfg.audit_log.exists());
+        desk.gone.store(false, Ordering::Relaxed);
+        desk.run("library", asked).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Every surface asks through this operation, so a row that is too long is refused at each of them.
+    #[test]
+    fn more_questions_than_the_library_allows_are_refused_before_the_first() {
+        let dir = dir("library-row");
+        let bytes = library::module(&library::FROM_ZERO, &library::answers("{\"ok\":7}"), false);
+        let mut entry = library::entry(&bytes);
+        assert_eq!(entry.questions, 1000);
+        (entry.path, entry.questions) = (dir.join("l.wasm"), 2);
+        std::fs::write(&entry.path, &bytes).unwrap();
+        let cfg = Config {
+            libraries: vec![entry],
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let ask = |many: usize| {
+            let questions = vec![json!({ "q": 1 }); many];
+            run(
+                &cfg,
+                "library",
+                json!({ "name": "l", "questions": questions }),
+            )
+        };
+        let why = ask(3).unwrap_err();
+        let told = ["3 questions", "allows 2"].map(|w| why.contains(w));
+        assert_eq!(told, [true, true], "{why}");
+        assert!(!cfg.audit_log.exists(), "nothing was asked");
+        assert_eq!(ask(2).unwrap().as_array().unwrap().len(), 2);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn a_radio_and_a_network_sighting_are_joined_weakly_or_refused() {
         let dir = dir("correlate");
         let cfg = Config {
@@ -1830,6 +1913,71 @@ mod tests {
         let none = ask(vec![], 1, "let nothing = 1;").unwrap_err();
         assert!(none.contains("registers no handler"), "{none}");
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// What a rehearsal of one page of events answers, asked by a desk that waits until `until`.
+    fn rehearsed(
+        name: &str,
+        events: u64,
+        script: &str,
+        until: Option<Instant>,
+        gone: bool,
+    ) -> Value {
+        let dir = dir(name);
+        let found = |ip: u64| json!({ "type": "record", "data": { "ip": ip } });
+        let page = json!({ "cursor": events, "missed": 0, "finished": true,
+            "events": (0..events).map(found).collect::<Vec<_>>() });
+        let cfg = scanner(&dir, vec![page]);
+        let desk = Desk {
+            cfg: &cfg,
+            audit: Audit::new(&cfg.audit_log),
+            caller: "test",
+            gone: Arc::new(gone.into()),
+            until,
+        };
+        let input = json!({ "remote": "m", "job": "j", "script": script });
+        let told = desk.run("react", input).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        told
+    }
+
+    /// The first handler outlives the time of the one who asks. What it causes is not run any more.
+    #[test]
+    fn the_time_of_a_rehearsal_holds_inside_of_what_one_event_causes() {
+        let script = r#"on("*", |e| { sleep(3); emit("again", 1); });"#;
+        let until = Some(Instant::now() + Duration::from_secs(2));
+        let told = rehearsed("react-slow", 1, script, until, false);
+        assert_eq!((&told["events"], &told["cut"]), (&json!(1), &json!(true)));
+        assert_eq!(told["firings"].as_array().unwrap().len(), 1);
+        // A caller who went away is not waited for either.
+        let told = rehearsed("react-gone", 1, script, None, true);
+        assert_eq!((&told["events"], &told["cut"]), (&json!(0), &json!(true)));
+    }
+
+    /// Two events that lead to 381 firings each: the 500 of a rehearsal end inside the second.
+    #[test]
+    fn the_firings_of_a_rehearsal_are_counted_inside_of_what_one_event_causes() {
+        let script = (0..20).map(|n| format!(r#"on("local.a", |e| {{ let of = {n}; }});"#));
+        let emits = r#"on("m.record", |e| { for i in 0..19 { emit("a", i); } });"#;
+        let script = script.chain([emits.into()]).collect::<String>();
+        let told = rehearsed("react-many", 2, &script, None, false);
+        assert_eq!((&told["events"], &told["cut"]), (&json!(2), &json!(true)));
+        assert_eq!(told["firings"].as_array().unwrap().len(), 500);
+        assert_eq!(told["sum"]["run"], 500);
+    }
+
+    #[test]
+    fn a_rehearsal_ends_with_what_was_refused() {
+        let script = r#"on("m.record", #{ limit: 5 }, |e| {});"#;
+        let told = rehearsed("react-sum", 90, script, None, false);
+        assert_eq!(
+            (&told["finished"], &told["cut"]),
+            (&json!(true), &json!(false))
+        );
+        assert_eq!(
+            (&told["sum"]["run"], &told["sum"]["rate_limited"]),
+            (&json!(5), &json!(85))
+        );
     }
 
     #[test]

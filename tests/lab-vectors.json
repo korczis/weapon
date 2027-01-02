@@ -26,12 +26,19 @@
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_rhai_check", "weapon_rhai_functions", "weapon_exec", "weapon_tools", "weapon_find_tools", "weapon_read_tools", "weapon_call", "weapon_scan", "weapon_jobs", "weapon_records", "weapon_engagement", "weapon_stop", "weapon_events", "weapon_compare", "weapon_library", "weapon_lookup", "weapon_correlate", "weapon_react", "weapon_audit", "weapon_providers", "weapon_manifest", "weapon_drift", "weapon_cases", "weapon_open_case", "weapon_case", "weapon_add_evidence", "weapon_evidence", "weapon_read_evidence", "weapon_take_over", "weapon_working_copy", "weapon_source", "weapon_state", "weapon_review", "weapon_report", "weapon_gather", "weapon_handle", "weapon_witness", "weapon_export_case", "weapon_forget_case"] } },
     { "in": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "out": null },
     { "in": "  ", "out": null },
-    { "in": "{\"id\":2,\"method\":\"resources/list\"}", "out": { "id": 2, "code": -32601 } },
-    { "in": "{\"id\":2}", "out": { "id": 2, "code": -32601 } },
-    { "in": "{\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"nmap\"}}", "out": { "id": 3, "failed": true, "text": "unknown tool: nmap" } },
-    { "in": "{\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"weapon_summary\"}}", "out": { "id": 3, "failed": false } },
-    { "in": "{\"id\":6,\"method\":\"tools/call\"}", "out": { "id": 6, "failed": true, "text": "unknown tool: " } },
-    { "in": "{\"id\":4,", "out": { "id": null, "code": -32700 } }
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/list\"}", "out": { "id": 2, "code": -32601 } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":2}", "out": { "id": 2, "code": -32600 } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"method\":1}", "out": { "id": null, "code": -32600 } },
+    { "in": "{\"id\":\"b\",\"method\":\"ping\"}", "out": { "id": "b", "code": -32600 } },
+    { "in": "{\"jsonrpc\":\"1.0\",\"id\":[7],\"method\":\"ping\"}", "out": { "id": null, "code": -32600 } },
+    { "in": "{\"method\":\"ping\"}", "out": null },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"nmap\"}}", "out": { "id": 3, "failed": true, "text": "unknown tool: nmap" } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"weapon_summary\"}}", "out": { "id": 3, "failed": false } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\"}", "out": { "id": 6, "failed": true, "text": "unknown tool: " } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":4,", "out": { "id": null, "code": -32700 } },
+    { "in": "[{\"id\":5,\"method\":\"ping\"}]", "out": { "id": null, "code": -32600 } },
+    { "in": "42", "out": { "id": null, "code": -32600 } },
+    { "in": "null", "out": { "id": null, "code": -32600 } }
   ],
   "correlate": [
     { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":2,"replay":false,"mixed":false}, "out": 20 },
@@ -92,7 +99,8 @@
     {"in":{"pattern":"a.e","once":"","limit":61,"events":"a.e {\"n\":0}\na.e {\"n\":1}\na.e {\"n\":2}\na.e {\"n\":3}\na.e {\"n\":4}\na.e {\"n\":5}\na.e {\"n\":6}\na.e {\"n\":7}\na.e {\"n\":8}\na.e {\"n\":9}\na.e {\"n\":10}\na.e {\"n\":11}\na.e {\"n\":12}\na.e {\"n\":13}\na.e {\"n\":14}\na.e {\"n\":15}\na.e {\"n\":16}\na.e {\"n\":17}\na.e {\"n\":18}\na.e {\"n\":19}\na.e {\"n\":20}\na.e {\"n\":21}\na.e {\"n\":22}\na.e {\"n\":23}\na.e {\"n\":24}\na.e {\"n\":25}\na.e {\"n\":26}\na.e {\"n\":27}\na.e {\"n\":28}\na.e {\"n\":29}\na.e {\"n\":30}\na.e {\"n\":31}\na.e {\"n\":32}\na.e {\"n\":33}\na.e {\"n\":34}\na.e {\"n\":35}\na.e {\"n\":36}\na.e {\"n\":37}\na.e {\"n\":38}\na.e {\"n\":39}\na.e {\"n\":40}\na.e {\"n\":41}\na.e {\"n\":42}\na.e {\"n\":43}\na.e {\"n\":44}\na.e {\"n\":45}\na.e {\"n\":46}\na.e {\"n\":47}\na.e {\"n\":48}\na.e {\"n\":49}\na.e {\"n\":50}\na.e {\"n\":51}\na.e {\"n\":52}\na.e {\"n\":53}\na.e {\"n\":54}\na.e {\"n\":55}\na.e {\"n\":56}\na.e {\"n\":57}\na.e {\"n\":58}\na.e {\"n\":59}\na.e {\"n\":60}"},"out":["run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","rate_limited"]},
     { "in": { "pattern": "masscan.record", "once": "ip, port", "limit": 5, "events": "masscan.record {\"ip\":\"a\",\"port\":1}\nmasscan.record {\"ip\":\"a\",\"port\":1}\nmasscan.record {\"ip\":\"a\",\"port\":2}\nmasscan.state {}" }, "out": ["run", "duplicate", "run", "ignored"] },
     { "in": { "pattern": "masscan.*", "once": "", "limit": 2, "events": "masscan.record {\"ip\":\"a\"}\nmasscan.state\nmasscan.log {}" }, "out": ["run", "run", "rate_limited"] },
-    { "in": { "pattern": "masscan.record", "once": "ip", "limit": 1, "events": "masscan.record {\"port\":1}\nmasscan.record {\"port\":2}\nmasscan.record {\"ip\":\"b\"}" }, "out": ["run", "duplicate", "rate_limited"] }
+    { "in": { "pattern": "masscan.record", "once": "ip", "limit": 1, "events": "masscan.record {\"port\":1}\nmasscan.record {\"port\":2}\nmasscan.record {\"ip\":\"b\"}" }, "out": ["run", "rate_limited", "rate_limited"] },
+    { "in": { "pattern": "masscan.record", "once": "ip, prot", "limit": 9, "events": "masscan.record {\"ip\":\"a\",\"port\":1}\nmasscan.record {\"ip\":\"a\",\"port\":2}\nmasscan.record 5\nmasscan.record [1]\nmasscan.record \"ip\"\nmasscan.record null\nmasscan.record {\"ip\":\"a\",\"prot\":null}\nmasscan.record {\"ip\":\"a\",\"prot\":null}" }, "out": ["run", "run", "run", "run", "run", "run", "run", "duplicate"] }
   ],
   "audit": [
     { "in": "invoke", "out": [["invoke", { "args": [], "id": "local-root-just-test" }], ["end", { "exit": 0 }]] },

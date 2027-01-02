@@ -188,6 +188,13 @@ fn neighbours(c: &mut Criterion) {
     c.bench_function("operation_compare_1000_and_1000", |b| {
         b.iter(|| ask(&cfg, "compare", &two))
     });
+    // One event leads to as many firings as it may, and every one of them runs.
+    let follow = "on(\"local.a\", |event| log(event.name)); ".repeat(25);
+    let feeds = "on(\"m.record\", |event| { for i in 0..20 { emit(\"a\", i); } });";
+    let cascade = json!({ "remote": "m", "job": "j1", "script": follow + feeds });
+    c.bench_function("operation_react_cascade_of_500", |b| {
+        b.iter(|| ask(&cfg, "react", &cascade))
+    });
     c.bench_function("operation_react_500_events", |b| {
         b.iter(|| ask(&cfg, "react", &react))
     });

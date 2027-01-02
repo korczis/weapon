@@ -438,6 +438,8 @@ mod tests {
         let read: BTreeMap<String, String> = toml::from_str(&lines).unwrap();
         assert_eq!(read, BTreeMap::from([("a \"b\"".into(), "ab".into())]));
         assert_eq!(short(&"ž".repeat(200), 3), "žžž…");
+        let unseen = "a\u{200b}b\u{200f}c\u{2028}d\u{202e}e\u{2060}f\u{2069}g";
+        assert_eq!(short(unseen, 99), "abc defg");
         // The whole text is there, and what cannot be shown whole gets no line to paste.
         let end = format!("{} at the end", "x ".repeat(SHORT));
         assert!(to_approve(&[json!(tool("t", &end))]).contains("at the end"));

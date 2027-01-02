@@ -1,7 +1,7 @@
 //! What a recipient and a witness need, and nothing of weapon.
 
 use std::collections::BTreeMap;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -17,12 +17,31 @@ The first verifies the folder that you were handed.
   --head     the hash of a line of its journal that you were told another way
   --signers  the public keys of the witnesses, as a list of allowed signers of ssh-keygen
 Take neither from the export itself. It ends with 0 when all holds and is confirmed from outside, with 10
-when something is broken, and with 12 when it cannot tell.
+when something is broken, and with 12 when it cannot tell, or cannot write what it has to tell.
 
 The second prints what you sign with `ssh-keygen -Y sign -n weapon-checkpoint` to confirm the receipt.
 
 The third is a witness on another machine. It reads a statement from its input, signs it with its own name and
 clock, and refuses a case that became shorter or whose last line changed.";
+
+/// Writes an answer and returns the exit code that goes with it. A reader that has gone, as `head` has once it
+/// has seen enough, takes nothing from the verdict. An answer that could not be written for another reason was
+/// not given.
+fn ended(answer: &str, code: u8) -> ExitCode {
+    let mut out = std::io::stdout().lock();
+    match out.write_all(answer.as_bytes()).and_then(|()| out.flush()) {
+        Err(why) if why.kind() != std::io::ErrorKind::BrokenPipe => {
+            complain(&format!("the answer could not be written: {why}"));
+            ExitCode::from(12)
+        }
+        _ => ExitCode::from(code),
+    }
+}
+
+/// Says what went wrong, to whoever still listens.
+fn complain(why: &str) {
+    let _ = writeln!(std::io::stderr(), "{why}");
+}
 
 /// The words of the command line: those with a value, and the others.
 type Words = (BTreeMap<String, String>, Vec<String>);
@@ -47,12 +66,9 @@ fn now() -> String {
 
 fn told(done: Result<String, String>) -> ExitCode {
     match done {
-        Ok(text) => {
-            print!("{text}");
-            ExitCode::SUCCESS
-        }
+        Ok(text) => ended(&text, 0),
         Err(why) => {
-            eprintln!("{why}");
+            complain(&why);
             ExitCode::from(10)
         }
     }
@@ -64,21 +80,19 @@ fn judged(folder: &Path, named: &BTreeMap<String, String>) -> ExitCode {
         signers: named.get("signers").map(Path::new),
     };
     let told = verify(folder, &reference);
+    let mut answer = String::new();
     for check in &told.checks {
-        println!(
-            "{:<12} {:<11} {}",
-            check.verdict.word(),
-            check.of,
-            check.why
-        );
+        let word = check.verdict.word();
+        answer += &format!("{word:<12} {:<11} {}\n", check.of, check.why);
     }
-    let word = told.verdict().word();
-    println!(
-        "\n{} of {} lines are confirmed from outside: {word}",
-        told.confirmed, told.lines
+    answer += &format!(
+        "\n{} of {} lines are confirmed from outside: {}\n\
+         Not judged: whether a document is genuine or a statement true, and what happened before line 1.\n",
+        told.confirmed,
+        told.lines,
+        told.verdict().word()
     );
-    println!("Not judged: whether a document is genuine or a statement true, and what happened before line 1.");
-    ExitCode::from(told.verdict().code())
+    ended(&answer, told.verdict().code())
 }
 
 fn run(given: Vec<String>) -> Option<ExitCode> {
@@ -114,7 +128,7 @@ fn run(given: Vec<String>) -> Option<ExitCode> {
 
 fn main() -> ExitCode {
     run(std::env::args().skip(1).collect()).unwrap_or_else(|| {
-        eprintln!("{USAGE}");
+        complain(USAGE);
         ExitCode::from(2)
     })
 }

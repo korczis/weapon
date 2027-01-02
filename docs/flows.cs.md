@@ -1,9 +1,9 @@
-<!-- of: fce0545d -->
+<!-- of: c709edb1 -->
 # Flows: skenery za sebou
 
 *[English](flows.md)*
 
-Flow předává stroje, které najde jeden skener, dalšímu, zatímco první ještě běží. masscan hledá
+Flow předává stroje, které najde jeden skener, dalšímu dřív, než první projde celý rozsah. masscan hledá
 otevřené porty v širokém rozsahu a nmap se podívá zblízka na každý stroj, který nějaký má.
 
 ```toml
@@ -30,8 +30,8 @@ weapon records look-closer JOB
 weapon stop look-closer JOB
 ```
 
-Odpověď na `--plan` nebo na `"plan": true` jmenuje `steps`: u každého kroku jeho `scanner`, jeho `ports` a jeho
-podíl na `rate`.
+Odpověď na `--plan` nebo na `"plan": true` jmenuje `steps`: u každého kroku jeho `scanner`, jeho `ports`, rychlost
+`rate`, kterou jeho úloha dostane nejvýš, a podíl `share`, který dostane nejméně. Co platí pro všechny, říká `note`.
 
 ## Co smí
 
@@ -39,11 +39,22 @@ podíl na `rate`.
   a jen taková, která leží v požadovaných cílech a v žádné výjimce.
 - **Posuzuje se každá úloha.** Pro každou se znovu přečte zakázka a spotřebuje se jedno povolení. Když soubor
   není ten, se kterým flow začal, nic dalšího se nespustí a co běží, se zastaví.
-- **Rychlost se dělí.** Každý krok dostane stejný díl a má vždy jednu úlohu. V jedné zakázce běží
-  jeden flow. Sken, který někdo spustí vedle něj, se do jeho rychlosti nepočítá. Krok, který používá
-  program z [arzenálu](arsenal.cs.md), počká, až skončí jiný běh takového programu.
+- **Kroky se dělí o rychlost.** Úlohy, které běží zároveň, dohromady nikdy nemají víc než rychlost flow.
+  O rychlosti úlohy se rozhoduje při jejím spuštění: dostane, co otevřené úlohy nechávají volné, bez stejného
+  podílu pro každý další krok, který má práci a žádnou otevřenou úlohu, a nikdy méně než podíl. Krok bez práce tedy
+  svůj podíl půjčí a krok, který pracuje sám, má celou rychlost. Když není volný ani podíl, krok
+  čeká. Úloha se počítá, dokud se nepřečte její konec, i když zastavuje pomalu nebo se flow ztratila z dohledu.
+- **Každý krok má vždy jednu úlohu** a ta si vezme díl: aspoň 60 sekund práce při své rychlosti, a co by nechalo
+  méně, to se vezme celé. Žádná úloha si tak nedrží rychlost dlouho a nalezený stroj přijde na řadu
+  mezi dvěma díly rozsahu. Rozsah, který nevydá na dva díly, je jediná úloha a další krok
+  začne až po ní. Jeden stroj se nikdy nedělí, ať má portů kolik chce. Poslední krok si vezme vše, co čeká, jakmile
+  jsou kroky před ním hotové. Skener dostane najednou nejvýš 256 rozsahů. masscan na konci každé úlohy
+  asi deset sekund čeká na opožděné odpovědi, takže flow s mnoha díly trvá déle než jeden sken
+  rozsahu. Spočítané je to na [příkladu](experiments/topic-scan-flows/README.cs.md).
+- **V jedné zakázce běží jeden flow.** Sken, který někdo spustí vedle něj, se do jeho rychlosti
+  nepočítá. Krok, který používá program z [arzenálu](arsenal.cs.md), počká, až skončí jiný běh takového programu.
 - **`seconds` je čas celého flow.** Každý krok po prvním si vezme nejvýš 256 strojů najednou, a ne víc, než kolik
-  jeho rychlost stihne ve zbylém čase. Flow, jehož pozdější krok by se v tom čase nestihl podívat ani na jeden stroj,
+  jeho rychlost stihne ve zbylém čase. Flow, jehož pozdější krok by se v tom čase se svým podílem rychlosti nestihl podívat ani na jeden stroj,
   se odmítne už v plánu. Když času zbývá málo i na jeden další stroj, co běží, doběhne do konce
   a flow řekne, kolik strojů zbylo. Plán počítá každý krok zvlášť: když je času málo, může
   flow skončit dřív, než na jeho poslední krok dojde.
@@ -55,7 +66,9 @@ podíl na `rate`.
   povolené adrese nebo o jiném portu pokračuje, i s novými úlohami, a na konci je neúspěšný.
 
 [`Flow.lean`](../lean/Weapon/Flow.lean) dokazuje první bod pro každý průběh nálezů a také to, že se
-žádný stroj nevezme dvakrát, že se na žádný nezapomene, jakmile nic nečeká, a že se díly vejdou do rychlosti.
+žádný stroj nevezme dvakrát, že se na žádný nezapomene, jakmile nic nečeká. Pro každý sled začátků a konců dokazuje,
+že otevřené úlohy dohromady nikdy nemají víc než danou rychlost a že žádná nezačne s rychlostí 0, a také že
+díly prvního kroku obsahují každou požadovanou adresu jednou a žádnou vyloučenou.
 
 ## Co hlásí
 
@@ -71,7 +84,8 @@ Záznamy flow jsou záznamy jeho posledního kroku a z každého kroku porty bez
 
 `place` čísluje kroky od 1. Čísla v události `step` jsou celkové počty, nikdy rozdíly: počty strojů, kromě
 `unanswered`, které počítá porty, a `outside`, které počítá záznamy.
-`hosts` je null u prvního kroku, který má místo nich cíle. `not_scanned` je 0, dokud flow
+`hosts` je null u prvního kroku, který má místo nich cíle; jeho `waiting` a `not_scanned` počítají adresy,
+které ještě žádná úloha nedostala. `not_scanned` je 0, dokud flow
 běží. `why` je null, dokud se v tom kroku nic nepokazilo. `state` je
 `waiting` před první úlohou, `running`, dokud je některá otevřená, a potom vlastní slovo skeneru pro to, jak
 skončila; je `failed`, když se úlohu nepodařilo spustit, a `unknown`, když
@@ -80,7 +94,8 @@ události flow s neúspěšným krokem, jednoho zastaveného a jednoho úspěšn
 
 Flow uspěl, jen když jeho první krok skončil dobře a každý stroj, který našel, je v úloze, která skončila
 dobře. Jinak, a také když skener ohlásil, o co ho nikdo nežádal, neuspěl a řekne, kolik strojů
-je v úloze, která dobře neskončila, a kolik jich žádná úloha nedostala.
+je v úloze, která dobře neskončila, a kolik jich žádná úloha nedostala. Když žádná úloha nedostala část rozsahu, řekne,
+kolik je v ní adres.
 
 Port bez odpovědi nedělá ze svého stroje nalezený. Každý krok takové porty počítá jako `unanswered`
 a předává je dál jako záznamy se stavem `filtered`. Počet je null, když skener takové

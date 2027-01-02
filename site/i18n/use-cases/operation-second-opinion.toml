@@ -200,9 +200,9 @@ The review follows [fig:protocol].
 4. **Reading.** The reviewer searches for what is missing: absent functions, screens with fixed data, disabled tests, secrets in the history.
 5. **Running.** The code is built and tested on a disposable machine without real credentials or customer data. A stranger's build script is a stranger's program.
 6. **Comparison.** Only now are the claims set against the interval. The supplier sees the findings and may answer each with evidence.
-7. **Next pass.** New evidence starts another pass. Earlier results stay in the record.
+7. **Next pass.** New evidence starts another pass. Earlier results stay in the record. When the commit has changed, [`drift`](op:drift) names the recipes, binaries and scripts that are no longer the same. In its model a definition is called the same [only if its hash is equal and all of it was read](test:proofs/Danger.same_is_equal).
 
-In steps 4 and 5 weapon does two things: it lists what can be run, and it runs what somebody invokes. [Discovery](topic:read-only-discovery) reads the tree and lists `just` recipes, binaries declared in Cargo manifests and shell and JavaScript files in folders such as `scripts` and `bin`, [without running any of them](src:crates/weapon-core/src/discovery.rs). It does not read other build systems, does not search the history for secrets and does not check licences. A listed check runs only when somebody invokes it, and the [audit log](topic:audit-log) records the invocation or the refusal. The log keeps the exit code, but not the output or the commit, so the reviewer stores both. weapon does not isolate the program it starts. The disposable machine does that.
+In steps 4 and 5 weapon does two things: it lists what can be run, and it runs what somebody invokes. [Discovery](topic:read-only-discovery) reads the tree and lists `just` recipes, binaries declared in Cargo manifests and shell and JavaScript files in folders such as `scripts` and `bin`, [without running any of them](src:crates/weapon-core/src/discovery.rs). [A script elsewhere in the tree is not listed](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found). It does not read other build systems, does not search the history for secrets and does not check licences. A listed check runs only when somebody invokes it, and the [audit log](topic:audit-log) records the invocation or the refusal. The log keeps the exit code, but not the output or the commit, so the reviewer stores both. weapon [starts it like any other program](src:docs/ARCHITECTURE.md) and does not isolate it. The disposable machine does that.
 '''
 cs = '''
 Prověrka postupuje podle [fig:protocol].
@@ -213,9 +213,9 @@ Prověrka postupuje podle [fig:protocol].
 4. **Čtení.** Posuzovatel hledá, co chybí: nenapsané funkce, obrazovky s napevno vloženými daty, vypnuté testy, tajné klíče v historii.
 5. **Spuštění.** Kód se sestaví a otestuje na stroji na jedno použití, kde nejsou skutečné přístupové údaje ani data zákazníků. Cizí sestavovací skript je cizí program.
 6. **Porovnání.** Teprve teď se tvrzení přiloží k intervalu. Dodavatel zjištění uvidí a na každé může odpovědět důkazem.
-7. **Další průchod.** Nový důkaz otevírá další průchod. Dřívější výsledky zůstávají v záznamu.
+7. **Další průchod.** Nový důkaz otevírá další průchod. Dřívější výsledky zůstávají v záznamu. Změnil-li se commit, operace [`drift`](op:drift) vyjmenuje recepty, binárky a skripty, které už nejsou stejné. V jejím modelu platí definice za stejnou, [jen když se shoduje její otisk a přečetla se celá](test:proofs/Danger.same_is_equal).
 
-V krocích 4 a 5 dělá weapon dvě věci: vypíše, co se dá spustit, a spustí to, co někdo vyvolá. [Zjišťování](topic:read-only-discovery) přečte strom a vypíše recepty pro `just`, binárky uvedené v manifestech Cargo a soubory shellu a JavaScriptu ve složkách jako `scripts` a `bin`, [aniž cokoli z toho spustí](src:crates/weapon-core/src/discovery.rs). Jiné sestavovací systémy nečte, tajné klíče v historii nehledá a licence nekontroluje. Vypsaná kontrola se spustí, jen když ji někdo vyvolá, a [auditní log](topic:audit-log) zaznamená vyvolání nebo odmítnutí. Je v něm i návratový kód, ale ne výstup ani commit, ty si ukládá posuzovatel. Spuštěný program weapon neizoluje. K tomu slouží stroj na jedno použití.
+V krocích 4 a 5 dělá weapon dvě věci: vypíše, co se dá spustit, a spustí to, co někdo vyvolá. [Zjišťování](topic:read-only-discovery) přečte strom a vypíše recepty pro `just`, binárky uvedené v manifestech Cargo a soubory shellu a JavaScriptu ve složkách jako `scripts` a `bin`, [aniž cokoli z toho spustí](src:crates/weapon-core/src/discovery.rs). [Skript jinde ve stromu nevypíše](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found). Jiné sestavovací systémy nečte, tajné klíče v historii nehledá a licence nekontroluje. Vypsaná kontrola se spustí, jen když ji někdo vyvolá, a [auditní log](topic:audit-log) zaznamená vyvolání nebo odmítnutí. Je v něm i návratový kód, ale ne výstup ani commit, ty si ukládá posuzovatel. Spustí ji [jako každý jiný program](src:docs/ARCHITECTURE.md) a neizoluje ji. K tomu slouží stroj na jedno použití.
 '''
 [sections.figure]
 caption = { en = "The review, from the mandate to the decision, with the loop that new evidence opens", cs = "Prověrka od mandátu po rozhodnutí a smyčka, kterou otevírá nový důkaz" }
@@ -432,3 +432,7 @@ I majitel, který kód číst neumí, může chtít důkazy, které zopakuje ně
 
 Další krok je empirický. Dva posuzovatelé by měli postup nezávisle použít na týž otevřený projekt a zveřejnit obě tabulky i s řádky, na kterých se neshodnou.
 '''
+
+# What it leads nowhere for, and why.
+[without]
+benchmarks = { en = "The interval is as wide as what nobody could check. Access and the reviewer's hours narrow it. weapon lists what can be run once in a pass, and doing that faster would move neither bound.", cs = "Interval je tak široký, kolik toho nikdo nemohl ověřit. Zužuje ho přístup a hodiny posuzovatele. weapon jednou za průchod vypíše, co se dá spustit, a kdyby to zvládl rychleji, neposune se ani jedna mez." }

@@ -1,4 +1,4 @@
-<!-- of: 08256cfd -->
+<!-- of: cb2e0124 -->
 # weapon
 
 *[English](README.md)*
@@ -106,7 +106,7 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   dá ptát i přes HTTP, MCP a Rhai. jq žádný cíl nemá: `weapon arsenal local jq filter=.name input=people.json` pracuje
   s vaším vlastním souborem, jen z příkazového řádku, a nic jiného filtr nepřečte. Vše i s mezemi:
   [`docs/arsenal.md`](docs/arsenal.cs.md).
-- **Skenery za sebou.** Flow předává hostitele, které najde masscan, nmapu, zatímco masscan ještě běží. Nález nic
+- **Skenery za sebou.** Flow předává hostitele, které najde masscan, nmapu, u velkého rozsahu už zatímco masscan ještě běží. Nález nic
   neotevírá: jen vybírá hostitele z těch, o které jste požádali (`lean/Weapon/Flow.lean`), a každá úloha spotřebuje
   vlastní povolení: [`docs/flows.md`](docs/flows.cs.md).
 - **Případ od podkladů ke zprávě.** `weapon case` ukládá, co klient předal, pod SHA-256 a každý výrok o tom cituje
@@ -181,9 +181,11 @@ nebo obsahuje neznámý klíč, skončí. Relativní cesta v něm vychází ze s
 a `rhai_dir` vycházejí z `root`. git ignoruje `weapon.toml` i `engagement.toml`.
 Z prostředí ho přebíjejí `WEAPON_ROOT`, `WEAPON_MODULES_DIR`, `WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`,
 `WEAPON_EXEC` a `WEAPON_ELEVATED`. Recepty potřebují just 1.36 nebo novější.
-Režim `exec` navíc vyžaduje `WEAPON_EXEC_TOKEN` (nikdy ho neukládejte do verzovaného souboru).
-`WEAPON_ELEVATED` povolí schopnosti se stupněm `high`. Oba přepínače umějí režim jen zapnout.
-Berou `1`, `true`, `yes` nebo `on`, malými písmeny. Proměnná, kterou weapon nedokáže přečíst, třeba
+Režim `exec` navíc vyžaduje `WEAPON_EXEC_TOKEN` (nikdy ho neukládejte do verzovaného souboru) o nejméně 32 znacích;
+vytvoří ho `openssl rand -hex 16`. Po deseti špatných během minuty musí volající počkat.
+`WEAPON_ELEVATED` povolí schopnosti se stupněm `high`. Oba přepínače
+berou `1`, `true`, `yes` nebo `on`, malými písmeny, a `0`, `false`, `no` nebo `off`, které zavře i režim
+otevřený v souboru. Prázdná proměnná nic nemění. Proměnná, kterou weapon nedokáže přečíst, třeba
 `WEAPON_ELEVATED=TRUE`, ho zastaví s chybou, která proměnnou jmenuje.
 
 `weapon serve` zapíše při každém spuštění nový místní token do souboru `local-token` vedle auditního logu. Přečte ho
@@ -381,7 +383,7 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   a operace s náhradou za každý program, kterého se ptají). Benchmark knihovny potřebuje `WEAPON_WAVEGLASS_SURVEY`, a když se
   přeskočí, jako v CI, řekne to.
 - **Důkazy v Lean4** — `just lean` sestaví `lean/`. Dokázaná je bezpečnostní brána režimu exec (`execAllowed` neplatí,
-  dokud není přepínač zapnutý *a* token neprázdný). Brána rozsahu skenu (`lean/Weapon/Egress.lean`) dokazuje, že se
+  dokud není přepínač zapnutý *a* token nemá aspoň 32 znaků). Brána rozsahu skenu (`lean/Weapon/Egress.lean`) dokazuje, že se
   požadavek povolí, jen když leží v rozsahu, vejde se do rozpočtu, nevypršel a souhlasí jeho nonce, a že se ve všech
   ostatních případech odmítne. `Exclusion.lean` dokazuje, že program dostane přesně ty adresy cíle, které neobsahuje
   žádná výjimka, a `Flow.lean`, že flow předává jen povolené hostitele a žádného dvakrát. Rozdíl dvou skenů
@@ -390,12 +392,13 @@ z Playwrightu. Sestavení webu si stáhne Zolu ve verzi, kterou určuje `.zola-v
   dokázané je, že spojení podle výrobce a časového okna má strop na nízké důvěře a že ho větší časový odstup nikdy
   nezvýší. `Evidence.lean` dokazuje, že export obstojí jen s údajem
   zvenčí, že svědek nikdy nepodepíše dvě různé minulosti jednoho případu a že agent není druhý posuzující. `Images.lean` dokazuje, že se žádná část obrazu disku nezkopíruje jako celek. `Cases.lean` dokazuje, že žádné opatření v případu není ověřené, aniž ho někdo autorizoval
-  a provedl, a že jediný neúplný běh dělá z celé odpovědi jen část. `Guard.lean` omezuje, jak hluboko a jak často se reakce spouštějí. `Follow.lean` dokazuje, že sledování, které
-  pokračuje od svého kurzoru, uslyší každou událost jednou, dokud si log skeneru zachová svá čísla. `Tools.lean` dokazuje,
+  a provedl, a že jediný neúplný běh dělá z celé odpovědi jen část. `Guard.lean` omezuje, jak hluboko a jak často se reakce spouštějí a ke kolika spuštěním vede jedna událost. `Follow.lean` dokazuje, že sledování, které
+  pokračuje od svého kurzoru, uslyší každou událost jednou, dokud si log skeneru zachová svá čísla, a když ne, dozví se o každé ztrátě ten, kdo
+  s kurzorem vrátí i svůj počet záznamů. `Tools.lean` dokazuje,
   že žádný příznak neotevře nástroj, který o sobě říká, že sahá mimo svůj server, `Catalogue.lean`, že žádné širší slovo neotevře nástroj, který jeho server změnil, `Log.lean`, co řetěz auditního logu
   ukáže a co nemůže, `Danger.lean`, jak se z nalezených podezřelých příkazů určí nebezpečí schopnosti a že se změněná definice
   zase zavře, `Arsenal.lean`, že dotaz nikdy nespustí program, který něco vysílá, `Who.lean`, že oprávnění agenta končí
-  s oprávněním jeho člověka, `Seen.lean`, že se o poskytovateli řekne, že odpověděl, jen když skončil běh, který se ho ptal, `Handling.lean`, že potvrzení následuje až po předání, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
+  s oprávněním jeho člověka, `Tries.lean`, že žádná minuta neobsahuje víc než deset odpovědí na špatný token pro exec, `Seen.lean`, že se o poskytovateli řekne, že odpověděl, jen když skončil běh, který se ho ptal, `Handling.lean`, že potvrzení následuje až po předání, a `Live.lean`, že se odmítne požadavek, který uvádí cizí stránku.
 - **Veřejný a čistý** — do repozitáře se neukládají žádná vaše data; `scripts/lockfile-public.sh`
   odmítne každý zdroj mimo crates.io a veřejný registr npm.
 - **Ukázka od začátku do konce, otestovaná** — `just demo` projde celý postup proti vygenerované syntetické laboratoři;

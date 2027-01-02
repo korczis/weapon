@@ -1214,12 +1214,6 @@ by = "Česká republika, 2009"
 work = "Zákon č. 40/2009 Sb., trestní zákoník"
 href = "https://e-sbirka.gov.cz/sb/2009/40"
 
-[no-evidence]
-by = "D. G. Altman, J. M. Bland, 1995"
-work = "Absence of evidence is not evidence of absence"
-venue = "BMJ"
-href = "https://doi.org/10.1136/bmj.311.7003.485"
-
 [imperfect-test]
 by = "R. M. Cannon, 2001"
 work = "Sense and sensitivity: designing surveys based on an imperfect test"
@@ -1497,6 +1491,182 @@ by = "OpenSSH, 2020"
 work = "PROTOCOL.sshsig: a lightweight SSH signature format"
 venue = "OpenBSD, OpenSSH"
 href = "https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig"
+[cwe88]
+by = "MITRE CWE"
+work = "CWE-88: Improper Neutralization of Argument Delimiters in a Command (Argument Injection)"
+href = "https://cwe.mitre.org/data/definitions/88.html"
+[cwe367]
+by = "MITRE CWE"
+work = "CWE-367: Time-of-check Time-of-use (TOCTOU) Race Condition"
+href = "https://cwe.mitre.org/data/definitions/367.html"
+[smoosh]
+by = "M. Greenberg, A. J. Blatt, 2020"
+work = "Executable Formal Semantics for the POSIX Shell"
+venue = "Proceedings of the ACM on Programming Languages (POPL)"
+href = "https://doi.org/10.1145/3371111"
+[abash]
+by = "K. Mazurak, S. Zdancewic, 2007"
+work = "ABASH: Finding Bugs in Bash Scripts"
+venue = "ACM PLAS"
+href = "https://doi.org/10.1145/1255329.1255347"
+[ousterhout]
+by = "J. K. Ousterhout, 1998"
+work = "Scripting: Higher-Level Programming for the 21st Century"
+venue = "IEEE Computer"
+href = "https://doi.org/10.1109/2.660187"
+[cwe426]
+by = "MITRE CWE"
+work = "CWE-426: Untrusted Search Path"
+href = "https://cwe.mitre.org/data/definitions/426.html"
+[rfc3912]
+by = "L. Daigle, 2004"
+work = "RFC 3912: WHOIS Protocol Specification"
+href = "https://www.rfc-editor.org/rfc/rfc3912"
+[nooks]
+by = "M. M. Swift, B. N. Bershad, H. M. Levy, 2003"
+work = "Improving the Reliability of Commodity Operating Systems"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/945445.945466"
+[sfi]
+by = "R. Wahbe, S. Lucco, T. E. Anderson, S. L. Graham, 1993"
+work = "Efficient Software-Based Fault Isolation"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/168619.168635"
+[rust-layout]
+by = "The Rust Reference"
+work = "Type layout"
+href = "https://doc.rust-lang.org/reference/type-layout.html"
+[parnas]
+by = "D. L. Parnas, 1972"
+work = "On the Criteria To Be Used in Decomposing Systems into Modules"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/361598.361623"
+[unsafe-rust]
+by = "V. Astrauskas, C. Matheja, F. Poli, P. Müller, A. J. Summers, 2020"
+work = "How Do Programmers Use Unsafe Rust?"
+venue = "Proceedings of the ACM on Programming Languages (OOPSLA)"
+href = "https://doi.org/10.1145/3428204"
+[linearizability]
+by = "M. P. Herlihy, J. M. Wing, 1990"
+work = "Linearizability: A Correctness Condition for Concurrent Objects"
+venue = "ACM Transactions on Programming Languages and Systems"
+href = "https://doi.org/10.1145/78969.78972"
+[live-programming]
+by = "S. L. Tanimoto, 2013"
+work = "A Perspective on the Evolution of Live Programming"
+venue = "International Workshop on Live Programming"
+href = "https://doi.org/10.1109/LIVE.2013.6617346"
+[csrf]
+by = "A. Barth, C. Jackson, J. C. Mitchell, 2008"
+work = "Robust Defenses for Cross-Site Request Forgery"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/1455770.1455782"
+[cwe1385]
+by = "MITRE CWE"
+work = "CWE-1385: Missing Origin Validation in WebSockets"
+href = "https://cwe.mitre.org/data/definitions/1385.html"
+[rebinding]
+by = "C. Jackson, A. Barth, A. Bortz, W. Shao, D. Boneh, 2007"
+work = "Protecting Browsers from DNS Rebinding Attacks"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/1315245.1315298"
+[checkers]
+by = "M. Blum, S. Kannan, 1995"
+work = "Designing Programs That Check Their Work"
+venue = "Journal of the ACM"
+href = "https://doi.org/10.1145/200836.200880"
+
+[sp800-63b]
+by = "D. Temoshok, J. L. Fenton, Y.-Y. Choong, N. Lefkovitz, A. Regenscheid, R. Galluzzo, J. P. Richer, 2025"
+work = "SP 800-63B-4: Digital Identity Guidelines: Authentication and Authenticator Management"
+venue = "NIST"
+href = "https://doi.org/10.6028/NIST.SP.800-63B-4"
+[remote-timing]
+by = "S. A. Crosby, D. S. Wallach, R. H. Riedi, 2009"
+work = "Opportunities and Limits of Remote Timing Attacks"
+venue = "ACM Transactions on Information and System Security"
+href = "https://doi.org/10.1145/1455526.1455530"
+[rfc6943]
+by = "D. Thaler, 2013"
+work = "RFC 6943: Issues in Identifier Comparison for Security Purposes"
+venue = "IAB, Informational"
+href = "https://www.rfc-editor.org/rfc/rfc6943"
+[usits-fail]
+by = "D. Oppenheimer, A. Ganapathi, D. A. Patterson, 2003"
+work = "Why Do Internet Services Fail, and What Can Be Done About It?"
+venue = "USENIX Symposium on Internet Technologies and Systems"
+href = "https://www.usenix.org/conference/usits-03/why-do-internet-services-fail-and-what-can-be-done-about-it"
+[number-entry]
+by = "H. Thimbleby, P. Cairns, 2010"
+work = "Reducing number entry errors: solving a widespread, serious problem"
+venue = "Journal of the Royal Society Interface"
+href = "https://doi.org/10.1098/rsif.2010.0112"
+[active-rules]
+by = "A. Aiken, J. M. Hellerstein, J. Widom, 1995"
+work = "Static analysis techniques for predicting the behavior of active database rules"
+venue = "ACM Transactions on Database Systems"
+href = "https://doi.org/10.1145/202106.202107"
+[ifttt]
+by = "M. Surbatovich, J. Aljuraidan, L. Bauer, A. Das, L. Jia, 2017"
+work = "Some Recipes Can Do More Than Spoil Your Appetite: Analyzing the Security and Privacy Risks of IFTTT Recipes"
+venue = "International Conference on World Wide Web"
+href = "https://doi.org/10.1145/3038912.3052709"
+[metastable]
+by = "L. Huang, M. Magnusson, A. B. Muralikrishna, S. Estyak, R. Isaacs, A. Aghayev, T. Zhu, A. Charapko, 2022"
+work = "Metastable Failures in the Wild"
+venue = "USENIX Symposium on Operating Systems Design and Implementation"
+href = "https://www.usenix.org/conference/osdi22/presentation/huang-lexiang"
+[mac-random]
+by = "J. Martin, T. Mayberry, C. Donahue, L. Foppe, L. Brown, C. Riggins, E. C. Rye, D. Brown, 2017"
+work = "A Study of MAC Address Randomization in Mobile Devices and When it Fails"
+venue = "Proceedings on Privacy Enhancing Technologies"
+href = "https://doi.org/10.1515/popets-2017-0054"
+[pubsub]
+by = "P. T. Eugster, P. A. Felber, R. Guerraoui, A.-M. Kermarrec, 2003"
+work = "The many faces of publish/subscribe"
+venue = "ACM Computing Surveys"
+href = "https://doi.org/10.1145/857076.857078"
+[end-to-end]
+by = "J. H. Saltzer, D. P. Reed, D. D. Clark, 1984"
+work = "End-to-end arguments in system design"
+venue = "ACM Transactions on Computer Systems"
+href = "https://doi.org/10.1145/357401.357402"
+[idempotence]
+by = "P. Helland, 2012"
+work = "Idempotence is not a medical condition"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/2160718.2160734"
+[click-duplicates]
+by = "A. Metwally, D. Agrawal, A. El Abbadi, 2005"
+work = "Duplicate detection in click streams"
+venue = "International Conference on World Wide Web"
+href = "https://doi.org/10.1145/1060745.1060753"
+[johnson]
+by = "S. M. Johnson, 1954"
+work = "Optimal two- and three-stage production schedules with setup times included"
+venue = "Naval Research Logistics Quarterly"
+href = "https://doi.org/10.1002/nav.3800010110"
+[lzr]
+by = "L. Izhikevich, R. Teixeira, Z. Durumeric, 2021"
+work = "LZR: Identifying Unexpected Internet Services"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity21/presentation/izhikevich"
+[csp]
+by = "M. West, A. Sartori, 2026"
+work = "Content Security Policy Level 3, working draft of 8 December 2026"
+venue = "W3C"
+href = "https://www.w3.org/TR/CSP3/"
+[csp-dead]
+by = "L. Weichselbaum, M. Spagnuolo, S. Lekies, A. Janc, 2016"
+work = "CSP Is Dead, Long Live CSP! On the Insecurity of Whitelists and the Future of Content Security Policy"
+venue = "ACM Conference on Computer and Communications Security"
+href = "https://doi.org/10.1145/2976749.2978363"
+[trojan-source]
+by = "N. Boucher, R. Anderson, 2023"
+work = "Trojan Source: Invisible Vulnerabilities"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity23/presentation/boucher"
+
 
 [money-lies]
 by = "E. N. Garbinsky, J. J. Gladstone, H. Nikolova, J. G. Olson, 2020"
@@ -1529,3 +1699,79 @@ href = "https://esm.justice.cz/"
 by = "Portál veřejné správy"
 work = "Poskytnutí údajů o listině o manželském režimu z veřejného seznamu, read on 2027-01-01"
 href = "https://portal.gov.cz/sluzby-vs/S8614"
+[unix]
+by = "D. M. Ritchie, K. Thompson, 1974"
+work = "The UNIX Time-Sharing System"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/361011.361061"
+[posix-shell]
+by = "The Open Group, IEEE, 2024"
+work = "POSIX.1-2024: Shell Command Language"
+href = "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html"
+[misconfig]
+by = "T. Xu, J. Zhang, P. Huang, J. Zheng, T. Sheng, D. Yuan, Y. Zhou, S. Pasupathy, 2013"
+work = "Do Not Blame Users for Misconfigurations"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/2517349.2522727"
+[knobs]
+by = "T. Xu, L. Jin, X. Fan, Y. Zhou, S. Pasupathy, R. Talwadker, 2015"
+work = "Hey, You Have Given Me Too Many Knobs! Understanding and Dealing with Over-Designed Configuration in System Software"
+venue = "ESEC/FSE"
+href = "https://doi.org/10.1145/2786805.2786852"
+[config-errors]
+by = "Z. Yin, X. Ma, J. Zheng, Y. Zhou, L. N. Bairavasundaram, S. Pasupathy, 2011"
+work = "An empirical study on configuration errors in commercial and open source systems"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/2043556.2043572"
+[rfc9110]
+by = "R. Fielding, M. Nottingham, J. Reschke, 2022"
+work = "RFC 9110: HTTP Semantics"
+href = "https://www.rfc-editor.org/rfc/rfc9110"
+[restler]
+by = "V. Atlidakis, P. Godefroid, M. Polishchuk, 2019"
+work = "RESTler: Stateful REST API Fuzzing"
+venue = "ICSE"
+href = "https://doi.org/10.1109/ICSE.2019.00083"
+[schemathesis]
+by = "Z. Hatfield-Dodds, D. Dygalo, 2022"
+work = "Deriving Semantics-Aware Fuzzers from Web API Schemas"
+venue = "ICSE Companion"
+href = "https://doi.org/10.1109/ICSE-Companion55297.2022.9793781"
+[rest-survey]
+by = "A. Golmohammadi, M. Zhang, A. Arcuri, 2023"
+work = "Testing RESTful APIs: A Survey"
+venue = "ACM Transactions on Software Engineering and Methodology"
+href = "https://doi.org/10.1145/3617175"
+[rfc9413]
+by = "M. Thomson, D. Schinazi, 2023"
+work = "RFC 9413: Maintaining Robust Protocols"
+href = "https://www.rfc-editor.org/rfc/rfc9413"
+[langsec]
+by = "L. Sassaman, M. L. Patterson, S. Bratus, M. E. Locasto, 2013"
+work = "Security Applications of Formal Language Theory"
+venue = "IEEE Systems Journal"
+href = "https://doi.org/10.1109/JSYST.2012.2222000"
+[mcp-landscape]
+by = "X. Hou, Y. Zhao, S. Wang, H. Wang, 2025"
+work = "Model Context Protocol (MCP): Landscape, Security Threats, and Future Research Directions"
+venue = "arXiv"
+href = "https://arxiv.org/abs/2503.23278"
+[mcp-2025-11]
+by = "Model Context Protocol"
+work = "Specification, revision 2025-11-25: Tools"
+href = "https://modelcontextprotocol.io/specification/2025-11-25/server/tools"
+[android-attention]
+by = "A. P. Felt, E. Ha, S. Egelman, A. Haney, E. Chin, D. Wagner, 2012"
+work = "Android permissions: user attention, comprehension, and behavior"
+venue = "SOUPS"
+href = "https://doi.org/10.1145/2335356.2335360"
+[android-evolution]
+by = "X. Wei, L. Gomez, I. Neamtiu, M. Faloutsos, 2012"
+work = "Permission evolution in the Android ecosystem"
+venue = "ACSAC"
+href = "https://doi.org/10.1145/2420950.2420956"
+[mutants-real]
+by = "R. Just, D. Jalali, L. Inozemtseva, M. D. Ernst, R. Holmes, G. Fraser, 2014"
+work = "Are mutants a valid substitute for real faults in software testing?"
+venue = "ACM FSE"
+href = "https://doi.org/10.1145/2635868.2635929"
